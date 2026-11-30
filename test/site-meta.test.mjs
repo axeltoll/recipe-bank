@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SITE, metaLines, ogImagePath } from '../scripts/sync-site.mjs';
+import { SITE, metaLines, ogImagePath, renderSitemap } from '../scripts/sync-site.mjs';
 
 const site = (over) => ({ baseUrl: 'https://recipes.example', ogImage: 'assets/og.png', ...over });
 
@@ -15,6 +15,13 @@ test('meta lines escape the base URL and the image path', () => {
     '<meta property="og:url" content="https://recipes.example/a&amp;b/docs">',
     '<meta property="og:image" content="https://recipes.example/a&amp;b/assets/og.png">',
   ]);
+});
+
+test('sitemap.xml escapes the base URL in <loc> (issue #26)', () => {
+  const map = renderSitemap(site({ baseUrl: 'https://recipes.example/a&b' }), ['index.html', 'docs.html']);
+  assert.ok(map.includes('<loc>https://recipes.example/a&amp;b/</loc>'), map);
+  assert.ok(map.includes('<loc>https://recipes.example/a&amp;b/docs</loc>'), map);
+  assert.doesNotMatch(map, /&(?!amp;)/, 'no bare ampersand in the XML');
 });
 
 test('an ogImage that is not a relative path inside site/ is rejected', () => {
