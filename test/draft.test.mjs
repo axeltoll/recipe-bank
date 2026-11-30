@@ -324,3 +324,15 @@ test('formatRecipe writes two-space JSON with a trailing newline', () => {
 test('today() is local YYYY-MM-DD', () => {
   assert.equal(today(new Date(2026, 0, 5)), '2026-01-05');
 });
+
+test('a web-page recipe survives the editor and is checked as a web page', async () => {
+  const { r: base } = (await allRecipes())[0];
+  const web = { ...base, id: 'web-page-recipe', video: { platform: 'web', id: null, url: 'https://cooking.example.com/recipes/42' } };
+  assert.deepEqual(validateRecipe(web), []);
+  assert.deepEqual(recipeFromDraft(draftFromRecipe(web)), web);
+  assert.deepEqual(checkDraft(draftFromRecipe(web)), []);
+  // A web link typed into a draft that did not come from a web page is still refused: the opt-in is explicit.
+  const typed = filledDraft();
+  typed.video.url = 'https://cooking.example.com/recipes/42';
+  assert.ok(checkDraft(typed).some((p) => /video\.url/.test(p)));
+});
