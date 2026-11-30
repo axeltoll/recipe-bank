@@ -62,12 +62,31 @@ export function matches(r, { q = '', keys = [], mode = 'all' } = {}) {
 
 export const filterRecipes = (recipes, filter) => recipes.filter((r) => matches(r, filter));
 
-/** What the list says when nothing matches. Switching mode is offered only when it could help. */
-export function emptyMessage({ keys = [], mode = 'all' } = {}) {
+/**
+ * What the list says when nothing matches. It names the search only when there is search text, and offers
+ * switching mode only when it could help.
+ */
+export function emptyMessage({ q = '', keys = [], mode = 'all' } = {}) {
   const picked = (keys.size ?? keys.length) > 0;
+  const searched = String(q).trim() !== '';
   if (!picked) return 'No recipe matches that search. Try other words, or clear the search.';
-  if (mode === 'all') return 'No recipe has all of those. Try removing an ingredient or switching to Has any.';
-  return 'No recipe has any of those and matches the search. Try other words, or clear the search.';
+  if (mode === 'all') {
+    return searched
+      ? 'No recipe has all of those and matches the search. Try other words, removing an ingredient or switching to Has any.'
+      : 'No recipe has all of those. Try removing an ingredient or switching to Has any.';
+  }
+  return searched
+    ? 'No recipe has any of those and matches the search. Try other words, or clear the search.'
+    : 'No recipe has any of those. Try other ingredients.';
+}
+
+/**
+ * The recipe to keep open after the list is filtered: the open one while it still matches, else the first
+ * match, else null (nothing matches, so nothing is open).
+ */
+export function activeAfterFilter(found, activeId) {
+  if (found.some((r) => r.id === activeId)) return activeId;
+  return found[0]?.id ?? null;
 }
 
 /** [[key, recipeCount], ...] sorted by count (high first), then by key. */
@@ -77,15 +96,19 @@ export function keyCounts(recipes) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+/** The second watchUrl() starts the video at, or 0 when its link cannot carry a start time (only YouTube can). */
+export function startSecond(video, t = 0) {
+  const start = Math.floor(Number(t) || 0);
+  return video?.platform === 'youtube' && video.id && start > 0 ? start : 0;
+}
+
 /**
  * Link to the video on its platform. YouTube links start at second `t` when it is above zero.
  * '' when the recipe's URL is not a safe http(s) link.
  */
 export function watchUrl(video, t = 0) {
-  const start = Math.floor(Number(t) || 0);
-  if (video?.platform === 'youtube' && video.id && start > 0) {
-    return `https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}&t=${start}s`;
-  }
+  const start = startSecond(video, t);
+  if (start) return `https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}&t=${start}s`;
   return safeUrl(video?.url) ?? '';
 }
 
@@ -144,8 +167,16 @@ function renderStep(s, video) {
   const label = mmss(s.t);
   const where = PLATFORM[video.platform] ?? 'its platform';
   if (!watchUrl(video, s.t)) return `<li><p>${esc(s.text)} <span class="ts">${label}</span></p></li>`;
-  return `<li><p>${esc(s.text)} <a class="ts" href="${esc(watchUrl(video, s.t))}" target="_blank" rel="noopener" aria-label="Open the video at ${label} on ${esc(where)}">${label}</a></p></li>`;
+  // Only a link that starts the video at the step may say so; any other opens the video from the beginning.
+  const name = startSecond(video, s.t)
+    ? `Open the video at ${label} on ${esc(where)}`
+    : `Open the video on ${esc(where)} (this step is at ${label})`;
+  return `<li><p>${esc(s.text)} <a class="ts" href="${esc(watchUrl(video, s.t))}" target="_blank" rel="noopener noreferrer" aria-label="${name}">${label}</a></p></li>`;
 }
+
+/** The recipe pane while no recipe matches the filter. */
+export const renderEmptyDetail = () =>
+  '<p class="demo-empty">No recipe to show. Change the search or the ingredients to open one.</p>';
 
 /** The recipe page: header, ingredient checklist, steps with timestamps, nutrition and gaps. */
 export function renderDetail(r) {
@@ -155,7 +186,7 @@ export function renderDetail(r) {
   const creatorUrl = safeUrl(r.creator.url);
   const videoUrl = safeUrl(r.video.url);
   const creator = creatorUrl
-    ? `<a href="${esc(creatorUrl)}" target="_blank" rel="noopener">${esc(r.creator.name)}</a>`
+    ? `<a href="${esc(creatorUrl)}" target="_blank" rel="noopener noreferrer">${esc(r.creator.name)}</a>`
     : esc(r.creator.name);
   const macros = n
     ? [['calories', 'kcal'], ['protein_g', 'protein g'], ['carbs_g', 'carbs g'], ['fat_g', 'fat g']]
@@ -165,7 +196,7 @@ export function renderDetail(r) {
   <header class="rd-head">
     <span class="badge ${esc(r.status)}">${r.status === 'partial' ? 'Partial recipe: some details are missing' : 'Full recipe from the video'}</span>
     <h3 class="rd-title">${esc(r.title)}</h3>
-    <p class="rd-by">by ${creator}${videoUrl ? ` · <a href="${esc(videoUrl)}" target="_blank" rel="noopener">Watch on ${esc(where)}</a>` : ''}</p>
+    <p class="rd-by">by ${creator}${videoUrl ? ` · <a href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(where)}</a>` : ''}</p>
     <p class="rd-summary">${esc(r.summary)}</p>
     <ul class="rd-tags" aria-label="Tags">${(r.tags ?? []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     <dl class="rd-facts">

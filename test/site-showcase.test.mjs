@@ -132,7 +132,7 @@ test('strings from recipe data are escaped, and a partial recipe is labelled', (
   assert.match(html, /&lt;img src=x onerror=1&gt;/);
   assert.match(html, /A &amp; B/);
   assert.match(html, /Partial recipe: some details are missing/);
-  assert.match(html, /aria-label="Open the video at 0:05 on TikTok">0:05<\/a>/);
+  assert.match(html, /aria-label="Open the video on TikTok \(this step is at 0:05\)">0:05<\/a>/);
 });
 
 test('the empty-list message offers Has any only when it could help', () => {
@@ -142,4 +142,81 @@ test('the empty-list message offers Has any only when it could help', () => {
   const any = emptyMessage({ keys: new Set(['egg']), mode: 'any' });
   assert.doesNotMatch(any, /Has any/, 'already on Has any');
   for (const m of [emptyMessage({ keys: new Set() }), any]) assert.doesNotMatch(m, /switching/);
+});
+
+test('the empty-list message mentions the search whenever there is search text (issue #26)', () => {
+  const egg = new Set(['egg']);
+  const onlySearch = emptyMessage({ q: 'zzz', keys: new Set(), mode: 'all' });
+  assert.equal(onlySearch, 'No recipe matches that search. Try other words, or clear the search.', 'unchanged');
+  assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'all' }), /search/, 'chips, Has all and search text');
+  assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'all' }), /switching to Has any/);
+  assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'any' }), /search/, 'chips, Has any and search text');
+  assert.doesNotMatch(emptyMessage({ q: '', keys: egg, mode: 'all' }), /search/, 'no search text, no mention');
+  assert.doesNotMatch(emptyMessage({ q: '  ', keys: egg, mode: 'any' }), /search/, 'blank search text counts as none');
+});
+
+/** Just enough of a document for initShowcase: elements by id that record innerHTML and listeners. */
+function fakeShowcaseDom() {
+  const make = () => ({
+    innerHTML: '', textContent: '', hidden: true, value: '', listeners: {},
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    setAttribute() {}, querySelectorAll: () => [], querySelector: () => null, focus() {}, scrollIntoView() {},
+  });
+  const ids = ['demo', 'demo-side', 'demo-search', 'demo-chips', 'demo-count', 'demo-list', 'demo-detail', 'demo-fallback'];
+  const els = Object.fromEntries(ids.map((id) => [id, make()]));
+  return { els, document: { getElementById: (id) => els[id] ?? null } };
+}
+
+test('an empty result clears the recipe pane instead of keeping the last recipe (issue #26)', async (t) => {
+  const { els, document } = fakeShowcaseDom();
+  const saved = { document: globalThis.document, matchMedia: globalThis.matchMedia };
+  globalThis.document = document;
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => Object.assign(globalThis, saved));
+  const { initShowcase } = await import('../site/js/showcase.js');
+  initShowcase();
+  const search = els['demo-search'];
+  const detail = els['demo-detail'];
+  const type = (text) => { search.value = text; search.listeners.input(); };
+
+  assert.match(detail.innerHTML, /Cold Pan Chicken/, 'the first recipe is open at the start');
+  type('zzzz-no-recipe-has-this');
+  assert.match(els['demo-list'].innerHTML, /class="demo-empty"/);
+  for (const r of showcase) assert.ok(!detail.innerHTML.includes(r.title), `no stale recipe: ${r.title}`);
+  assert.doesNotMatch(detail.innerHTML, /Copy shopping list/);
+  assert.match(detail.innerHTML, /No recipe to show/);
+
+  type('banana');
+  assert.ok(detail.innerHTML.includes(banana.title), 'a match opens again');
+  type('');
+  assert.ok(detail.innerHTML.includes(banana.title), 'an open recipe that still matches stays open');
+});
+
+test('a timestamp link promises the time only when its address carries it, and links keep no referrer (issue #26)', () => {
+  const step = (video, t) => renderDetail({
+    id: 'x', title: 'X', status: 'analyzed', video, creator: { name: 'C', handle: null, url: 'https://www.youtube.com/@c' },
+    summary: 's', serves: null, tags: [], components: [{ name: 'P', ingredients: [], steps: [{ text: 'Stir.', t }] }],
+    nutrition: null, gaps: [],
+  });
+  const yt = { platform: 'youtube', id: 'abc', url: 'https://www.youtube.com/shorts/abc' };
+  const timed = step(yt, 30);
+  assert.match(timed, /href="https:\/\/www\.youtube\.com\/watch\?v=abc&amp;t=30s"[^>]*aria-label="Open the video at 0:30 on YouTube">0:30</);
+
+  const cases = [
+    [{ platform: 'tiktok', id: '1', url: 'https://www.tiktok.com/@c/video/1' }, 30, 'TikTok', '0:30'],
+    [{ platform: 'instagram', id: 'r', url: 'https://www.instagram.com/reel/r/' }, 75, 'Instagram', '1:15'],
+    [yt, 0, 'YouTube', '0:00'],
+    [{ ...yt, id: null }, 30, 'YouTube', '0:30'],
+  ];
+  for (const [video, t, where, label] of cases) {
+    const html = step(video, t);
+    assert.doesNotMatch(html, /Open the video at/, `${video.platform} t=${t}: the address has no time`);
+    assert.ok(html.includes(`aria-label="Open the video on ${where} (this step is at ${label})">${label}</a>`), `${video.platform} t=${t}`);
+  }
+
+  for (const html of [timed, renderDetail(coldPan), renderDetail(nuggets), step(cases[0][0], 30)]) {
+    const blank = [...html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
+    assert.ok(blank.length >= 2);
+    for (const a of blank) assert.match(a, /rel="noopener noreferrer"/, a);
+  }
 });

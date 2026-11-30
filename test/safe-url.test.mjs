@@ -137,13 +137,25 @@ test('the website renders a hostile link as plain text', () => {
 });
 
 /**
- * The href/src template expressions that name a URL without passing it through safeUrl or watchUrl. A plain
- * local (`esc(videoUrl)`) passes only when the same file assigns it from one of them.
+ * The href/src template expressions that do not pass their value through a safe builder: safeUrl or
+ * watchUrl; embedUrl or thumbnailUrl (lib/video.mjs), which write the scheme and host themselves; or
+ * recipeHash or queueHash (lib/nav.mjs), which write an in-page `#/` route. Every
+ * expression counts, whatever its name (`esc(r.video)` names no URL but is one). A plain local
+ * (`esc(videoUrl)`) passes only when every assignment to that name in the file is from one of them.
  */
+const BUILDERS = '(?:safeUrl|watchUrl|embedUrl|thumbnailUrl|recipeHash|queueHash)\\(';
 function rawUrlAttributes(src) {
-  const checked = (name) => new RegExp(`\\b${name}\\s*=\\s*(?:safeUrl|watchUrl)\\(`).test(src);
+  const SAFE = new RegExp(`^\\s*(?:[\\w$.]+\\s*&&\\s*)?${BUILDERS}`); // `v && embedUrl(v)` is a guard
+  // Assignments to a local of that name. `href="…"` in a template is attribute text, not an assignment, so a
+  // quoted right-hand side is skipped (a string literal is code, not data from a file).
+  const assignments = (name) =>
+    [...src.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*=(?![=>])(?!\\s*(?:["']|\\$\\{))([^;\\n]*)`, 'g'))].map((m) => m[1]);
+  const checked = (name) => {
+    const all = assignments(name);
+    return all.length > 0 && all.every((rhs) => SAFE.test(rhs));
+  };
   return [...src.matchAll(/\b(?:href|src)\s*=\s*["']?\$\{([^}]*)\}/gi)].map((m) => m[1]).filter((expr) => {
-    if (!/url/i.test(expr) || /\b(?:safeUrl|watchUrl)\(/.test(expr)) return false;
+    if (new RegExp(`^\\s*(?:esc\\(\\s*)?${BUILDERS}`).test(expr)) return false;
     const local = expr.match(/^\s*(?:esc\(\s*)?([A-Za-z_$][\w$]*)\s*\)?\s*$/);
     return !(local && checked(local[1]));
   });
@@ -156,10 +168,33 @@ test('the raw-URL scan catches every quoting and expression form', () => {
   }
   assert.deepEqual(rawUrlAttributes('const link = safeUrl(r.url); `<a href="${esc(link)}">` `<a href="${esc(rawUrl)}">`'), ['esc(rawUrl)']);
   assert.deepEqual(rawUrlAttributes('const videoUrl = safeUrl(x.url); `<a href="${esc(videoUrl)}">`'), []);
+  // Issue #26: an expression without the letters "url", and a name with one unsafe assignment among safe ones.
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(r.video)}">'), ['esc(r.video)']);
+  assert.deepEqual(rawUrlAttributes('<img src="${thumb}">'), ['thumb']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(a.link || safeUrl(b))}">'), ['esc(a.link || safeUrl(b))']);
+  assert.deepEqual(rawUrlAttributes(
+    'let link = safeUrl(r.url); if (x) link = r.creator.url; `<a href="${esc(link)}">`'), ['esc(link)']);
+  assert.deepEqual(rawUrlAttributes('let link = safeUrl(r.url); if (link == null) link = safeUrl(b); `<a href="${esc(link)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const href = safeUrl(v.url); `<a href="#/">` `<a class="b" href="${esc(href)}">`'), [], 'attribute text is no assignment');
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v); `<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const src = v && embedUrl(v); `<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const src = v && v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const { link } = r; `<a href="${esc(link)}">`'), ['esc(link)'], 'destructured: never assigned from safeUrl');
   for (const good of ['href="${esc(safeUrl(r.creator.url))}"', "src='${esc(watchUrl(r.video, t))}'", 'href="#/r/${esc(r.id)}"']) {
     assert.deepEqual(rawUrlAttributes(`<a ${good}>`), [], good);
   }
 });
+
+/**
+ * Expressions the scan cannot prove and a person has read. Each one only ever writes an in-page `#/` route:
+ * the `href` option of the two feature modules defaults to one, and no caller passes another.
+ * Changing one of these lines makes the scan fail again, so it gets read again.
+ */
+const REVIEWED = {
+  'public/features/editor-feature.js': ['editingId ? `#/r/${rb.esc(encodeURIComponent(editingId))'],
+  'public/features/shopping-list.mjs': ['esc(href(r.id))'],
+  'public/features/week-plan.mjs': ['esc(href(r))'],
+};
 
 test('no renderer puts a URL from data into href or src without safeUrl', async () => {
   const files = [
@@ -169,6 +204,7 @@ test('no renderer puts a URL from data into href or src without safeUrl', async 
   ];
   for (const file of files) {
     const src = await readFile(file, 'utf8');
-    assert.deepEqual(rawUrlAttributes(src), [], file);
+    const rel = file.slice(ROOT.length + 1);
+    assert.deepEqual(rawUrlAttributes(src).filter((e) => !REVIEWED[rel]?.includes(e)), [], rel);
   }
 });
