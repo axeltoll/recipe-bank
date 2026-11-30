@@ -119,6 +119,7 @@ A pack is untrusted input from someone else.
 - **Prototype pollution:** any `__proto__`, `constructor` or `prototype` key, anywhere, is refused (the whole pack if it is in the wrapper, the one recipe if it is inside a recipe). Plans use `Set`/`Map`, never objects keyed by pack data. Only objects created by `readPack` count as read results.
 - **Ids and paths:** every file is re-checked with `validateRecipe(recipe, id)` right before it is returned, so its id is a kebab-case slug and the path is always `recipes/<slug>.json`.
 - **HTML:** titles and problems keep their text (control and bidi-override characters become spaces, titles are capped at 120 characters). The panel escapes every string with `esc()`; any other renderer must do the same.
+- **Video links:** a `video.url` the contract accepts is stored in its canonical form (`parseVideoUrl(url).url`: `youtu.be/<id>` becomes the `youtube.com` form, tracking parameters go), the same form the queue and the editor write.
 - **Hostile recipe shapes** (a `null` component, a string where a list belongs) are reported as problems instead of crashing.
 
 ## Error codes
