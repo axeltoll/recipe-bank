@@ -177,8 +177,14 @@ test('hostile packs: prototype-pollution keys are refused, nothing is polluted',
   assert.equal(JSON.parse(files[0].contents).id, 'beta');
   notPolluted();
 
-  // A JS caller passing a prototype-carrying object is refused too.
-  assert.equal(readPack(Object.create({ format: PACK_FORMAT, version: 1, recipes: [] })).ok, false);
+  // A JS caller passing a prototype-carrying object is refused too. Every field, including a non-empty recipe
+  // list, sits on the prototype, so only the plain-object check can refuse it (an empty list would be refused anyway).
+  const inherited = Object.create(wrap([makeRecipe('alpha', 1)]));
+  assert.deepEqual(Object.keys(inherited), []);
+  const protoRead = readPack(inherited);
+  assert.equal(protoRead.ok, false);
+  assert.deepEqual(protoRead.errors, ['This is not a recipe pack.']);
+  assert.equal(protoRead.entries.length, 0);
 });
 
 test('hostile packs: absurd nesting is refused without blowing the stack', () => {
