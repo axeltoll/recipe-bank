@@ -260,6 +260,26 @@ test('slugify keeps long ids under 60 characters at a word boundary', () => {
   assert.equal(slugify('a'.repeat(80)), 'a'.repeat(60));
 });
 
+test('slugify keeps a collision suffix within 60 characters and the id unique', () => {
+  const title = 'Steak au Poivre with Crispy Potatoes and Honey Thyme Carrots and Parmesan Cauliflower';
+  const base = slugify(title);
+  assert.equal(base.length, 60);
+  const taken = new Set([base]);
+  for (let i = 0; i < 12; i++) {
+    const id = slugify(title, taken);
+    assert.ok(id.length <= 60, `${id} has ${id.length} characters`);
+    assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.ok(!taken.has(id), `${id} is already taken`);
+    taken.add(id);
+  }
+  assert.ok(taken.has(`${base.slice(0, 58)}-2`));
+  assert.ok(taken.has(`${base.slice(0, 57)}-10`));
+  // A cut that would end on a dash drops it instead of writing "--2".
+  const dash = `${'a'.repeat(57)}-bb`;
+  assert.equal(slugify(dash, [dash]), `${'a'.repeat(57)}-2`);
+  assert.equal(slugify('Short', ['short']), 'short-2');
+});
+
 test('slugify is unique against existing ids', () => {
   assert.equal(slugify('Banana Milk', ['banana-milk']), 'banana-milk-2');
   assert.equal(slugify('Banana Milk', new Set(['banana-milk', 'banana-milk-2'])), 'banana-milk-3');
