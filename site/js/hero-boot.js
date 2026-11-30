@@ -13,7 +13,7 @@
 // Every change of mode (resize across the breakpoint, a layout shift) measures, places and positions the
 // stage in the same task, so there is never a frame where the stage is fixed but not yet positioned.
 
-import { stagePose } from './stage-math.js';
+import { stagePose, travelFrom } from './stage-math.js';
 
 /** The desktop breakpoint of the layout contract (css/site.css). */
 export const TRAVEL_FROM = 1280;
@@ -34,6 +34,7 @@ export function initHero() {
   let travel = false;
   let home = null;
   let land = null;
+  let from = null; // scroll position the travel starts from (stage-math.js, travelFrom); null while not travelling
   let frame = 0;
 
   const theme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
@@ -68,13 +69,16 @@ export function initHero() {
       stage.className = 'stage stage--inflow';
       stage.removeAttribute('style');
     }
+    if (next !== travel) from = null; // a change of mode: the travel starts again from where the slot is now
     travel = next;
   }
 
   function update() {
     if (frame) { cancelAnimationFrame(frame); frame = 0; }
     if (!stage || !home) return;
-    const pose = stagePose({ scrollY: window.scrollY, home, land, travel });
+    // home and land are document boxes; stagePose turns them into viewport coordinates (toViewport).
+    if (travel) from = travelFrom(from, window.scrollY, home, land);
+    const pose = stagePose({ scrollY: window.scrollY, home, land, travel, from: from ?? 0 });
     if (travel) {
       const x = pose.cx - home.w / 2;
       const y = pose.cy - home.h / 2;
@@ -100,6 +104,7 @@ export function initHero() {
     old?.dispose();
     stage?.remove();
     stage = null;
+    travel = false;
     wrap.classList.remove('is-live');
     if (toggle) toggle.hidden = true;
   }
