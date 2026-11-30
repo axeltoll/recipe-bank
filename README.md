@@ -59,6 +59,8 @@ npm run device-check # layout audit at 390, 768, 1280, 1920 and 2560 pixels
 npm run site       # previews the public website in site/ at http://127.0.0.1:4790
 npm run site:data  # regenerates site/data/showcase.js from the showcased recipe files
 npm run site:sync  # rewrites the website's generated parts after editing site/data/features.json or site.json
+npm run site:check # every website page in a headless browser at five widths, both themes (report in .smoke/site/)
+npm run site:stage # copies the website into dist-site/ for upload (site/README.md, "What a deploy needs")
 ```
 
 Recipe packs are described in [public/features/PACKS.md](public/features/PACKS.md), the editor in [public/features/EDITOR.md](public/features/EDITOR.md).

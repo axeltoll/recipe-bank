@@ -2,7 +2,7 @@
 
 The public site for the project: what Recipe Bank is, a showcase built from the repository's own recipe files, a feature list with a status on every entry, docs pages and a changelog. It is a static folder, separate from the dashboard in `public/`. No build step, no dependencies, served as it is in the repository.
 
-**Status:** written in two rounds without a browser or Node at hand. The tests cover the logic, the data and the static structure; nothing here has been looked at in a browser yet. Do the checks under [What to check in a browser](#what-to-check-in-a-browser) before it goes anywhere public. Nothing is deployed, and the hosting decision is open.
+**Status:** ready to publish on Cloudflare Pages at https://recipe-bank-site.pages.dev (the project name `recipe-bank-site` is a working name). The publishing settings are filled in, and `npm run site:check` measures every page in a headless browser at five widths in both themes. Nothing is deployed yet. What the check does not cover still needs a person: see [What to check in a browser](#what-to-check-in-a-browser) and [What a deploy needs](#what-a-deploy-needs).
 
 ## Preview locally
 
@@ -16,6 +16,8 @@ Any static server pointed at `site/` works too, for example `python3 -m http.ser
 npm test            # includes test/site*.test.mjs
 npm run site:sync   # rewrite the generated parts of the pages after editing data/features.json or data/site.json
 npm run site:data   # regenerate data/showcase.js after editing a showcased recipe
+npm run site:check  # every page in a headless Chrome at five widths, both themes; report in .smoke/site/
+npm run site:stage  # copy what ships into dist-site/ for upload (see What a deploy needs)
 ```
 
 ## When something merges: change one status
@@ -44,21 +46,18 @@ Two pieces of prose are not driven by the data and need a look when statuses cha
 
 ## Publishing settings
 
-`data/site.json` holds the address of the site:
+`data/site.json` holds the address of the site. It is set:
 
 ```json
-{ "baseUrl": "", "ogImage": "assets/og.svg" }
+{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png" }
 ```
 
-`baseUrl` is empty until hosting is decided. While it is empty:
+Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
 
-- no page has a `canonical` link, an `og:url` or an `og:image` (a test makes sure no page claims an address);
-- `robots.txt` and `sitemap.xml` are written for the placeholder `https://base-url.invalid`. They are not valid for publishing in that state.
-
-When the address is known:
+With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml` are written for the placeholder `https://base-url.invalid`, and `npm run site:stage` refuses to run. To move the site to another address, or to set it up from scratch:
 
 1. Set `baseUrl` (https, for example `https://recipes.example`; the site must be served from the root of that host).
-2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork.
+2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size).
 3. Run `npm run site:sync`. It writes `canonical`, `og:url` and `og:image` into every page, and the real address into `robots.txt` and `sitemap.xml`.
 4. Change `twitter:card` from `summary` to `summary_large_image` in the pages once the PNG exists.
 5. Run `npm test`.
@@ -83,9 +82,11 @@ When the address is known:
 | `js/showcase-core.js`, `js/showcase.js` | The showcase: pure filter and render functions (tested), and the DOM wiring. |
 | `js/hero-shapes.js`, `js/stage-math.js` | The hero mark's tile geometry and scroll maths (pure, tested). |
 | `js/hero.js`, `js/hero-boot.js` | The live three.js mark, and the code that decides whether to mount it and moves it with the scroll. |
-| `assets/favicon.svg`, `assets/og.svg` | The favicon (the dashboard's mark) and the source artwork for a social preview image. |
+| `assets/favicon.svg`, `assets/og.svg`, `assets/og.png` | The favicon (the dashboard's mark), the source artwork for the social preview image, and its 1200 x 630 PNG export (the one the pages name). |
 | `../scripts/sync-site.mjs` | `npm run site:sync`. Rewrites only the lines between `gen:` marker comments, plus `robots.txt` and `sitemap.xml`. |
 | `../scripts/serve-site.mjs`, `../scripts/build-site-data.mjs` | The preview server and the showcase data generator. |
+| `../scripts/site-check.mjs` | `npm run site:check`. The browser check of every page (see below). Its rules are in `../scripts/browser/site.mjs`. |
+| `../scripts/stage-site.mjs` | `npm run site:stage`. Copies what ships into `dist-site/` (git-ignored). |
 
 The site is flat: every page sits in the root of `site/`, so all pages share the same relative paths and the same header and footer markup. A test compares the header, the footer and the docs sidebar across pages.
 
@@ -157,47 +158,58 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 
 ## What to check in a browser
 
-None of this has been done yet. A Playwright harness or a patient person can do it.
+`npm run site:check` does part of this. It serves `site/` on a local port, opens every page in a headless Chrome at 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in the light and the dark theme (set through `rb-site-theme`), and writes screenshots and `summary.txt` / `summary.json` to `.smoke/site/`. It needs Chrome or Chromium on the machine and skips without one. Nothing leaves the machine: requests to other hosts are answered with empty stand-ins, so three.js is not loaded and the hero keeps its poster. To exercise the live mark, set `SITE_CHECK_THREE` to a local copy of `three.module.js` r170; it is served in place of the CDN file. Fonts are whatever the machine has.
 
-**At 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in both themes, on the home page and one docs page**
+Ticked items are measured by the check; the rest still needs a person. Last run: 110 page visits, all pass except four table cells listed below.
 
-- No sideways scroll (`document.documentElement.scrollWidth` equals `clientWidth`), and no element cut off at the right edge. Try 320 and 360 too. Tables and code blocks scroll inside themselves.
-- At 1920 and 2560 every band's background reaches both edges, and the content sits centred inside it.
-- The header: at 390 the brand row holds the logo and the theme button, and the nav row scrolls sideways without moving the page. At 768 the GitHub button fits in the brand row. At 1280 everything is on one row with room to spare (about 930 px of controls in 1216 px).
-- 1280 is a different layout from 768: inline navigation, split hero, three-up cards, the filter column beside the recipe, the docs sidebar.
-- Tap targets: every visible link, button, input and `summary` that is not inside running text measures at least 44 x 44 px.
-- Text lines stay at or under about 80 characters.
-- The hero headline, the primary button and the top of the mark are visible without scrolling at 390 x 844 and at 1280 x 800.
-- The fonts: the system serif for headings looks acceptable on Windows, macOS, Android and Linux.
+**At 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in both themes, on every page**
+
+- [x] No sideways scroll (`scrollWidth` equals the viewport width). Not yet tried at 320 and 360.
+- [x] At 1920 and 2560 the page colour reaches both edges (six edge samples per page). Whether the content sits centred inside each band is for the eye: look at the screenshots.
+- [ ] The header: at 390 the brand row holds the logo and the theme button, and the nav row scrolls sideways without moving the page. At 768 the GitHub button fits in the brand row. At 1280 everything is on one row with room to spare. The screenshots show it; nothing measures it.
+- [ ] 1280 is a different layout from 768: inline navigation, split hero, three-up cards, the filter column beside the recipe, the docs sidebar. Compare the screenshots.
+- [x] Tap targets: every visible link, button, input and `summary` measures at least 44 x 44 px at 390 and 768. Links inside running text are exempt, and a positioned `::after` hit area counts (the showcase timestamps use one).
+- [x] Text lines stay at or under about 80 characters (an estimate from the average glyph width, 85 tolerated; code blocks exempt). **Open:** four table cells at 1280 only, where the docs table spans the whole text column: in `contributing.html` (100 characters) and `self-hosting.html` (87 to 94). Narrowing a table column is a design call, so it is left as it is.
+- [x] No console error and no uncaught exception on any page, in either theme.
+- [ ] The hero headline, the primary button and the top of the mark are visible without scrolling at 390 x 844 and at 1280 x 800. In the screenshots they are; nothing measures it.
+- [ ] The fonts: the system serif for headings looks acceptable on Windows, macOS, Android and Linux.
 
 **The 3D hero**
 
-- The live mark appears, replaces the poster, and looks right in both themes. The light intensities in `js/hero.js` were chosen without seeing them: expect to tune `LIGHTS`.
-- Exactly one canvas exists. Scrolling it out of view stops the render loop.
-- Below 1280 px: hovering lifts tiles; a click or tap on the mark and the button under it switch between video and recipe; a vertical swipe that starts on the canvas scrolls the page.
-- From 1280 px: scrolling moves the mark behind the text into the slot left of the "How it works" steps, where it has become the recipe and does not cover any text; further scrolling carries it off the top. Scrolling back up returns it to the hero. Hover still lifts tiles. Every link and button the mark passes behind still takes a click.
-- Resize the window slowly across 1280 px in both directions, at several scroll positions: the mark must not jump or flash at the wrong place.
-- With WebGL disabled, with JavaScript disabled, with the jsDelivr request blocked, with data saving on, and with reduced motion on: the poster stays, the page has no errors, and under reduced motion nothing animates and three.js is not requested.
+- [x] At most one canvas, also while the page is scrolled from top to bottom (the mark travels from 1280 px).
+- [x] Under `prefers-reduced-motion: reduce`: no canvas, no request to cdn.jsdelivr.net, the poster stays. Checked at all five widths in both themes.
+- [x] With three.js served from a local copy (`SITE_CHECK_THREE`), the live mark mounts at every width in both themes. That ran on software WebGL; a real GPU and a real CDN request are still untested.
+- [ ] The live mark looks right in both themes. The light intensities in `js/hero.js` were chosen without seeing them: expect to tune `LIGHTS`.
+- [ ] Scrolling the mark out of view stops the render loop.
+- [ ] Below 1280 px: hovering lifts tiles; a click or tap on the mark and the button under it switch between video and recipe; a vertical swipe that starts on the canvas scrolls the page.
+- [ ] From 1280 px: scrolling moves the mark behind the text into the slot left of the "How it works" steps, where it has become the recipe and does not cover any text; further scrolling carries it off the top. Scrolling back up returns it to the hero. Hover still lifts tiles. Every link and button the mark passes behind still takes a click.
+- [ ] Resize the window slowly across 1280 px in both directions, at several scroll positions: the mark must not jump or flash at the wrong place.
+- [ ] With WebGL disabled, with JavaScript disabled, with data saving on: the poster stays and the page has no errors. (With the jsDelivr request answered by an empty file, which is what the check does by default, the poster stays and there are no errors.)
 
 **Everything else**
 
-- The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second, Copy shopping list (and its fallback when the clipboard is blocked).
-- The features: change a status in `data/features.json` without running the sync and reload. The card moves to the other group.
-- The docs menu below 1280 px: opens, closes with Escape and returns focus, and is a plain sidebar from 1280 px.
-- Keyboard only: the skip link appears on the first Tab and works; every control shows a focus ring; the order makes sense.
-- Without JavaScript: the static recipe list shows, the feature cards show, the docs list shows, no dead button is visible.
-- Print `recipe-format-cheatsheet.html`: it fits one page, without header, sidebar or footer.
-- Contrast with a real tool, in both themes, including text on the accent button, the badges and the code block. Turn on "increase contrast" in the system and look again.
-- A screen reader pass over the hero, the showcase, the feature list and a docs page.
-- The console is clean and the only request to another host is three.js on the home page.
+- [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second, Copy shopping list (and its fallback when the clipboard is blocked).
+- [ ] The features: change a status in `data/features.json` without running the sync and reload. The card moves to the other group.
+- [ ] The docs menu below 1280 px: opens, closes with Escape and returns focus, and is a plain sidebar from 1280 px.
+- [ ] Keyboard only: the skip link appears on the first Tab and works; every control shows a focus ring; the order makes sense.
+- [ ] Without JavaScript: the static recipe list shows, the feature cards show, the docs list shows, no dead button is visible.
+- [ ] Print `recipe-format-cheatsheet.html`: it fits one page, without header, sidebar or footer.
+- [ ] Contrast with a real tool, in both themes, including text on the accent button, the badges and the code block. Turn on "increase contrast" in the system and look again.
+- [ ] A screen reader pass over the hero, the showcase, the feature list and a docs page.
+- [x] The only request to another host is three.js on the home page (the check logs every request; locally there is no other).
+- [ ] All of the above against the deployed address. The check only serves `site/` locally.
 
 ## What a deploy needs
 
-No deploy has been done. For one:
+Nothing is deployed yet. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
 
-1. **A static host** serving the contents of `site/` from the root of a domain or subdomain. Do not point it at `dist/`: that is the dashboard's export (`npm run build`), a different thing.
-2. **The publishing settings** above: `baseUrl`, the PNG, `npm run site:sync`.
-3. **Decide what ships.** `brand.json` and this `README.md` are not needed by the pages. Leave them out of the upload, or accept that they are public (they contain nothing private). `data/features.json` is needed.
-4. **Headers.** Serve `.js` as `text/javascript` and `.json` as `application/json`. A real 404 status for unknown paths, using `404.html`. Long cache lifetimes are only safe if you add a version to the file names; otherwise keep them short.
-5. **Check the links to GitHub.** They assume the default branch is `main` and that `ROADMAP.md`, `LICENSE` and `recipes/` stay where they are.
-6. **Run the browser checks above against the deployed address**, not only locally.
+1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
+2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty or `ogImage` is not the PNG. `dist-site/` is the folder to upload, and its root is the site's root.
+3. **Create the project and upload.** In the Cloudflare dashboard: Workers & Pages, Create, Pages, upload assets, project name `recipe-bank-site`, then drop the `dist-site` folder. Or from a machine logged in with Wrangler: `wrangler pages deploy dist-site --project-name=recipe-bank-site --branch=main`. If the project gets another name, its address changes: set `baseUrl` to the new address, run `npm run site:sync` and `npm test`, and stage again.
+4. **Or connect the repository** instead of uploading: build command `npm run site:stage`, build output directory `dist-site`, Node 22 or newer. The script has no dependencies, so the build needs no install step.
+5. **After the first deploy, check the host's behaviour.**
+   - Unknown paths: Cloudflare Pages answers with the top-level `404.html` and a 404 status when the upload has one. Open a made-up path and check the status.
+   - Content types: `.js` must come back as a JavaScript type and `.json` as `application/json`. Cloudflare's default caching revalidates on every visit, which is right for file names without a version; do not add long cache lifetimes.
+   - Addresses ending in `.html`: Cloudflare Pages normally serves `page.html` at `/page` and redirects the `.html` address there; open one to see. The pages, `canonical`, `og:url` and `sitemap.xml` all use the `.html` addresses, so each of those is one redirect away from the page. It works, but if the redirect shows, decide whether the canonical addresses should drop `.html` (a change to `pageUrl` in `scripts/sync-site.mjs` and its tests) or leave it.
+6. **Check the links to GitHub.** They assume the default branch is `main` and that `ROADMAP.md`, `LICENSE` and `recipes/` stay where they are.
+7. **Run the unticked checks above against the deployed address**, and share one page link in a chat or social app to see the preview image.
