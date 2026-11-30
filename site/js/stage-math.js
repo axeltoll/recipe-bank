@@ -17,14 +17,14 @@ export const travelEnd = (home, land) => Math.max(1, land.cy - home.cy);
 
 /**
  * The scroll range of the slide, from the scroll position it starts at (`from`) to the one where the stage
- * has landed. From the top of the page that is 0 to travelEnd. A slide that starts later still takes at
- * least half of that distance, so a start close to the end never turns into a jump; it then catches the
- * landing slot a little after the slot has passed its resting height.
+ * has landed. It is always travelEnd long, so a slide that starts late (travel turned on while scrolled) keeps
+ * the pace of one from the top instead of turning into a jump; it then catches the landing slot a little
+ * after the slot has passed its resting height. From the top of the page that is 0 to travelEnd.
  */
 export function slideRange(home, land, from = 0) {
   const end = travelEnd(home, land);
   const start = Math.min(Math.max(0, from), end);
-  return { start, stop: start + Math.max(end - start, end / 2) };
+  return { start, stop: start + end };
 }
 
 /**
