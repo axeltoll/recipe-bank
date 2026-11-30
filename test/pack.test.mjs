@@ -177,8 +177,14 @@ test('hostile packs: prototype-pollution keys are refused, nothing is polluted',
   assert.equal(JSON.parse(files[0].contents).id, 'beta');
   notPolluted();
 
-  // A JS caller passing a prototype-carrying object is refused too.
-  assert.equal(readPack(Object.create({ format: PACK_FORMAT, version: 1, recipes: [] })).ok, false);
+  // A JS caller passing a prototype-carrying object is refused too. Every field, including a non-empty recipe
+  // list, sits on the prototype, so only the plain-object check can refuse it (an empty list would be refused anyway).
+  const inherited = Object.create(wrap([makeRecipe('alpha', 1)]));
+  assert.deepEqual(Object.keys(inherited), []);
+  const protoRead = readPack(inherited);
+  assert.equal(protoRead.ok, false);
+  assert.deepEqual(protoRead.errors, ['This is not a recipe pack.']);
+  assert.equal(protoRead.entries.length, 0);
 });
 
 test('hostile packs: absurd nesting is refused without blowing the stack', () => {
@@ -459,4 +465,34 @@ test('import keeps line breaks of every kind as line feeds, so no two words are 
   const recipe = readPack(wrap([r])).entries[0].recipe;
   assert.deepEqual(recipe.notes, Array(5).fill('Mix\nthen bake'));
   assert.equal(recipe.summary, r.summary);
+});
+
+test('import stores the canonical video link, the form the queue and the editor write (#14)', () => {
+  const withUrl = (id, n, video) => makeRecipe(id, n, { video: { ...makeRecipe(id, n).video, ...video } });
+  const v = videoId(1);
+  const read = readPack(wrap([
+    withUrl('short', 1, { url: `https://youtu.be/${v}?si=tracking` }),
+    withUrl('watch', 2, { url: `https://M.YOUTUBE.COM/watch?feature=share&v=${videoId(2)}&t=4` }),
+    makeRecipe('reel', 3, { video: { platform: 'instagram', id: 'DexeTQVzoT8', url: 'https://instagram.com/p/DexeTQVzoT8/?igsh=x' } }),
+    makeRecipe('page', 4, { video: { platform: 'web', id: null, url: 'https://example.com/recipe' } }),
+    withUrl('broken', 5, { url: 'not a link' }),
+  ]));
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.entries.map((e) => e.recipe?.video.url ?? null), [
+    `https://www.youtube.com/shorts/${v}`,
+    `https://www.youtube.com/shorts/${videoId(2)}`,
+    'https://www.instagram.com/reel/DexeTQVzoT8/',
+    'https://example.com/recipe',
+    null,
+  ]);
+  assert.match(read.entries[4].problems[0], /video\.url must be/, 'an unparseable link is still refused, not rewritten');
+
+  const { files } = applyImport(planImport(read, []));
+  assert.equal(files.length, 4);
+  for (const f of files) {
+    const saved = JSON.parse(f.contents);
+    assert.deepEqual(validateRecipe(saved, f.id), [], f.id);
+    assert.equal(saved.video.url, read.entries[f.index].recipe.video.url, f.id);
+  }
+  assert.equal(JSON.parse(files[0].contents).video.url, `https://www.youtube.com/shorts/${v}`);
 });
