@@ -181,3 +181,12 @@ test('CLAUDE.md describes what lib/scale.mjs scales and what it keeps', async ()
   assert.match(row, /whole numbers, fractions, ranges and decimals scale/);
   assert.match(row, /amounts in words, rates \("per kg"\) and unstated amounts stay as given/);
 });
+
+test('docs/design/ROUND2.md: the numbering sentence reads, and the darker palette is listed as not done', async () => {
+  const round2 = await read('docs/design/ROUND2.md');
+  assert.doesNotMatch(round2, /`DESIGN\.md`, and the stylesheet comments/);
+  assert.match(round2, /Findings are numbered so `DESIGN\.md` and the stylesheet comments can point at them\./);
+  assert.doesNotMatch(round2, /They are on the follow-up list\./);
+  const notDone = /## Not in this round\n([\s\S]*?)(?:\n## |$)/.exec(round2)[1];
+  assert.match(notDone, /The darker `--muted`, `--ok` and `--info` values/);
+});
