@@ -356,3 +356,19 @@ test('a bracket that counts the same containers again scales its count, not the 
   assert.equal(scaleAmount('1 pack (2 x 200g) halloumi', 2).amount, '2 packs (2 x 200g) halloumi');
   assert.equal(scaleAmount('3 tins (2 x 400 g)', 2).amount, '6 tins (2 x 400 g)');
 });
+
+test('only a plain whole count is counted again inside a bracket', () => {
+  for (const [amount, expected] of [
+    ['1/2 pack (2 x 200g)', '1 pack (2 x 200g)'],
+    ['1 1/2 packs (2 x 200g)', '3 packs (2 x 200g)'],
+    ['1-2 packs (2 x 200g)', '2-4 packs (2 x 200g)'],
+    ['1.2 packs (2 x 200g)', '2.4 packs (2 x 200g)'],
+  ]) assert.equal(scaleAmount(amount, 2).amount, expected, amount);
+});
+
+test('a cup in a bracket straight after the count, or in a contents note, is the size of one', () => {
+  assert.equal(scaleAmount('2 (1 cup) jars', 2).amount, '4 (1 cup) jars');
+  assert.equal(scaleAmount('1 pack (2 x 1 cup)', 2).amount, '2 packs (2 x 1 cup)');
+  // After the container, a cup on its own is still the whole amount.
+  assert.equal(scaleAmount('2 jars (about 2 cups)', 2).amount, '4 jars (about 4 cups)');
+});
