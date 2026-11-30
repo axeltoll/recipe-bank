@@ -136,7 +136,7 @@
 
                 <rect class="d-box d-box-end" x="20" y="528" width="320" height="68" rx="12"/>
                 <text class="d-title" x="36" y="557">6. Validation</text>
-                <text class="d-sub" x="36" y="579">npm run validate, then clear the queue</text>
+                <text class="d-sub" x="36" y="579">Validate, then remove its queue entry</text>
               </svg>
               <figcaption>Steps 2 to 4 collect evidence into a private folder outside the repository. Only step 5 writes into the repository, and only the finished recipe.</figcaption>
             </figure>
@@ -178,12 +178,13 @@
                 <tbody>
                   <tr><td>An amount</td><td>The amount is empty with the basis <code>unstated</code>. The dashboard shows amount not given.</td></tr>
                   <tr><td>A detail of the method</td><td>It is listed under <code>gaps</code>.</td></tr>
-                  <tr><td>The method itself, or the material that would show it</td><td>The recipe is marked <code>partial</code> and lists what is missing.</td></tr>
+                  <tr><td>The method itself, because the creator withheld it</td><td>The recipe is marked <code>partial</code> and lists what is missing under <code>gaps</code>.</td></tr>
+                  <tr><td>Material that could not be reached, such as captions behind a login or a failed download</td><td>Not a reason for <code>partial</code>. The limit is recorded in <code>source.evidence</code>.</td></tr>
                   <tr><td>Everything useful</td><td>No recipe is written. The queue entry is marked <code>failed</code> with a reason and can be retried on purpose.</td></tr>
                 </tbody>
               </table>
             </div>
-            <p>Missing captions are not proof that the video leaves the method out. The limit is written down as a limit.</p>
+            <p>Missing captions are not proof that the video leaves the method out. The limit is written down in <code>source.evidence</code>, not as a gap.</p>
             <p class="doc-next"><span>Next</span><a class="text-link" href="recipe-agent.html">Recipe Agent</a></p>
           </article>
         </div>
