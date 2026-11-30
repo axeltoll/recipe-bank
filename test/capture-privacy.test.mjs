@@ -127,14 +127,21 @@ test('linked checkout discovery uses local Git metadata and falls back for a sou
   assert.deepEqual(await repositoryRoots({ root: '/main', info: () => ({ isDirectory: () => true }), read: missing, list: missing }), ['/main']);
 });
 
+// The project's own images outside docs/, by exact path: the website's social preview, exported from
+// site/assets/og.svg (site/README.md, "Publishing settings"). Not a frame from anyone's video.
+const OWN_IMAGES = new Set(['site/assets/og.png']);
+
 function captureLikeFiles(files) {
   return files.filter((file) => /\.(vtt|srt|aac|mp3|m4a|wav|flac|ogg|opus|aiff|wma|mp4|mkv|mov|webm|avi|flv|m4v)$/i.test(file)
-    || (!file.startsWith('docs/') && /\.(png|jpe?g|webp|gif|bmp|tiff?|avif)$/i.test(file)));
+    || (!file.startsWith('docs/') && !OWN_IMAGES.has(file) && /\.(png|jpe?g|webp|gif|bmp|tiff?|avif)$/i.test(file)));
 }
 
 test('tracked-content guard rejects subtitles/audio/video anywhere and frame images outside docs', async (t) => {
   assert.deepEqual(captureLikeFiles(['docs/screenshot.png', 'agent/RECIPE-AGENT.md', 'recipes/meal.json', 'docs/subtitles.vtt',
     'evidence/audio.wav', 'frames/keyframe.jpg', 'clip.webm']), ['docs/subtitles.vtt', 'evidence/audio.wav', 'frames/keyframe.jpg', 'clip.webm']);
+  // The exemption is one exact path: another image next to it, or a video under the same name, still fails.
+  assert.deepEqual(captureLikeFiles(['site/assets/og.png', 'site/assets/frame.png', 'site/og.png', 'site/assets/og.png.mp4']),
+    ['site/assets/frame.png', 'site/og.png', 'site/assets/og.png.mp4']);
   // A source archive or a "Download ZIP" has no .git: there is no tracked-file list to check (SELF-HOSTING.md).
   if (!existsSync(path.join(ROOT, '.git'))) {
     t.skip('not a git checkout: the tracked-file half needs git');

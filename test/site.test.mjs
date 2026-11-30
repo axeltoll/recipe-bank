@@ -307,8 +307,10 @@ test('ids are unique and every reference to an id resolves', () => {
 
 test('every internal link, script and stylesheet resolves to a file, and every fragment to an id in it', async () => {
   const targets = [];
+  // The canonical link names the page's own public address (checked in the publishing-settings test below).
+  const canonical = (e) => e.tag === 'link' && e.attrs.rel === 'canonical';
   eachPage((page, doc) => {
-    for (const e of els(doc)) for (const attr of ['href', 'src']) if (has(e, attr)) targets.push([page, e.attrs[attr]]);
+    for (const e of els(doc)) for (const attr of ['href', 'src']) if (has(e, attr) && !canonical(e)) targets.push([page, e.attrs[attr]]);
   });
   for (const f of data.features.features) if (f.link) targets.push(['data/features.json', f.link.href]);
   assert.ok(targets.length > 200, 'links were found');
@@ -549,13 +551,18 @@ test('site.json drives canonical, og:url and og:image', async () => {
     }
     assert.ok(og('og:title')[0]?.includes(brand.brand_name) && og('og:description')[0]?.length > 20, `${page}: og:title and og:description`);
     assert.deepEqual(og('og:site_name'), [data.site.name], page);
+    const card = els(head, (e) => e.tag === 'meta' && e.attrs.name === 'twitter:card').map((e) => e.attrs.content);
     if (base) {
       assert.deepEqual(canonical, [pageUrl(base, page)], page);
       assert.deepEqual(og('og:url'), [pageUrl(base, page)], page);
       assert.deepEqual(og('og:image'), [`${base}/${data.site.ogImage}`], page);
+      // A published site has the 1200 x 630 PNG, so link previews show it large.
+      assert.ok(data.site.ogImage.endsWith('.png'), 'ogImage is the PNG export: social platforms do not read SVG');
+      assert.deepEqual(card, ['summary_large_image'], page);
     } else {
       // Not published yet: no page may claim an address.
       assert.deepEqual([canonical, og('og:url'), og('og:image')], [[], [], []], page);
+      assert.deepEqual(card, ['summary'], page);
     }
   });
   if (!base) assert.ok((await read('sitemap.xml')).includes(`${PLACEHOLDER_BASE}/`));
@@ -767,6 +774,8 @@ test('motion, contrast and focus preferences are honoured in the stylesheet', ()
 test('the pages load nothing from another host, and no web fonts', () => {
   eachPage((page, doc) => {
     for (const e of byTag(doc, 'script', 'link', 'img', 'iframe', 'source', 'video', 'audio', 'object', 'embed')) {
+      // A canonical link is the page's own address, not a request (publishing-settings test below).
+      if (e.tag === 'link' && e.attrs.rel === 'canonical') continue;
       const url = e.attrs.src ?? e.attrs.href ?? e.attrs.data ?? '';
       assert.doesNotMatch(url, /^(?:https?:)?\/\//, `${page}: <${e.tag}> loads ${url}`);
     }

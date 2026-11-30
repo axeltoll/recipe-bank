@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
   <!-- Source artwork for the social preview image. Social platforms do not read SVG: export this file to
        og.png (1200 x 630) and point ogImage in data/site.json at it. See site/README.md, "Publishing settings".
-       Colours are the light-theme tokens of css/site.css (--bg, --ink, --accent, --accent-text, --ink-2). -->
+       Colours are the light-theme tokens of css/site.css: bg, ink, accent, accent-text and ink-2. (An XML
+       comment may not contain two hyphens in a row, so the token names are written without them.) -->
   <title>Recipe Bank: turn recipe videos into exact ingredients and steps</title>
   <defs>
     <pattern id="t" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="16" height="16" rx="3" fill="#1f1a16"/></pattern>
