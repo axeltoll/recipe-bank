@@ -4,6 +4,37 @@ import { $, store } from './core.js';
 
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
+const SCRIPT = '/sw.js';
+
+const newest = (reg) => reg.installing ?? reg.waiting ?? reg.active;
+
+/** True for a registration of this dashboard's worker; another app on the same origin keeps its own. */
+function isOurs(reg) {
+  try {
+    return new URL(newest(reg)?.scriptURL).pathname === SCRIPT;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * register() resolves once the script has been fetched, before `install` has run. This resolves when the newest
+ * worker has installed (or an older active one keeps serving) and rejects when it ends `redundant`.
+ */
+function whenInstalled(reg) {
+  const worker = newest(reg);
+  if (!worker) return Promise.reject(new Error('no service worker'));
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      if (worker.state === 'installing' || worker.state === 'parsed') return;
+      worker.removeEventListener('statechange', check);
+      if (worker.state !== 'redundant' || (reg.active && reg.active !== worker)) resolve();
+      else reject(new Error('the service worker did not install'));
+    };
+    worker.addEventListener('statechange', check);
+    check();
+  });
+}
 
 export function setupOffline() {
   const box = $('#offline-switch');
@@ -15,27 +46,47 @@ export function setupOffline() {
     return;
   }
 
-  const apply = async (announce) => {
+  // Changes run one at a time, so a slow register() can never finish after a later switch-off. A change that
+  // a newer one has overtaken skips its work, and a run that is overtaken while it works leaves the switch and
+  // the note to the newer one, while the stored flag always records what was actually done.
+  let latest = 0;
+  let queue = Promise.resolve();
+  const run = async (call, announce) => {
+    if (call !== latest) return;
     const on = box.checked;
+    const current = () => call === latest;
     try {
       if (on) {
-        await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.register(SCRIPT);
+        try {
+          await whenInstalled(reg);
+        } catch (e) {
+          await reg.unregister().catch(() => {});
+          throw e;
+        }
         // The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
-        note.textContent = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
+        if (current()) note.textContent = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
       } else {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.unregister()));
-        if ('caches' in window) {
+        await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
+        if (globalThis.caches) {
           const names = await caches.keys();
           await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX)).map((n) => caches.delete(n)));
         }
-        note.textContent = announce ? 'Off. The offline copy was removed.' : '';
+        if (current()) note.textContent = announce ? 'Off. The offline copy was removed.' : '';
       }
       store.set(KEY, on);
     } catch {
+      store.set(KEY, !on);
+      if (!current()) return;
       box.checked = !on;
       note.textContent = 'Could not change the offline setting.';
     }
+  };
+  const apply = (announce) => {
+    const call = ++latest;
+    queue = queue.then(() => run(call, announce));
+    return queue;
   };
 
   box.checked = store.get(KEY, false) === true;

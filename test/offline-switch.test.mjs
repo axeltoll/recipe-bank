@@ -1,0 +1,122 @@
+// The offline switch (public/ui/offline.js) against a fake navigator.serviceWorker (#33): quick toggles whose
+// promises settle out of order, a worker that fails to install, and a worker that belongs to another app.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
+
+installUiResolver();
+const dom = installBrowser(['view', 'toast', 'stats', 'footer']);
+const stored = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+  setItem: (k, v) => stored.set(k, String(v)),
+  removeItem: (k) => stored.delete(k),
+};
+globalThis.window ??= globalThis; // offline.js once read caches through window
+const ORIGIN = 'http://127.0.0.1:4780';
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A service worker container whose register() and getRegistrations() take `delays` ms to settle. */
+function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [] } = {}) {
+  const regs = new Set();
+  const makeReg = (path, state) => {
+    const worker = Object.assign(new EventTarget(), { scriptURL: `${ORIGIN}${path}`, state });
+    const reg = {
+      installing: state === 'installing' ? worker : null,
+      waiting: null,
+      active: state === 'activated' ? worker : null,
+      async unregister() { regs.delete(reg); return true; },
+    };
+    regs.add(reg);
+    return { reg, worker };
+  };
+  for (const path of existing) makeReg(path, 'activated');
+  return {
+    regs,
+    ours: () => [...regs].filter((r) => (r.installing ?? r.active)?.scriptURL === `${ORIGIN}/sw.js`).length,
+    others: () => [...regs].filter((r) => (r.installing ?? r.active)?.scriptURL !== `${ORIGIN}/sw.js`).length,
+    async register(path) {
+      await wait(delays.register ?? 0);
+      const found = [...regs].find((r) => r.active?.scriptURL === `${ORIGIN}${path}`);
+      if (found) return found;
+      const { reg, worker } = makeReg(path, 'installing');
+      setTimeout(() => {
+        worker.state = outcome;
+        reg.installing = null;
+        if (outcome === 'redundant') regs.delete(reg);
+        else reg.active = worker;
+        worker.dispatchEvent(new Event('statechange'));
+      }, delays.install ?? 5);
+      return reg;
+    },
+    async getRegistrations() {
+      await wait(delays.list ?? 0);
+      return [...regs];
+    },
+  };
+}
+
+const { setupOffline } = await import('../public/ui/offline.js');
+
+/** A fresh switch and note, wired up with `sw` and the stored flag set to `on`. */
+function setup(sw, on = false) {
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: sw } });
+  stored.clear();
+  if (on) stored.set('rb:offline', 'true');
+  dom.get('footer').innerHTML = '<input id="offline-switch"><p id="offline-note"></p>';
+  setupOffline();
+  const box = dom.get('offline-switch');
+  const toggle = (checked) => {
+    box.checked = checked;
+    box.dispatchEvent({ type: 'change' });
+  };
+  return { box, note: dom.get('offline-note'), toggle, flag: () => stored.get('rb:offline') === 'true' };
+}
+
+test('two quick changes whose promises settle out of order leave switch, stored flag and worker in agreement', async () => {
+  // On, then off before register() answers; the switch-off's getRegistrations() answers first.
+  const sw = fakeServiceWorker({ delays: { register: 30, list: 0 } });
+  const s = setup(sw);
+  await wait(5);
+  s.toggle(true);
+  s.toggle(false);
+  await wait(120);
+  assert.equal(s.box.checked, false);
+  assert.equal(s.flag(), false, 'stored flag');
+  assert.equal(sw.ours(), 0, 'no worker is left registered behind a switch that is off');
+  assert.equal(s.note.textContent, 'Off. The offline copy was removed.');
+
+  // Off, then on again: the last position wins.
+  s.toggle(false);
+  s.toggle(true);
+  await wait(120);
+  assert.equal(s.box.checked, true);
+  assert.equal(s.flag(), true);
+  assert.equal(sw.ours(), 1);
+  assert.match(s.note.textContent, /^On\./);
+});
+
+test('switching off unregisters only /sw.js, not another worker on the same origin', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js', '/other-app/sw.js'] });
+  const s = setup(sw, true);
+  await wait(30);
+  assert.equal(s.box.checked, true);
+  s.toggle(false);
+  await wait(30);
+  assert.equal(sw.ours(), 0);
+  assert.equal(sw.others(), 1, 'the other app keeps its worker');
+  assert.equal(s.flag(), false);
+});
+
+test('a worker that ends redundant rolls the switch back and says so', async () => {
+  const sw = fakeServiceWorker({ outcome: 'redundant' });
+  const s = setup(sw);
+  await wait(5);
+  s.toggle(true);
+  assert.equal(s.note.textContent, '', 'not reported as on while the worker is still installing');
+  await wait(40);
+  assert.equal(s.box.checked, false);
+  assert.equal(s.flag(), false);
+  assert.equal(sw.ours(), 0);
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
+});
