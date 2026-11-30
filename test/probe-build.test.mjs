@@ -8,7 +8,7 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
-import { buildStatic } from '../scripts/build-static.mjs';
+import { buildStatic, markStatic } from '../scripts/build-static.mjs';
 import { loadRecipes } from '../server.mjs';
 import { makeRecipe, tempBank } from './helpers/bank.mjs';
 
@@ -65,11 +65,14 @@ test('index.html in the copy is marked static, so nothing in it tries to write',
   assert.equal((html.match(/data-static=/g) ?? []).length, 1);
 });
 
-test('the static marker does not depend on the exact <html lang="en"> spelling',
-  async () => {
-    const src = await readFile(join(ROOT, 'scripts', 'build-static.mjs'), 'utf8');
-    assert.doesNotMatch(src, /\.replace\('<html lang="en">'/);
-  });
+test('the static marker does not depend on the exact <html lang="en"> spelling (#36)', () => {
+  for (const tag of [`<html lang='en'>`, '<HTML class="x" lang="en">', '<html>']) {
+    const html = markStatic(`<!doctype html>\n${tag}\n<head></head><body></body></html>`);
+    assert.equal((html.match(/data-static="1"/g) ?? []).length, 1, tag);
+    assert.match(html, /<html\b[^>]*\sdata-static="1"[^>]*>/i, tag);
+  }
+  assert.throws(() => markStatic('<body></body>'), /no <html> tag/);
+});
 
 test('every path in the service-worker shell exists in the copy', async () => {
   const sw = await readFile(join(out, 'sw.js'), 'utf8');

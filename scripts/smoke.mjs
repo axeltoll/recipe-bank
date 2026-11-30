@@ -1,21 +1,43 @@
-// Browser smoke test of the dashboard, live (npm start) and static (dist/). The selectors for the redesigned
-// dashboard live in scripts/browser/selectors.mjs, the one place to update after a redesign.
+// Browser smoke test of the dashboard, live (npm start) and static (a static build). The selectors for the
+// redesigned dashboard live in scripts/browser/selectors.mjs, the one place to update after a redesign.
+// One data folder, RECIPE_BANK_DIR or else this repository, is used for the file count, the live server and the
+// static build (built into a temporary folder, never dist/).
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadRecipes } from '../server.mjs';
+import { dataPaths, defaultDataDir, loadRecipes } from '../server.mjs';
 import { ROOT, options, browserAvailable, withBrowser, assertClean } from './browser/support.mjs';
 import { SELECTORS, TEXT } from './browser/selectors.mjs';
+import { isMain } from './is-main.mjs';
 
 export { SELECTORS };
 
-const checks = ['grid', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
+const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
 let opts = { headed: false, only: null }; // set in the try block below, so bad options print a FAIL line
 const enabled = (name) => !opts.only || opts.only === name;
 const q = JSON.stringify;
 const keys = (r) => new Set(r.components.flatMap((c) => c.ingredients.map((i) => i.key)));
 
-async function smoke(page, origin, label, recipes) {
+/** The data folder the smoke test checks: RECIPE_BANK_DIR, else this repository (as the server picks it). */
+export const smokeBank = (env = process.env) => dataPaths(defaultDataDir(env));
+
+/** The recipe files in the bank's recipes folder (none when it does not exist yet). */
+export async function recipeFiles(recipesDir) {
+  try { return (await readdir(recipesDir)).filter((f) => f.endsWith('.json')); }
+  catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+}
+
+/**
+ * The recipes the checks open: `step` is a YouTube recipe with a positive step timestamp, required only when the
+ * recipe, timestamp or keyboard check runs; `page` is the one the feature routes open (that one, else any).
+ */
+export function fixtures(recipes, enabled) {
+  const step = recipes.find((r) => r.video?.platform === 'youtube' && r.components.some((c) => c.steps.some((s) => s.t > 0)));
+  if (!step && ['recipe', 'timestamp', 'keyboard'].some(enabled)) assert.fail('a YouTube recipe with a positive timestamp is required');
+  return { step, page: step ?? recipes[0] };
+}
+
+async function smoke(page, origin, label, recipes, fileCount) {
   await page.setViewport(1280, 800);
   await page.goto(`${origin}/#/`);
   await page.waitFor(SELECTORS.cards);
@@ -27,10 +49,20 @@ async function smoke(page, origin, label, recipes) {
     input.dispatchEvent(new Event('input', {bubbles: true}));
   })()`);
   if (enabled('grid')) {
-    const files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json'));
-    assert.equal((await ids()).length, files.length, 'one card per recipe file');
+    assert.equal((await ids()).length, fileCount, 'one card per recipe file');
     await expectIds(recipes);
-    console.log(`PASS ${label}: grid (${files.length} recipes)`);
+    console.log(`PASS ${label}: grid (${fileCount} recipes)`);
+  }
+  if (enabled('font')) {
+    // A remote font is answered by the font stub in cdp.mjs: Chrome must load and decode it with no console error.
+    const status = await page.evaluate(`(async () => {
+      const face = new FontFace('Smoke stub', 'url(https://fonts.gstatic.com/s/smoke/stub.woff2)');
+      await face.load();
+      return face.status;
+    })()`);
+    assert.equal(status, 'loaded', 'the stubbed remote font loads');
+    assertClean(page);
+    console.log(`PASS ${label}: a remote font is answered with a font Chrome decodes`);
   }
   if (enabled('filters')) {
     if (await page.evaluate(`Boolean(document.querySelector(${q(SELECTORS.more)}))`)) await page.click(SELECTORS.more);
@@ -66,8 +98,7 @@ async function smoke(page, origin, label, recipes) {
     await page.click(SELECTORS.clear);
     console.log(`PASS ${label}: creator search`);
   }
-  const recipe = recipes.find((r) => r.video.platform === 'youtube' && r.components.some((c) => c.steps.some((s) => s.t > 0)));
-  assert.ok(recipe, 'a YouTube recipe with a positive timestamp is required');
+  const { step: recipe, page: routeRecipe } = fixtures(recipes, enabled);
   if (['recipe', 'timestamp', 'keyboard'].some(enabled)) {
     await page.click(SELECTORS.card(recipe.id));
     await page.waitFor(SELECTORS.steps);
@@ -140,8 +171,8 @@ async function smoke(page, origin, label, recipes) {
       ['#/plan', SELECTORS.weekPlan], ['#/plan', SELECTORS.shoppingList],
       ['#/household', SELECTORS.household], ['#/household', SELECTORS.budget],
       ['#/packs', SELECTORS.packs], ['#/new', SELECTORS.editor],
-      [`#/edit/${encodeURIComponent(recipe.id)}`, SELECTORS.editor],
-      [`#/r/${encodeURIComponent(recipe.id)}`, SELECTORS.scale],
+      [`#/edit/${encodeURIComponent(routeRecipe.id)}`, SELECTORS.editor],
+      [`#/r/${encodeURIComponent(routeRecipe.id)}`, SELECTORS.scale],
     ]) {
       await page.goto(`${origin}/${hash}`);
       await page.waitFor(selector);
@@ -160,22 +191,24 @@ async function smoke(page, origin, label, recipes) {
   assertClean(page);
 }
 
-try {
+if (isMain(import.meta.url)) try {
   opts = options();
   if (opts.only && !checks.includes(opts.only)) throw new Error(`--only must be one of: ${checks.join(', ')}`);
   if (browserAvailable()) {
-    const { recipes, invalid } = await loadRecipes();
+    const bank = smokeBank();
+    const fileCount = (await recipeFiles(bank.recipesDir)).length;
+    const { recipes, invalid } = await loadRecipes(bank.recipesDir);
     assert.deepEqual(invalid, [], 'all recipe files must be valid');
     await withBrowser(async (page, [live], startStatic) => {
       try {
-        await smoke(page, live, 'live', recipes);
+        await smoke(page, live, 'live', recipes, fileCount);
         const staticOrigin = await startStatic();
-        await smoke(page, staticOrigin, 'static', recipes);
+        await smoke(page, staticOrigin, 'static', recipes, fileCount);
       } catch (error) {
         await page.screenshot(join(ROOT, '.smoke', 'failure.png')).catch(() => {});
         throw error;
       }
-    }, opts);
+    }, { ...opts, dataDir: bank.root });
     console.log('PASS: smoke checks complete; no console errors or uncaught exceptions.');
   }
 } catch (error) { console.error(`FAIL: ${error.message}`); process.exitCode = 1; }
