@@ -217,3 +217,19 @@ test('a data folder with no recipes directory is a reported problem', async () =
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('two recipes without a usable video are not reported as the same video', async () => {
+  const dir = await tempBank([]);
+  try {
+    for (const id of ['no-video-a', 'no-video-b']) {
+      const r = makeRecipe(id, 1);
+      delete r.video;
+      await writeRecipe(dir, JSON.stringify(r), `${id}.json`);
+    }
+    const { report } = await validate(dir);
+    assert.equal(report.ok, false);
+    assert.ok(!report.problems.some((p) => /same video as/.test(p.message)), JSON.stringify(report.problems));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

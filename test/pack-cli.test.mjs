@@ -116,3 +116,17 @@ test('import reads pack links and refuses broken input', async () => {
   r = await pack('frobnicate');
   assert.equal(r.code, 2);
 });
+
+test('import --write creates recipes/ in a fresh data folder', async () => {
+  const fresh = await tempBank([]);
+  try {
+    await rm(join(fresh, 'recipes'), { recursive: true, force: true });
+    const file = join(fresh, 'incoming.json');
+    await writeFile(file, serializePack(exportPack([makeRecipe('gamma', 3)], { title: 'Fresh' })));
+    const r = await runScript('pack.mjs', ['import', file, '--write'], { RECIPE_BANK_DIR: fresh });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(await readdir(join(fresh, 'recipes')), ['gamma.json']);
+  } finally {
+    await rm(fresh, { recursive: true, force: true });
+  }
+});
