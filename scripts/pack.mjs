@@ -8,9 +8,9 @@
 // import is a dry run unless --write, and only ever creates new recipe files.
 // RECIPE_BANK_DIR points at another data folder (one holding recipes/), e.g. for tests.
 
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadRecipes, dataPaths } from '../server.mjs';
+import { loadRecipes, dataPaths, createFileOnce } from '../server.mjs';
 import {
   exportPack, serializePack, packLink, packFromLink, hasPackLink, readPack, planImport, applyImport, PackError,
 } from '../lib/pack.mjs';
@@ -128,9 +128,11 @@ async function importCommand() {
     return;
   }
   let created = 0;
+  // A fresh data folder may have no recipes/ yet (the server's import makes it the same way).
+  if (files.length) await mkdir(RECIPES_DIR, { recursive: true });
   for (const f of files) {
     try {
-      await writeFile(join(RECIPES_DIR, `${f.id}.json`), f.contents, { flag: 'wx' });
+      await createFileOnce(join(RECIPES_DIR, `${f.id}.json`), f.contents);
       created++;
       console.log(`✓ recipes/${f.id}.json`);
     } catch (e) {

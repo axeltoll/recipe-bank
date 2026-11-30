@@ -39,7 +39,12 @@ const warn = (where, message) => {
 };
 
 const schema = JSON.parse(await readFile(join(REPO, 'schema', 'recipe.schema.json'), 'utf8'));
-const files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json')).sort();
+let files = [];
+try {
+  files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json')).sort();
+} catch (e) {
+  fail('recipes', e.code === 'ENOENT' ? 'recipes/ is missing' : `recipes/ could not be read (${e.message})`);
+}
 const seen = new Map();
 for (const f of files) {
   let r;
@@ -54,9 +59,12 @@ for (const f of files) {
   // The schema repeats the contract's rules, so only report it once the contract passes.
   if (!errs.length) for (const e of formatSchemaErrors(validateSchema(schema, r))) fail(f, `schema: ${e}`);
   if (!r || typeof r !== 'object') continue;
+  // A recipe without a usable video has no key; two of them are not "the same video".
   const key = videoKey(r.video);
-  if (seen.has(key)) fail(f, `same video as ${seen.get(key)}`);
-  seen.set(key, f);
+  if (key) {
+    if (seen.has(key)) fail(f, `same video as ${seen.get(key)}`);
+    seen.set(key, f);
+  }
   let keys = [];
   try { keys = ingredientKeys(r); } catch { /* malformed components are reported above */ }
   for (const k of keys) {
@@ -84,9 +92,8 @@ queue.forEach((q, i) => {
   if (parsed?.id && q.video.id !== parsed.id) fail(at, `video.id must be "${parsed.id}"`);
   if (parsed && !parsed.id && q.video.id != null) fail(at, 'video.id must be null or omitted for web pages and unresolved short links');
   if (!STATUSES.includes(q?.status)) fail(at, `status must be one of ${STATUSES.join(', ')}`);
-  if (seen.has(videoKey(q?.video))) {
-    warn(at, `already analyzed as ${seen.get(videoKey(q.video))}; remove it from the queue`);
-  }
+  const key = videoKey(q?.video);
+  if (key && seen.has(key)) warn(at, `already analyzed as ${seen.get(key)}; remove it from the queue`);
 });
 
 if (asJson) {
