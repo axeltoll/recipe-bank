@@ -26,11 +26,11 @@ it that fix it.
 | #38 | Dashboard fixes: late results, Add video cancel, not-scaled marks, filter focus |
 | #39 | Documentation corrections |
 | #40 | Scaling and validator fixes |
-| on top | The website, ready to publish: browser check, staging, publishing settings |
+| #44 | The website, ready to publish: browser check, staging, publishing settings |
 
 On 30 Nov the whole stack was brought up to date with `main`, which had gained four recipes. The new pho recipe now uses
-the existing `coriander` key, and its other ingredients have shopping-list aisles. At the tip, `npm test` runs 837
-tests: 835 pass, 0 fail. `npm run validate` and `npm run build` pass. The browser smoke test passes against the live
+the existing `coriander` key, and its other ingredients have shopping-list aisles. At the tip, `npm test` runs 842
+tests: 840 pass, 0 fail. `npm run validate` and `npm run build` pass. The browser smoke test passes against the live
 server and the static build. Every part is reviewed by a model from a different family from the one that wrote it.
 The findings of the latest round are fixed with regression tests or filed as issues.
 
