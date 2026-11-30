@@ -391,3 +391,20 @@ test('readLead splits hedges and "juice of" off the front', () => {
   assert.deepEqual(readLead('2 cups'), { lead: '', rest: '2 cups', approx: false });
   assert.deepEqual(readLead('a good amount'), { lead: '', rest: 'a good amount', approx: false });
 });
+
+// #17: the container word after an "x" pack size agrees with the count.
+test('the count word after an x pack size agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g tins', 0.5, '1 x 400g tin'],
+    ['1 x 400g tin', 2, '2 x 400g tins'],
+    ['2 x 400 g tins', 0.5, '1 x 400 g tin'],
+    ['2 x 14-ounce cans', 0.5, '1 x 14-ounce can'],
+    ['2 x 400g/14oz tins', 0.5, '1 x 400g/14oz tin'],
+    ['1 x 400g (14 oz) tin', 2, '2 x 400g (14 oz) tins'],
+    ['2 x 400g tins (about 3 cups)', 0.5, '1 x 400g tin (about 1½ cups)'],
+    // Not a size: the unit belongs to the measure, not to the count.
+    ['2 x 1 cup', 2, '4 x 1 cup'],
+    // Size first: already handled, must not change.
+    ['400g x 2', 2, '400g x 4'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});

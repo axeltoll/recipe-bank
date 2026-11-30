@@ -362,7 +362,7 @@ test('words, rates, unreadable numbers and amounts scaled but kept apart', () =>
   assert.equal(item(p, 'chicken stock').amount, '100g / 1dl');
   assert.equal(item(p, 'chicken stock').flagged, false);
   assert.deepEqual(item(p, 'chicken stock').parts, [{ kind: 'text', unit: null, text: '100g / 1dl', flag: null, sources: [0] }]);
-  assert.equal(item(p, 'tomato').amount, '1 x 400g tins');
+  assert.equal(item(p, 'tomato').amount, '1 x 400g tin');
   assert.equal(p.flaggedCount, 4);
 });
 
