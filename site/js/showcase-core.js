@@ -62,12 +62,22 @@ export function matches(r, { q = '', keys = [], mode = 'all' } = {}) {
 
 export const filterRecipes = (recipes, filter) => recipes.filter((r) => matches(r, filter));
 
-/** What the list says when nothing matches. Switching mode is offered only when it could help. */
-export function emptyMessage({ keys = [], mode = 'all' } = {}) {
+/**
+ * What the list says when nothing matches. It names the search only when there is search text, and offers
+ * switching mode only when it could help.
+ */
+export function emptyMessage({ q = '', keys = [], mode = 'all' } = {}) {
   const picked = (keys.size ?? keys.length) > 0;
+  const searched = String(q).trim() !== '';
   if (!picked) return 'No recipe matches that search. Try other words, or clear the search.';
-  if (mode === 'all') return 'No recipe has all of those. Try removing an ingredient or switching to Has any.';
-  return 'No recipe has any of those and matches the search. Try other words, or clear the search.';
+  if (mode === 'all') {
+    return searched
+      ? 'No recipe has all of those and matches the search. Try other words, removing an ingredient or switching to Has any.'
+      : 'No recipe has all of those. Try removing an ingredient or switching to Has any.';
+  }
+  return searched
+    ? 'No recipe has any of those and matches the search. Try other words, or clear the search.'
+    : 'No recipe has any of those. Try other ingredients.';
 }
 
 /** [[key, recipeCount], ...] sorted by count (high first), then by key. */
