@@ -9,7 +9,7 @@ import { SELECTORS, TEXT } from './browser/selectors.mjs';
 
 export { SELECTORS };
 
-const checks = ['grid', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
+const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
 let opts = { headed: false, only: null }; // set in the try block below, so bad options print a FAIL line
 const enabled = (name) => !opts.only || opts.only === name;
 const q = JSON.stringify;
@@ -31,6 +31,17 @@ async function smoke(page, origin, label, recipes) {
     assert.equal((await ids()).length, files.length, 'one card per recipe file');
     await expectIds(recipes);
     console.log(`PASS ${label}: grid (${files.length} recipes)`);
+  }
+  if (enabled('font')) {
+    // A remote font is answered by the font stub in cdp.mjs: Chrome must load and decode it with no console error.
+    const status = await page.evaluate(`(async () => {
+      const face = new FontFace('Smoke stub', 'url(https://fonts.gstatic.com/s/smoke/stub.woff2)');
+      await face.load();
+      return face.status;
+    })()`);
+    assert.equal(status, 'loaded', 'the stubbed remote font loads');
+    assertClean(page);
+    console.log(`PASS ${label}: a remote font is answered with a font Chrome decodes`);
   }
   if (enabled('filters')) {
     if (await page.evaluate(`Boolean(document.querySelector(${q(SELECTORS.more)}))`)) await page.click(SELECTORS.more);
