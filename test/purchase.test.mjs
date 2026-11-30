@@ -488,3 +488,9 @@ test('real recipes: every amount is added, scaled apart or flagged, never garble
   assert.equal(item(p, 'garlic').amount, '½ a garlic head');
   assert.deepEqual(item(p, 'garlic').flags, ['words', 'unstated']);
 });
+
+// #31: a total of 1005 g is 1.01 kg, not 1 kg (Number(1.005.toFixed(2)) is 1).
+test('a metric total rounds on its written digits', () => {
+  const p = purchaseList(plan('heavy'), [recipe('heavy', '2', [ing('Flour', 'flour', '1 kg'), ing('Flour', 'flour', '5 g')])], adults(2));
+  assert.equal(item(p, 'flour').amount, '1.01 kg');
+});

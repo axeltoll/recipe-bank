@@ -372,3 +372,13 @@ test('a cup in a bracket straight after the count, or in a contents note, is the
   // After the container, a cup on its own is still the whole amount.
   assert.equal(scaleAmount('2 jars (about 2 cups)', 2).amount, '4 jars (about 4 cups)');
 });
+
+// #31: decimals round on the written digits, not on the binary value (1.005 is stored as 1.00499…).
+test('formatDecimal rounds half up on the written digits', () => {
+  assert.equal(formatDecimal(1.005), '1.01');
+  assert.equal(formatDecimal(1.045), '1.05');
+  assert.equal(formatDecimal(10.05), '10.1');
+  assert.equal(formatDecimal(1.005, { comma: true }), '1,01');
+  assert.equal(formatDecimal(1.004), '1');
+  assert.equal(formatDecimal(0.004), '0.004');
+});
