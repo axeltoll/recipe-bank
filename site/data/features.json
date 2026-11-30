@@ -34,15 +34,15 @@
       "id": "queue",
       "status": "shipped",
       "title": "Queue new videos",
-      "text": "Paste a link to a YouTube video or Short, a TikTok or an Instagram Reel to add it to the queue for analysis. A video that is already a recipe or already queued is refused.",
-      "source": "README.md (What it does), server.mjs, lib/video.mjs"
+      "text": "Paste a link to a YouTube video or Short, a TikTok, an Instagram Reel, or a Facebook, Pinterest or X post to add it to the queue for analysis. Another HTTPS page is accepted only when you tick the web page box. A video that is already a recipe or already queued is refused.",
+      "source": "README.md (What it does), server.mjs, lib/video.mjs (PLATFORMS), public/ui/add.js, docs/PLATFORMS.md"
     },
     {
       "id": "credit",
       "status": "shipped",
       "title": "Credit to the creator",
-      "text": "Every recipe links back to the creator and the original video. Videos are embedded from the platform, never re-hosted.",
-      "source": "README.md (What it does, License)"
+      "text": "Every recipe links back to the creator and the original video. Videos are embedded from the platform where it offers an embed and linked otherwise, never re-hosted.",
+      "source": "README.md (What it does, License), lib/video.mjs (PLATFORMS embeds), public/ui/recipe.js"
     },
     {
       "id": "recipe-contract",
@@ -61,96 +61,96 @@
     },
     {
       "id": "redesign",
-      "status": "next",
+      "status": "shipped",
       "title": "Redesigned dashboard",
       "text": "Phone, tablet and desktop layouts inside one shell, a theme switch, loading and empty states, a printable recipe, and colour contrast checked by the test suite.",
-      "source": "docs/design/DESIGN.md and docs/design/AUDIT.md on the redesign branch"
+      "source": "docs/design/DESIGN.md, docs/design/AUDIT.md, docs/design/ROUND2.md, public/styles.css, public/ui/, test/design.test.mjs"
     },
     {
       "id": "cook-mode",
-      "status": "next",
+      "status": "shipped",
       "title": "Cook mode",
       "text": "One step at a time in large type, with the screen kept awake where the browser allows it.",
-      "source": "README.md on the integration branch (What it does), docs/design/DESIGN.md (Cook mode)"
+      "source": "README.md (What it does), docs/design/DESIGN.md (Cook mode), public/ui/cook.js"
     },
     {
       "id": "recipe-agent",
-      "status": "next",
+      "status": "shipped",
       "title": "A Recipe Agent you host yourself",
       "text": "Instructions that let the coding agent you already use turn a video link or a queue entry into a validated recipe file: captions and description first, local speech-to-text as a fallback, sampled frames for on-screen text. There is no hosted analysis service.",
-      "source": "agent/RECIPE-AGENT.md, agent/skills/recipe-video-analysis/SKILL.md, SELF-HOSTING.md on the Recipe Agent branch",
+      "source": "agent/RECIPE-AGENT.md, agent/skills/recipe-video-analysis/SKILL.md, SELF-HOSTING.md",
       "link": { "label": "Read about the Recipe Agent", "href": "recipe-agent.html" }
     },
     {
       "id": "private-captures",
-      "status": "next",
+      "status": "shipped",
       "title": "Private captures and a setup check",
       "text": "A capture helper keeps transcripts, captions and frames in a folder outside the repository, and npm run doctor reports which optional tools are installed. The dashboard works without any of them.",
-      "source": "SELF-HOSTING.md on the Recipe Agent branch (Optional capture tools, Private capture storage)",
+      "source": "SELF-HOSTING.md (Optional capture tools, Private capture storage), scripts/capture.mjs, scripts/doctor.mjs",
       "link": { "label": "Read the self-hosting guide", "href": "self-hosting.html" }
     },
     {
       "id": "week-plan",
-      "status": "next",
+      "status": "shipped",
       "title": "Week plan and one shopping list",
-      "text": "Pick recipes for the days of the week and get one list, merged by ingredient. Each amount stays in the words of its creator: nothing is added up or guessed. The logic and the interface modules are built. Placing them in the redesigned dashboard is the step left.",
-      "source": "ROADMAP.md and README.md on the integration branch (lib/plan.mjs, public/features/)"
+      "text": "Pick recipes for the days of the week on the Plan page, or with Add to week on any recipe, and get one list merged by ingredient. Each amount stays in the words of its creator: nothing is added up or guessed.",
+      "source": "ROADMAP.md (Week plan and combined shopping list), lib/plan.mjs, public/features/plan-feature.js, week-plan.mjs, shopping-list.mjs"
     },
     {
       "id": "more-filters",
-      "status": "next",
+      "status": "shipped",
       "title": "More ways to filter",
-      "text": "A Without filter next to Has all and Has any, tags as chips, and a minimum protein and a maximum calories for recipes that state their macros. Built, waiting for its place in the redesigned dashboard.",
-      "source": "ROADMAP.md and README.md on the integration branch (lib/filter.mjs, public/features/filters.mjs)"
+      "text": "A Without filter next to Has all and Has any, tags as chips, and a minimum protein and a maximum calories for recipes that state their macros, all in the filter panel.",
+      "source": "ROADMAP.md (Exclude ingredients, Filter by tag and nutrition), lib/filter.mjs, public/features/filters.mjs, filters-feature.js"
     },
     {
       "id": "serving-scaling",
-      "status": "next",
+      "status": "shipped",
       "title": "Serving scaling",
-      "text": "Scales amounts that are plain numbers and units. Amounts given in words stay as they are, and every scaled amount shows the original. Built, waiting for its place on the recipe page.",
-      "source": "ROADMAP.md and README.md on the integration branch (lib/scale.mjs, public/features/scale.mjs)"
+      "text": "Scales amounts that are plain numbers and units on the recipe page, and marks every amount it changed. Amounts given in words stay as they are and are labelled not scaled. With a household profile, one button scales to your household.",
+      "source": "ROADMAP.md (Serving scaling), lib/scale.mjs, public/features/scale.mjs, scale-feature.js"
     },
     {
       "id": "household-profile",
-      "status": "next",
+      "status": "shipped",
       "title": "Household profile",
-      "text": "Age groups, eating habits and portion estimates for your household, anonymous and kept on the device: no names, no accounts, nothing sent to a server.",
-      "source": "ROADMAP.md and README.md on the integration branch (Household planning and budget)"
+      "text": "Age groups, eating habits and portion estimates for your household on the Household page, anonymous and kept on the device: no names, no accounts, nothing sent to a server.",
+      "source": "ROADMAP.md (Household profile), lib/household.mjs, public/features/household.mjs, household-feature.js"
     },
     {
       "id": "food-budget",
-      "status": "next",
+      "status": "shipped",
       "title": "Food budget",
-      "text": "A weekly or monthly budget, what each shop cost, and spend per meal and per person, kept on the device.",
-      "source": "ROADMAP.md and README.md on the integration branch (Household planning and budget)"
+      "text": "A weekly or monthly budget, what each shop cost, and spend per meal and per person, on the Household page and kept on the device.",
+      "source": "ROADMAP.md (Food budget), lib/budget.mjs, public/features/budget.mjs, household-feature.js"
     },
     {
       "id": "recipe-editor",
-      "status": "next",
+      "status": "shipped",
       "title": "Recipe editor",
-      "text": "A form in the dashboard that writes a valid recipe file through the contract, so a recipe does not need hand-written JSON.",
-      "source": "ROADMAP.md (Add and edit recipes in the dashboard), built on a branch that is being merged"
+      "text": "A form in the dashboard that writes a valid recipe file through the contract, for a new recipe, a queued video or an existing recipe, so a recipe does not need hand-written JSON. The static copy offers a download instead of saving.",
+      "source": "ROADMAP.md (Add and edit recipes in the dashboard), lib/draft.mjs, public/features/recipe-editor.mjs, editor-feature.js, server.mjs (POST and PUT /api/recipes)"
     },
     {
       "id": "recipe-packs",
-      "status": "next",
+      "status": "shipped",
       "title": "Recipe packs",
-      "text": "Export recipes as one file or link and import a pack from someone else. Recipes whose video you already have are skipped and nothing is overwritten. No accounts and no server. The logic and a command line tool are built. The buttons in the dashboard are the step left.",
-      "source": "ROADMAP.md and README.md on the integration branch (lib/pack.mjs, npm run packs)"
+      "text": "Export recipes as one file or link from the Share page and import a pack from someone else. Recipes whose video you already have are skipped and nothing is overwritten. No accounts and no server. npm run packs does the same from the command line.",
+      "source": "ROADMAP.md (Recipe packs), lib/pack.mjs, npm run packs, public/features/packs.mjs, packs-feature.js, server.mjs (POST /api/packs/import)"
     },
     {
       "id": "versioned-contract",
-      "status": "next",
+      "status": "shipped",
       "title": "Versioned recipe contract",
-      "text": "A schema version in every recipe file, a migration command, and a JSON Schema export of the file format.",
-      "source": "ROADMAP.md (Schema version and migration) and README.md (lib/recipe.mjs, lib/migrate.mjs, schema/recipe.schema.json, npm run migrate) and lib/json-schema.mjs"
+      "text": "A schema version for the recipe contract, which a recipe file may state, a migration command that brings files up to date, and a JSON Schema export of the file format.",
+      "source": "ROADMAP.md (Schema version and migration), lib/recipe.mjs (SCHEMA_VERSION), lib/migrate.mjs, npm run migrate, schema/recipe.schema.json, lib/json-schema.mjs"
     },
     {
       "id": "more-platforms",
-      "status": "next",
+      "status": "shipped",
       "title": "More platforms",
-      "text": "Link parsing, embeds and validation for Facebook, Pinterest, X and opted-in HTTPS web pages are built. The dashboard labels and the web page opt-in still need wiring, so today the dashboard takes YouTube, TikTok and Instagram links.",
-      "source": "ROADMAP.md on the integration branch (More platforms), docs/PLATFORMS.md"
+      "text": "Links from Facebook, Pinterest and X, next to YouTube, TikTok and Instagram, and other HTTPS web pages when you tick the web page box. X posts and web pages are linked, not embedded.",
+      "source": "ROADMAP.md (More platforms), docs/PLATFORMS.md, lib/video.mjs (PLATFORMS), public/ui/add.js"
     },
     {
       "id": "household-amounts",
@@ -175,10 +175,10 @@
     },
     {
       "id": "offline",
-      "status": "planned",
+      "status": "shipped",
       "title": "Installable and offline",
-      "text": "An installable version with the recipes cached for cooking without signal.",
-      "source": "ROADMAP.md (Later: Offline and mobile)"
+      "text": "An installable version that keeps the recipes cached for cooking without signal. It is off until you turn it on with the switch in the footer.",
+      "source": "ROADMAP.md (Offline and mobile), public/sw.js, public/manifest.json, public/ui/offline.js"
     },
     {
       "id": "community-list",

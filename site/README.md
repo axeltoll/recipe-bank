@@ -97,7 +97,7 @@ The site uses the dashboard's design contract (`docs/design/DESIGN.md`): the sam
 - **The site's own tokens** are marked "site only" in the stylesheet and listed in `brand.json`: the hero and section title sizes, one larger spacing step, the reveal duration, two layers for the 3D mark, the reading width (1240 px, 1440 px from 1920), the header height and the docs sidebar width.
 - **Dark theme.** Follows the system; the header button stores a choice (`rb-site-theme`). The dark values are in the stylesheet twice, for `data-theme="dark"` and for the system preference without JavaScript. A test fails if the two lists differ.
 - **Contrast.** A test recomputes the contrast of every text pair the site uses, in both themes, from the values in the stylesheet, and asks for 5:1 (AA is 4.5:1) and 3:1 for control boundaries and the focus ring. The lowest pair is white on the accent button at 5.2:1.
-- **When the redesign is merged,** a test compares the site's colour tokens with `public/styles.css` and fails if they drift. Until then that test is skipped.
+- **Shared with the dashboard.** A test compares the site's colour tokens with `public/styles.css` and fails if they drift.
 - **Changing a colour:** change it in the three places in the stylesheet (light, dark, dark without JavaScript), in `js/hero.js` `PALETTES` if it is `--ink` or `--accent`, and in `THEME_COLOR` in `js/main.js` and the `theme-color` meta of every page if it is `--bg`. Tests check each of these.
 
 ## Layout contract

@@ -136,15 +136,15 @@
               <li>If the platform has a public title lookup, the server can use it when a video is queued. A queue entry works without a title.</li>
             </ol>
             <!-- gen:status:more-platforms -->
-            <p class="status-note" data-feature-status="more-platforms"><span class="badge badge-next">Being merged</span> This is built and is being merged into the main branch. Until the merge lands, a fresh clone may not have it.</p>
+            <p class="status-note" data-feature-status="more-platforms"><span class="badge badge-shipped">Shipped</span> This is on the main branch today.</p>
             <!-- /gen:status:more-platforms -->
-            <p>The note above is about support for Facebook, Pinterest, X and opted-in web pages. Look at how that work is laid out before you add another platform, so yours follows the same pattern.</p>
+            <p>The note above is about support for Facebook, Pinterest, X and opted-in web pages. Look at how that work is laid out before you add another platform, so yours follows the same pattern: one row in the <code>PLATFORMS</code> table, the parsing in <code>lib/video.mjs</code>, and <code>docs/PLATFORMS.md</code>.</p>
 
             <h2 id="feature">Add a feature module</h2>
             <!-- gen:status:redesign -->
-            <p class="status-note" data-feature-status="redesign"><span class="badge badge-next">Being merged</span> This is built and is being merged into the main branch. Until the merge lands, a fresh clone may not have it.</p>
+            <p class="status-note" data-feature-status="redesign"><span class="badge badge-shipped">Shipped</span> This is on the main branch today.</p>
             <!-- /gen:status:redesign -->
-            <p>The note above is about the redesigned dashboard, which is what makes feature modules possible. With it, a feature plugs in without editing the dashboard's own code. The contract is written down in <code>docs/design/MOUNT-POINTS.md</code>; this is the short version.</p>
+            <p>The note above is about the redesigned dashboard, which is what makes feature modules possible: a feature plugs in without editing the dashboard's own code. The contract is written down in <code>docs/design/MOUNT-POINTS.md</code>; this is the short version.</p>
             <ol>
               <li><strong>One module.</strong> A feature is one ES module in <code>public/features/</code> that exports <code>install(rb)</code>, registered in <code>public/features/index.js</code>. A feature that fails to load is skipped, and the dashboard carries on.</li>
               <li><strong>Mount points.</strong> The dashboard renders empty, named elements and leaves them alone: in the header, above the grid, in the filter panel, on each card, and on the recipe page. A feature fills the ones it needs each time the view is drawn.</li>

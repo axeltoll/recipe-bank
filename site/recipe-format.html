@@ -230,9 +230,9 @@
             </ul>
             <p>The validator cannot tell whether an amount was really said. That part is the rules at the top of this page.</p>
             <!-- gen:status:versioned-contract -->
-            <p class="status-note" data-feature-status="versioned-contract"><span class="badge badge-next">Being merged</span> This is built and is being merged into the main branch. Until the merge lands, a fresh clone may not have it.</p>
+            <p class="status-note" data-feature-status="versioned-contract"><span class="badge badge-shipped">Shipped</span> This is on the main branch today.</p>
             <!-- /gen:status:versioned-contract -->
-            <p>The note above is about the versioned contract: a schema version in each file, a migration command and a JSON Schema export of the format.</p>
+            <p>The note above is about the versioned contract: a schema version that a file may state in <code>schema</code>, a migration command (<code>npm run migrate</code>) and a JSON Schema export of the format.</p>
 
             <h2 id="queue">The queue file</h2>
             <p><code>data/queue.json</code> lists the videos that wait for analysis. An entry is <code>queued</code>, then <code>analyzing</code>, and is removed once its recipe file exists. It is marked <code>failed</code> when analysis is impossible. The dashboard hides a queue entry whose video is already a recipe, and the validator checks the queue too.</p>

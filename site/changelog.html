@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Changelog · Recipe Bank</title>
-  <meta name="description" content="What is in the current version of Recipe Bank, what is being merged, and where to read the history of every change.">
+  <meta name="description" content="What is in the current version of Recipe Bank, what came before, and where to read the history of every change.">
   <meta name="theme-color" content="#faf6f0">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="article">
@@ -87,7 +87,6 @@
               <li><a href="#v020">0.2.0, the current version</a></li>
               <li><a href="#v010">0.1.0, the first version</a></li>
               <li><a href="#site">This website</a></li>
-              <li><a href="#merging">Being merged</a></li>
               <li><a href="#next">What comes next</a></li>
             </ol>
           </nav>
@@ -96,7 +95,19 @@
             <section class="release" aria-labelledby="v020">
               <span class="badge">Current</span>
               <h2 id="v020">0.2.0</h2>
-              <p>The version number in <code>package.json</code>. It brings the first round of work together on top of 0.1.0: the work listed under <a href="#merging">Being merged</a> below. Parts of it are still on their way into the main branch, and the <a href="index.html#features">feature list</a> says which.</p>
+              <p>The version number in <code>package.json</code>. It brings the first round of work together on top of 0.1.0, all of it on the main branch.</p>
+              <ul>
+                <li>A redesigned dashboard: phone, tablet and desktop layouts, light and dark themes with contrast checked by the tests, a cook mode that shows one step at a time and keeps the screen awake where the browser allows it, and a printable recipe.</li>
+                <li>More filters: Without, tag chips, and a minimum protein and a maximum calories.</li>
+                <li>A week plan with one shopping list merged by ingredient, every amount in the creator's words.</li>
+                <li>Serving scaling on the recipe page for amounts that are plain numbers; amounts in words stay as given.</li>
+                <li>A household page with an anonymous profile and a food budget, kept on the device.</li>
+                <li>A recipe editor that writes recipe files through the contract, and recipe packs to share recipes as a file or a link.</li>
+                <li>Links from Facebook, Pinterest and X, and other HTTPS web pages after an explicit tick.</li>
+                <li>An optional offline version.</li>
+                <li>For people who run it: the Recipe Agent instructions, a private capture helper and <code>npm run doctor</code>, a schema version with <code>npm run migrate</code> and a JSON Schema, and browser checks.</li>
+              </ul>
+              <p>Fixes made since then are listed under Unreleased in <a href="https://github.com/axeltoll/recipe-bank/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
             </section>
 
             <section class="release" aria-labelledby="v010">
@@ -123,12 +134,6 @@
                 <li>First round: the home page, a showcase built from three of the repository's own recipe files, a self-hosting guide and this changelog.</li>
                 <li>Second round: the dashboard's design tokens, a feature list drawn from one data file with a status on every entry, docs pages for getting started, the recipe format, the analysis and the Recipe Agent, a printable cheat sheet, a contributor page, system fonts in place of web fonts, and every page usable without JavaScript.</li>
               </ul>
-            </section>
-
-            <section class="release" aria-labelledby="merging">
-              <span class="badge badge-next">Being merged</span>
-              <h2 id="merging">Being merged</h2>
-              <p>Work that is built on branches and is on its way into the main branch: the redesigned dashboard, the Recipe Agent, the week plan, more filters, serving scaling, the household profile and food budget, a recipe editor and recipe packs. This page does not track each merge. The <a href="index.html#features">feature list</a> does: every entry there says whether it is shipped or still being merged.</p>
             </section>
 
             <section class="release" aria-labelledby="next">
