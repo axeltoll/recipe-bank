@@ -101,7 +101,7 @@
               <li><strong>Never invent an amount.</strong> An amount is the creator's own words: <code>4</code>, <code>1 can</code>, <code>about 1 cup</code>, <code>a good amount</code>. If nothing was said, the amount is <code>null</code> and its basis is <code>unstated</code>. The dashboard then shows amount not given. Vague filler such as some counts as unstated.</li>
               <li><strong>Steps come from the video.</strong> A method the creator kept back is not filled in with general cooking knowledge. The recipe is marked <code>partial</code> and says what is missing under <code>gaps</code>.</li>
               <li><strong>The key is what you would shop and filter by.</strong> Lowercase and singular: <code>chicken</code>, not skin-on chicken thighs. Things you buy separately stay separate, so <code>chicken stock</code> is its own key. Reuse the keys that already exist.</li>
-              <li><strong>Add a timestamp to each step where you can.</strong> The dashboard turns it into a play from here button.</li>
+              <li><strong>Add a timestamp to each step where you can.</strong> On a YouTube recipe the dashboard turns it into a play from here button. Other platforms show the time as text, because their players cannot start at a given moment.</li>
               <li><strong>Validate before you commit.</strong> Run <code>npm run validate</code>. When the recipe file exists, remove the matching entry from <code>data/queue.json</code>.</li>
               <li><strong>Captured material stays out of the repository.</strong> Transcripts, captions and frames are the creators' own content. Only the finished recipe, written in your own words with the creator credited, goes in <code>recipes/</code>.</li>
             </ol>
@@ -212,7 +212,8 @@
             <p>A step has a <code>text</code> and, where the video supports it, a <code>t</code>: the number of seconds into the video where the step happens. Steps are written in your own words, not copied from captions. A timestamp is never guessed.</p>
 
             <h2 id="partial">Partial recipes and gaps</h2>
-            <p>Use <code>status: "partial"</code> when the creator withheld the method or the material that would show it cannot be reached. A partial recipe must list at least one gap. Say what is missing in plain words: the oven temperature for the chicken is not given. The dashboard shows the gaps on the recipe page.</p>
+            <p>Use <code>status: "partial"</code> when the creator withheld the method, or part of it, so the video itself does not give it. A partial recipe must list at least one gap. Say what is missing in plain words: the oven temperature for the chicken is not given. The dashboard shows the gaps on the recipe page.</p>
+            <p>Material you could not reach, such as captions behind a login or a failed download, is not a reason for <code>partial</code>. Record that limit in <code>source.evidence</code>. If nothing useful can be reached, write no recipe and mark the queue entry <code>failed</code> with a reason.</p>
             <p>An analyzed recipe can have gaps as well. A complete method with an unnamed cut of meat is still analyzed; the unnamed cut is a gap.</p>
 
             <h2 id="validate">What the validator enforces</h2>

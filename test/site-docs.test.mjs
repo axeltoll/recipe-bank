@@ -102,3 +102,78 @@ test('the self-hosting page says which speech-to-text program wins and what mode
   assert.match(tools, /CTranslate2 model folder \(passed as --model_directory\)/);
   assert.match(tools, /whisper wants a Whisper model file \(passed as --model\)/);
 });
+
+// The hand-written text of a page: generated <!-- gen:… --> blocks are left out (site/data/ owns those).
+const handWritten = (html) => text(html.replace(/<!-- gen:([\w:-]+) -->[\s\S]*?<!-- \/gen:\1 -->/g, ' '));
+const sentences = (str) => str.split(/(?<=[.!?])\s+/);
+
+test('partial means the creator withheld the method on all three pages, as agent/RECIPE-AGENT.md says', async () => {
+  // The rule the pages follow.
+  const agent = (await readFile(join(ROOT, 'agent/RECIPE-AGENT.md'), 'utf8')).replace(/\s+/g, ' ');
+  assert.match(agent, /`status: "partial"` means the video itself does not give the whole method \(the creator withheld part of it\)/);
+  assert.match(agent, /Material you could not access is not a reason for `partial`: record the limitation in `source\.evidence`/);
+  assert.match(agent, /mark the queue entry `failed` with a reason/);
+  assert.match(await readFile(join(ROOT, 'CLAUDE.md'), 'utf8'), /partial = creator withheld the method/);
+
+  for (const name of ['recipe-agent.html', 'recipe-format.html', 'how-analysis-works.html']) {
+    const words = handWritten(await page(name));
+    // The old rule: unreachable material made a recipe partial.
+    assert.doesNotMatch(words, /missing or unreachable material is partial/, `${name}: unreachable material is not partial`);
+    assert.doesNotMatch(words, /or the material that would show it/, `${name}: unreachable material is not partial`);
+    assert.match(words, /partial[^.]*withheld|withheld[^.]*partial/, `${name}: partial is the withheld-method rule`);
+    assert.match(words, /could not (?:be )?reach[^.]*?,? (?:is )?not a reason for partial|could not be reached[^.]*? Not a reason for partial/, `${name}: unreachable material is not a reason for partial`);
+    assert.match(words, /source\.evidence/, `${name}: the limit goes to source.evidence`);
+  }
+  for (const name of ['recipe-agent.html', 'recipe-format.html']) {
+    assert.match(handWritten(await page(name)), /queue entry is marked failed with a reason|mark the queue entry failed with a reason/, `${name}: nothing reachable means a failed queue entry`);
+  }
+  // how-analysis-works.html: the table row for unreachable material says source.evidence, not partial.
+  const html = await page('how-analysis-works.html');
+  assert.match(row(html, 'Material that could not be reached'), /Not a reason for partial\. The limit is recorded in source\.evidence\./);
+  assert.match(row(html, 'The method itself, because the creator withheld it'), /partial/);
+  assert.match(row(html, 'Everything useful'), /marked failed with a reason/);
+});
+
+test('the pipeline diagram removes one queue entry, as the queue helper does, and never clears the queue', async () => {
+  const name = 'air-fried-chicken-nuggets';
+  const recipe = JSON.parse(await readFile(join(ROOT, 'recipes', `${name}.json`), 'utf8'));
+  const other = { platform: 'youtube', id: 'mhNQ8y5ud0A', url: 'https://youtu.be/mhNQ8y5ud0A' };
+  const queue = [
+    { id: 'a', video: recipe.video, addedAt: '2026-11-01', status: 'analyzing' },
+    { id: 'b', video: other, addedAt: '2026-11-01', status: 'queued' },
+  ];
+  assert.deepEqual(markEntry(queue, 'a', 'done', { recipes: [{ fileId: name, recipe }] }).map((q) => q.id), ['b']);
+  const html = await page('how-analysis-works.html');
+  assert.doesNotMatch(text(html), /clear the queue/i);
+  assert.match(/<text class="d-sub"[^>]*y="579">([^<]*)<\/text>/.exec(html)[1], /^Validate, then remove its queue entry$/);
+});
+
+test('play from here is promised for YouTube only, as the recipe page renders it', async () => {
+  const recipe = await readFile(join(ROOT, 'public/ui/recipe.js'), 'utf8');
+  assert.match(recipe, /const seekable = r\.video\.platform === 'youtube';/);
+  assert.match(recipe, /: `<span class="ts ts-static">at \$\{mmss\(s\.t\)\} in the video<\/span>`/);
+  let seen = 0;
+  for (const name of ['getting-started.html', 'recipe-format.html', 'recipe-agent.html', 'how-analysis-works.html', 'contributing.html', 'recipe-format-cheatsheet.html', 'self-hosting.html']) {
+    for (const sentence of sentences(handWritten(await page(name)))) {
+      if (!/play from here/i.test(sentence)) continue;
+      seen++;
+      assert.match(sentence, /YouTube/, `${name}: "${sentence}" says the button is for YouTube`);
+    }
+  }
+  assert.ok(seen >= 2, 'getting-started and recipe-format describe the button');
+  assert.match(await readFile(join(ROOT, 'CLAUDE.md'), 'utf8'), /On a YouTube recipe the dashboard turns it into a "play from here" button; other platforms show the time as text\./);
+  for (const name of ['getting-started.html', 'recipe-format.html']) {
+    assert.match(handWritten(await page(name)), /Other platforms show the time as text/, `${name}: says what other platforms show`);
+  }
+});
+
+test('the contributing page sends a new platform to the PLATFORMS table in lib/video.mjs', async () => {
+  const recipe = await readFile(join(ROOT, 'lib/recipe.mjs'), 'utf8');
+  assert.match(recipe, /video\.url must be a supported \$\{PLATFORMS\.map\(\(p\) => p\.label\)\.join\(' \/ '\)\} link/);
+  const core = await readFile(join(ROOT, 'public/ui/core.js'), 'utf8');
+  assert.match(core, /export const PLATFORM = Object\.fromEntries\(PLATFORMS\.map/);
+  const words = handWritten(await page('contributing.html'));
+  assert.doesNotMatch(words, /Update the message in lib\/recipe\.mjs/);
+  assert.match(words, /Add the platform's row to the PLATFORMS table in lib\/video\.mjs\. The validator's message that names the supported platforms, and the dashboard's platform labels, are built from that table\./);
+  assert.match(words, /site\/js\/showcase-core\.js, which keeps its own list/);
+});

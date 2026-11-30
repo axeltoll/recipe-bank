@@ -131,8 +131,8 @@
             </div>
             <ol>
               <li>Add cases to <code>test/video.test.mjs</code> for every link shape you accept, and for look-alike links you reject.</li>
-              <li>Update the message in <code>lib/recipe.mjs</code> that names the supported platforms.</li>
-              <li>Check the places that show a platform by name: the dashboard in <code>public/</code>, and the showcase of this website in <code>site/js/showcase-core.js</code>.</li>
+              <li>Add the platform's row to the <code>PLATFORMS</code> table in <code>lib/video.mjs</code>. The validator's message that names the supported platforms, and the dashboard's platform labels, are built from that table.</li>
+              <li>Add the platform's label to the showcase of this website in <code>site/js/showcase-core.js</code>, which keeps its own list.</li>
               <li>If the platform has a public title lookup, the server can use it when a video is queued. A queue entry works without a title.</li>
             </ol>
             <!-- gen:status:more-platforms -->
