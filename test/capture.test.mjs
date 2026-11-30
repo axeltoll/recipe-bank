@@ -222,6 +222,22 @@ test('audio failure skips transcription, but still attempts visual evidence', as
   assert.equal(report.results.find((r) => r.id === 'video').status, 'ok');
 });
 
+test('a timeout stops the tool and the helpers it started, and still resolves (#32)', { skip: process.platform === 'win32' && 'POSIX process groups' }, async (t) => {
+  // The tool starts a sleeper that shares its output pipe, prints the sleeper's pid, then stalls.
+  const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'inherit' });
+    process.stdout.write(String(c.pid) + '\\n'); setTimeout(() => {}, 30000);`;
+  const started = Date.now();
+  const result = await runCommand(process.execPath, ['-e', script], { timeout: 1000 });
+  assert.ok(Date.now() - started < 10_000, 'it did not wait for the helper');
+  assert.match(result.error?.message ?? '', /Timed out/);
+  const pid = Number(result.stdout.trim());
+  assert.ok(pid > 0, `the helper's pid was printed (${JSON.stringify(result.stdout)})`);
+  t.after(() => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(alive(), false, 'the helper process is still running');
+});
+
 test('a stalled tool is stopped at its timeout and recorded as failed', async (t) => {
   const started = Date.now();
   const result = await runCommand(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { timeout: 300 });

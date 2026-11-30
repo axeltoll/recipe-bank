@@ -34,29 +34,76 @@ export function detectTools(lookup = findExecutable) {
   return Object.fromEntries(TOOL_NAMES.map((name) => [name, lookup(name) || null]));
 }
 
+// A tool can start helpers of its own (yt-dlp runs ffmpeg). On POSIX each tool gets its own process group,
+// so a stop reaches the whole tree; on Windows taskkill /T does the same.
+const running = new Set();
+
+function killTree(child, signal = 'SIGKILL') {
+  if (child.pid === undefined) return;
+  if (process.platform === 'win32') {
+    try {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill(signal));
+    } catch { child.kill(signal); }
+    return;
+  }
+  try { process.kill(-child.pid, signal); } catch { child.kill(signal); }
+}
+
+// A tool in its own process group no longer gets the terminal's Ctrl-C, so pass a stop on to every running tool.
+function stopAll(signal) {
+  for (const child of running) killTree(child);
+  forget();
+  process.kill(process.pid, signal);
+}
+const onSigint = () => stopAll('SIGINT');
+const onSigterm = () => stopAll('SIGTERM');
+const onExit = () => { for (const child of running) killTree(child); };
+function remember(child) {
+  if (!running.size && process.platform !== 'win32') {
+    process.once('SIGINT', onSigint);
+    process.once('SIGTERM', onSigterm);
+    process.once('exit', onExit);
+  }
+  running.add(child);
+}
+function forget(child) {
+  if (child) running.delete(child);
+  else running.clear();
+  if (!running.size) {
+    process.off('SIGINT', onSigint);
+    process.off('SIGTERM', onSigterm);
+    process.off('exit', onExit);
+  }
+}
+
 // Await each foreground command; never invoke a shell or silently ignore errors.
-// `timeout` (ms, 0 = none) kills a stalled tool and reports it as an error, so a hung download
-// cannot hang the capture (and the agent waiting for it).
+// `timeout` (ms, 0 = none) kills a stalled tool and everything it started and reports it as an error, so a hung
+// download cannot hang the capture (and the agent waiting for it).
 export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, timeout = 0 } = {}) {
   return new Promise((resolve) => {
     let child;
-    try { child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    try { child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' }); }
     catch (error) { resolve({ status: null, error, stdout: '', stderr: '' }); return; }
+    if (child.pid !== undefined) remember(child);
     let stdout = '';
     let stderr = '';
     let error;
     let bytes = 0;
+    let stopped = false;
+    const stop = (reason) => {
+      error = reason;
+      stopped = true;
+      killTree(child);
+    };
     const timer = timeout > 0 ? setTimeout(() => {
-      error = new Error(`Timed out after ${timeout / 1000} s; the tool was stopped.`);
-      child.kill('SIGKILL');
+      stop(new Error(`Timed out after ${timeout / 1000} s; the tool was stopped.`));
     }, timeout) : null;
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     const collect = (target) => (chunk) => {
       bytes += Buffer.byteLength(chunk);
       if (bytes > maxBuffer) {
-        error = new Error('Tool output exceeded the capture log limit.');
-        child.kill();
+        if (!stopped) stop(new Error('Tool output exceeded the capture log limit.'));
         return;
       }
       if (target === 'stdout') stdout += chunk;
@@ -64,17 +111,27 @@ export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, t
     };
     child.stdout.on('data', collect('stdout'));
     child.stderr.on('data', collect('stderr'));
+    let settled = false;
+    const settle = (status) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      forget(child);
+      resolve({ status, stdout, stderr, error });
+    };
     child.on('error', (err) => {
       error ??= err;
       // A tool that never started may not emit 'close'; settle now (a later 'close' changes nothing).
-      if (child.pid === undefined) {
-        if (timer) clearTimeout(timer);
-        resolve({ status: null, stdout, stderr, error });
+      if (child.pid === undefined) settle(null);
+    });
+    // A stopped tool's output pipes can stay open in a helper that escaped the kill; do not wait for them.
+    child.on('exit', (status) => {
+      if (stopped) {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        settle(status);
       }
     });
-    child.on('close', (status) => {
-      if (timer) clearTimeout(timer);
-      resolve({ status, stdout, stderr, error });
-    });
+    child.on('close', (status) => settle(status));
   });
 }
