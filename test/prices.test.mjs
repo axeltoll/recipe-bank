@@ -286,6 +286,23 @@ test('the price cache survives blocked or broken storage and caps its size', () 
   assert.throws(() => createPriceCache({ maxAgeMs: 0 }), RangeError);
 });
 
+test('the price cache drops a stored fetchedAt outside the Date range instead of throwing later', () => {
+  const mem = memory();
+  mem.setItem(PRICE_CACHE_KEY, JSON.stringify([
+    { snapshot: { ...rawA, id: 'too-late' }, fetchedAt: 1e20 },
+    { snapshot: { ...rawA, id: 'too-early' }, fetchedAt: -1e20 },
+    { snapshot: rawA, fetchedAt: Date.parse('2026-01-05T10:00:00Z') },
+  ]));
+  const cache = createPriceCache({ storage: mem, now: () => NOW });
+  assert.deepEqual(cache.status().map((x) => x.id), ['shop-a']);
+  assert.equal(cache.get('too-late'), null);
+  assert.equal(cache.providers({ includeExpired: true }).length, 1);
+  // A maximum age that reaches past the last representable time still describes the entry.
+  const forever = createPriceCache({ storage: mem, now: () => NOW, maxAgeMs: Number.MAX_VALUE });
+  assert.equal(forever.status()[0].expiresAt, new Date(8.64e15).toISOString());
+  assert.equal(forever.status()[0].expired, false);
+});
+
 test('the prices module calls nothing: no fetch, no network imports', async () => {
   const src = await readFile(resolve(import.meta.dirname, '..', 'lib', 'prices.mjs'), 'utf8');
   assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|WebSocket|node:https?|node:net/);
