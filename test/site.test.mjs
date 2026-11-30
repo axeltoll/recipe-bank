@@ -21,6 +21,7 @@ import {
 import { PALETTES, THREE_URL } from '../site/js/hero.js';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { recipeKeys, stepCount } from '../site/js/showcase-core.js';
+import { LINK_ORIGINS, linkOrigin } from './helpers/site-links.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SITE = join(ROOT, 'site');
@@ -315,11 +316,13 @@ test('every internal link, script and stylesheet resolves to a file, and every f
   for (const f of data.features.features) if (f.link) targets.push(['data/features.json', f.link.href]);
   assert.ok(targets.length > 200, 'links were found');
 
-  const hosts = new Set();
+  const origins = new Set();
   for (const [from, url] of targets) {
     if (/^https?:/.test(url)) {
       assert.ok(url.startsWith('https://'), `${from}: ${url} is not https`);
-      hosts.add(new URL(url).host);
+      const origin = linkOrigin(url);
+      assert.ok(origin, `${from}: ${url} links to a host the site does not link to (test/helpers/site-links.mjs)`);
+      origins.add(origin);
       continue;
     }
     if (url.startsWith('#')) continue; // checked per page above
@@ -331,8 +334,8 @@ test('every internal link, script and stylesheet resolves to a file, and every f
       assert.ok(idsOf(docs.get(path).doc).includes(hash), `${from}: ${url} has no such id`);
     }
   }
-  // Pages link out to the repository and, in the static recipe list, to the videos. Nothing else.
-  assert.deepEqual([...hosts].sort(), ['github.com', 'www.youtube.com']);
+  // Pages link out to the repository, to the videos in the static recipe list, and to the live demo. Nothing else.
+  assert.deepEqual([...origins].sort(), [...LINK_ORIGINS].sort());
 
   // Every page can be reached from the home page's header, footer or body.
   const linked = new Set(targets.filter(([from]) => from === 'index.html').map(([, url]) => url.split('#')[0]));
