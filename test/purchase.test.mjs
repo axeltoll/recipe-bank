@@ -519,3 +519,13 @@ test('scaleAmount and parseMeasure read the same lead-in words', async () => {
   const p = purchaseList(plan('capped'), [recipe('capped', '2', [ing('Oil', 'oil', 'max 2 tbsp'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
   assert.equal(item(p, 'oil').amount, 'about 3 tbsp');
 });
+
+// #31 guard: an amount whose scaled text rounds back to the same words ("1 cup" at ×1.0101) is still scaled
+// and still part of the total.
+test('an amount that rounds back to the same text is still added up', () => {
+  const p = purchaseList(plan('a', 'b'), [recipe('a', '99', [ing('Rice', 'rice', '1 cup')]), recipe('b', '99', [ing('Rice', 'rice', '2 cups')])], adults(100));
+  assert.equal(p.servings, 100);
+  assert.equal(item(p, 'rice').amount, '3.03 cups');
+  assert.deepEqual(item(p, 'rice').flags, []);
+  assert.deepEqual(item(p, 'rice').sources.map((s) => s.status), ['added', 'added']);
+});
