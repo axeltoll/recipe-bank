@@ -408,3 +408,20 @@ test('the count word after an x pack size agrees with the count', () => {
     ['400g x 2', 2, '400g x 4'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// #31: the scaled recipe is a copy all the way down, so editing it leaves the input alone.
+test('changing the result of scaleRecipe does not change the input recipe', () => {
+  const recipe = {
+    id: 'r', title: 'R', serves: '2', nutrition: { per: 'serving', calories: 500 }, tags: ['quick'],
+    components: [{ name: 'Main', steps: [{ text: 'Cook.', t: 3 }], ingredients: [{ item: 'Rice', key: 'rice', amount: '1 cup', basis: 'spoken' }] }],
+  };
+  const out = scaleRecipe(recipe, 2);
+  out.components[0].steps[0].text = 'Changed.';
+  out.components[0].steps.push({ text: 'Extra.' });
+  out.nutrition.calories = 1;
+  out.tags.push('changed');
+  assert.deepEqual(recipe.components[0].steps, [{ text: 'Cook.', t: 3 }]);
+  assert.equal(recipe.nutrition.calories, 500);
+  assert.deepEqual(recipe.tags, ['quick']);
+  assert.equal(out.components[0].ingredients[0].amount, '2 cups');
+});
