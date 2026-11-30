@@ -156,3 +156,19 @@ test('import --write creates recipes/ in a fresh data folder', async () => {
     await rm(fresh, { recursive: true, force: true });
   }
 });
+
+test('import --write stores the canonical video link (#14)', async () => {
+  const file = join(dir, 'short-link-pack.json');
+  const recipe = makeRecipe('shortlink', 42);
+  const pack = { format: 'recipe-bank-pack', version: 1, title: 'Short link',
+    recipes: [{ ...recipe, video: { ...recipe.video, url: `https://youtu.be/${recipe.video.id}` } }] };
+  await writeFile(file, JSON.stringify(pack));
+  const target = join(dir, 'recipes', 'shortlink.json');
+  try {
+    const r = await runScript('pack.mjs', ['import', file, '--write'], env);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(await readFile(target, 'utf8'), recipeText(recipe), 'saved with the youtube.com form');
+  } finally {
+    await rm(target, { force: true });
+  }
+});
