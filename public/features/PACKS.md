@@ -100,7 +100,7 @@ node scripts/pack.mjs import favourites.recipe-pack.json --write
 node scripts/pack.mjs import 'http://127.0.0.1:4780/#pack=…'
 ```
 
-After `--write`, run `npm run validate` and commit the new files.
+After `--write`, run `npm run validate` and commit the new files. `--write` exits with status 1 when it creates fewer files than the plan lists, including none at all (every recipe already in the bank or invalid), so a script can tell that the bank did not change as planned.
 
 ## Links
 

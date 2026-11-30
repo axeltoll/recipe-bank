@@ -68,9 +68,34 @@ test('import is a dry run by default and --write only creates new files', async 
   assert.deepEqual(await listFiles(), ['alpha-2.json', 'alpha.json', 'beta.json', 'gamma.json']);
   assert.equal(await readFile(join(dir, 'recipes', 'alpha.json'), 'utf8'), recipeText(alpha));
 
+  // Importing the same pack again plans no new file: --write fails, the dry run still succeeds.
   r = await pack('import', file, '--write');
-  assert.match(r.stdout, /Nothing to import|0 recipe file/);
+  assert.equal(r.code, 1, r.stdout);
+  assert.match(r.stderr, /Nothing to import/);
   assert.equal((await listFiles()).length, 4);
+  r = await pack('import', file);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /Nothing to import/);
+});
+
+test('import --write exits 1 when another writer takes a planned file first', async () => {
+  const file = join(dir, 'race-pack.json');
+  await writeFile(file, serializePack(exportPack([makeRecipe('raced', 41)], { title: 'Race' })));
+  const preload = join(import.meta.dirname, 'helpers', 'race-create.mjs');
+  const r = await runScript('pack.mjs', ['import', file, '--write'], {
+    RECIPE_BANK_DIR: dir,
+    RACE_CREATE: '1',
+    NODE_OPTIONS: `--import ${preload}`,
+  });
+  const target = join(dir, 'recipes', 'raced.json');
+  try {
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /recipes\/raced\.json already exists; left untouched/);
+    assert.match(r.stderr, /1 of 1 planned recipe file\(s\) were not created/);
+    assert.match(await readFile(target, 'utf8'), /by someone else/, 'the other writer\'s file is left as it was');
+  } finally {
+    await rm(target, { force: true });
+  }
 });
 
 test('import --write does not leave a truncated recipe when the write stops halfway', async () => {
@@ -92,7 +117,8 @@ test('import --write does not leave a truncated recipe when the write stops half
   }
   if (body != null) assert.equal(body, recipeText(recipe), stopped.stderr);
   const again = await pack('import', file, '--write');
-  assert.equal(again.code, 0, again.stderr);
+  // A file that did land makes the second run a duplicate with nothing to write (exit 1).
+  assert.equal(again.code, body == null ? 0 : 1, again.stderr);
   assert.equal(await readFile(target, 'utf8'), recipeText(recipe));
   await rm(target);
 });
