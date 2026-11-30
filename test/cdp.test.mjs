@@ -88,3 +88,13 @@ test('a paused request Chrome already canceled is not recorded as a page excepti
   assert.deepEqual(sent, [['Fetch.fulfillRequest', 'r1']]);
   assert.equal(interceptor({ sessionId: 's', origins: () => new Set(), exceptions, send: () => assert.fail() })({ ...event, sessionId: 'other' }), undefined);
 });
+
+test('a remote URL with a local copy is answered from it; other remote URLs are still stubbed', () => {
+  const files = new Map([['https://cdn.example/lib.js', { type: 'text/javascript', body: Buffer.from('export const x = 1;') }]]);
+  const at = (url) => fulfilment({ request: { url }, resourceType: 'Script' }, new Set(), files);
+  const served = at('https://cdn.example/lib.js');
+  assert.equal(served.method, 'Fetch.fulfillRequest');
+  assert.equal(Buffer.from(served.params.body, 'base64').toString(), 'export const x = 1;');
+  assert.equal(served.params.responseHeaders.find((h) => h.name === 'Content-Type').value, 'text/javascript');
+  assert.equal(Buffer.from(at('https://cdn.example/other.js').params.body, 'base64').toString(), '', 'not listed: an empty stub');
+});

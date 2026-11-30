@@ -7,13 +7,32 @@ export function measureLayout() {
     tag: el.tagName.toLowerCase(), id: el.id || undefined,
     text: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('name') || '').trim().replace(/\s+/g, ' ').slice(0, 100),
   });
+  // A link inside running text (an inline link in a sentence) is sized by the line it sits in; WCAG 2.5.8
+  // exempts it from the target size rule. Marked here, so a check can choose to skip it.
+  const squash = (text) => (text || '').trim().replace(/\s+/g, ' ');
+  const inText = (el) => {
+    if (!el.matches('a[href]') || getComputedStyle(el).display !== 'inline') return false;
+    const block = el.parentElement?.closest('p, li, dd, dt, td, th, figcaption, blockquote');
+    return Boolean(block) && squash(block.textContent).length > squash(el.textContent).length;
+  };
   const targets = [...document.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex="0"]')]
     .filter((el) => !el.disabled && visible(el))
     .map((el) => {
       // The label is the actual hit area of a checkbox/radio, including its text.
       const hit = el.matches('input[type="checkbox"], input[type="radio"]') && el.labels?.length ? el.labels[0] : el;
       const r = hit.getBoundingClientRect();
-      return { ...describe(el), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10 };
+      // A positioned ::before or ::after with negative insets widens the hit area past the element's box.
+      let { width, height } = r;
+      for (const pseudo of ['::before', '::after']) {
+        const ps = getComputedStyle(hit, pseudo);
+        if (ps.content === 'none' || ps.position !== 'absolute' || getComputedStyle(hit).position === 'static') continue;
+        const inset = ['top', 'right', 'bottom', 'left'].map((side) => (/^-?[\d.]+px$/.test(ps[side]) ? parseFloat(ps[side]) : null));
+        if (inset.includes(null)) continue;
+        const [top, right, bottom, left] = inset;
+        width = Math.max(width, r.width - left - right);
+        height = Math.max(height, r.height - top - bottom);
+      }
+      return { ...describe(el), width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10, inText: inText(el) };
     });
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');

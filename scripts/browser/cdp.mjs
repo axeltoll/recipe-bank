@@ -91,12 +91,16 @@ const STUBS = {
   Script: ['application/javascript', ''],
 };
 
-/** The CDP call that answers one paused request: local origins go through, everything else gets a stub. */
-export function fulfilment({ request, resourceType }, origins) {
+/**
+ * The CDP call that answers one paused request: local origins go through, a remote URL listed in `files`
+ * (url -> { type, body }) is answered with that local copy, everything else gets a stub.
+ */
+export function fulfilment({ request, resourceType }, origins, files = new Map()) {
   let origin = 'null';
   try { origin = new URL(request.url).origin; } catch { /* not a URL: stub it */ }
   if (origins.has(origin)) return { method: 'Fetch.continueRequest', params: {} };
-  const [type, body] = STUBS[resourceType] ?? ['text/html', ''];
+  const [type, body] = files.has(request.url) ? [files.get(request.url).type, files.get(request.url).body]
+    : STUBS[resourceType] ?? ['text/html', ''];
   return { method: 'Fetch.fulfillRequest', params: {
     responseCode: 200, body: Buffer.from(body).toString('base64'),
     responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Access-Control-Allow-Origin', value: '*' }],
@@ -107,10 +111,10 @@ export function fulfilment({ request, resourceType }, origins) {
 export const staleInterception = (error) => /invalid interception ?id|interception id|cancel/i.test(error?.message ?? '');
 
 /** The Fetch.requestPaused listener. A failure is recorded on `exceptions`, except for a canceled request. */
-export function interceptor({ sessionId, send, origins, exceptions }) {
+export function interceptor({ sessionId, send, origins, exceptions, files = () => undefined }) {
   return (event) => {
     if (event.sessionId !== sessionId || event.method !== 'Fetch.requestPaused') return;
-    const { method, params } = fulfilment(event.params, origins());
+    const { method, params } = fulfilment(event.params, origins(), files());
     return send(method, { requestId: event.params.requestId, ...params })
       .catch((e) => { if (!staleInterception(e)) exceptions.push(e.message); });
   };
@@ -142,7 +146,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * exception or unhandled rejection anywhere in the process (exit code 1), and, as a last resort,
  * process.exit() (a synchronous kill and profile removal in the 'exit' event).
  */
-export async function launch({ headed = false, executable = findChrome(), graceMs = 1500 } = {}) {
+export async function launch({ headed = false, executable = findChrome(), graceMs = 1500, args = [] } = {}) {
   if (!executable) return null;
   const profile = await mkdtemp(join(tmpdir(), 'recipe-bank-chrome-'));
   let child, connection, closing;
@@ -189,7 +193,7 @@ export async function launch({ headed = false, executable = findChrome(), graceM
       '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
       '--disable-component-update', '--disable-sync', '--disable-extensions',
       // Also prevent DNS/preconnect traffic before request interception is installed.
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', 'about:blank',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', ...args, 'about:blank',
     ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
     const url = await new Promise((resolve, reject) => {
       const parser = new StderrParser();
@@ -221,8 +225,8 @@ export async function launch({ headed = false, executable = findChrome(), graceM
     const { targetId } = await connection.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await connection.send('Target.attachToTarget', { targetId, flatten: true });
     const send = (method, params) => connection.send(method, params, sessionId);
-    const consoleMessages = [], exceptions = [], loaded = new Set();
-    let origins = new Set(), intercepting = false;
+    const consoleMessages = [], exceptions = [], requests = [], loaded = new Set();
+    let origins = new Set(), files = new Map(), intercepting = false;
     connection.listeners.add((event) => {
       if (event.sessionId !== sessionId) return;
       const p = event.params;
@@ -230,9 +234,11 @@ export async function launch({ headed = false, executable = findChrome(), graceM
       if (event.method === 'Runtime.exceptionThrown') exceptions.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text);
       if (event.method === 'Log.entryAdded' && p.entry.level === 'error') consoleMessages.push({ type: 'error', text: p.entry.text });
       if (event.method === 'Page.lifecycleEvent' && p.name === 'load') loaded.add(p.loaderId);
+      // Every request the page makes passes through Fetch.requestPaused once localOnly() is on.
+      if (event.method === 'Fetch.requestPaused') requests.push({ url: p.request.url, type: p.resourceType });
     });
     const page = {
-      console: consoleMessages, exceptions, send,
+      console: consoleMessages, exceptions, requests, send,
       async evaluate(fn) {
         const result = await send('Runtime.evaluate', {
           expression: typeof fn === 'function' ? `(${fn})()` : fn, awaitPromise: true, returnByValue: true,
@@ -280,12 +286,14 @@ export async function launch({ headed = false, executable = findChrome(), graceM
         await mkdir(dirname(path), { recursive: true });
         await writeFile(path, Buffer.from(data, 'base64'));
       },
-      // Fulfil remote assets locally: tests must not call video, image or font services.
-      async localOnly(origin) {
+      // Fulfil remote assets locally: tests must not call video, image or font services. `localFiles` maps a
+      // remote URL to { type, body } for the rare asset a check needs for real (served from disk, not the network).
+      async localOnly(origin, localFiles) {
         origins = new Set(Array.isArray(origin) ? origin : [origin]);
+        if (localFiles) files = localFiles;
         if (intercepting) return;
         intercepting = true;
-        connection.listeners.add(interceptor({ sessionId, send, origins: () => origins, exceptions }));
+        connection.listeners.add(interceptor({ sessionId, send, origins: () => origins, exceptions, files: () => files }));
         await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
       },
     };

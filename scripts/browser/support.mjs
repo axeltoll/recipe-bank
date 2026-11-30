@@ -66,7 +66,12 @@ export function assertClean(page) {
   const errors = page.console.filter((entry) => entry.type === 'error').map((entry) => entry.text);
   if (errors.length || page.exceptions.length) throw new Error(JSON.stringify({ consoleErrors: errors, exceptions: page.exceptions }, null, 2));
 }
-export async function withBrowser(run, { headed = false } = {}) {
+/**
+ * Starts the dashboard server and a headless Chrome, runs `run(page, origins, startStatic)`, then cleans up.
+ * `root` serves that folder statically instead of the dashboard (startStatic is then not available);
+ * `args` are extra Chrome flags; `files` maps a remote URL to a local { type, body } (see cdp.mjs localOnly).
+ */
+export async function withBrowser(run, { headed = false, root = null, args = [], files } = {}) {
   let browser, staticSite, failure;
   // The browser's own guards (cdp.mjs launch) kill Chrome and remove its profile on every way out;
   // these handlers also stop the two local servers. Both stay installed until cleanup has finished,
@@ -83,12 +88,14 @@ export async function withBrowser(run, { headed = false } = {}) {
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
   try {
-    const live = await listen(server);
+    if (root) staticSite = staticServer(resolve(root));
+    const live = await listen(staticSite ?? server);
     const origins = [live];
-    browser = await launch({ headed });
+    browser = await launch({ headed, args });
     if (!browser) throw new Error('Browser disappeared after discovery');
-    await browser.page.localOnly(origins);
+    await browser.page.localOnly(origins, files);
     const startStatic = async () => {
+      if (root) throw new Error('startStatic is not available when withBrowser serves a root folder');
       if (staticSite) throw new Error('Static server already started');
       await build();
       staticSite = staticServer();
