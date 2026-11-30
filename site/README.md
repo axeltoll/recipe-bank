@@ -46,11 +46,13 @@ Two pieces of prose are not driven by the data and need a look when statuses cha
 
 ## Publishing settings
 
-`data/site.json` holds the address of the site. It is set:
+`data/site.json` holds the address of the site and of the live demo. It is set:
 
 ```json
-{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png" }
+{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "demoUrl": "https://recipe-bank.pages.dev" }
 ```
+
+`demoUrl` is the bare https origin of the read-only copy of the dashboard. `npm run site:sync` writes it into the `gen:demo:button` block in the home page hero and the `gen:demo:note` block in `getting-started.html`; an empty `demoUrl` removes both. Moving the demo to another address also needs that origin in `test/helpers/site-links.mjs` and `test/site-demo.test.mjs`, and the facts entry in `brand.json`.
 
 Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
 
@@ -71,7 +73,7 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 | `how-analysis-works.html`, `recipe-format-cheatsheet.html`, `contributing.html` | The analysis pipeline with an inline SVG diagram, a one-page printable cheat sheet, and how to add a platform, a recipe or a feature module. |
 | `changelog.html`, `404.html` | The changelog and the not-found page. `404.html` uses root-absolute paths, so the site must be served from the root of its host. |
 | `data/features.json` | Every feature with its status. See above. |
-| `data/site.json` | Publishing settings. See above. |
+| `data/site.json` | Publishing settings and the live demo address. See above. |
 | `data/showcase.js` | Three recipes copied from `recipes/` by `scripts/build-site-data.mjs`. Generated: do not edit by hand. |
 | `robots.txt`, `sitemap.xml` | Written by `npm run site:sync` from `data/site.json` and the list of pages. |
 | `brand.json` | Name, promise, voice, the layout contract and the facts ledger (every claim on the pages with its source). |
@@ -135,7 +137,7 @@ Every remaining request to another host:
 
 To remove it too, vendor `three.module.js` next to the scripts and change `THREE_URL` in `js/hero.js` and `three_url` in `brand.json`.
 
-Links, not requests: the pages link to GitHub and, in the static recipe list and the showcase, to the videos and creators on YouTube. A test fails if a page links to any other host or loads a script, stylesheet, image or frame from one.
+Links, not requests: the pages link to GitHub; in the static recipe list and the showcase, to the videos and creators on YouTube; and to the live demo, https://recipe-bank.pages.dev (the "Live demo" action in the home page hero and one sentence in `getting-started.html`). The demo is the read-only static copy of the dashboard (`npm run build`), published separately from this site. A test fails if a page links to any other host or loads a script, stylesheet, image or frame from one. Allowed link hosts are matched by exact origin (`test/helpers/site-links.mjs`), so a look-alike such as `https://recipe-bank.pages.dev.evil.example` or `http://recipe-bank.pages.dev` fails.
 
 Same-origin requests: `js/features.js` fetches `data/features.json`.
 
