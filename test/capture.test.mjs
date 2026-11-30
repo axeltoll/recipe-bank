@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   buildCapturePlan, captureMain, captureKey, formatCommand, hasCaptionText, runCapturePlan,
-  captionLanguages, isOriginalCaption, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
+  captionLanguages, isOriginalCaption, uploadedCaptionLanguages, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
 } from '../scripts/capture.mjs';
 import { runCommand, findExecutable } from '../scripts/local-tools.mjs';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
@@ -196,6 +196,43 @@ test('frame extraction finds an MPEG-TS download, not the step log or a part fil
   assert.equal(report.results.find((r) => r.id === 'frames').status, 'ok');
   const frames = calls.find((c) => c.command === 'ffmpeg');
   assert.equal(after(frames.args, '-i'), path.join(captureDir, 'video.ts'));
+});
+
+// Shaped like a real yt-dlp (2026.08) info JSON of a YouTube video with uploaded captions and no `language`
+// key: each uploaded language lists one entry per format, and `automatic_captions` holds machine
+// translations. Only the fields the capture reads are kept; ids and URLs are placeholders.
+const timedtext = (lang, name) => ['json3', 'srv1', 'srv2', 'srv3', 'ttml', 'srt', 'vtt'].map((ext) => ({
+  ext, url: `https://www.youtube.com/api/timedtext?v=testvideo01&lang=${lang}&fmt=${ext}`, name, impersonate: true,
+}));
+const infoWithoutLanguage = (subtitles) => ({
+  id: 'testvideo01', extractor_key: 'Youtube', subtitles,
+  automatic_captions: Object.fromEntries(['ab', 'aa', 'af', 'de', 'en-US', 'en-en-US'].map((l) => [l, timedtext(l, l)])),
+});
+
+test('without a language, the uploaded captions are asked for and count as usable (#21)', async (t) => {
+  assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({ 'en-US': timedtext('en-US', 'English (United States)') })), ['en-US']);
+  assert.deepEqual(uploadedCaptionLanguages({ subtitles: { en: [], 'en,all': [{}], 'live chat': [{}] } }), [], 'empty or not a language code');
+  assert.deepEqual(uploadedCaptionLanguages({ subtitles: null }), []);
+  assert.equal(captionLanguages(null, ['en']), 'en,.*-orig');
+  assert.equal(captionLanguages(null, ['all']), 'al[l],.*-orig', 'never the yt-dlp keyword');
+  assert.equal(captionLanguages('de', ['en']), 'de,de-.*', 'a known language wins');
+  assert.equal(isOriginalCaption('source.en-US.vtt', null, ['en-US']), true);
+  assert.equal(isOriginalCaption('source.de.vtt', null, ['en-US']), false, 'an automatic translation');
+
+  for (const [lang, name] of [['en', 'English'], ['en-US', 'English (United States)']]) {
+    const dir = await fixture(t);
+    const captureDir = path.join(dir, 'capture');
+    await mkdir(captureDir);
+    await writeFile(path.join(captureDir, 'source.info.json'), JSON.stringify(infoWithoutLanguage({ [lang]: timedtext(lang, name) })));
+    await writeFile(path.join(captureDir, `source.${lang}.vtt`), 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd two eggs.');
+    const calls = [];
+    const report = await runCapturePlan(planFor({ captureDir }), {
+      run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+      repoRoots: [path.join(dir, 'repository')],
+    });
+    assert.equal(after(calls[1].args, '--sub-langs'), `${lang},.*-orig`);
+    assert.equal(report.results.find((r) => r.id === 'audio').status, 'skipped', `source.${lang}.vtt is usable`);
+  }
 });
 
 test('a machine translation does not stand in for the original captions', async (t) => {
