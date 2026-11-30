@@ -494,3 +494,13 @@ test('a metric total rounds on its written digits', () => {
   const p = purchaseList(plan('heavy'), [recipe('heavy', '2', [ing('Flour', 'flour', '1 kg'), ing('Flour', 'flour', '5 g')])], adults(2));
   assert.equal(item(p, 'flour').amount, '1.01 kg');
 });
+
+// #31: "of" after the unit names the ingredient, so "2 tbsp of oil" is 2 tbsp and adds up.
+test('an amount with "of" after its unit is read and added up', () => {
+  assert.deepEqual(parseMeasure('2 tbsp of oil'), parseMeasure('2 tbsp'));
+  assert.equal(parseMeasure('3 cloves of garlic').unit, 'clove');
+  assert.equal(parseMeasure('2 of the eggs'), null);
+  const p = purchaseList(plan('oily'), [recipe('oily', '2', [ing('Oil', 'oil', '2 tbsp of oil'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.equal(item(p, 'oil').amount, '3 tbsp');
+  assert.deepEqual(item(p, 'oil').flags, []);
+});
