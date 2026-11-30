@@ -53,6 +53,13 @@ test('columnCount counts the items on the first row', () => {
   assert.equal(columnCount([10, 50, 90]), 1);
 });
 
+test('columnCount allows sub-pixel differences in the first row', () => {
+  // Fractional layout (zoom, rem-based gaps) can put cards on one row a fraction of a pixel apart.
+  assert.equal(columnCount([100, 100.5, 100, 220]), 3);
+  assert.equal(columnCount([100, 99.6, 100.4, 220, 220]), 3);
+  assert.equal(columnCount([100, 102, 104]), 1, 'two pixels apart is another row');
+});
+
 test('gridMove walks a 3-column grid of 7 cards and stops at the edges', () => {
   const move = (i, key) => gridMove(i, key, 3, 7);
   assert.equal(move(0, 'ArrowRight'), 1);
