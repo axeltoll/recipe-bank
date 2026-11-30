@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://recipe-bank-site.pages.dev/</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/changelog.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/contributing.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/getting-started.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/how-analysis-works.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/recipe-agent.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/recipe-format-cheatsheet.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/recipe-format.html</loc></url>
-  <url><loc>https://recipe-bank-site.pages.dev/self-hosting.html</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/changelog</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/contributing</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/getting-started</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/how-analysis-works</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/recipe-agent</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/recipe-format-cheatsheet</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/recipe-format</loc></url>
+  <url><loc>https://recipe-bank-site.pages.dev/self-hosting</loc></url>
 </urlset>

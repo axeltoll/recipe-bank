@@ -11,8 +11,8 @@ const site = (over) => ({ baseUrl: 'https://recipes.example', ogImage: 'assets/o
 test('meta lines escape the base URL and the image path', () => {
   const lines = metaLines(site({ baseUrl: 'https://recipes.example/a&b' }), 'docs.html');
   assert.deepEqual(lines, [
-    '<link rel="canonical" href="https://recipes.example/a&amp;b/docs.html">',
-    '<meta property="og:url" content="https://recipes.example/a&amp;b/docs.html">',
+    '<link rel="canonical" href="https://recipes.example/a&amp;b/docs">',
+    '<meta property="og:url" content="https://recipes.example/a&amp;b/docs">',
     '<meta property="og:image" content="https://recipes.example/a&amp;b/assets/og.png">',
   ]);
 });

@@ -44,8 +44,12 @@ export function ogImagePath(site) {
   return raw;
 }
 
-/** The public address of a page. index.html is the folder itself. */
-export const pageUrl = (base, page) => `${base}/${page === 'index.html' ? '' : page}`;
+/**
+ * The public address of a page, without ".html": static hosts such as Cloudflare Pages serve page.html at
+ * /page and redirect the .html address there, so the canonical address is the one that does not redirect.
+ * index.html is the folder itself. Links between the pages keep ".html", which works on any static server.
+ */
+export const pageUrl = (base, page) => `${base}/${page === 'index.html' ? '' : page.replace(/\.html$/, '')}`;
 
 /** The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. */
 export async function listPages(dir = SITE) {

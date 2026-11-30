@@ -58,7 +58,7 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 
 1. Set `baseUrl` (https, for example `https://recipes.example`; the site must be served from the root of that host).
 2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size).
-3. Run `npm run site:sync`. It writes `canonical`, `og:url` and `og:image` into every page, and the real address into `robots.txt` and `sitemap.xml`.
+3. Run `npm run site:sync`. It writes `canonical`, `og:url` and `og:image` into every page, and the real address into `robots.txt` and `sitemap.xml`. Page addresses are written without `.html` (`/self-hosting`, and `/` for the home page), so the host must serve `page.html` at `/page`, as Cloudflare Pages does.
 4. Change `twitter:card` from `summary` to `summary_large_image` in the pages once the PNG exists.
 5. Run `npm test`.
 
@@ -210,6 +210,6 @@ Nothing is deployed yet. The host is Cloudflare Pages, the address https://recip
 5. **After the first deploy, check the host's behaviour.**
    - Unknown paths: Cloudflare Pages answers with the top-level `404.html` and a 404 status when the upload has one. Open a made-up path and check the status.
    - Content types: `.js` must come back as a JavaScript type and `.json` as `application/json`. Cloudflare's default caching revalidates on every visit, which is right for file names without a version; do not add long cache lifetimes.
-   - Addresses ending in `.html`: Cloudflare Pages normally serves `page.html` at `/page` and redirects the `.html` address there; open one to see. The pages, `canonical`, `og:url` and `sitemap.xml` all use the `.html` addresses, so each of those is one redirect away from the page. It works, but if the redirect shows, decide whether the canonical addresses should drop `.html` (a change to `pageUrl` in `scripts/sync-site.mjs` and its tests) or leave it.
+   - Addresses without `.html`: Cloudflare Pages serves `page.html` at `/page` and redirects the `.html` address there. `canonical`, `og:url` and `sitemap.xml` therefore use `/page` (`pageUrl` in `scripts/sync-site.mjs`), and the links between the pages keep `.html`, which works on any static server and costs one redirect on Pages. Open `/self-hosting` and `/self-hosting.html` once to confirm.
 6. **Check the links to GitHub.** They assume the default branch is `main` and that `ROADMAP.md`, `LICENSE` and `recipes/` stay where they are.
 7. **Run the unticked checks above against the deployed address**, and share one page link in a chat or social app to see the preview image.

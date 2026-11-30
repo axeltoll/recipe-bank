@@ -577,7 +577,9 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
   assert.throws(() => baseUrl({ baseUrl: 'http://recipes.example' }), /https/);
   assert.throws(() => baseUrl({ baseUrl: 'https://a.example/"><script>' }), /https/);
   assert.equal(pageUrl('https://recipes.example', 'index.html'), 'https://recipes.example/');
-  assert.equal(pageUrl('https://recipes.example', 'recipe-format.html'), 'https://recipes.example/recipe-format.html');
+  assert.equal(pageUrl('https://recipes.example', 'recipe-format.html'), 'https://recipes.example/recipe-format',
+    'no .html: the host serves page.html at /page and redirects the .html address');
+  assert.equal(pageUrl('https://recipes.example', 'notes.htmlx'), 'https://recipes.example/notes.htmlx');
 
   assert.deepEqual(metaLines(site, 'index.html'), [
     '<link rel="canonical" href="https://recipes.example/">',
@@ -590,8 +592,8 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
   const after = [
     '<head>',
     '  <!-- gen:meta -->',
-    '  <link rel="canonical" href="https://recipes.example/a.html">',
-    '  <meta property="og:url" content="https://recipes.example/a.html">',
+    '  <link rel="canonical" href="https://recipes.example/a">',
+    '  <meta property="og:url" content="https://recipes.example/a">',
     '  <meta property="og:image" content="https://recipes.example/assets/og.png">',
     '  <!-- /gen:meta -->',
     '</head>',
@@ -617,7 +619,8 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
   assert.ok(renderRobots({ baseUrl: '' }).includes(`Sitemap: ${PLACEHOLDER_BASE}/sitemap.xml`));
   assert.deepEqual(sitemapPages(['404.html', 'b.html', 'index.html']), ['index.html', 'b.html']);
   const map = renderSitemap(site, ['404.html', 'b.html', 'index.html']);
-  assert.ok(map.includes('<url><loc>https://recipes.example/</loc></url>\n  <url><loc>https://recipes.example/b.html</loc></url>'));
+  assert.ok(map.includes('<url><loc>https://recipes.example/</loc></url>\n  <url><loc>https://recipes.example/b</loc></url>'));
+  assert.ok(!map.includes('.html'), 'sitemap addresses have no .html');
   assert.ok(!map.includes('404'));
 });
 
