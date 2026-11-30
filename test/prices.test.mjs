@@ -158,6 +158,40 @@ test('comparePrices: shop totals add up the rounded line prices shown, not the r
   assert.deepEqual(s.commonMinor, { lo: 2, hi: 2 });
 });
 
+test('comparePrices: a line cost of exactly half a minor unit rounds up for every shop', () => {
+  // 700 ml at 45 a litre is exactly 31.5. In binary floats (700 / 1000) * 45 is 31.499999999999996, which
+  // Math.round took down to 31, while the same price written per 2 l rounded up: two shops with one
+  // price disagreed by a minor unit.
+  const milk = { id: 'milk', title: 'Milk', serves: '2', components: [{ name: 'Main', steps: [], ingredients: [
+    ing('Milk', 'milk', '700 ml'),
+    ing('Flour', 'flour', '0.7 kg'),
+    ing('Oil', 'oil', '1.5 tbsp'),
+  ] }] };
+  const list = purchaseList({ items: [{ recipe: 'milk', day: null }] }, [milk], defaultProfile());
+  const shops = [
+    fakeProvider({ id: 'per-litre', prices: [
+      { key: 'milk', unit: 'l', minor: 45 }, { key: 'flour', unit: 'kg', minor: 45 }, { key: 'oil', unit: 'tbsp', minor: 7 },
+    ] }),
+    fakeProvider({ id: 'per-2-litres', prices: [
+      { key: 'milk', unit: 'ml', per: 2000, minor: 90 }, { key: 'flour', unit: 'g', per: 2000, minor: 90 },
+      { key: 'oil', unit: 'tbsp', per: 0.5, minor: 7 },
+    ] }),
+    fakeProvider({ id: 'per-decilitre', prices: [
+      { key: 'milk', unit: 'dl', per: 10, minor: 45 }, { key: 'flour', unit: 'g', per: 1000, minor: 45 }, { key: 'oil', unit: 'tbsp', per: 2, minor: 14 },
+    ] }),
+  ];
+  const r = comparePrices(list, shops, { now: NOW });
+  const cost = (s, key) => s.priced.find((x) => x.key === key).minor.lo;
+  for (const s of r.shops) {
+    assert.equal(cost(s, 'milk'), 32, `${s.id} milk`);
+    assert.equal(cost(s, 'flour'), 32, `${s.id} flour`);
+  }
+  assert.equal(cost(r.shops[0], 'oil'), 11, '1.5 tbsp at 7 is 10.5');
+  assert.equal(cost(r.shops[2], 'oil'), 11, '1.5 tbsp at 14 for 2 is 10.5');
+  assert.equal(cost(r.shops[1], 'oil'), 21, '1.5 tbsp at 7 per half tbsp is 21');
+  for (const s of r.shops) for (const x of s.priced) assert.ok(Number.isSafeInteger(x.minor.lo) && Number.isSafeInteger(x.minor.hi));
+});
+
 test('comparePrices: stale prices, other currencies, broken providers and no common item', () => {
   const old = fakeProvider({ id: 'old', lastUpdated: '2026-01-01', prices: [{ key: 'chicken', unit: 'kg', minor: 1 }] });
   assert.equal(comparePrices(purchase, [old], { now: NOW }).shops[0].stale, true);
