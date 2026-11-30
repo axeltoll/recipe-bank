@@ -750,6 +750,9 @@ body.has-sticky { padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom))
   .docs-menu-toggle { display: none; }
   .docs-nav, .docs-nav.is-collapsible { display: block; }
   .docs-nav ul { grid-template-columns: minmax(0, 1fr); }
+  /* The text column is wider than the measure here, so a full-width table stretches its prose cells into
+     long lines; the contract's outer cap holds it. Below 1280 and from 1920 the column is narrower anyway. */
+  .prose .table-scroll { max-width: var(--measure); }
 }
 @media (min-width: 1920px) {
   /* wide: a third column for "on this page" */

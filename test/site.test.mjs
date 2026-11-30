@@ -737,6 +737,10 @@ test('one layout contract: three breakpoints, mobile-first, shared by CSS and sc
   // Nothing in the shell has a max-width: bands paint to both edges and the content is capped by padding.
   assert.match(css, /\.inner \{\s*padding-left: max\(var\(--gutter\), env\(safe-area-inset-left\), \(100% - var\(--content-max\)\) \/ 2\);/);
   assert.match(css, /html \{\s*background: var\(--bg\);/);
+  // Docs tables: at desktop the text column is wider than the measure, so tables take the outer cap; on a
+  // phone they keep scrolling inside themselves.
+  assert.match(css, /@media \(min-width: 1280px\) \{[^@]*\.prose \.table-scroll \{ max-width: var\(--measure\); \}/);
+  assert.match(css, /\.table-scroll \{ overflow-x: auto; \}/);
 });
 
 test('the dashboard and the site share their colour tokens once the redesign is merged', async (t) => {
