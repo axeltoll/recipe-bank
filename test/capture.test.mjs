@@ -180,6 +180,21 @@ test('runner reads captured subtitles and skips fallback but resolves video and 
   assert.ok((await readdir(captureDir)).includes('capture-report.json'));
 });
 
+test('frame extraction finds an MPEG-TS download, not the step log or a part file (#32)', async (t) => {
+  const dir = await fixture(t);
+  const captureDir = path.join(dir, 'capture');
+  await mkdir(captureDir);
+  for (const name of ['video.log', 'video.mp4.part', 'video.f137.mp4', 'video.ts']) await writeFile(path.join(captureDir, name), 'fake');
+  const calls = [];
+  const report = await runCapturePlan(planFor({ captureDir, tools: { ...tools, tesseract: null } }), {
+    run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+    repoRoots: [path.join(dir, 'repository')],
+  });
+  assert.equal(report.results.find((r) => r.id === 'frames').status, 'ok');
+  const frames = calls.find((c) => c.command === 'ffmpeg');
+  assert.equal(after(frames.args, '-i'), path.join(captureDir, 'video.ts'));
+});
+
 test('a machine translation does not stand in for the original captions', async (t) => {
   const dir = await fixture(t);
   const captureDir = path.join(dir, 'capture');

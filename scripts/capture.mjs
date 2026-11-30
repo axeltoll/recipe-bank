@@ -244,6 +244,10 @@ async function usableCaptions(dir, language) {
   return false;
 }
 
+// The merged download, whatever container yt-dlp chose (HLS sources arrive as MPEG-TS). Not video.log, the
+// step's own log, nor an unfinished video.mp4.part or video.f137.mp4 fragment.
+const VIDEO_FILE = /^video\.(mp4|webm|mkv|mov|flv|avi|m4v|ts|mts|m2ts|3gp|3g2|ogv|wmv|mpg|mpeg)$/i;
+
 export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT] } = {}) {
   assertPrivateCaptureDir(plan.captureDir, repoRoots);
   await mkdir(plan.captureDir, { recursive: true, mode: 0o700 });
@@ -275,7 +279,7 @@ export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT
       continue;
     }
     if (spec.id === 'frames') {
-      const file = (await readdir(plan.captureDir)).find((name) => /^video\.(mp4|webm|mkv|mov|flv|avi|m4v)$/i.test(name));
+      const file = (await readdir(plan.captureDir)).find((name) => VIDEO_FILE.test(name));
       if (!successful.has('video') || !file) {
         report.results.push({ id: spec.id, status: 'skipped', reason: 'No downloaded video available.' });
         continue;
