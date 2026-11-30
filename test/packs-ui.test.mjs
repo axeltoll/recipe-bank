@@ -287,3 +287,38 @@ test('the import status line survives the refresh after an import', async () => 
   assert.equal(status.dataset.kind, 'error');
   panel.destroy();
 });
+
+test('a failed reload after a successful import keeps the confirmation and the bank, and shows nothing as new (#25)', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  const posted = [];
+  const fetch = async (url, init) => {
+    if (!String(url).includes('/api/packs/import')) throw new Error('offline'); // the reload of the bank
+    posted.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ created: ['alpha'], skipped: [{ index: 1, id: 'beta', reason: 'not selected' }] }) };
+  };
+  // The bank already holds beta's video; alpha is new.
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(el('[data-el="plan"]').innerHTML, /data-status="new"/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.deepEqual(posted.map((p) => p.include), [[0]]);
+  const status = el('[data-el="import-status"]');
+  assert.equal(status.textContent, 'Imported 1 recipe: alpha.');
+  assert.equal(status.dataset.kind, 'ok');
+  const plan = el('[data-el="plan"]').innerHTML;
+  assert.doesNotMatch(plan, /data-status="(new|conflict)"/, 'the recipe just imported is not offered again');
+  assert.match(plan, /same video as <a href="#\/r\/alpha">alpha<\/a>/);
+  assert.match(plan, /same video as <a href="#\/r\/beta">beta<\/a>/, 'the bank from before the import is kept');
+  assert.match(plan, /data-act="import" disabled/);
+  panel.destroy();
+});

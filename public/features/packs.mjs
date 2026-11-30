@@ -256,7 +256,12 @@ export function mount(element, options = {}) {
       setStatus('import-status', 'Couldn’t load your recipes, so duplicates are not checked.', 'error');
     }
     if (destroyed) return;
-    state.plan = planImport(read, state.recipes ?? []);
+    showPlan(read, state.recipes ?? []);
+  }
+  /** Plan `read` against `bank` and draw it. */
+  function showPlan(read, bank) {
+    state.read = read;
+    state.plan = planImport(read, bank);
     state.include = new Set(state.plan.items.filter((i) => IMPORTABLE.has(i.status)).map((i) => i.index));
     renderImport();
     renderShare();
@@ -279,33 +284,55 @@ export function mount(element, options = {}) {
     if (!state.read || state.busy || destroyed) return;
     state.busy = true;
     renderImport();
+    const { read, plan, include } = state;
+    let res;
+    let body;
     try {
-      const res = await fetchFn(`${options.apiBase ?? ''}/api/packs/import`, {
+      res = await fetchFn(`${options.apiBase ?? ''}/api/packs/import`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pack: packFromRead(state.read), include: [...state.include] }),
+        body: JSON.stringify({ pack: packFromRead(read), include: [...include] }),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (!destroyed) setStatus('import-status', body.error ?? `Import failed (HTTP ${res.status}).`, 'error');
-        return;
-      }
-      const created = Array.isArray(body.created) ? body.created : [];
-      const [message, kind] = importMessage(body);
-      state.recipes = null; // reload so the plan shows the new recipes as already in the bank
-      // The bank reload is not a DOM write: leaving #/packs must still pick up the new files.
-      options.onImported?.(created);
-      if (destroyed) return;
-      state.busy = false;
-      await showRead(state.read);
-      // After the refresh, which clears the status line: what was imported and what was not, and why.
-      if (!destroyed) setStatus('import-status', message, kind);
+      body = (await res.json().catch(() => null)) ?? {};
     } catch {
-      if (!destroyed) setStatus('import-status', 'The Recipe Bank server is not reachable. Is `npm start` running?', 'error');
-    } finally {
       state.busy = false;
-      if (!destroyed) renderImport();
+      if (destroyed) return;
+      setStatus('import-status', 'The Recipe Bank server is not reachable. Is `npm start` running?', 'error');
+      return renderImport();
     }
+    state.busy = false;
+    if (!res.ok) {
+      if (destroyed) return;
+      setStatus('import-status', body.error ?? `Import failed (HTTP ${res.status}).`, 'error');
+      return renderImport();
+    }
+    const created = Array.isArray(body.created) ? body.created.map(String) : [];
+    const [message, kind] = importMessage(body);
+    // What the server wrote: the chosen recipes it did not list as skipped, in pack order, as `created` is.
+    const notWritten = new Set((Array.isArray(body.skipped) ? body.skipped : []).map((s) => Number(s?.index)));
+    const written = plan.items.filter((i) => i.recipe && IMPORTABLE.has(i.status) && include.has(i.index) && !notWritten.has(i.index));
+    const imported = written.map((i, n) => ({ ...i.recipe, id: written.length === created.length ? created[n] : i.id }));
+    const previous = state.recipes;
+    state.recipes = null; // reload so the plan shows the new recipes as already in the bank
+    // The bank reload is not a DOM write: leaving #/packs must still pick up the new files.
+    try {
+      options.onImported?.(created);
+    } catch {
+      // The page's own reload failing does not undo the import.
+    }
+    if (destroyed) return;
+    let bank;
+    try {
+      bank = await ensureRecipes();
+    } catch {
+      // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new.
+      state.recipes = previous;
+      bank = [...(previous ?? []), ...imported];
+    }
+    if (destroyed) return;
+    showPlan(state.read, bank); // a pack opened meanwhile stays open
+    // What was imported and what was not, and why.
+    setStatus('import-status', message, kind);
   }
   function fromHash() {
     if (options.readHash === false || !hasPackLink(win.location.hash)) return;
