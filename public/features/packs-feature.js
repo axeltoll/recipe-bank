@@ -16,10 +16,16 @@ export function install(rb) {
   };
 
   // A link opened from outside: keep the pack, show the panel. replace() keeps the long link out of history.
+  // The swap waits until every hashchange listener has seen this change. Swapping at once would let a router
+  // listener that runs after this one draw #/packs (and use up the pack), and then draw it again, empty, for the
+  // hashchange the swap itself queues. Deferred, the router draws #/packs exactly once, whatever the order.
   const catchLink = () => {
     if (!hasPackLink(location.hash)) return false;
-    pending = location.hash;
-    location.replace(`#/${ROUTE}`);
+    const link = location.hash;
+    pending = link;
+    setTimeout(() => {
+      if (location.hash === link) location.replace(`#/${ROUTE}`);
+    }, 0);
     return true;
   };
   if (hasPackLink(location.hash)) {

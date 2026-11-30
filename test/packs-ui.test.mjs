@@ -322,3 +322,118 @@ test('a failed reload after a successful import keeps the confirmation and the b
   assert.match(plan, /data-act="import" disabled/);
   panel.destroy();
 });
+
+// ---------- #pack= links through packs-feature.js (#19) ----------
+
+/** A panel mount point whose [data-el] nodes are made fresh each time the route draws, as the router does. */
+function routeRoot(win) {
+  let panel = null;
+  const makePanel = () => {
+    const nodes = new Map();
+    let html = '';
+    const element = Object.assign(new EventTarget(), {
+      classList: { add() {}, remove() {} },
+      ownerDocument: { defaultView: win, documentElement: { dataset: {} } },
+      querySelector(sel) {
+        const name = /\[data-el="([^"]+)"\]/.exec(sel)?.[1];
+        if (!name || !html.includes(`data-el="${name}"`)) return null;
+        if (!nodes.has(name)) {
+          const node = { dataset: {}, value: '', textContent: '', innerHTML: '', hidden: false };
+          node.requestSubmit = () => {
+            const submit = new Event('submit', { cancelable: true });
+            Object.defineProperty(submit, 'target', { value: node });
+            element.dispatchEvent(submit);
+          };
+          nodes.set(name, node);
+        }
+        return nodes.get(name);
+      },
+      querySelectorAll: () => [],
+      contains: () => true,
+    });
+    Object.defineProperty(element, 'innerHTML', { get: () => html, set: (v) => { html = String(v ?? ''); } });
+    return element;
+  };
+  let html = '';
+  const root = {
+    renders: 0,
+    get innerHTML() { return html; },
+    set innerHTML(v) {
+      html = String(v);
+      panel = makePanel();
+      root.renders += 1;
+    },
+    querySelector(sel) {
+      if (sel === '[data-part="packs"]') return panel;
+      return panel?.querySelector(sel) ?? null;
+    },
+    plan: () => panel?.querySelector('[data-el="plan"]')?.innerHTML ?? '',
+  };
+  return root;
+}
+
+/**
+ * Open `hash` on a page whose router and packs feature add their hashchange listeners in the given order.
+ * hashchange is queued after the hash changes, as in a browser. Returns the route root after things settle.
+ */
+async function openPackLink(hash, { featureFirst }) {
+  const { install } = await import('../public/features/packs-feature.js');
+  const listeners = [];
+  const fire = () => setTimeout(() => { for (const fn of [...listeners]) fn({ type: 'hashchange' }); }, 0);
+  const loc = {
+    hash: '#/',
+    get href() { return `http://127.0.0.1:4780/${loc.hash}`; },
+    replace(h) { loc.hash = h; fire(); },
+  };
+  const win = Object.assign(new EventTarget(), { location: loc, fetch: async () => { throw new Error('offline'); } });
+  const saved = { location: globalThis.location, history: globalThis.history, window: globalThis.window };
+  globalThis.location = loc;
+  globalThis.history = { replaceState: (s, t, url) => { loc.hash = url; } };
+  globalThis.window = { addEventListener: (type, fn) => { if (type === 'hashchange') listeners.push(fn); } };
+  const routes = new Map();
+  const viewHandlers = [];
+  const rb = {
+    isStatic: false,
+    recipes: () => [],
+    addRoute: (name, def) => { routes.set(name, def); },
+    on: (name, fn) => { if (name === 'view') viewHandlers.push(fn); },
+    reload: async () => {},
+    toast() {},
+  };
+  const root = routeRoot(win);
+  const router = () => {
+    const name = loc.hash === '#/packs' ? 'packs' : 'home';
+    if (name === 'packs') routes.get('packs').render(root);
+    for (const fn of viewHandlers) fn({ name });
+  };
+  try {
+    if (featureFirst) install(rb);
+    listeners.push(router);
+    if (!featureFirst) install(rb);
+    loc.hash = hash;
+    fire();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+  return { root, loc };
+}
+
+test('a #pack= link opens whichever hashchange listener runs first, the router\'s or the feature\'s (#19)', async () => {
+  const { packLink } = await import('../lib/pack.mjs');
+  const link = packLink(exportPack([makeRecipe('alpha', 1)], { title: 'Shared soups' }), 'http://127.0.0.1:4780/');
+  const hash = link.slice(link.indexOf('#'));
+  for (const featureFirst of [false, true]) {
+    const { root, loc } = await openPackLink(hash, { featureFirst });
+    assert.equal(loc.hash, '#/packs', `featureFirst=${featureFirst}`);
+    assert.match(root.plan(), /Shared soups/, `the pack is open (featureFirst=${featureFirst})`);
+    assert.match(root.plan(), /data-status="new"/);
+  }
+});
+
+test('a #pack= link with a bad % escape shows the damaged-link message (#19)', async () => {
+  for (const featureFirst of [false, true]) {
+    const { root } = await openPackLink('#pack=%E0%A4%A', { featureFirst });
+    assert.match(root.plan(), /This pack link is damaged or incomplete\./, `featureFirst=${featureFirst}`);
+  }
+});
