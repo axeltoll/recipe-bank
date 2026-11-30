@@ -143,28 +143,51 @@ export const CAPTION_LANGS = '<caption-languages>';
 
 const LANGUAGE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
 
+// yt-dlp reads the bare word "all" as every track, though it is also a real language code (Allar). "al[l]" is
+// a pattern for the same code that yt-dlp does not take as that keyword.
+const notKeyword = (code) => (code.toLowerCase() === 'all' ? 'al[l]' : code);
+
+/** At most this many uploaded caption languages are asked for when the video's language is unknown. */
+export const MAX_UPLOADED_LANGS = 8;
+
+/**
+ * The languages of the captions uploaded with the video: the keys of `subtitles` in yt-dlp's info JSON
+ * (`{ "en-US": [{ ext, url, name }, …] }`), not `automatic_captions`, which on YouTube holds a machine
+ * translation into every language. Keys that are not language codes are left out.
+ */
+export function uploadedCaptionLanguages(info) {
+  const subtitles = info?.subtitles;
+  if (!subtitles || typeof subtitles !== 'object' || Array.isArray(subtitles)) return [];
+  return Object.keys(subtitles)
+    .filter((code) => LANGUAGE.test(code) && Array.isArray(subtitles[code]) && subtitles[code].length)
+    .slice(0, MAX_UPLOADED_LANGS);
+}
+
 /**
  * yt-dlp's --sub-langs for a video whose language is `language` (from its info JSON). Only the original
  * language: the creator's own captions and the automatic captions in that language ("en", "en-GB",
  * "en-orig"). Never "all": on YouTube that is every automatic translation, a hundred or more files,
  * fetched one by one until the platform rate-limits the capture, and a translation is no source for
- * the creator's amounts. Without a known language only the "-orig" automatic track is asked for.
+ * the creator's amounts. Without a known language: the captions uploaded with the video (`uploaded`,
+ * from uploadedCaptionLanguages) and the "-orig" automatic track.
  */
-export function captionLanguages(language) {
-  if (typeof language !== 'string' || !LANGUAGE.test(language)) return '.*-orig';
-  const base = language.split('-')[0].toLowerCase();
-  // "all" is a real language code (Allar), but yt-dlp reads the bare word as every track. "al[l]" is a pattern
-  // for the same code that yt-dlp does not take as that keyword.
-  const pattern = base === 'all' ? 'al[l]' : base;
+export function captionLanguages(language, uploaded = []) {
+  if (typeof language !== 'string' || !LANGUAGE.test(language)) {
+    const own = uploaded.filter((code) => typeof code === 'string' && LANGUAGE.test(code)).map(notKeyword);
+    return [...new Set(own), '.*-orig'].join(',');
+  }
+  const pattern = notKeyword(language.split('-')[0].toLowerCase());
   return `${pattern},${pattern}-.*`;
 }
 
 /** True for a caption file name the capture asked for: `source.<lang>.vtt|srt` in the original language. */
-export function isOriginalCaption(name, language) {
+export function isOriginalCaption(name, language, uploaded = []) {
   const m = /^source\.(.+)\.(?:vtt|srt)$/i.exec(name);
   if (!m) return false;
   const lang = m[1].toLowerCase();
-  if (typeof language !== 'string' || !LANGUAGE.test(language)) return lang.endsWith('-orig');
+  if (typeof language !== 'string' || !LANGUAGE.test(language)) {
+    return lang.endsWith('-orig') || uploaded.some((code) => typeof code === 'string' && code.toLowerCase() === lang);
+  }
   const base = language.split('-')[0].toLowerCase();
   return lang === base || lang.startsWith(`${base}-`);
 }
@@ -212,13 +235,14 @@ export function buildCapturePlan({ video, captureDir, tools = {}, modelPath = nu
   return { video, captureDir, commands, warnings, transcribe };
 }
 
-/** The video's language from the captured info JSON, or null. */
-async function videoLanguage(dir) {
+/** The video's language and uploaded caption languages from the captured info JSON. */
+async function videoInfo(dir) {
   try {
     const info = JSON.parse(await readFile(path.join(dir, 'source.info.json'), 'utf8'));
-    return typeof info?.language === 'string' && LANGUAGE.test(info.language) ? info.language : null;
+    const language = typeof info?.language === 'string' && LANGUAGE.test(info.language) ? info.language : null;
+    return { language, uploaded: language ? [] : uploadedCaptionLanguages(info) };
   } catch {
-    return null;
+    return { language: null, uploaded: [] };
   }
 }
 
@@ -237,12 +261,16 @@ export function hasCaptionText(text) {
 
 // Only captions in the video's own language count: a machine translation must not stand in for the
 // creator's words and suppress local transcription.
-async function usableCaptions(dir, language) {
+async function usableCaptions(dir, language, uploaded) {
   for (const name of await readdir(dir)) {
-    if (isOriginalCaption(name, language) && hasCaptionText(await readFile(path.join(dir, name), 'utf8'))) return true;
+    if (isOriginalCaption(name, language, uploaded) && hasCaptionText(await readFile(path.join(dir, name), 'utf8'))) return true;
   }
   return false;
 }
+
+// The merged download, whatever container yt-dlp chose (HLS sources arrive as MPEG-TS). Not video.log, the
+// step's own log, nor an unfinished video.mp4.part or video.f137.mp4 fragment.
+const VIDEO_FILE = /^video\.(mp4|webm|mkv|mov|flv|avi|m4v|ts|mts|m2ts|3gp|3g2|ogv|wmv|mpg|mpeg)$/i;
 
 export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT] } = {}) {
   assertPrivateCaptureDir(plan.captureDir, repoRoots);
@@ -250,6 +278,7 @@ export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT
   assertPrivateCaptureDir(plan.captureDir, repoRoots);
   const report = { video: plan.video, warnings: plan.warnings, language: null, results: [] };
   const successful = new Set();
+  let uploaded = [];
   const execute = async (spec, args = spec.args) => {
     const result = await run(spec.command, args, { cwd: plan.captureDir, timeout: spec.timeout ?? 0 });
     const ok = result.status === 0 && !result.error;
@@ -261,12 +290,12 @@ export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT
   for (const spec of plan.commands) {
     assertPrivateCaptureDir(plan.captureDir, repoRoots);
     if (spec.id === 'captions') {
-      report.language = await videoLanguage(plan.captureDir);
-      const langs = captionLanguages(report.language);
+      ({ language: report.language, uploaded } = await videoInfo(plan.captureDir));
+      const langs = captionLanguages(report.language, uploaded);
       await execute(spec, spec.args.map((arg) => (arg === CAPTION_LANGS ? langs : arg)));
       continue;
     }
-    if (spec.when === 'no-captions' && await usableCaptions(plan.captureDir, report.language)) {
+    if (spec.when === 'no-captions' && await usableCaptions(plan.captureDir, report.language, uploaded)) {
       report.results.push({ id: spec.id, status: 'skipped', reason: 'Usable captions exist; read them before requesting transcription.' });
       continue;
     }
@@ -275,7 +304,7 @@ export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT
       continue;
     }
     if (spec.id === 'frames') {
-      const file = (await readdir(plan.captureDir)).find((name) => /^video\.(mp4|webm|mkv|mov|flv|avi|m4v)$/i.test(name));
+      const file = (await readdir(plan.captureDir)).find((name) => VIDEO_FILE.test(name));
       if (!successful.has('video') || !file) {
         report.results.push({ id: spec.id, status: 'skipped', reason: 'No downloaded video available.' });
         continue;

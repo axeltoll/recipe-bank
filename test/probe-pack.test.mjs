@@ -277,7 +277,9 @@ test('API: an imported recipe whose video is queued does not stay "waiting" in t
       app.closeAllConnections?.();
       app.close(() => ok(j));
     }));
-    assert.equal(queue[0].status, 'done');
+    // The import removes the row (#32), so nothing is left waiting.
+    assert.ok(queue.every((q) => q.status === 'done'));
+    assert.equal(queue.length, 0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

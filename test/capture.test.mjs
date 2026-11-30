@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   buildCapturePlan, captureMain, captureKey, formatCommand, hasCaptionText, runCapturePlan,
-  captionLanguages, isOriginalCaption, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
+  captionLanguages, isOriginalCaption, uploadedCaptionLanguages, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
 } from '../scripts/capture.mjs';
 import { runCommand, findExecutable } from '../scripts/local-tools.mjs';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
@@ -145,6 +145,9 @@ test('empty subtitles do not suppress transcription', () => {
   assert.equal(hasCaptionText('WEBVTT\nKind: captions\nLanguage: en\n\n1\n00:00:01.000 --> 00:00:02.000\n'), false);
   assert.equal(hasCaptionText('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd <b>two</b> eggs.'), true);
   assert.equal(hasCaptionText('1\n00:00:01,000 --> 00:00:02,000\n盐'), true);
+  // A byte order mark before the header is not caption text (#32).
+  assert.equal(hasCaptionText('\uFEFFWEBVTT\n'), false);
+  assert.equal(hasCaptionText('\uFEFFWEBVTT\r\n\r\n'), false);
 });
 
 async function fixture(t) {
@@ -178,6 +181,58 @@ test('runner reads captured subtitles and skips fallback but resolves video and 
     assert.ok(c.options.timeout > 0, 'every run has a timeout');
   }
   assert.ok((await readdir(captureDir)).includes('capture-report.json'));
+});
+
+test('frame extraction finds an MPEG-TS download, not the step log or a part file (#32)', async (t) => {
+  const dir = await fixture(t);
+  const captureDir = path.join(dir, 'capture');
+  await mkdir(captureDir);
+  for (const name of ['video.log', 'video.mp4.part', 'video.f137.mp4', 'video.ts']) await writeFile(path.join(captureDir, name), 'fake');
+  const calls = [];
+  const report = await runCapturePlan(planFor({ captureDir, tools: { ...tools, tesseract: null } }), {
+    run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+    repoRoots: [path.join(dir, 'repository')],
+  });
+  assert.equal(report.results.find((r) => r.id === 'frames').status, 'ok');
+  const frames = calls.find((c) => c.command === 'ffmpeg');
+  assert.equal(after(frames.args, '-i'), path.join(captureDir, 'video.ts'));
+});
+
+// Shaped like a real yt-dlp (2026.08) info JSON of a YouTube video with uploaded captions and no `language`
+// key: each uploaded language lists one entry per format, and `automatic_captions` holds machine
+// translations. Only the fields the capture reads are kept; ids and URLs are placeholders.
+const timedtext = (lang, name) => ['json3', 'srv1', 'srv2', 'srv3', 'ttml', 'srt', 'vtt'].map((ext) => ({
+  ext, url: `https://www.youtube.com/api/timedtext?v=testvideo01&lang=${lang}&fmt=${ext}`, name, impersonate: true,
+}));
+const infoWithoutLanguage = (subtitles) => ({
+  id: 'testvideo01', extractor_key: 'Youtube', subtitles,
+  automatic_captions: Object.fromEntries(['ab', 'aa', 'af', 'de', 'en-US', 'en-en-US'].map((l) => [l, timedtext(l, l)])),
+});
+
+test('without a language, the uploaded captions are asked for and count as usable (#21)', async (t) => {
+  assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({ 'en-US': timedtext('en-US', 'English (United States)') })), ['en-US']);
+  assert.deepEqual(uploadedCaptionLanguages({ subtitles: { en: [], 'en,all': [{}], 'live chat': [{}] } }), [], 'empty or not a language code');
+  assert.deepEqual(uploadedCaptionLanguages({ subtitles: null }), []);
+  assert.equal(captionLanguages(null, ['en']), 'en,.*-orig');
+  assert.equal(captionLanguages(null, ['all']), 'al[l],.*-orig', 'never the yt-dlp keyword');
+  assert.equal(captionLanguages('de', ['en']), 'de,de-.*', 'a known language wins');
+  assert.equal(isOriginalCaption('source.en-US.vtt', null, ['en-US']), true);
+  assert.equal(isOriginalCaption('source.de.vtt', null, ['en-US']), false, 'an automatic translation');
+
+  for (const [lang, name] of [['en', 'English'], ['en-US', 'English (United States)']]) {
+    const dir = await fixture(t);
+    const captureDir = path.join(dir, 'capture');
+    await mkdir(captureDir);
+    await writeFile(path.join(captureDir, 'source.info.json'), JSON.stringify(infoWithoutLanguage({ [lang]: timedtext(lang, name) })));
+    await writeFile(path.join(captureDir, `source.${lang}.vtt`), 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd two eggs.');
+    const calls = [];
+    const report = await runCapturePlan(planFor({ captureDir }), {
+      run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+      repoRoots: [path.join(dir, 'repository')],
+    });
+    assert.equal(after(calls[1].args, '--sub-langs'), `${lang},.*-orig`);
+    assert.equal(report.results.find((r) => r.id === 'audio').status, 'skipped', `source.${lang}.vtt is usable`);
+  }
 });
 
 test('a machine translation does not stand in for the original captions', async (t) => {
@@ -220,6 +275,22 @@ test('audio failure skips transcription, but still attempts visual evidence', as
   });
   assert.equal(report.results.find((r) => r.id === 'transcribe').status, 'skipped');
   assert.equal(report.results.find((r) => r.id === 'video').status, 'ok');
+});
+
+test('a timeout stops the tool and the helpers it started, and still resolves (#32)', { skip: process.platform === 'win32' && 'POSIX process groups' }, async (t) => {
+  // The tool starts a sleeper that shares its output pipe, prints the sleeper's pid, then stalls.
+  const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'inherit' });
+    process.stdout.write(String(c.pid) + '\\n'); setTimeout(() => {}, 30000);`;
+  const started = Date.now();
+  const result = await runCommand(process.execPath, ['-e', script], { timeout: 1000 });
+  assert.ok(Date.now() - started < 10_000, 'it did not wait for the helper');
+  assert.match(result.error?.message ?? '', /Timed out/);
+  const pid = Number(result.stdout.trim());
+  assert.ok(pid > 0, `the helper's pid was printed (${JSON.stringify(result.stdout)})`);
+  t.after(() => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(alive(), false, 'the helper process is still running');
 });
 
 test('a stalled tool is stopped at its timeout and recorded as failed', async (t) => {

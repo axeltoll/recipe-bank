@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
@@ -165,4 +166,19 @@ test('the CLI reads and writes the RECIPE_BANK_DIR bank, like the server', async
   await writeFile(path.join(root, 'recipes', 'gochujang-chicken-thighs.json'), await readFile(source));
   await run('mark', 'a', 'done');
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), []);
+});
+
+test('completion takes any valid file for the video, and names the broken ones when none is valid (#32)', () => {
+  const recipe = JSON.parse(readFileSync(new URL('../recipes/gochujang-chicken-thighs.json', import.meta.url), 'utf8'));
+  const queue = [entry('a', '2026-11-01', 'analyzing')];
+  // Same video, listed first, fails the contract (file name and id differ).
+  const broken = { fileId: 'aaa-draft', recipe: { ...recipe, id: 'aaa-draft', creator: null } };
+  const valid = { fileId: recipe.id, recipe };
+  assert.deepEqual(markEntry(queue, 'a', 'done', { recipes: [broken, valid] }), []);
+  assert.throws(() => markEntry(queue, 'a', 'done', { recipes: [broken] }),
+    /matching valid recipe file\. Invalid: recipes\/aaa-draft\.json \(.*creator/);
+  // A null component is reported as a problem of that file, not a TypeError.
+  const nullComponent = { fileId: recipe.id, recipe: { ...recipe, components: [null] } };
+  assert.throws(() => markEntry(queue, 'a', 'done', { recipes: [nullComponent] }),
+    (err) => !(err instanceof TypeError) && /Invalid: recipes\/gochujang-chicken-thighs\.json \(components\[0\]/.test(err.message));
 });

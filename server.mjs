@@ -429,7 +429,15 @@ export function createHandler({
         }
       }
       skipped.sort((a, b) => a.index - b.index);
-      return json(res, created.length ? 201 : 200, { created, skipped, counts: plan.counts });
+      // An imported recipe completes its video's queue entry, as a saved one does.
+      const keys = new Set(files.filter((f) => created.includes(f.id)).map((f) => videoKey(f.recipe.video)));
+      let dequeued = [];
+      if (keys.size) {
+        const queue = await loadQueue(dirs.queueFile);
+        dequeued = queue.filter((q) => keys.has(videoKey(q.video))).map((q) => q.id);
+        if (dequeued.length) await saveQueue(dirs.queueFile, queue.filter((q) => !keys.has(videoKey(q.video))));
+      }
+      return json(res, created.length ? 201 : 200, { created, skipped, counts: plan.counts, dequeued });
     });
   }
 
