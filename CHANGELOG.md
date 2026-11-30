@@ -22,9 +22,11 @@ Fixes from the review of 0.2.0.
   the capture-folder guard compares folder identity, not spelling; yt-dlp writes through `-P`; video up to 1080p
   for OCR; every step has a time limit; tools are found only in absolute `PATH` entries; the queue helper's errors
   say what to do. The privacy test skips its git half in a copy without `.git`.
-- **Platforms.** Short links are stored as `https://<host>/<code>` without the share query; Pinterest language
-  subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts are understood; web pages need a public host
-  name; `pin.it` links resolve through Pinterest's shortener; X oEmbed uses `publish.twitter.com`.
+- **Platforms.** Short links (`fb.watch`, `pin.it`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/` and
+  `facebook.com/share/r|v/`) are stored over `https` without the share query or a trailing slash, each in the form
+  `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts
+  are understood; web pages need a public host name; `pin.it` links resolve through Pinterest's shortener; X oEmbed
+  uses `publish.twitter.com`.
 - **Browser checks.** Chrome is killed and its profile removed on every way out (crash, unhandled rejection,
   `process.exit()`, a second Ctrl-C); CI actions are pinned to commit SHAs and the tests also run on Node 24.
 - **Budget.** Formatters are made once, the currency list works without `Intl.supportedValuesOf` and refuses

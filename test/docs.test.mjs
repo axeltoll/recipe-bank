@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { allowedHosts, writeRefusal } from '../server.mjs';
 import { PAGES } from '../scripts/browser/selectors.mjs';
+import { parseVideoUrl } from '../lib/video.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const read = (rel) => readFile(join(ROOT, rel), 'utf8');
@@ -129,4 +130,42 @@ test('the changelog names both safeUrl copies and the test that keeps them the s
   const changelog = flat(await read('CHANGELOG.md'));
   assert.doesNotMatch(changelog, /through one `safeUrl\(\)` helper\./);
   assert.match(changelog, /`safeUrl\(\)` helper, kept in two copies that `test\/safe-url\.test\.mjs` holds the same: `lib\/format\.mjs` for the dashboard and `site\/js\/showcase-core\.js` for the website/);
+});
+
+test('PLATFORMS.md lists every short-link form parseVideoUrl keeps with id: null, in its stored form', async () => {
+  const doc = await read('docs/PLATFORMS.md');
+  const table = /\| Short link \| Stored URL \|\n\|[-|]+\|\n((?:\|.*\|\n)+)/.exec(doc);
+  assert.ok(table, 'PLATFORMS.md has a short-link table');
+  const fill = (form, rv) => form.replace('<code>', 'AbC_1-z').replace('<token>', 'Tok3n').replace('<r|v>', rv);
+  const documented = [];
+  for (const line of table[1].trim().split('\n')) {
+    const [link, stored] = line.replace(/\\\|/g, '\u0000').split('|').slice(1, 3)
+      .map((cell) => /`([^`]+)`/.exec(cell)[1].replace(/\u0000/g, '|'));
+    for (const rv of link.includes('<r|v>') ? ['r', 'v'] : ['']) {
+      const want = fill(stored, rv);
+      documented.push(want);
+      // As shared: http, a share query, a trailing slash. All three are dropped.
+      const got = parseVideoUrl(`http://${fill(link, rv)}/?si=share#t`);
+      assert.ok(got, `${link} parses`);
+      assert.equal(got.id, null, `${link} keeps id: null`);
+      assert.equal(got.url, want, `${link} is stored as ${want}`);
+    }
+  }
+  // Every short-link shape the parser knows is in the table.
+  const shapes = [
+    'https://fb.watch/AbC_1-z', 'https://pin.it/AbC_1-z', 'https://vm.tiktok.com/AbC_1-z', 'https://vt.tiktok.com/AbC_1-z',
+    'https://www.tiktok.com/t/AbC_1-z/', 'https://m.tiktok.com/t/AbC_1-z', 'https://tiktok.com/t/AbC_1-z',
+    'https://www.facebook.com/share/r/Tok3n/', 'https://m.facebook.com/share/v/Tok3n', 'https://web.facebook.com/share/r/Tok3n',
+  ];
+  for (const url of shapes) {
+    const got = parseVideoUrl(url);
+    assert.equal(got?.id, null, `${url} is a short link`);
+    assert.ok(documented.includes(got.url), `${url} (stored as ${got.url}) is documented`);
+  }
+  // The resolver follows every one of them, not only four hosts.
+  assert.doesNotMatch(flat(doc), /resolve these four short-link hosts/);
+  // X's /i/web/status/<id> form has an id and its own stored URL.
+  assert.equal(parseVideoUrl('https://twitter.com/i/web/status/123456789').url, 'https://x.com/i/web/status/123456789');
+  assert.match(flat(doc), /`\/i\/web\/status\/<id>` \(stored as `https:\/\/x\.com\/i\/web\/status\/<id>`/);
+  assert.doesNotMatch(flat(await read('CHANGELOG.md')), /Short links are stored as `https:\/\/<host>\/<code>`/);
 });
