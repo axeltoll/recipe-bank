@@ -132,7 +132,7 @@ test('strings from recipe data are escaped, and a partial recipe is labelled', (
   assert.match(html, /&lt;img src=x onerror=1&gt;/);
   assert.match(html, /A &amp; B/);
   assert.match(html, /Partial recipe: some details are missing/);
-  assert.match(html, /aria-label="Open the video at 0:05 on TikTok">0:05<\/a>/);
+  assert.match(html, /aria-label="Open the video on TikTok \(this step is at 0:05\)">0:05<\/a>/);
 });
 
 test('the empty-list message offers Has any only when it could help', () => {
@@ -190,4 +190,33 @@ test('an empty result clears the recipe pane instead of keeping the last recipe 
   assert.ok(detail.innerHTML.includes(banana.title), 'a match opens again');
   type('');
   assert.ok(detail.innerHTML.includes(banana.title), 'an open recipe that still matches stays open');
+});
+
+test('a timestamp link promises the time only when its address carries it, and links keep no referrer (issue #26)', () => {
+  const step = (video, t) => renderDetail({
+    id: 'x', title: 'X', status: 'analyzed', video, creator: { name: 'C', handle: null, url: 'https://www.youtube.com/@c' },
+    summary: 's', serves: null, tags: [], components: [{ name: 'P', ingredients: [], steps: [{ text: 'Stir.', t }] }],
+    nutrition: null, gaps: [],
+  });
+  const yt = { platform: 'youtube', id: 'abc', url: 'https://www.youtube.com/shorts/abc' };
+  const timed = step(yt, 30);
+  assert.match(timed, /href="https:\/\/www\.youtube\.com\/watch\?v=abc&amp;t=30s"[^>]*aria-label="Open the video at 0:30 on YouTube">0:30</);
+
+  const cases = [
+    [{ platform: 'tiktok', id: '1', url: 'https://www.tiktok.com/@c/video/1' }, 30, 'TikTok', '0:30'],
+    [{ platform: 'instagram', id: 'r', url: 'https://www.instagram.com/reel/r/' }, 75, 'Instagram', '1:15'],
+    [yt, 0, 'YouTube', '0:00'],
+    [{ ...yt, id: null }, 30, 'YouTube', '0:30'],
+  ];
+  for (const [video, t, where, label] of cases) {
+    const html = step(video, t);
+    assert.doesNotMatch(html, /Open the video at/, `${video.platform} t=${t}: the address has no time`);
+    assert.ok(html.includes(`aria-label="Open the video on ${where} (this step is at ${label})">${label}</a>`), `${video.platform} t=${t}`);
+  }
+
+  for (const html of [timed, renderDetail(coldPan), renderDetail(nuggets), step(cases[0][0], 30)]) {
+    const blank = [...html.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)].map((m) => m[0]);
+    assert.ok(blank.length >= 2);
+    for (const a of blank) assert.match(a, /rel="noopener noreferrer"/, a);
+  }
 });

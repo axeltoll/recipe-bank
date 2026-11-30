@@ -96,15 +96,19 @@ export function keyCounts(recipes) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+/** The second watchUrl() starts the video at, or 0 when its link cannot carry a start time (only YouTube can). */
+export function startSecond(video, t = 0) {
+  const start = Math.floor(Number(t) || 0);
+  return video?.platform === 'youtube' && video.id && start > 0 ? start : 0;
+}
+
 /**
  * Link to the video on its platform. YouTube links start at second `t` when it is above zero.
  * '' when the recipe's URL is not a safe http(s) link.
  */
 export function watchUrl(video, t = 0) {
-  const start = Math.floor(Number(t) || 0);
-  if (video?.platform === 'youtube' && video.id && start > 0) {
-    return `https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}&t=${start}s`;
-  }
+  const start = startSecond(video, t);
+  if (start) return `https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}&t=${start}s`;
   return safeUrl(video?.url) ?? '';
 }
 
@@ -163,7 +167,11 @@ function renderStep(s, video) {
   const label = mmss(s.t);
   const where = PLATFORM[video.platform] ?? 'its platform';
   if (!watchUrl(video, s.t)) return `<li><p>${esc(s.text)} <span class="ts">${label}</span></p></li>`;
-  return `<li><p>${esc(s.text)} <a class="ts" href="${esc(watchUrl(video, s.t))}" target="_blank" rel="noopener" aria-label="Open the video at ${label} on ${esc(where)}">${label}</a></p></li>`;
+  // Only a link that starts the video at the step may say so; any other opens the video from the beginning.
+  const name = startSecond(video, s.t)
+    ? `Open the video at ${label} on ${esc(where)}`
+    : `Open the video on ${esc(where)} (this step is at ${label})`;
+  return `<li><p>${esc(s.text)} <a class="ts" href="${esc(watchUrl(video, s.t))}" target="_blank" rel="noopener noreferrer" aria-label="${name}">${label}</a></p></li>`;
 }
 
 /** The recipe pane while no recipe matches the filter. */
@@ -178,7 +186,7 @@ export function renderDetail(r) {
   const creatorUrl = safeUrl(r.creator.url);
   const videoUrl = safeUrl(r.video.url);
   const creator = creatorUrl
-    ? `<a href="${esc(creatorUrl)}" target="_blank" rel="noopener">${esc(r.creator.name)}</a>`
+    ? `<a href="${esc(creatorUrl)}" target="_blank" rel="noopener noreferrer">${esc(r.creator.name)}</a>`
     : esc(r.creator.name);
   const macros = n
     ? [['calories', 'kcal'], ['protein_g', 'protein g'], ['carbs_g', 'carbs g'], ['fat_g', 'fat g']]
@@ -188,7 +196,7 @@ export function renderDetail(r) {
   <header class="rd-head">
     <span class="badge ${esc(r.status)}">${r.status === 'partial' ? 'Partial recipe: some details are missing' : 'Full recipe from the video'}</span>
     <h3 class="rd-title">${esc(r.title)}</h3>
-    <p class="rd-by">by ${creator}${videoUrl ? ` · <a href="${esc(videoUrl)}" target="_blank" rel="noopener">Watch on ${esc(where)}</a>` : ''}</p>
+    <p class="rd-by">by ${creator}${videoUrl ? ` · <a href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(where)}</a>` : ''}</p>
     <p class="rd-summary">${esc(r.summary)}</p>
     <ul class="rd-tags" aria-label="Tags">${(r.tags ?? []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     <dl class="rd-facts">
