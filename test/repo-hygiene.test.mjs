@@ -36,7 +36,7 @@ test('CI smoke finds the runner browser on PATH instead of pinning one binary', 
 });
 
 // Working folders that never belong in the repository (any top-level folder starting with _) are a failure, not a skip.
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.smoke', 'evidence']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-site', '.smoke', 'evidence']);
 
 async function* files(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
