@@ -189,10 +189,10 @@
     },
     {
       "id": "browser-smoke-test",
-      "status": "planned",
+      "status": "shipped",
       "title": "Browser smoke test",
-      "text": "A headless run that loads the dashboard, filters, opens a recipe and presses the timestamp of a step.",
-      "source": "ROADMAP.md (Next)"
+      "text": "npm run smoke loads the dashboard in a headless browser, live and as the static copy: it filters, opens a recipe and presses the timestamp of a step. npm run device-check measures every page at five widths.",
+      "source": "ROADMAP.md (Browser smoke test), scripts/smoke.mjs, scripts/device-check.mjs"
     }
   ]
 }
