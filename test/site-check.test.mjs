@@ -2,7 +2,8 @@
 // is `npm run site:check`; these tests cover the thresholds without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CDN_HOST, SITE_VIEWPORTS, THEME_KEY, heroIssues, hostOf, siteIssues, summaryLines } from '../scripts/browser/site.mjs';
+import { CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, siteIssues, stagePathIssues, summaryLines } from '../scripts/browser/site.mjs';
+import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { THREE_URL } from '../site/js/hero.js';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -58,4 +59,24 @@ test('the summary counts findings by check and names every visit', () => {
   ]);
   assert.deepEqual(lines, ['FAIL: site check (1 of 2 visits, 2 findings)', 'index 390x844 light: {"tap-target":2}', 'index 390x844 dark: pass']);
   assert.equal(summaryLines([{ label: 'a', issues: [] }])[0], 'PASS: site check (1 visits)');
+});
+
+test('the stage path (#23): on its slot at the breakpoint, the top and the landing; no jump while scrolling', () => {
+  const at = (x, y) => ({ x, y });
+  const good = {
+    breakpoint: { scrollY: 300, stage: at(900, 100.5), slot: at(900, 100) },
+    path: [{ scrollY: 300, x: 900, y: 100 }, { scrollY: 340, x: 880, y: 104 }, { scrollY: 380, x: 840, y: 110 }],
+    top: { stage: at(900, 400), slot: at(900, 400) },
+    landed: { stage: at(300, 200), slot: at(301, 200) },
+  };
+  assert.deepEqual(stagePathIssues(good), []);
+  // The bug: the stage at the slot's document Y, off by scrollY, and the jump that follows.
+  const bad = {
+    breakpoint: { scrollY: 300, stage: at(900, 400), slot: at(900, 100) },
+    path: [{ scrollY: 300, x: 900, y: 400 }, { scrollY: 301, x: 900, y: 99 }],
+    top: { stage: at(900, 400), slot: at(900, 380) },
+    landed: { stage: at(300, 200), slot: at(300, 230) },
+  };
+  assert.deepEqual(checks(stagePathIssues(bad)), ['stage-breakpoint-jump', 'stage-path-jump', 'stage-top', 'stage-landed']);
+  assert.ok(TRAVEL_WIDTHS.every((width) => width >= TRAVEL_FROM && SITE_VIEWPORTS.some(([w]) => w === width)));
 });
