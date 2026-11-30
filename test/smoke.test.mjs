@@ -1,0 +1,52 @@
+// The browser smoke test (scripts/smoke.mjs) needs Chrome, so these tests check its parts that do not:
+// which data folder it uses for the count, the live server and the static build, and which fixtures it needs (#34).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { smokeBank, recipeFiles, fixtures } from '../scripts/smoke.mjs';
+import { withBrowser } from '../scripts/browser/support.mjs';
+import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
+
+test('the smoke test checks RECIPE_BANK_DIR when it is set, else this repository', () => {
+  assert.equal(smokeBank({ RECIPE_BANK_DIR: '/data/bank' }).recipesDir, resolve('/data/bank', 'recipes'));
+  assert.equal(smokeBank({}).root, ROOT);
+});
+
+test('--only grid needs no timestamped YouTube recipe; the step checks still do', () => {
+  const untimed = makeRecipe('untimed', 1);
+  untimed.components[0].steps = [{ text: 'Whisk the eggs.' }];
+  const noVideo = { ...makeRecipe('no-video', 2) };
+  delete noVideo.video;
+  const recipes = [untimed, noVideo];
+  const only = (name) => (check) => check === name;
+  assert.deepEqual(fixtures(recipes, only('grid')), { step: undefined, page: untimed });
+  assert.deepEqual(fixtures(recipes, only('features')), { step: undefined, page: untimed });
+  for (const check of ['recipe', 'timestamp', 'keyboard']) {
+    assert.throws(() => fixtures(recipes, only(check)), /YouTube recipe with a positive timestamp/, check);
+  }
+  const timed = makeRecipe('timed', 3);
+  assert.deepEqual(fixtures([untimed, timed], only('recipe')), { step: timed, page: timed });
+});
+
+test('the file count, the live server and the static build all read the one data folder', async () => {
+  const bank = await tempBank([makeRecipe('only-in-temp-bank', 4), makeRecipe('also-in-temp-bank', 5)]);
+  const ids = (body) => body.recipes.map((r) => r.id).sort();
+  const distBefore = existsSync(join(ROOT, 'dist', 'api', 'recipes.json'));
+  // A stand-in for Chrome: withBrowser only needs localOnly and close.
+  const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+  try {
+    assert.equal((await recipeFiles(join(bank, 'recipes'))).length, 2);
+    await withBrowser(async (_page, [live], startStatic) => {
+      assert.deepEqual(ids(await (await fetch(`${live}/api/recipes`)).json()), ['also-in-temp-bank', 'only-in-temp-bank']);
+      const origin = await startStatic();
+      assert.deepEqual(ids(await (await fetch(`${origin}/api/recipes.json`)).json()), ['also-in-temp-bank', 'only-in-temp-bank']);
+      assert.match(await (await fetch(`${origin}/`)).text(), /data-static="1"/);
+    }, { dataDir: bank, launcher });
+    assert.equal(existsSync(join(ROOT, 'dist', 'api', 'recipes.json')), distBefore, 'the check does not build into dist/');
+  } finally {
+    await rm(bank, { recursive: true, force: true });
+  }
+  assert.deepEqual(await recipeFiles(join(bank, 'recipes')), [], 'a missing recipes folder counts as none');
+});
