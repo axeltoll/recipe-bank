@@ -145,6 +145,9 @@ test('empty subtitles do not suppress transcription', () => {
   assert.equal(hasCaptionText('WEBVTT\nKind: captions\nLanguage: en\n\n1\n00:00:01.000 --> 00:00:02.000\n'), false);
   assert.equal(hasCaptionText('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd <b>two</b> eggs.'), true);
   assert.equal(hasCaptionText('1\n00:00:01,000 --> 00:00:02,000\n盐'), true);
+  // A byte order mark before the header is not caption text (#32).
+  assert.equal(hasCaptionText('\uFEFFWEBVTT\n'), false);
+  assert.equal(hasCaptionText('\uFEFFWEBVTT\r\n\r\n'), false);
 });
 
 async function fixture(t) {
