@@ -4,15 +4,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { markupDiffers, renderGroup, renderStatusNote } from '../site/js/features-core.js';
+import { STATUSES, markupDiffers, renderGroup, renderStatusNote } from '../site/js/features-core.js';
 
 const SITE = resolve(import.meta.dirname, '..', 'site');
 const features = JSON.parse(await readFile(join(SITE, 'data', 'features.json'), 'utf8')).features;
 
-test('the static group in index.html, markers and indentation included, equals a fresh render', async () => {
+test('each static group in index.html, markers and indentation included, equals a fresh render', async () => {
   const html = await readFile(join(SITE, 'index.html'), 'utf8');
-  const block = html.match(/<div class="feature-group" data-features="shipped">([\s\S]*?)\n\s*<\/div>\n/)[1];
-  assert.equal(markupDiffers(block, renderGroup(features, 'shipped').join('\n')), false);
+  for (const status of STATUSES) {
+    const open = `<div class="feature-group" data-features="${status}">`;
+    const div = html.match(new RegExp(`^([ \\t]*)${open}\\n`, 'm'));
+    assert.ok(div, `index.html has the ${status} group`);
+    // syncPage writes the block one level (two spaces) inside the group, every line indented alike.
+    const indent = `${div[1]}  `;
+    const lines = renderGroup(features, status).map((l) => `${indent}${l}\n`).join('');
+    const block = `${indent}<!-- gen:features:${status} -->\n${lines}${indent}<!-- /gen:features:${status} -->`;
+    assert.ok(html.includes(`${div[0]}${block}\n${div[1]}</div>\n`),
+      `the ${status} group in index.html is not exactly its gen:features:${status} block: run \`npm run site:sync\`, and keep both marker comments`);
+  }
 });
 
 test('a new href or badge class with the same words counts as a change', () => {
