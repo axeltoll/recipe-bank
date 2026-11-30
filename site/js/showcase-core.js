@@ -80,6 +80,15 @@ export function emptyMessage({ q = '', keys = [], mode = 'all' } = {}) {
     : 'No recipe has any of those. Try other ingredients.';
 }
 
+/**
+ * The recipe to keep open after the list is filtered: the open one while it still matches, else the first
+ * match, else null (nothing matches, so nothing is open).
+ */
+export function activeAfterFilter(found, activeId) {
+  if (found.some((r) => r.id === activeId)) return activeId;
+  return found[0]?.id ?? null;
+}
+
 /** [[key, recipeCount], ...] sorted by count (high first), then by key. */
 export function keyCounts(recipes) {
   const counts = new Map();
@@ -156,6 +165,10 @@ function renderStep(s, video) {
   if (!watchUrl(video, s.t)) return `<li><p>${esc(s.text)} <span class="ts">${label}</span></p></li>`;
   return `<li><p>${esc(s.text)} <a class="ts" href="${esc(watchUrl(video, s.t))}" target="_blank" rel="noopener" aria-label="Open the video at ${label} on ${esc(where)}">${label}</a></p></li>`;
 }
+
+/** The recipe pane while no recipe matches the filter. */
+export const renderEmptyDetail = () =>
+  '<p class="demo-empty">No recipe to show. Change the search or the ingredients to open one.</p>';
 
 /** The recipe page: header, ingredient checklist, steps with timestamps, nutrition and gaps. */
 export function renderDetail(r) {

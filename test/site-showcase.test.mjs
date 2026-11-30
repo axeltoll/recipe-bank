@@ -154,3 +154,40 @@ test('the empty-list message mentions the search whenever there is search text (
   assert.doesNotMatch(emptyMessage({ q: '', keys: egg, mode: 'all' }), /search/, 'no search text, no mention');
   assert.doesNotMatch(emptyMessage({ q: '  ', keys: egg, mode: 'any' }), /search/, 'blank search text counts as none');
 });
+
+/** Just enough of a document for initShowcase: elements by id that record innerHTML and listeners. */
+function fakeShowcaseDom() {
+  const make = () => ({
+    innerHTML: '', textContent: '', hidden: true, value: '', listeners: {},
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    setAttribute() {}, querySelectorAll: () => [], querySelector: () => null, focus() {}, scrollIntoView() {},
+  });
+  const ids = ['demo', 'demo-side', 'demo-search', 'demo-chips', 'demo-count', 'demo-list', 'demo-detail', 'demo-fallback'];
+  const els = Object.fromEntries(ids.map((id) => [id, make()]));
+  return { els, document: { getElementById: (id) => els[id] ?? null } };
+}
+
+test('an empty result clears the recipe pane instead of keeping the last recipe (issue #26)', async (t) => {
+  const { els, document } = fakeShowcaseDom();
+  const saved = { document: globalThis.document, matchMedia: globalThis.matchMedia };
+  globalThis.document = document;
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => Object.assign(globalThis, saved));
+  const { initShowcase } = await import('../site/js/showcase.js');
+  initShowcase();
+  const search = els['demo-search'];
+  const detail = els['demo-detail'];
+  const type = (text) => { search.value = text; search.listeners.input(); };
+
+  assert.match(detail.innerHTML, /Cold Pan Chicken/, 'the first recipe is open at the start');
+  type('zzzz-no-recipe-has-this');
+  assert.match(els['demo-list'].innerHTML, /class="demo-empty"/);
+  for (const r of showcase) assert.ok(!detail.innerHTML.includes(r.title), `no stale recipe: ${r.title}`);
+  assert.doesNotMatch(detail.innerHTML, /Copy shopping list/);
+  assert.match(detail.innerHTML, /No recipe to show/);
+
+  type('banana');
+  assert.ok(detail.innerHTML.includes(banana.title), 'a match opens again');
+  type('');
+  assert.ok(detail.innerHTML.includes(banana.title), 'an open recipe that still matches stays open');
+});
