@@ -38,7 +38,7 @@ No dependencies. Node ≥ 22 (built-in `fetch`, `node:test`, `import.meta.dirnam
 | `lib/catalog.mjs`, `lib/format.mjs`, `lib/nav.mjs` | DOM-free dashboard logic: queries and counts, text helpers, route parsing and keyboard maths. |
 | `lib/hub.mjs` | Registry for feature modules: filters, routes, mount-point and event names. |
 | `lib/plan.mjs` | Week plan and the combined shopping list (merged by `key`, grouped by aisle via `AISLE_KEYS`). |
-| `lib/scale.mjs` | Serving scaling of plain-number amounts; words and rates stay untouched. |
+| `lib/scale.mjs` | Serving scaling: whole numbers, fractions, ranges and decimals scale; amounts in words, rates ("per kg") and unstated amounts stay as given. |
 | `lib/household.mjs`, `lib/budget.mjs` | Household profile (servings per meal) and food budget (minor-unit money, ISO weeks, CSV). |
 | `lib/purchase.mjs` | Purchase amounts and pantry. |
 | `lib/prices.mjs` | Price snapshots, no live shop. |

@@ -169,3 +169,15 @@ test('PLATFORMS.md lists every short-link form parseVideoUrl keeps with id: null
   assert.match(flat(doc), /`\/i\/web\/status\/<id>` \(stored as `https:\/\/x\.com\/i\/web\/status\/<id>`/);
   assert.doesNotMatch(flat(await read('CHANGELOG.md')), /Short links are stored as `https:\/\/<host>\/<code>`/);
 });
+
+test('CLAUDE.md describes what lib/scale.mjs scales and what it keeps', async () => {
+  const { scaleAmount } = await import('../lib/scale.mjs');
+  for (const [given, want] of [['2', '4'], ['1½ cups', '3 cups'], ['2–3 cloves', '4–6 cloves'], ['0.5 l', '1 l']]) {
+    assert.equal(scaleAmount(given, 2).amount, want, `${given} scales`);
+  }
+  for (const given of ['a pinch', '2 tbsp per kg', null]) assert.equal(scaleAmount(given, 2).scaled, false, `${given} stays`);
+  const row = (await read('CLAUDE.md')).split('\n').find((l) => l.startsWith('| `lib/scale.mjs`'));
+  assert.doesNotMatch(row, /plain-number amounts/);
+  assert.match(row, /whole numbers, fractions, ranges and decimals scale/);
+  assert.match(row, /amounts in words, rates \("per kg"\) and unstated amounts stay as given/);
+});
