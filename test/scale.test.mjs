@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
-  parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor,
+  parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor, readLead,
 } from '../lib/scale.mjs';
 
 test('parseNumber reads every way a number is written in a recipe', () => {
@@ -381,4 +381,13 @@ test('formatDecimal rounds half up on the written digits', () => {
   assert.equal(formatDecimal(1.005, { comma: true }), '1,01');
   assert.equal(formatDecimal(1.004), '1');
   assert.equal(formatDecimal(0.004), '0.004');
+});
+
+// #16: the lead-in reader both modules share.
+test('readLead splits hedges and "juice of" off the front', () => {
+  assert.deepEqual(readLead('about 2 cups'), { lead: 'about ', rest: '2 cups', approx: true });
+  assert.deepEqual(readLead('max. ~2 tbsp'), { lead: 'max. ~', rest: '2 tbsp', approx: true });
+  assert.deepEqual(readLead('Juice of 1/2 lime'), { lead: 'Juice of ', rest: '1/2 lime', approx: false });
+  assert.deepEqual(readLead('2 cups'), { lead: '', rest: '2 cups', approx: false });
+  assert.deepEqual(readLead('a good amount'), { lead: '', rest: 'a good amount', approx: false });
 });

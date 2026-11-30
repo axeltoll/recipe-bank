@@ -504,3 +504,18 @@ test('an amount with "of" after its unit is read and added up', () => {
   assert.equal(item(p, 'oil').amount, '3 tbsp');
   assert.deepEqual(item(p, 'oil').flags, []);
 });
+
+// #16: one lead-in reader (readLead in lib/scale.mjs) for scaleAmount and parseMeasure.
+test('scaleAmount and parseMeasure read the same lead-in words', async () => {
+  const { scaleAmount } = await import('../lib/scale.mjs');
+  for (const [text, lo, unit] of [['max 2 tbsp', 2, 'tbsp'], ['min. 2 cups', 2, 'cup'], ['approx 2 cups', 2, 'cup'], ['at least 3 cloves', 3, 'clove']]) {
+    assert.equal(scaleAmount(text, 2).reason, 'scaled', text);
+    const m = parseMeasure(text);
+    assert.ok(m, text);
+    assert.equal(m.lo, lo, text);
+    assert.equal(m.unit, unit, text);
+    assert.equal(m.approx, true, text);
+  }
+  const p = purchaseList(plan('capped'), [recipe('capped', '2', [ing('Oil', 'oil', 'max 2 tbsp'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.equal(item(p, 'oil').amount, 'about 3 tbsp');
+});
