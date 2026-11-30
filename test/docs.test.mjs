@@ -29,14 +29,23 @@ test('the write gate is described as writeRefusal checks it', async () => {
   // DELETE carries no body and is not held to the JSON check; POST is.
   assert.equal(writeRefusal({ host: '127.0.0.1:4780' }, { method: 'DELETE', peer: '127.0.0.1' }), null);
   assert.equal(writeRefusal({ host: '127.0.0.1:4780' }, { method: 'POST', peer: '127.0.0.1' })?.status, 415);
+  // Sec-Fetch-Site: only same-origin and none pass; same-site is refused like cross-site.
+  const local = { ...json, host: '127.0.0.1:4780' };
+  for (const site of ['same-origin', 'none']) assert.equal(writeRefusal({ ...local, 'sec-fetch-site': site }, { peer: '127.0.0.1' }), null);
+  for (const site of ['same-site', 'cross-site']) assert.equal(writeRefusal({ ...local, 'sec-fetch-site': site }, { peer: '127.0.0.1' })?.status, 403);
 
   for (const file of ['CHANGELOG.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'docs/ARCHITECTURE.md']) {
     const text = flat(await read(file));
     assert.match(text, /RECIPE_BANK_HOSTS/, `${file} names RECIPE_BANK_HOSTS`);
     assert.match(text, /non-wildcard `HOST`|the `HOST` (?:it|the server) binds to/, `${file} says HOST is allowlisted`);
-    assert.match(text, /wildcard `HOST`|`0\.0\.0\.0`, `::` and `\[::\]` add no name/, `${file} says a wildcard HOST adds no name`);
+    // The wildcard sentence itself: all three wildcard binds named, then "add(s) no name". "non-wildcard `HOST`" alone
+    // must not be enough.
+    assert.match(text, /`0\.0\.0\.0`, `::`,? (?:and|or) `\[::\]`,? adds? no name/, `${file} says a wildcard HOST (0.0.0.0, ::, [::]) adds no name`);
     assert.match(text, /loopback or missing `Host` (?:from|comes from) another machine/, `${file} names the other-machine check`);
-    assert.match(text, /\(curl, scripts\)/, `${file} says a request without Origin or Sec-Fetch-Site passes`);
+    assert.match(text, /\(curl, scripts\),? (?:is|are) allowed/, `${file} says a request without Origin or Sec-Fetch-Site is allowed`);
+    // writeRefusal refuses every Sec-Fetch-Site except same-origin and none, same-site included.
+    assert.match(text, /`Sec-Fetch-Site`(?: is anything)? other than `same-origin` or `none`/, `${file} says which Sec-Fetch-Site values pass`);
+    assert.doesNotMatch(text, /cross-site\s+`Sec-Fetch-Site`|`Sec-Fetch-Site` says\s+another site/, `${file}: Sec-Fetch-Site is not only refused when cross-site`);
     assert.doesNotMatch(text, /Every POST, PUT and DELETE must be sent as `application\/json`/, `${file}: DELETE is exempt from the JSON check`);
     assert.doesNotMatch(text, /a host name that is not this machine/, `${file}: the Host check is not "this machine"`);
   }
@@ -89,4 +98,35 @@ test('CLAUDE.md names the routes the device check measures', async () => {
   assert.match(editor, /addRoute\('edit'/);
   assert.equal(PAGES.some(([, hash]) => typeof hash === 'string' && hash.startsWith('#/edit')), false);
   assert.doesNotMatch(comment, /every feature route/);
+});
+
+test('the API table lists 403 on every route and 413 on every route that reads a body', async () => {
+  const server = await read('server.mjs');
+  // Every /api/ request passes hostRefusal (reads) or writeRefusal (changes) before any route runs.
+  const api = server.slice(server.indexOf('async function api('));
+  assert.ok(api.indexOf('hostRefusal(') < api.indexOf("path === '/api/recipes'"));
+  assert.ok(api.indexOf('writeRefusal(') < api.indexOf("path === '/api/recipes'"));
+  // readBody answers 413 over its limit; the queue, recipe and pack routes all read a body.
+  assert.match(server, /if \(size > max\) throw Object\.assign\(new Error\('Body too large'\), \{ status: 413 \}\)/);
+  assert.match(server, /QUEUE_BODY_LIMIT = 10_000;/);
+  assert.match(server, /RECIPE_BODY_LIMIT = 500_000;/);
+  const architecture = await read('docs/ARCHITECTURE.md');
+  const rows = architecture.split('\n').filter((l) => /^\| `(?:GET|POST|PUT|DELETE) \/api\//.test(l));
+  assert.equal(rows.length, 7, 'seven API rows');
+  for (const row of rows) {
+    const errors = row.split('|').at(-2);
+    assert.match(errors, /\b403\b/, `${row.split('|')[1].trim()} lists 403`);
+    const reads = /^\| `(?:POST|PUT) /.test(row);
+    assert.equal(/\b413\b/.test(errors), reads, `${row.split('|')[1].trim()} ${reads ? 'lists' : 'does not list'} 413`);
+  }
+  assert.match(flat(architecture), /10 kB for the queue, 500 kB for a recipe/);
+});
+
+test('the changelog names both safeUrl copies and the test that keeps them the same', async () => {
+  const src = await read('test/safe-url.test.mjs');
+  assert.match(src, /from '\.\.\/lib\/format\.mjs'/);
+  assert.match(src, /from '\.\.\/site\/js\/showcase-core\.js'/);
+  const changelog = flat(await read('CHANGELOG.md'));
+  assert.doesNotMatch(changelog, /through one `safeUrl\(\)` helper\./);
+  assert.match(changelog, /`safeUrl\(\)` helper, kept in two copies that `test\/safe-url\.test\.mjs` holds the same: `lib\/format\.mjs` for the dashboard and `site\/js\/showcase-core\.js` for the website/);
 });

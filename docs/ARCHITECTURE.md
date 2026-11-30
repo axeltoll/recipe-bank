@@ -60,20 +60,23 @@ Anything else renders home. Feature routes are registered with `rb.addRoute` and
 
 | Route | What | Errors |
 |---|---|---|
-| `GET /api/recipes` | `{ recipes, invalid }` | |
-| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }` | 400 problems, 409 duplicate id or video, 415 |
-| `PUT /api/recipes/<id>` | replace it → 200 `{ recipe, dequeued }` | 404, 400, 409, 415 |
-| `GET /api/queue` | `{ queue }` | |
-| `POST /api/queue` | `{ url, note, allowWeb? }` → 201 `{ entry }` | 400 not a supported link, 409 already there, 415 |
-| `DELETE /api/queue/<id>` | → 200 `{ ok: true }` | 404, 403 |
-| `POST /api/packs/import` | `{ pack, include? }` → 201/200 `{ created, skipped, counts }` | 400, 413, 415 |
+| `GET /api/recipes` | `{ recipes, invalid }` | 403 |
+| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }` | 400 problems, 403, 409 duplicate id or video, 413, 415 |
+| `PUT /api/recipes/<id>` | replace it → 200 `{ recipe, dequeued }` | 400, 403, 404, 409, 413, 415 |
+| `GET /api/queue` | `{ queue }` | 403 |
+| `POST /api/queue` | `{ url, note, allowWeb? }` → 201 `{ entry }` | 400 not a supported link, 403, 409 already there, 413, 415 |
+| `DELETE /api/queue/<id>` | → 200 `{ ok: true }` | 403, 404 |
+| `POST /api/packs/import` | `{ pack, include? }` → 201/200 `{ created, skipped, counts }` | 400, 403, 413, 415 |
+
+403 comes from the Host check on every route (`hostRefusal` for reads, `writeRefusal` for changes). 413 means the body
+is over the route's limit: 10 kB for the queue, 500 kB for a recipe, the pack ceiling for an import.
 
 Writes go through one lock per server and are atomic (temp file, then rename; for packs, a temp file hard-linked into
 place, so an existing recipe is never overwritten). Every
 POST, PUT and DELETE passes `writeRefusal` in `server.mjs` first. A POST or PUT must be sent as `application/json`
 (415), which a cross-site page cannot send without a CORS preflight the server never grants; DELETE has no body and is
-not a simple request either, so it is exempt from that check. Any of the three gets 403 when `Sec-Fetch-Site` says
-another site, when `Origin` is not the server's own, when `Host` is not a loopback name, a name listed in
+not a simple request either, so it is exempt from that check. Any of the three gets 403 when `Sec-Fetch-Site` is
+anything other than `same-origin` or `none` (`same-site` included), when `Origin` is not the server's own, when `Host` is not a loopback name, a name listed in
 `RECIPE_BANK_HOSTS` or the `HOST` the server binds to (a wildcard `HOST`, `0.0.0.0`, `::` or `[::]`, adds no name;
 this stops DNS rebinding), or when a loopback or missing `Host` comes from another machine. A request with no
 `Origin` and no `Sec-Fetch-Site` (curl, scripts) is allowed. Reads under `/api/` pass `hostRefusal`, the Host part of
