@@ -61,7 +61,10 @@
   --lh-tight: 1.15;
   --lh-snug: 1.35;
   --lh-body: 1.6;
+  /* --measure is the outer cap of the contract; running text uses --measure-text, because 1ch is the width of
+     "0": 72ch holds about 87 average characters, 60ch about 73 (docs/design/DESIGN.md, Measure). */
   --measure: 72ch;
+  --measure-text: 60ch;
 
   /* Spacing (4 px scale), radius, motion, layers, targets */
   --s-1: 4px;
@@ -220,7 +223,7 @@ h3 { font-size: var(--text-xl); letter-spacing: -0.01em; }
 h4 { font-size: var(--text-lg); letter-spacing: -0.01em; line-height: var(--lh-snug); }
 h1 em, h2 em { font-style: italic; font-weight: 500; color: var(--accent-text); }
 p { text-wrap: pretty; }
-.lede { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure); }
+.lede { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure-text); }
 .eyebrow {
   display: inline-flex; align-items: center; gap: var(--s-2);
   font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
@@ -332,7 +335,7 @@ p { text-wrap: pretty; }
 .status-note {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3);
   padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--surface-2);
-  font-size: var(--text-sm); color: var(--ink-2);
+  font-size: var(--text-sm); color: var(--ink-2); max-width: var(--measure-text);
 }
 
 /* ---------- 1. hero ---------- */
@@ -393,7 +396,7 @@ p { text-wrap: pretty; }
 .how-steps { list-style: none; padding: 0; display: grid; gap: var(--s-5); }
 .how-steps li { display: grid; grid-template-columns: var(--s-7) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
 .how-steps li > div { display: grid; gap: var(--s-2); }
-.how-steps p { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure); }
+.how-steps p { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure-text); }
 .how-num {
   display: grid; place-items: center; width: var(--s-7); height: var(--s-7); border-radius: var(--r-pill);
   background: var(--accent-soft); color: var(--accent-text); font: 650 var(--text-xl) / 1 var(--font-display);
@@ -403,7 +406,7 @@ p { text-wrap: pretty; }
   background: var(--surface); border: 1px solid var(--line); border-left: var(--s-1) solid var(--accent);
 }
 .callout-title { font: 600 var(--text-sm) / var(--lh-snug) var(--font-body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-text); }
-.callout p { color: var(--ink-2); max-width: var(--measure); }
+.callout p { color: var(--ink-2); max-width: var(--measure-text); }
 .how-note { margin-top: var(--s-6); }
 @media (min-width: 768px) {
   .how-steps { gap: var(--s-6); }
@@ -468,7 +471,7 @@ p { text-wrap: pretty; }
 .demo-card-ings { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .ing { padding: 2px var(--s-2); border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-size: var(--text-xs); }
 .ing.hit { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
-.demo-note { margin-top: var(--s-5); font-size: var(--text-sm); color: var(--muted); max-width: var(--measure); }
+.demo-note { margin-top: var(--s-5); font-size: var(--text-sm); color: var(--muted); max-width: var(--measure-text); }
 
 .demo-detail {
   display: grid; gap: var(--s-5); min-width: 0; padding: var(--s-5);
@@ -478,7 +481,7 @@ p { text-wrap: pretty; }
 .rd-title { font-size: var(--text-2xl); }
 .rd-by { font-size: var(--text-sm); color: var(--muted); }
 .rd-by a { display: inline-block; padding-block: var(--s-3); }
-.rd-summary { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure); }
+.rd-summary { font-size: var(--text-lg); color: var(--ink-2); max-width: var(--measure-text); }
 .rd-tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .rd-tags li { padding: 2px var(--s-3); border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--text-sm); color: var(--ink-2); }
 .rd-facts { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); width: 100%; padding: var(--s-3) 0; border-block: 1px solid var(--line); font-size: var(--text-sm); }
@@ -511,7 +514,7 @@ p { text-wrap: pretty; }
   content: counter(step); display: grid; place-items: center; width: var(--s-6); height: var(--s-6); border-radius: var(--r-pill);
   background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-sm); font-weight: 700;
 }
-.rd-steps p { margin-top: 2px; font-size: var(--text-lg); max-width: var(--measure); }
+.rd-steps p { margin-top: 2px; font-size: var(--text-lg); max-width: var(--measure-text); }
 .ts {
   position: relative; display: inline-flex; align-items: center; gap: var(--s-1); margin-left: var(--s-1); padding: 2px var(--s-3);
   border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2);
@@ -555,7 +558,7 @@ p { text-wrap: pretty; }
 /* ---------- cards: features, roadmap, docs links ---------- */
 .feature-group + .feature-group { margin-top: var(--s-7); }
 .group-title { font-size: var(--text-2xl); }
-.group-lede { margin: var(--s-2) 0 var(--s-5); color: var(--ink-2); max-width: var(--measure); }
+.group-lede { margin: var(--s-2) 0 var(--s-5); color: var(--ink-2); max-width: var(--measure-text); }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 .card {
   display: grid; gap: var(--s-2); align-content: start; justify-items: start; min-width: 0; padding: var(--s-5);
@@ -624,7 +627,7 @@ p { text-wrap: pretty; }
   transform: rotate(45deg); transition: transform var(--dur-2) var(--ease);
 }
 .faq details[open] summary::after { transform: rotate(-135deg); }
-.faq details p { padding: 0 var(--s-5) var(--s-4); color: var(--ink-2); max-width: var(--measure); }
+.faq details p { padding: 0 var(--s-5) var(--s-4); color: var(--ink-2); max-width: var(--measure-text); }
 @media (min-width: 1920px) {
   .faq { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; align-items: start; }
 }
@@ -688,7 +691,7 @@ body.has-sticky { padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom))
 .docs-nav.is-collapsible.is-open { display: block; }
 
 .prose { display: grid; gap: var(--s-4); min-width: 0; align-content: start; }
-.prose > * { max-width: var(--measure); }
+.prose > * { max-width: var(--measure-text); }
 .prose h2 { margin-top: var(--s-5); font-size: var(--text-2xl); }
 .prose h3 { margin-top: var(--s-2); }
 .prose ul, .prose ol { padding-left: var(--s-5); display: grid; gap: var(--s-2); color: var(--ink-2); }
@@ -710,7 +713,7 @@ body.has-sticky { padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom))
 /* The pipeline diagram (how-analysis-works.html): drawn with the tokens, so it follows the theme. */
 .diagram { display: grid; gap: var(--s-3); justify-items: start; }
 .diagram svg { width: 100%; max-width: 420px; height: auto; }
-.diagram figcaption { font-size: var(--text-sm); color: var(--muted); max-width: var(--measure); }
+.diagram figcaption { font-size: var(--text-sm); color: var(--muted); max-width: var(--measure-text); }
 .d-box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.5; }
 .d-box-alt { fill: var(--surface-2); stroke-dasharray: 6 5; }
 .d-box-end { fill: var(--accent-soft); stroke: var(--accent-text); }
