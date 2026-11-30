@@ -340,3 +340,19 @@ test('every real amount either scales or is kept word for word', async () => {
   }
   assert.ok(scaledCount > 100, `only ${scaledCount} amounts scaled`);
 });
+
+test('a weight beside a cup in a pack bracket is still one pack', () => {
+  assert.equal(scaleAmount('2 (8 oz / 1 cup) blocks', 2).amount, '4 (8 oz / 1 cup) blocks');
+  assert.equal(scaleAmount('1 can (14 oz / 1¾ cups)', 2).amount, '2 cans (14 oz / 1¾ cups)');
+  assert.equal(scaleAmount('1 jar (500 ml / 2 cups)', 3).amount, '3 jars (500 ml / 2 cups)');
+  // A cup with no weight beside it is still the whole amount.
+  assert.equal(scaleAmount('2 jars (about 2 cups)', 2).amount, '4 jars (about 4 cups)');
+});
+
+test('a bracket that counts the same containers again scales its count, not the size', () => {
+  assert.equal(scaleAmount('2 tins (2 x 400 g)', 0.5).amount, '1 tin (1 x 400 g)');
+  assert.equal(scaleAmount('2 tins (400g x 2)', 2).amount, '4 tins (400g x 4)');
+  // A different count is what one container holds.
+  assert.equal(scaleAmount('1 pack (2 x 200g) halloumi', 2).amount, '2 packs (2 x 200g) halloumi');
+  assert.equal(scaleAmount('3 tins (2 x 400 g)', 2).amount, '6 tins (2 x 400 g)');
+});
