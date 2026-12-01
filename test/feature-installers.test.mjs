@@ -338,7 +338,7 @@ test('household and budget: a route of their own', () => {
   assert.equal(typeof route.render, 'function');
 });
 
-test('packs: a #pack= link on first load and later becomes #/packs; the route is "Share"', () => {
+test('packs: a #pack= link on first load and later becomes #/packs; the route is "Share"', async () => {
   const replaced = [];
   const winListeners = {};
   globalThis.location = { hash: '#pack=abc', href: 'http://127.0.0.1:4780/#pack=abc', replace: (h) => replaced.push(h) };
@@ -355,6 +355,8 @@ test('packs: a #pack= link on first load and later becomes #/packs; the route is
     assert.equal(replaced.length, 1, 'other hashes are left to the router');
     globalThis.location.hash = '#pack=xyz';
     winListeners.hashchange();
+    assert.equal(replaced.length, 1, 'the swap waits until every hashchange listener has seen the link');
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(replaced, ['replaceState #/packs', '#/packs']);
   } finally {
     delete globalThis.location;

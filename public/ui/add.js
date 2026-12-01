@@ -100,7 +100,10 @@ export function setupAdd({ rerender, reload }) {
         if (!state.recipes.some((r) => r.id === body.recipeId)) await reload?.().catch(() => {});
         if (!current(token)) return;
         dlg.close();
-        location.hash = recipeHash(body.recipeId);
+        // Assigning the hash the page already shows fires no hashchange, so draw the reloaded recipe here.
+        const target = recipeHash(body.recipeId);
+        if (location.hash === target) rerender();
+        else location.hash = target;
         toast('That one is already in the bank');
         return;
       }
