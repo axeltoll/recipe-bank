@@ -51,6 +51,7 @@ export function setupOffline() {
   // the note to the newer one, while the stored flag always records what was actually done.
   let latest = 0;
   let queue = Promise.resolve();
+  let done = store.get(KEY, false) === true; // the setting as last applied, which a failed change rolls back to
   const run = async (call, announce) => {
     if (call !== latest) return;
     const on = box.checked;
@@ -75,11 +76,13 @@ export function setupOffline() {
         }
         if (current()) note.textContent = announce ? 'Off. The offline copy was removed.' : '';
       }
+      done = on;
       store.set(KEY, on);
     } catch {
-      store.set(KEY, !on);
+      // Back to how it was before this attempt, not to the opposite of it: a failed sync on load changes nothing.
+      store.set(KEY, done);
       if (!current()) return;
-      box.checked = !on;
+      box.checked = done;
       note.textContent = 'Could not change the offline setting.';
     }
   };
@@ -89,7 +92,7 @@ export function setupOffline() {
     return queue;
   };
 
-  box.checked = store.get(KEY, false) === true;
+  box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);
 }

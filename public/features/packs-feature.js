@@ -25,6 +25,7 @@ export function install(rb) {
     pending = link;
     setTimeout(() => {
       if (location.hash === link) location.replace(`#/${ROUTE}`);
+      else if (pending === link) pending = null; // the reader moved on first: don't open it on a later visit
     }, 0);
     return true;
   };

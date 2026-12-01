@@ -325,9 +325,10 @@ export function mount(element, options = {}) {
     try {
       bank = await ensureRecipes();
     } catch {
-      // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new.
-      state.recipes = previous;
+      // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new
+      // and the share list offers it. With no bank loaded before, leave it unset so the next open asks again.
       bank = [...(previous ?? []), ...imported];
+      state.recipes = previous ? bank : null;
     }
     if (destroyed) return;
     showPlan(state.read, bank); // a pack opened meanwhile stays open

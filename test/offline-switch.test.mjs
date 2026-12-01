@@ -1,5 +1,6 @@
 // The offline switch (public/ui/offline.js) against a fake navigator.serviceWorker (#33): quick toggles whose
-// promises settle out of order, a worker that fails to install, and a worker that belongs to another app.
+// promises settle out of order, a worker that fails to install, a worker that belongs to another app, and a
+// browser that refuses to list workers (private browsing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
@@ -17,7 +18,7 @@ const ORIGIN = 'http://127.0.0.1:4780';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A service worker container whose register() and getRegistrations() take `delays` ms to settle. */
-function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [] } = {}) {
+function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [], listFails = false } = {}) {
   const regs = new Set();
   const makeReg = (path, state) => {
     const worker = Object.assign(new EventTarget(), { scriptURL: `${ORIGIN}${path}`, state });
@@ -51,6 +52,7 @@ function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [] }
     },
     async getRegistrations() {
       await wait(delays.list ?? 0);
+      if (listFails) throw new DOMException('The operation is insecure.', 'SecurityError');
       return [...regs];
     },
   };
@@ -118,5 +120,28 @@ test('a worker that ends redundant rolls the switch back and says so', async () 
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false);
   assert.equal(sw.ours(), 0);
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
+});
+
+test('a failed sync on load leaves the switch off and the stored flag off', async () => {
+  // Private browsing can refuse getRegistrations() with a SecurityError. Offline mode was never switched on.
+  const sw = fakeServiceWorker({ listFails: true });
+  const s = setup(sw);
+  await wait(20);
+  assert.equal(s.box.checked, false, 'the switch is not turned on by a failure');
+  assert.equal(s.flag(), false, 'stored flag');
+  assert.equal(sw.ours(), 0);
+});
+
+test('a switch-off that fails puts the switch back on, with the flag and the worker still on', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'], listFails: true });
+  const s = setup(sw, true);
+  await wait(20);
+  assert.equal(s.box.checked, true);
+  s.toggle(false);
+  await wait(20);
+  assert.equal(s.box.checked, true);
+  assert.equal(s.flag(), true);
+  assert.equal(sw.ours(), 1);
   assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });

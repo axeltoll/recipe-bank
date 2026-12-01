@@ -323,6 +323,41 @@ test('a failed reload after a successful import keeps the confirmation and the b
   panel.destroy();
 });
 
+test('after a failed reload the share list offers the imported recipe and reopening the pack shows it as in the bank', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
+  const fetch = async (url) => {
+    if (!String(url).includes('/api/packs/import')) throw new Error('offline'); // the reload of the bank
+    return { ok: true, json: async () => ({ created: ['alpha'], skipped: [] }) };
+  };
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  const open = async () => {
+    input.files = [{ size: pack.length, text: async () => pack }];
+    const change = new Event('change');
+    Object.defineProperty(change, 'target', { value: input });
+    element.dispatchEvent(change);
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  await open();
+  assert.match(el('[data-el="plan"]').innerHTML, /data-status="new"/);
+  assert.doesNotMatch(el('[data-el="pick"]').innerHTML, /data-pick="alpha"/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(el('[data-el="import-status"]').textContent, 'Imported 1 recipe: alpha.');
+
+  const pick = el('[data-el="pick"]').innerHTML;
+  assert.match(pick, /data-pick="alpha"/, 'the share list offers the recipe just imported');
+  assert.match(pick, /data-pick="beta"/, 'and keeps the bank from before');
+  await open();
+  const plan = el('[data-el="plan"]').innerHTML;
+  assert.doesNotMatch(plan, /data-status="(new|conflict)"/, 'opening the pack again does not offer it as new');
+  assert.match(plan, /same video as <a href="#\/r\/alpha">alpha<\/a>/);
+  panel.destroy();
+});
+
 // ---------- #pack= links through packs-feature.js (#19) ----------
 
 /** A panel mount point whose [data-el] nodes are made fresh each time the route draws, as the router does. */
@@ -374,9 +409,11 @@ function routeRoot(win) {
 
 /**
  * Open `hash` on a page whose router and packs feature add their hashchange listeners in the given order.
- * hashchange is queued after the hash changes, as in a browser. Returns the route root after things settle.
+ * hashchange is queued after the hash changes, as in a browser. `leaveTo` is a hash the reader moves to in that
+ * same hashchange, before the feature swaps the link; `then` are hashes visited after things settle.
+ * Returns the route root after things settle.
  */
-async function openPackLink(hash, { featureFirst }) {
+async function openPackLink(hash, { featureFirst, leaveTo = null, then = [] }) {
   const { install } = await import('../public/features/packs-feature.js');
   const listeners = [];
   const fire = () => setTimeout(() => { for (const fn of [...listeners]) fn({ type: 'hashchange' }); }, 0);
@@ -410,9 +447,22 @@ async function openPackLink(hash, { featureFirst }) {
     if (featureFirst) install(rb);
     listeners.push(router);
     if (!featureFirst) install(rb);
+    if (leaveTo) {
+      const leave = () => {
+        listeners.splice(listeners.indexOf(leave), 1);
+        loc.hash = leaveTo;
+        fire();
+      };
+      listeners.push(leave);
+    }
     loc.hash = hash;
     fire();
     await new Promise((resolve) => setTimeout(resolve, 30));
+    for (const next of then) {
+      loc.hash = next;
+      fire();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
   } finally {
     Object.assign(globalThis, saved);
   }
@@ -435,5 +485,17 @@ test('a #pack= link with a bad % escape shows the damaged-link message (#19)', a
   for (const featureFirst of [false, true]) {
     const { root } = await openPackLink('#pack=%E0%A4%A', { featureFirst });
     assert.match(root.plan(), /This pack link is damaged or incomplete\./, `featureFirst=${featureFirst}`);
+  }
+});
+
+test('a #pack= link left before it opens is not opened on a later visit to Share', async () => {
+  const { packLink } = await import('../lib/pack.mjs');
+  const link = packLink(exportPack([makeRecipe('alpha', 1)], { title: 'Shared soups' }), 'http://127.0.0.1:4780/');
+  const hash = link.slice(link.indexOf('#'));
+  for (const featureFirst of [false, true]) {
+    const { root, loc } = await openPackLink(hash, { featureFirst, leaveTo: '#/', then: ['#/packs'] });
+    assert.equal(loc.hash, '#/packs');
+    assert.equal(root.renders, 1, `Share drew once, for the later visit (featureFirst=${featureFirst})`);
+    assert.doesNotMatch(root.plan(), /Shared soups/, `the stale pack stays closed (featureFirst=${featureFirst})`);
   }
 });
