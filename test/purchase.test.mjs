@@ -505,6 +505,23 @@ test('an amount with "of" after its unit is read and added up', () => {
   assert.deepEqual(item(p, 'oil').flags, []);
 });
 
+// Review of #47: words after "of" are read only when they are a plain ingredient name, so a second amount behind
+// them is never dropped from the total.
+test('an amount with a second amount, a pack size or nothing after "of" is not read', () => {
+  for (const text of [
+    '2 tbsp of oil + 1 tbsp for pan',
+    '1 tsp of salt spoken / 1 tbsp in description',
+    '1 cup of flour or 2 cups',
+    '2 cans of 400g tomatoes',
+    '2 tbsp of',
+    '1 tbsp of oil for frying',
+  ]) assert.equal(parseMeasure(text), null, text);
+  assert.equal(unitKey('tbsp of @@@ 999'), null);
+  assert.equal(parseMeasure('2 tbsp of the oil').unit, 'tbsp');
+  const p = purchaseList(plan('oily'), [recipe('oily', '2', [ing('Oil', 'oil', '2 tbsp of oil + 1 tbsp for pan'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.notEqual(item(p, 'oil').amount, '3 tbsp');
+});
+
 // #16: one lead-in reader (readLead in lib/scale.mjs) for scaleAmount and parseMeasure.
 test('scaleAmount and parseMeasure read the same lead-in words', async () => {
   const { scaleAmount } = await import('../lib/scale.mjs');

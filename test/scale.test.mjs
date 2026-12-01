@@ -425,3 +425,8 @@ test('changing the result of scaleRecipe does not change the input recipe', () =
   assert.deepEqual(recipe.tags, ['quick']);
   assert.equal(out.components[0].ingredients[0].amount, '2 cups');
 });
+
+// Review of #47: a number that is not finite keeps its own text.
+test('formatDecimal keeps Infinity as Infinity', () => {
+  assert.equal(formatDecimal(Infinity), 'Infinity');
+});
