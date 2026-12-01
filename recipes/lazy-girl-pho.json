@@ -80,7 +80,7 @@
     }
   ],
   "notes": [
-    "The written spec is her reply to @youngdaggerbree's ingredient request in the comments (screenshot supplied by Axel): \"rotisserie chicken bones, 10 to 12 cups of water, onion, ginger, fish sauce, chicken pho soup base, MSG, chicken bullion, rock sugar & a bag of pho spices!! Limes, cilantro, chicken, basil, jalapeños, onions, bean sprouts, chili oil, sriracha & hoisin sauce for toppings!\" Her spelling \"bullion\" is preserved.",
+    "The written spec is her reply to a viewer's ingredient request in the comments (screenshot supplied by the owner): \"rotisserie chicken bones, 10 to 12 cups of water, onion, ginger, fish sauce, chicken pho soup base, MSG, chicken bullion, rock sugar & a bag of pho spices!! Limes, cilantro, chicken, basil, jalapeños, onions, bean sprouts, chili oil, sriracha & hoisin sauce for toppings!\" Her spelling \"bullion\" is preserved.",
     "The reel has no narration — local ASR over the full audio returned only the background song — and no on-screen ingredient/quantity cards (77-frame OCR sweep: only the \"Lazy girl pho\" watermark and product packaging). Steps and product identities come from control-proven vision reads of the frames.",
     "Noodles are video-only: the fresh pho noodles are shown, cooked and plated but never named in her comment list. Recorded as a discrepancy, not silently merged into her written spec.",
     "The Richin spice packet is labeled for Northern-style BEEF pho (Gia Vị Nấu Phở Bắc / 越南牛肉粉配料); she uses it in this chicken pho. Her comment just says \"a bag of pho spices\".",
@@ -99,7 +99,7 @@
     "Basil variety unstated; bean sprouts raw-vs-blanched not shown."
   ],
   "source": {
-    "evidence": "Logged-out yt-dlp metadata + bounded 540p proxy (77.4 s); local faster-whisper ASR (song only, no speech); tesseract sweep over all 77 one-second frames (watermark + packaging only); control-proven auxiliary vision reads (deepseek-v4-flash-vision-exp) of contact sheets and second-accurate stills; Axel-supplied screenshot of the author's comment reply transcribed verbatim. Evidence bundle: axels-vault research/findings/food-content-culture/evidence/jaylaskitchen-lazy-girl-pho/.",
+    "evidence": "Logged-out yt-dlp metadata + bounded 540p proxy (77.4 s); local faster-whisper ASR (song only, no speech); tesseract sweep over all 77 one-second frames (watermark + packaging only); control-proven auxiliary vision reads (deepseek-v4-flash-vision-exp) of contact sheets and second-accurate stills; owner-supplied screenshot of the author's comment reply transcribed verbatim. The evidence is kept in the private research store outside this repository.",
     "quantity_basis": "The author's comment reply is the written spec surface: it names every ingredient but quantifies only the water (10–12 cups, basis \"description\"). No narration exists and no on-screen quantity cards were found, so all other amounts are null with basis \"unstated\". Noodles are video-only and flagged as such."
   }
 }
