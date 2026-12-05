@@ -5,8 +5,11 @@
 //   npm run packs -- import <file.json | pack link> [--write]
 //
 // export prints the pack (or writes it to --out; --link prints a #pack= link instead).
-// import is a dry run unless --write, and only ever creates new recipe files.
+// import is a dry run unless --write, and only ever creates new recipe files. --write exits 1 when it
+// creates fewer files than planned, including none at all (every recipe a duplicate or invalid).
 // RECIPE_BANK_DIR points at another data folder (one holding recipes/), e.g. for tests.
+// Failures set process.exitCode and return instead of calling process.exit(1): exit can drop stdout that a slow pipe
+// has not taken yet, such as the rows of a long plan.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -62,7 +65,8 @@ async function exportCommand() {
     const missing = opts._.filter((id) => !byId.has(id));
     if (missing.length) {
       console.error(`Not in the bank (or invalid): ${missing.join(', ')}`);
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     picked = [...new Set(opts._)].map((id) => byId.get(id));
   }
@@ -76,7 +80,8 @@ async function exportCommand() {
   } catch (e) {
     if (!(e instanceof PackError)) throw e;
     console.error(e.message);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   if (opts.out) {
     await writeFile(opts.out, serializePack(pack));
@@ -98,13 +103,15 @@ async function importCommand() {
       text = await readPackFile(source);
     } catch (e) {
       console.error(`Cannot read ${source}: ${e.message}`);
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     read = readPack(text); // refuses text over MAX_PACK_CHARS
   }
   if (!read.ok) {
     console.error(`✗ ${read.errors.join(' ')}`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const { recipes, invalid } = await loadRecipes(RECIPES_DIR);
@@ -127,9 +134,16 @@ async function importCommand() {
       : 'Nothing to import.');
     return;
   }
+  // --write fails (exit 1) unless it created every planned file: a pack that leaves the bank unchanged
+  // (all duplicates or invalid) or a file another writer took first is not a success for a script.
+  if (!files.length) {
+    console.error('✗ Nothing to import: no recipe in this pack is new to the bank.');
+    process.exitCode = 1;
+    return;
+  }
   let created = 0;
   // A fresh data folder may have no recipes/ yet (the server's import makes it the same way).
-  if (files.length) await mkdir(RECIPES_DIR, { recursive: true });
+  await mkdir(RECIPES_DIR, { recursive: true });
   for (const f of files) {
     try {
       await createFileOnce(join(RECIPES_DIR, `${f.id}.json`), f.contents);
@@ -141,4 +155,8 @@ async function importCommand() {
     }
   }
   console.log(`${created} recipe file(s) created. Run npm run validate, then commit them.`);
+  if (created < files.length) {
+    console.error(`✗ ${files.length - created} of ${files.length} planned recipe file(s) were not created.`);
+    process.exitCode = 1;
+  }
 }
