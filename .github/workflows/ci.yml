@@ -1,9 +1,9 @@
 name: CI
 
+# Started by hand only (Actions > CI > Run workflow). Pull requests are checked on the project's own runner outside
+# GitHub, which runs the same commands; this workflow stays for anyone who wants to run them on GitHub.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
