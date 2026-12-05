@@ -3,7 +3,8 @@
 
 import recipes from '../data/showcase.js';
 import {
-  CHIP_LIMIT, emptyMessage, filterRecipes, keyCounts, plural, renderCard, renderChips, renderDetail, shoppingList,
+  CHIP_LIMIT, activeAfterFilter, emptyMessage, filterRecipes, keyCounts, plural, renderCard, renderChips, renderDetail,
+  renderEmptyDetail, shoppingList,
 } from './showcase-core.js';
 
 export function initShowcase() {
@@ -21,14 +22,16 @@ export function initShowcase() {
   const counts = keyCounts(recipes);
   const state = { q: '', keys: new Set(), mode: 'all', showAll: false, activeId: recipes[0].id };
   const filter = () => ({ q: state.q, keys: state.keys, mode: state.mode });
-  const active = () => recipes.find((r) => r.id === state.activeId) ?? recipes[0];
+  // null while nothing matches the filter: the recipe pane then shows an empty state.
+  const active = () => recipes.find((r) => r.id === state.activeId) ?? null;
 
   function drawChips() {
     chips.innerHTML = renderChips(counts, state.keys, { showAll: state.showAll, limit: CHIP_LIMIT });
   }
 
   function drawDetail() {
-    detail.innerHTML = renderDetail(active());
+    const r = active();
+    detail.innerHTML = r ? renderDetail(r) : renderEmptyDetail();
   }
 
   function drawList() {
@@ -37,9 +40,10 @@ export function initShowcase() {
     count.textContent = filtering
       ? `${found.length} of ${recipes.length} match`
       : `${plural(recipes.length, 'recipe')} from the repository`;
-    // Keep an open recipe that still matches; otherwise open the first match.
-    if (found.length && !found.some((r) => r.id === state.activeId)) {
-      state.activeId = found[0].id;
+    // Keep an open recipe that still matches; otherwise open the first match, or none when nothing matches.
+    const next = activeAfterFilter(found, state.activeId);
+    if (next !== state.activeId) {
+      state.activeId = next;
       drawDetail();
     }
     list.innerHTML = found.length
@@ -92,7 +96,9 @@ export function initShowcase() {
     }
     if (target.closest('[data-copy-list]')) {
       const status = detail.querySelector('[data-copy-status]');
-      const text = shoppingList(active());
+      const open = active();
+      if (!open) return;
+      const text = shoppingList(open);
       try {
         await navigator.clipboard.writeText(text);
         if (status) status.textContent = 'Shopping list copied.';

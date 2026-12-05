@@ -10,6 +10,7 @@ import { safeUrl as siteSafeUrl, renderDetail } from '../site/js/showcase-core.j
 import { validateRecipe, isWebLink } from '../lib/recipe.mjs';
 import { readPack, planImport, applyImport, PACK_FORMAT, PACK_VERSION } from '../lib/pack.mjs';
 import { makeRecipe, ROOT } from './helpers/bank.mjs';
+import { rawUrlAttributes } from './helpers/url-scan.mjs';
 
 // Every way of smuggling a script or a document through a link that we know of.
 const HOSTILE = [
@@ -136,19 +137,6 @@ test('the website renders a hostile link as plain text', () => {
   assert.match(html, /<span class="ts">0:05<\/span>/);
 });
 
-/**
- * The href/src template expressions that name a URL without passing it through safeUrl or watchUrl. A plain
- * local (`esc(videoUrl)`) passes only when the same file assigns it from one of them.
- */
-function rawUrlAttributes(src) {
-  const checked = (name) => new RegExp(`\\b${name}\\s*=\\s*(?:safeUrl|watchUrl)\\(`).test(src);
-  return [...src.matchAll(/\b(?:href|src)\s*=\s*["']?\$\{([^}]*)\}/gi)].map((m) => m[1]).filter((expr) => {
-    if (!/url/i.test(expr) || /\b(?:safeUrl|watchUrl)\(/.test(expr)) return false;
-    const local = expr.match(/^\s*(?:esc\(\s*)?([A-Za-z_$][\w$]*)\s*\)?\s*$/);
-    return !(local && checked(local[1]));
-  });
-}
-
 test('the raw-URL scan catches every quoting and expression form', () => {
   for (const bad of ['href="${esc(a.url)}"', 'href="${r.video.url}"', "href='${r.creator.url}'", 'src=${x.url}',
     'href="${esc(a.url || b.url)}"', 'SRC = "${thumbUrl}"']) {
@@ -156,10 +144,55 @@ test('the raw-URL scan catches every quoting and expression form', () => {
   }
   assert.deepEqual(rawUrlAttributes('const link = safeUrl(r.url); `<a href="${esc(link)}">` `<a href="${esc(rawUrl)}">`'), ['esc(rawUrl)']);
   assert.deepEqual(rawUrlAttributes('const videoUrl = safeUrl(x.url); `<a href="${esc(videoUrl)}">`'), []);
+  // Issue #26: an expression without the letters "url", and a name with one unsafe assignment among safe ones.
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(r.video)}">'), ['esc(r.video)']);
+  assert.deepEqual(rawUrlAttributes('<img src="${thumb}">'), ['thumb']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(a.link || safeUrl(b))}">'), ['esc(a.link || safeUrl(b))']);
+  assert.deepEqual(rawUrlAttributes(
+    'let link = safeUrl(r.url); if (x) link = r.creator.url; `<a href="${esc(link)}">`'), ['esc(link)']);
+  assert.deepEqual(rawUrlAttributes('let link = safeUrl(r.url); if (link == null) link = safeUrl(b); `<a href="${esc(link)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const href = safeUrl(v.url); `<a href="#/">` `<a class="b" href="${esc(href)}">`'), [], 'attribute text is no assignment');
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v); `<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const src = v && embedUrl(v); `<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const src = v && v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const { link } = r; `<a href="${esc(link)}">`'), ['esc(link)'], 'destructured: never assigned from safeUrl');
   for (const good of ['href="${esc(safeUrl(r.creator.url))}"', "src='${esc(watchUrl(r.video, t))}'", 'href="#/r/${esc(r.id)}"']) {
     assert.deepEqual(rawUrlAttributes(`<a ${good}>`), [], good);
   }
 });
+
+test('the raw-URL scan needs the builder to make the whole value', () => {
+  // A fallback after the builder reaches the attribute unchecked when the builder returns null.
+  assert.deepEqual(rawUrlAttributes('<iframe src="${esc(embedUrl(v) || r.video.url)}">'), ['esc(embedUrl(v) || r.video.url)']);
+  assert.deepEqual(rawUrlAttributes('<a href="${safeUrl(a) ?? a}">'), ['safeUrl(a) ?? a']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(recipeHash(r.id)) + r.url}">'), ['esc(recipeHash(r.id)) + r.url']);
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) || v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const src = v && embedUrl(v) || v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
+  // Still fine: one builder call, with nested calls and brackets inside it.
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(watchUrl(r.video, Math.max(0, s[i].t)))}">'), []);
+  assert.deepEqual(rawUrlAttributes('<iframe src="${esc(v && embedUrl(v, { start: (t) }))}">'), []);
+});
+
+test('the raw-URL scan reads an expression to its matching brace', () => {
+  // A nested template has its own `}`; the expression goes on past it.
+  const nested = 'id ? `#/r/${esc(id)}` : next';
+  assert.deepEqual(rawUrlAttributes('`<a href="${' + nested + '}">`'), [nested]);
+  assert.deepEqual(rawUrlAttributes('<a href="${f({ a: "}" }, \'}\', `}`)}">'), ['f({ a: "}" }, \'}\', `}`)']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(safeUrl(`${a}`) || b)}">'), ['esc(safeUrl(`${a}`) || b)']);
+  // No closing brace: the rest of the source, which is never safe.
+  assert.deepEqual(rawUrlAttributes('<a href="${safeUrl(a)'), ['safeUrl(a)']);
+});
+
+/**
+ * Expressions the scan cannot prove and a person has read. Each one only ever writes an in-page `#/` route:
+ * the `href` option of the two feature modules defaults to one, and no caller passes another.
+ * Each entry is the whole expression, so changing any part of it makes the scan fail again and it gets read again.
+ */
+const REVIEWED = {
+  'public/features/editor-feature.js': ["editingId ? `#/r/${rb.esc(encodeURIComponent(editingId))}` : '#/'"],
+  'public/features/shopping-list.mjs': ['esc(href(r.id))'],
+  'public/features/week-plan.mjs': ['esc(href(r))'],
+};
 
 test('no renderer puts a URL from data into href or src without safeUrl', async () => {
   const files = [
@@ -169,6 +202,17 @@ test('no renderer puts a URL from data into href or src without safeUrl', async 
   ];
   for (const file of files) {
     const src = await readFile(file, 'utf8');
-    assert.deepEqual(rawUrlAttributes(src), [], file);
+    const rel = file.slice(ROOT.length + 1);
+    assert.deepEqual(rawUrlAttributes(src).filter((e) => !REVIEWED[rel]?.includes(e)), [], rel);
   }
+});
+
+test('a change anywhere in a reviewed expression fails the scan', async () => {
+  const rel = 'public/features/editor-feature.js';
+  const src = await readFile(join(ROOT, rel), 'utf8');
+  const fallback = ": '#/'}\">";
+  assert.ok(src.includes(fallback), 'the editor link falls back to #/');
+  const changed = src.replace(fallback, ': backTo}">');
+  assert.deepEqual(rawUrlAttributes(changed).filter((e) => !REVIEWED[rel].includes(e)),
+    ["editingId ? `#/r/${rb.esc(encodeURIComponent(editingId))}` : backTo"]);
 });
