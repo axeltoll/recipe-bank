@@ -122,6 +122,57 @@ test('bad requests are refused and write nothing', async () => {
   assert.deepEqual(await listFiles(), before);
 });
 
+test('import removes the queue entries of the imported videos (#32)', async () => {
+  const { writeFile } = await import('node:fs/promises');
+  const { queueMain } = await import('../scripts/queue.mjs');
+  const row = (id, n) => ({ id, video: makeRecipe('x', n).video, addedAt: '2026-11-01T00:00:00.000Z', status: 'queued' });
+  const queueFile = join(dir, 'data', 'queue.json');
+  await writeFile(queueFile, JSON.stringify([row('q-imported', 40), row('q-other', 41)], null, 2) + '\n');
+  const res = await post({ pack: exportPack([makeRecipe('queued-import', 40)]) });
+  assert.equal(res.status, 201);
+  assert.deepEqual((await res.json()).dequeued, ['q-imported']);
+  assert.deepEqual(JSON.parse(await readFile(queueFile, 'utf8')).map((q) => q.id), ['q-other']);
+  const out = [];
+  assert.equal(await queueMain(['next'], { root: dir, log: (m) => out.push(m), error: (m) => out.push(m) }), 0);
+  assert.equal(JSON.parse(out[0]).id, 'q-other');
+});
+
+test('a retry after a failed queue write removes the queue entry of the recipe the first try created', {
+  skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs a folder this process cannot write to',
+}, async () => {
+  const { writeFile, chmod } = await import('node:fs/promises');
+  const row = (id, n) => ({ id, video: makeRecipe('x', n).video, addedAt: '2026-11-01T00:00:00.000Z', status: 'queued' });
+  const dataDir = join(dir, 'data');
+  const queueFile = join(dataDir, 'queue.json');
+  await writeFile(queueFile, JSON.stringify([row('q-retry', 42), row('q-keep', 43)], null, 2) + '\n');
+  const pack = exportPack([makeRecipe('retry-import', 42)]);
+
+  // The queue folder refuses writes: the recipe file is created, the queue write fails.
+  await chmod(dataDir, 0o555);
+  let first;
+  try {
+    first = await post({ pack });
+  } finally {
+    await chmod(dataDir, 0o755);
+  }
+  assert.equal(first.status, 500);
+  assert.ok((await listFiles()).includes('retry-import.json'));
+  assert.deepEqual(JSON.parse(await readFile(queueFile, 'utf8')).map((q) => q.id), ['q-retry', 'q-keep']);
+
+  // A retry that does not select the recipe leaves the queue alone.
+  const unselected = await post({ pack, include: [] });
+  assert.equal(unselected.status, 200);
+  assert.deepEqual((await unselected.json()).dequeued, []);
+
+  const retry = await post({ pack });
+  assert.equal(retry.status, 200);
+  const body = await retry.json();
+  assert.deepEqual(body.created, []);
+  assert.match(body.skipped[0].reason, /same video as "retry-import"/);
+  assert.deepEqual(body.dequeued, ['q-retry']);
+  assert.deepEqual(JSON.parse(await readFile(queueFile, 'utf8')).map((q) => q.id), ['q-keep']);
+});
+
 test('a pack sent as its JSON text imports when only its canonical links are over the size limit', async () => {
   const pack = longLinkPackText('long-link-api', 70);
   const res = await post({ pack });
