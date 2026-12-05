@@ -15,7 +15,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { measureLayout } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
-import { CDN_HOST, SITE_VIEWPORTS, THEMES, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, siteIssues, stagePathIssues, summaryLines } from './browser/site.mjs';
+import {
+  CDN_HOST, SITE_VIEWPORTS, THEMES, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues,
+  stagePathIssues, summaryLines,
+} from './browser/site.mjs';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { SITE, listPages } from './sync-site.mjs';
 import { THREE_URL } from '../site/js/hero.js';
@@ -132,7 +135,7 @@ try {
       'Scroll reveals are shown at once before measuring, so content below the fold counts.',
       `Tap targets: under 44 px at the touch widths (below 1280), links inside running text exempt. Line length: about 80 characters, 85 tolerated.`,
       'Edge paint is checked at 1920 and 2560. The home page is scrolled top to bottom to count canvases while the mark travels.',
-      `With the live mark, the stage path is sampled at ${TRAVEL_WIDTHS.join(' and ')} (light theme): widened across the breakpoint while scrolled, then scrolled past the landing and back.`,
+      `With the live mark, the stage path is sampled at ${TRAVEL_WIDTHS.join(' and ')} (light theme): widened across the breakpoint while scrolled, then scrolled past the landing and back. A visit there without the live mark is a finding.`,
     ], visits: [] };
     await mkdir(output, { recursive: true });
     // Software WebGL, so the hero can start in a headless browser without a GPU.
@@ -161,7 +164,10 @@ try {
           const cdnRequests = page.requests.slice(marks.requests).filter((r) => hostOf(r.url) === CDN_HOST).length;
           hero = { ...hero, canvases, cdnRequests };
           issues.push(...heroIssues({ ...hero, reduced }));
-          if (hero.live && !reduced && theme === THEMES[0] && TRAVEL_WIDTHS.includes(width)) {
+          // A visit that should sample the path fails when the mark did not mount, rather than skip the probe.
+          const pathVisit = { three: three.source, reduced, theme, width };
+          issues.push(...liveStageIssues({ ...pathVisit, live: hero.live }));
+          if (hero.live && samplesStagePath(pathVisit)) {
             const travel = await stagePath(page, width, height);
             hero = { ...hero, travel: { ...travel, issues: travel.issues.length } };
             issues.push(...travel.issues);

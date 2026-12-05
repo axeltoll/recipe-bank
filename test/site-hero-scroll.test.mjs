@@ -36,8 +36,12 @@ test('desktop: the stage pose is continuous at the 1280 breakpoint, at the start
     const from = travelFrom(null, s0, home, land);
     const fixed = stagePose({ scrollY: s0, home, land, travel: true, from });
     // Before the fix the fixed stage sat at home.cy whatever the scroll: off by exactly s0.
-    if (s0 < end) assert.deepEqual([fixed.cx, fixed.cy, fixed.scale], [inflow.cx, inflow.cy, 1], `breakpoint at scroll ${s0}`);
-    else assert.deepEqual([fixed.cx, fixed.cy], [land.cx, land.cy - s0], `landed at scroll ${s0}`);
+    if (s0 < end && math.heroOnScreen(home, s0)) {
+      assert.deepEqual([fixed.cx, fixed.cy, fixed.scale], [inflow.cx, inflow.cy, 1], `breakpoint at scroll ${s0}`);
+    } else if (s0 < end) {
+      // The hero has left the screen: nothing to jump from, so the stage takes the path from the top.
+      assert.deepEqual(fixed, stagePose({ scrollY: s0, home, land, travel: true }), `hero off screen at scroll ${s0}`);
+    } else assert.deepEqual([fixed.cx, fixed.cy], [land.cx, land.cy - s0], `landed at scroll ${s0}`);
 
     // Then scroll down past the end and back to the top, one pixel at a time: no step bigger than a few px.
     let f = from;
@@ -54,4 +58,33 @@ test('desktop: the stage pose is continuous at the 1280 breakpoint, at the start
     assert.equal(f, 0);
     assert.deepEqual([prev.cx, prev.cy, prev.scale], [home.cx, home.cy, 1]);
   }
+});
+
+// Review of #55: widened to desktop once the hero has scrolled off screen, the stage must not wait above the
+// viewport and miss the landing. It takes the path from the top: on screen all the way down, and centred on
+// the landing slot (and sized to it) at the end of the travel.
+test('desktop: travel that turns on after the hero has left the screen is on screen and lands at the end', () => {
+  const home = { cx: 880, cy: 420, w: 420, h: 560 };
+  const land = { cx: 320, cy: 1780, w: 360, h: 460 };
+  const viewport = 800; // 1280x800: the hero slot fits the first screen
+  const end = travelEnd(home, land);
+  const heroGone = home.cy + home.h / 2; // from this scroll on, none of the hero slot is on screen
+  for (const s0 of [end - 200, heroGone, 900, end - 1]) {
+    let from = travelFrom(null, s0, home, land);
+    let pose;
+    for (let s = s0; s <= end; s += 1) {
+      from = travelFrom(from, s, home, land);
+      pose = stagePose({ scrollY: s, home, land, travel: true, from });
+      const half = (home.h * pose.scale) / 2;
+      assert.ok(!pose.parked && pose.cy + half > 0 && pose.cy - half < viewport, `from ${s0}, scroll ${s}: stage on screen (cy ${pose.cy})`);
+    }
+    // At the end of the travel the landing slot is on screen, and the stage sits on it at its size.
+    const slot = math.toViewport(land, end);
+    const fit = Math.min(1, land.w / home.w, land.h / home.h);
+    assert.ok(slot.cy - land.h / 2 >= 0 && slot.cy + land.h / 2 <= viewport, 'the landing slot is on screen at the end');
+    assert.deepEqual([pose.cx, pose.cy, pose.scale], [slot.cx, slot.cy, fit], `from ${s0}: centred on the landing slot at the end`);
+  }
+  // The edge: a hero slot still on screen by a pixel keeps the start where it is (no jump); one gone does not.
+  assert.equal(travelFrom(null, heroGone - 1, home, land), heroGone - 1);
+  assert.equal(travelFrom(null, heroGone, home, land), 0);
 });

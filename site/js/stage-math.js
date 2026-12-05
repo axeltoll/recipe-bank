@@ -27,18 +27,23 @@ export function slideRange(home, land, from = 0) {
   return { start, stop: start + end };
 }
 
+/** Whether any of the hero slot is still on screen at a scroll position (its bottom edge below the top). */
+export const heroOnScreen = (home, scrollY) => toViewport(home, scrollY).cy + home.h / 2 > 0;
+
 /**
  * The scroll position the slide starts from (`from` for stagePose), kept by the caller between frames.
  *
  * At the top of the page the stage leaves its slot right away (0). When travel turns on while the page is
- * scrolled (a resize across the breakpoint, a wide reload), the stage starts from its slot as the slot is on
- * screen at that moment, so it does not jump; `from` is that scroll position (or 0 when the landing slot has
- * already been reached). Scrolling back above it lowers it, and once the visitor has been at the top or
+ * scrolled (a resize across the breakpoint, a wide reload) and the hero slot is still on screen, the stage
+ * starts from the slot as it is on screen at that moment, so it does not jump; `from` is that scroll position.
+ * Once the hero has left the viewport there is nothing on screen to jump from, so the stage takes the path
+ * from the top (0): it is on screen and lands on the landing slot at travelEnd. The same goes once the landing
+ * slot has been reached. Scrolling back above `from` lowers it, and once the visitor has been at the top or
  * past the landing it is 0 again, where both paths agree.
  */
 export function travelFrom(prev, scrollY, home, land) {
   if (!land || scrollY <= 0) return 0;
-  if (prev == null) return scrollY < travelEnd(home, land) ? scrollY : 0;
+  if (prev == null) return scrollY < travelEnd(home, land) && heroOnScreen(home, scrollY) ? scrollY : 0;
   if (scrollY >= slideRange(home, land, prev).stop) return 0;
   return Math.min(prev, scrollY);
 }

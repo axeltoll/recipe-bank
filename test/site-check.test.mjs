@@ -2,7 +2,10 @@
 // is `npm run site:check`; these tests cover the thresholds without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, siteIssues, stagePathIssues, summaryLines } from '../scripts/browser/site.mjs';
+import {
+  CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues, stagePathIssues,
+  summaryLines,
+} from '../scripts/browser/site.mjs';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { THREE_URL } from '../site/js/hero.js';
 import { readFile } from 'node:fs/promises';
@@ -79,4 +82,18 @@ test('the stage path (#23): on its slot at the breakpoint, the top and the landi
   };
   assert.deepEqual(checks(stagePathIssues(bad)), ['stage-breakpoint-jump', 'stage-path-jump', 'stage-top', 'stage-landed']);
   assert.ok(TRAVEL_WIDTHS.every((width) => width >= TRAVEL_FROM && SITE_VIEWPORTS.some(([w]) => w === width)));
+});
+
+// Review of #55: with SITE_CHECK_THREE set, a live mark that fails to mount must not let the path visits pass
+// unchecked. The visits that sample the path report the missing stage; the others, and stub runs, do not.
+test('the stage path (#23): a visit that should sample it fails when the live mark did not mount', () => {
+  const visit = { three: 'local-copy', reduced: false, theme: 'light', width: 1280 };
+  assert.ok(samplesStagePath(visit));
+  assert.deepEqual(checks(liveStageIssues({ ...visit, live: false })), ['stage-not-live']);
+  assert.deepEqual(liveStageIssues({ ...visit, live: true }), []);
+  for (const other of [{ three: 'stub' }, { reduced: true }, { theme: 'dark' }, { width: 768 }, { width: 2560 }]) {
+    assert.ok(!samplesStagePath({ ...visit, ...other }), JSON.stringify(other));
+    assert.deepEqual(liveStageIssues({ ...visit, ...other, live: false }), [], JSON.stringify(other));
+  }
+  assert.ok(TRAVEL_WIDTHS.every((width) => samplesStagePath({ ...visit, width })));
 });

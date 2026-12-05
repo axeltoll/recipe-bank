@@ -69,7 +69,7 @@ export function initHero() {
       stage.className = 'stage stage--inflow';
       stage.removeAttribute('style');
     }
-    if (next !== travel) from = null; // a change of mode: the travel starts again from where the slot is now
+    if (next !== travel) from = null; // a change of mode: travelFrom picks the start again
     travel = next;
   }
 

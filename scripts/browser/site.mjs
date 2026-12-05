@@ -55,6 +55,22 @@ export const STAGE_MAX_SPEED = 6; // the slide itself peaks near 3-4 px per px; 
 const off = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
+ * Whether a home page visit samples the stage path: with the live mark (`three` is the run's three.js source,
+ * 'local-copy' when SITE_CHECK_THREE is set), motion allowed, the light theme and a travel width.
+ */
+export const samplesStagePath = ({ three, reduced, theme, width }) =>
+  three === 'local-copy' && !reduced && theme === THEMES[0] && TRAVEL_WIDTHS.includes(width);
+
+/**
+ * Findings for a visit that should sample the stage path but has no live stage (`live` false: the mark did not
+ * mount). Without this the path probe is skipped and the visit passes unchecked.
+ */
+export function liveStageIssues({ live, ...visit }) {
+  if (!samplesStagePath(visit) || live) return [];
+  return [{ check: 'stage-not-live', width: visit.width, text: 'the live mark did not mount, so the stage path was not sampled' }];
+}
+
+/**
  * Findings for the stage's path on a travel width (#23). Points are viewport centres ({ x, y }).
  * - `breakpoint`: the page was scrolled, then widened from below the breakpoint: the fixed stage must start
  *   on its hero slot as the slot is on screen, not at the slot's document position.
