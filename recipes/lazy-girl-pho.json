@@ -62,7 +62,7 @@
       "ingredients": [
         { "item": "Shredded rotisserie chicken (reserved from the broth prep)", "key": "chicken", "amount": null, "basis": "unstated" },
         { "item": "Limes", "key": "lime", "amount": null, "basis": "unstated" },
-        { "item": "Cilantro", "key": "cilantro", "amount": null, "basis": "unstated" },
+        { "item": "Cilantro", "key": "coriander", "amount": null, "basis": "unstated" },
         { "item": "Basil", "key": "basil", "amount": null, "basis": "unstated", "note": "Her comment says \"basil\"; variety (Thai vs sweet) unstated." },
         { "item": "Jalapeños", "key": "jalapeno", "amount": null, "basis": "unstated" },
         { "item": "Onions, sliced", "key": "onion", "amount": null, "basis": "unstated" },

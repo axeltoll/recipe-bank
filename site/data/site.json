@@ -1,0 +1,7 @@
+{
+  "_doc": "Publishing settings for the site. baseUrl is the https address the site is served from (its root); after changing it or ogImage, run `npm run site:sync`: it writes canonical, og:url and og:image into every page and puts the address into robots.txt and sitemap.xml. ogImage is a path inside site/: the PNG export of assets/og.svg (1200 x 630), because social platforms do not read SVG.",
+  "name": "Recipe Bank",
+  "baseUrl": "https://recipe-bank-site.pages.dev",
+  "repoUrl": "https://github.com/axeltoll/recipe-bank",
+  "ogImage": "assets/og.png"
+}
