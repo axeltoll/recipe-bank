@@ -341,12 +341,14 @@ function card(r) {
 }
 
 // Arrow keys, Home and End move focus through the cards the way they are laid out on screen.
-function onGridKey(e) {
+// Exported for tests.
+export function onGridKey(e) {
   if (!e.target.classList?.contains('card-link')) return;
   if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const links = $$('.card-link', e.currentTarget);
   const index = links.indexOf(e.target);
-  const tops = links.map((l) => Math.round(l.closest('.card').getBoundingClientRect().top));
+  // Unrounded: columnCount allows the sub-pixel differences, and rounding 100.5 to 101 would split a row.
+  const tops = links.map((l) => l.closest('.card').getBoundingClientRect().top);
   const next = gridMove(index, e.key, columnCount(tops), links.length);
   e.preventDefault();
   if (next !== index) links[next].focus();

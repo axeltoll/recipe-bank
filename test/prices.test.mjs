@@ -192,6 +192,47 @@ test('comparePrices: a line cost of exactly half a minor unit rounds up for ever
   for (const s of r.shops) for (const x of s.priced) assert.ok(Number.isSafeInteger(x.minor.lo) && Number.isSafeInteger(x.minor.hi));
 });
 
+test('comparePrices: a recipe fraction at exactly half a minor unit rounds up (purchase list)', () => {
+  // ⅓ cup at 105 per 2 cups is exactly 17.5. The list holds ⅓ as 0.3333333333333333, just under a third,
+  // which the decimal arithmetic took to 17.4999… and rounded down.
+  const r = { id: 'cake', title: 'Cake', serves: '2', components: [{ name: 'Main', steps: [], ingredients: [
+    ing('Sugar', 'sugar', '⅓ cup'),
+    ing('Cream', 'cream', '27.5 ml'),
+  ] }] };
+  const list = purchaseList({ items: [{ recipe: 'cake', day: null }] }, [r], defaultProfile());
+  assert.equal(priceableLines(list).lines.find((l) => l.key === 'sugar').lo, 1 / 3);
+  const shops = [
+    fakeProvider({ id: 'per-dl', prices: [{ key: 'sugar', unit: 'cup', per: 2, minor: 105 }, { key: 'cream', unit: 'dl', per: 0.55, minor: 99 }] }),
+    fakeProvider({ id: 'per-ml', prices: [{ key: 'sugar', unit: 'cups', per: 2, minor: 105 }, { key: 'cream', unit: 'ml', per: 55, minor: 99 }] }),
+    fakeProvider({ id: 'per-cl', prices: [{ key: 'sugar', unit: 'cup', per: 6, minor: 315 }, { key: 'cream', unit: 'cl', per: 5.5, minor: 99 }] }),
+  ];
+  const res = comparePrices(list, shops, { now: NOW });
+  const cost = (s, key) => s.priced.find((x) => x.key === key).minor;
+  for (const s of res.shops) {
+    assert.deepEqual(cost(s, 'sugar'), { lo: 18, hi: 18 }, `${s.id} sugar: ⅓ cup at 105 per 2 cups is 17.5`);
+    assert.deepEqual(cost(s, 'cream'), { lo: 50, hi: 50 }, `${s.id} cream: 27.5 ml at 99 per 55 ml is 49.5`);
+  }
+  assert.equal(res.cheapest.savingMinor, 0, 'one price written three ways costs the same');
+});
+
+test('a quote in a larger unit is moved to its base unit as written (provider)', () => {
+  // 0.55 * 100 is 55.00000000000001 in binary floats; the snapshot keeps 55 ml.
+  const shop = snapshotProvider({ ...rawA, prices: [{ key: 'cream', unit: 'dl', per: 0.55, minor: 99 }, { key: 'flour', unit: 'kg', per: 0.3, minor: 12 }] });
+  assert.equal(shop.priceFor('cream', 'ml').per, 55);
+  assert.equal(shop.priceFor('flour', 'g').per, 300);
+  assert.equal(normalizeSnapshot({ ...rawA, prices: [{ key: 'cream', unit: 'dl', per: 0.55, minor: 99 }] }).snapshot.prices[0].per, 55);
+  // A provider of its own that did the float sum itself still prices 27.5 ml like a quote per 55 ml.
+  const own = {
+    id: 'own-feed', name: 'Own feed', currency: 'SEK', lastUpdated: '2026-01-05T08:00:00Z',
+    priceFor: (key) => (key === 'cream' ? { minor: 99, currency: 'SEK', per: 0.55 * 100, unit: 'ml', offer: null } : null),
+  };
+  const list = purchaseList({ items: [{ recipe: 'c', day: null }] }, [
+    { id: 'c', title: 'C', serves: '2', components: [{ name: 'Main', steps: [], ingredients: [ing('Cream', 'cream', '27.5 ml')] }] },
+  ], defaultProfile());
+  const res = comparePrices(list, [own, shop], { now: NOW });
+  assert.deepEqual(res.shops.map((s) => s.priced[0].minor), [{ lo: 50, hi: 50 }, { lo: 50, hi: 50 }]);
+});
+
 test('comparePrices: stale prices, other currencies, broken providers and no common item', () => {
   const old = fakeProvider({ id: 'old', lastUpdated: '2026-01-01', prices: [{ key: 'chicken', unit: 'kg', minor: 1 }] });
   assert.equal(comparePrices(purchase, [old], { now: NOW }).shops[0].stale, true);

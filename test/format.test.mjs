@@ -54,6 +54,15 @@ test('formatDate leaves impossible days and trailing junk unchanged', () => {
   assert.equal(formatDate('2026-02-11T08:00'), '11 Feb 2026');
 });
 
+test('formatDate leaves impossible times unchanged', () => {
+  for (const bad of ['2026-02-11T99:99Z', '2026-02-11T24:00', '2026-02-11T23:60', '2026-02-11T08:00:60Z',
+    '2026-02-11T08:00:00+24:00', '2026-02-11T08:00+01:60']) {
+    assert.equal(formatDate(bad), bad, bad);
+  }
+  assert.equal(formatDate('2026-02-11T23:59:59.999-12:00'), '11 Feb 2026');
+  assert.equal(formatDate('2026-02-11T00:00+14:00'), '11 Feb 2026');
+});
+
 test('safeUrl only lets absolute http(s) links through, in the form the browser uses', () => {
   for (const bad of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',
     'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)', '//example.com/x', '/relative', 'not a url', '',
