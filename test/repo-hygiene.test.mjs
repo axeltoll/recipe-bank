@@ -28,6 +28,14 @@ test('CI pins every action to a full commit SHA, keeps no token in .git/config a
   assert.match(ci, /node:\s*\[22\b/, 'Node 22 (the engines floor) is in the matrix');
 });
 
+// Checks run on the project's own runner; the GitHub workflow must not start (and post a failed check) by itself.
+test('the GitHub workflow starts only by hand', async () => {
+  const ci = await readFile(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const on = ci.match(/^on:\n((?:[ \t]+.*\n|\s*\n)*)/m);
+  assert.ok(on, 'the workflow has an on: block');
+  assert.deepEqual([...on[1].matchAll(/^[ \t]{2}(\w+):/gm)].map((m) => m[1]), ['workflow_dispatch']);
+});
+
 test('CI smoke finds the runner browser on PATH instead of pinning one binary', async () => {
   const ci = await readFile(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(ci, /SMOKE_REQUIRED:\s*'1'/);
