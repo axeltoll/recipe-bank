@@ -49,31 +49,44 @@ be private, deleted, region restricted or blocked by the viewer's browser.
 | `web` | Web page | Full normalized HTTPS page URL / `null` | Link only |
 
 Facebook accepts `/watch?v=`, `/watch/?v=`, `/reel/<id>` and
-`/<page>/videos/<id>`, on the root, `www.`, `m.` and `web.` hosts. `l.facebook.com`
+`/<page>/videos/<id>`, plus the share links `/share/r/<token>` and
+`/share/v/<token>` (short links, below), on the root, `www.`, `m.` and `web.` hosts. `l.facebook.com`
 redirect links are rejected. Pinterest accepts `/pin/<id>` (and the
 `/pin/<id>/sent/` page a shared link lands on) on the root, `www.` or a
 two-letter language subdomain (`br.`, `de.`) of the exact country domains in
 `PINTEREST_DOMAINS` in `lib/video.mjs` (including `.com`, `.co.uk`, `.com.au` and
 `.se`), and canonicalizes them to `.com`. Other subdomains and domains are not
 implicitly trusted. X accepts root, `www.` and `mobile.` hosts on both `x.com` and
-`twitter.com`, with or without the `/video/<n>` or `/photo/<n>` suffix the share
-sheet adds. IDs stay strings, so large numeric IDs retain their precision. Query
+`twitter.com`, as `/<user>/status/<id>` or `/i/web/status/<id>` (stored as
+`https://x.com/i/web/status/<id>`, since that form has no user name), with or
+without the `/video/<n>` or `/photo/<n>` suffix the share sheet adds. IDs stay strings, so large numeric IDs retain their precision. Query
 tracking and fragments on these full platform URLs are discarded; an optional
 trailing slash is accepted. One trailing dot on a host name is ignored.
 
-Unresolved `fb.watch/<code>`, `pin.it/<code>`, `vm.tiktok.com/<code>` and
-`vt.tiktok.com/<code>` links keep `id: null` and the URL
-`https://<host>/<code>` (path as given, query and fragment dropped, `http:`
-turned into `https:` so the resolver can follow it). Without a resolved ID they
-have no embed. `videoKey` is `<platform>:<id>` when an ID exists, otherwise that
+Unresolved short links keep `id: null` and a stored URL with the query and
+fragment dropped, the trailing slash removed and `http:` turned into `https:`
+(so the resolver can follow it). `<code>` and `<token>` are one
+`[A-Za-z0-9_-]+` path segment.
+
+| Short link | Stored URL |
+|---|---|
+| `fb.watch/<code>` | `https://fb.watch/<code>` |
+| `pin.it/<code>` | `https://pin.it/<code>` |
+| `vm.tiktok.com/<code>` | `https://vm.tiktok.com/<code>` |
+| `vt.tiktok.com/<code>` | `https://vt.tiktok.com/<code>` |
+| `tiktok.com/t/<code>` (any TikTok host) | `https://www.tiktok.com/t/<code>` |
+| `facebook.com/share/<r\|v>/<token>` (root, `www.`, `m.`, `web.`) | `https://www.facebook.com/share/<r\|v>/<token>` |
+
+Without a resolved ID they have no embed. `videoKey` is `<platform>:<id>` when an ID exists, otherwise that
 normal form of the URL, so `http://pin.it/AbC?si=1` and `https://pin.it/AbC`
 are one video. No stored recipe or queue entry is rewritten. The compatibility fixture
 (`test/video-compat.json`) pins the parsed URL and `videoKey` of each recipe it lists, and of
 the queue. A recipe the fixture does not list is only checked to parse, to the key its file
 implies (`test/video-compat.test.mjs`). Update the fixture when a pinned link or the queue changes.
 
-On new queue submissions only, the server tries to resolve these four short-link
-hosts before metadata lookup and deduplication. `lib/video-resolver.mjs` uses HEAD,
+On new queue submissions only, the server tries to resolve every short link in
+that table (any link the parser returns with `id: null`, web pages excepted)
+before metadata lookup and deduplication. `lib/video-resolver.mjs` uses HEAD,
 manual redirects (at most three, or four requests including the initial URL),
 and a single three-second timeout for the whole chain. Every target must be an
 HTTPS URL without credentials or a non-default port and parse as the same

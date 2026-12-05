@@ -349,3 +349,25 @@ test('the prices module calls nothing: no fetch, no network imports', async () =
   assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|WebSocket|node:https?|node:net/);
   assert.deepEqual([...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]), ['./purchase.mjs']);
 });
+
+test('a shop in another currency stays in the comparison with its lines missing, as PRICES.md says', async () => {
+  const euro = fakeProvider({
+    id: 'shop-eur', name: 'Euro shop', currency: 'EUR', lastUpdated: '2026-01-05T09:00:00Z',
+    prices: [{ key: 'chicken', unit: 'kg', minor: 800 }, { key: 'rice', unit: 'kg', minor: 200 }, { key: 'milk', unit: 'l', minor: 100 }],
+  });
+  const r = comparePrices(purchase, [shopA, shopB, euro], { now: NOW });
+  assert.equal(r.currency, 'SEK');
+  const e = r.shops.find((s) => s.id === 'shop-eur');
+  assert.ok(e, 'the EUR shop is still listed');
+  assert.deepEqual(e.priced, []);
+  assert.deepEqual(e.missing, ['garlic', 'chicken', 'egg', 'milk', 'rice']);
+  // Nothing is common to all three, so there is no suggestion; leaving the shop out brings it back.
+  assert.deepEqual(r.common, []);
+  assert.equal(r.cheapest, null);
+  assert.equal(comparePrices(purchase, [shopA, shopB], { now: NOW }).cheapest?.id, 'shop-b');
+
+  const doc = (await readFile(resolve(import.meta.dirname, '../docs/PRICES.md'), 'utf8')).replace(/\s+/g, ' ');
+  assert.doesNotMatch(doc, /only left out of the comparison/);
+  assert.match(doc, /A shop in another currency than the one compared stays in the comparison with those lines in its `missing` list/);
+  assert.match(doc, /Leave it out of `providers` to compare the others/);
+});

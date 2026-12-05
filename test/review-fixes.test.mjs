@@ -145,7 +145,8 @@ test('servingCount: servings scale to a household, counted items do not', async 
   assert.equal(servingCount(null), null);
   assert.equal(servingCount('2 thighs per person'), null);
   const feature = await readFile(join(ROOT, 'public', 'features', 'scale-feature.js'), 'utf8');
-  assert.match(feature, /servingCount\(recipe\.serves\) != null/, 'the household button is only offered for servings');
+  // The rendered button itself is checked in test/feature-installers.test.mjs; this only pins where the rule lives.
+  assert.match(feature, /servingCount\(recipe\.serves\) != null/, 'scale-feature.js asks servingCount before it offers the household button');
 });
 
 test('servingCount: a size word before servings keeps the count, a size word before items does not', () => {

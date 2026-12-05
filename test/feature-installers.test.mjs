@@ -286,6 +286,27 @@ test('scaling: the control goes into recipe-scaling on recipe pages only', () =>
   assert.doesNotMatch(inner.innerHTML, /rbf-scale-list/, 'the page keeps its own ingredient list');
 });
 
+test('scaling: with a saved household, the household button is offered for servings and never for counted items', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const saved = JSON.stringify({ people: { adult: 2, child6to10: 1 } });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'recipe-bank:household' ? saved : null) } });
+  try {
+    const offered = (serves) => {
+      const slot = fakeElement({ querySelector: (sel) => (sel === '[data-scale]' ? fakeElement() : null) });
+      const recipe = { ...alpha, serves };
+      const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
+      installScale(rb);
+      rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
+      return /data-scale-household/.test(slot.innerHTML);
+    };
+    for (const serves of ['4', '10 bowls']) assert.equal(offered(serves), true, `${serves}: servings scale to the household`);
+    for (const serves of ['about 12 nuggets', '9 rolls', null]) assert.equal(offered(serves), false, `${serves}: no household button`);
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete globalThis.localStorage;
+  }
+});
+
 test('household target: servings per meal from the saved profile, null without one', () => {
   const storage = (value) => () => ({ getItem: (k) => (k === 'recipe-bank:household' ? JSON.stringify(value) : null) });
   const t = householdTarget(storage({ people: { adult: 2, child6to10: 1 } }));

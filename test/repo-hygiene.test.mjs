@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { ROOT } from './helpers/bank.mjs';
 
 test('npm run check runs the tests (with the schema cross-check), the validator and the build, in order', async () => {
@@ -68,7 +70,19 @@ test('public docs and code use project words, not internal process words', async
   assert.deepEqual(found, []);
 });
 
-test('no working folder is committed (top-level folders starting with _)', async () => {
-  const top = (await readdir(ROOT, { withFileTypes: true })).filter((e) => e.isDirectory() && e.name.startsWith('_'));
-  assert.deepEqual(top.map((e) => e.name), []);
+/** Top-level folders starting with _ among the given tracked paths. */
+const workingFolders = (paths) => [...new Set(paths.filter((p) => p.includes('/')).map((p) => p.split('/')[0]))]
+  .filter((name) => name.startsWith('_')).sort();
+
+test('no working folder is committed (tracked top-level folders starting with _)', async (t) => {
+  // Tracked paths only: an untracked or ignored scratch folder such as _fix may sit in a checkout.
+  let tracked;
+  try {
+    tracked = (await promisify(execFile)('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })).stdout.split('\0').filter(Boolean);
+  } catch {
+    t.skip('not a git checkout');
+    return;
+  }
+  assert.deepEqual(workingFolders(tracked), []);
+  assert.deepEqual(workingFolders(['_fix/notes.md', '_fix/a/b.txt', 'lib/_x/y.mjs', '_file.md', 'README.md']), ['_fix']);
 });

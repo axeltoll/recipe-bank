@@ -8,21 +8,25 @@ was put together.
 Fixes from the review of 0.2.0.
 
 - **Security.** Recipe files may only carry `http(s)` creator and video links (`validateRecipe`), so a pack with a
-  `javascript:` link is reported invalid; the dashboard and the website render every link from data through one
-  `safeUrl()` helper. The local server refuses a `POST` or `PUT` that is not JSON, and any change with a cross-site
-  `Sec-Fetch-Site` or an `Origin` that is not its own; a request without either header (curl, scripts) is allowed.
-  On every API request, reads included (so a rebinding domain cannot read the collection), it also refuses a `Host`
-  that is not a loopback name, not in `RECIPE_BANK_HOSTS` and not the `HOST` it binds to
-  (a wildcard `HOST` such as `0.0.0.0` or `::` adds no name), and a loopback or missing `Host` from another machine.
+  `javascript:` link is reported invalid; the dashboard and the website render every link from data through a
+  `safeUrl()` helper, kept in two copies that `test/safe-url.test.mjs` holds the same: `lib/format.mjs` for the
+  dashboard and `site/js/showcase-core.js` for the website. The local server refuses a `POST` or `PUT` that is not
+  JSON, and any change whose `Sec-Fetch-Site` is anything other than `same-origin` or `none` (so `same-site` and
+  `cross-site` both get 403) or whose `Origin` is not its own; a request without either header (curl, scripts) is
+  allowed. On every API request, reads included (so a rebinding domain cannot read the collection), it also refuses a
+  `Host` that is not a loopback name, not in `RECIPE_BANK_HOSTS` and not the `HOST` it binds to (a wildcard `HOST`,
+  `0.0.0.0`, `::` or `[::]`, adds no name), and a loopback or missing `Host` from another machine.
   oEmbed answers keep only plain text and an `http(s)` author link.
 - **Recipe Agent capture.** Each speech-to-text engine gets its own model flag (`--model_directory` for
   whisper-ctranslate2); captions are fetched in the video's own language only, never every automatic translation;
   the capture-folder guard compares folder identity, not spelling; yt-dlp writes through `-P`; video up to 1080p
   for OCR; every step has a time limit; tools are found only in absolute `PATH` entries; the queue helper's errors
   say what to do. The privacy test skips its git half in a copy without `.git`.
-- **Platforms.** Short links are stored as `https://<host>/<code>` without the share query; Pinterest language
-  subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts are understood; web pages need a public host
-  name; `pin.it` links resolve through Pinterest's shortener; X oEmbed uses `publish.twitter.com`.
+- **Platforms.** Short links (`fb.watch`, `pin.it`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/` and
+  `facebook.com/share/r|v/`) are stored over `https` without the share query or a trailing slash, each in the form
+  `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts
+  are understood; web pages need a public host name; `pin.it` links resolve through Pinterest's shortener; X oEmbed
+  uses `publish.twitter.com`.
 - **Browser checks.** Chrome is killed and its profile removed on every way out (crash, unhandled rejection,
   `process.exit()`, a second Ctrl-C); CI actions are pinned to commit SHAs and the tests also run on Node 24.
 - **Budget.** Formatters are made once, the currency list works without `Intl.supportedValuesOf` and refuses
