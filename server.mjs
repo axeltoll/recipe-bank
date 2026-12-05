@@ -389,7 +389,8 @@ export function createHandler({
     });
   }
 
-  // POST /api/packs/import { pack, include?: [position, …] }. Plans the import against the
+  // POST /api/packs/import { pack, include?: [position, …] }. `pack` is the pack JSON text or a parsed pack;
+  // readPack applies the size limit to it before any link is rewritten. Plans the import against the
   // recipes on disk right now (never trusting a plan from the browser) and only creates new
   // files: createFileOnce fails instead of overwriting, even if a file appeared meanwhile, and
   // never leaves half a file behind.

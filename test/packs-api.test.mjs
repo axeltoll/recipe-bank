@@ -6,7 +6,7 @@ import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportPack } from '../lib/pack.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
-import { makeRecipe, tempBank, writeRecipe, recipeText } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, writeRecipe, recipeText, longLinkPackText } from './helpers/bank.mjs';
 
 const alpha = makeRecipe('alpha', 1);
 let dir;
@@ -171,4 +171,16 @@ test('a retry after a failed queue write removes the queue entry of the recipe t
   assert.match(body.skipped[0].reason, /same video as "retry-import"/);
   assert.deepEqual(body.dequeued, ['q-retry']);
   assert.deepEqual(JSON.parse(await readFile(queueFile, 'utf8')).map((q) => q.id), ['q-keep']);
+});
+
+test('a pack sent as its JSON text imports when only its canonical links are over the size limit', async () => {
+  const pack = longLinkPackText('long-link-api', 70);
+  const res = await post({ pack });
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.deepEqual(body.created, ['long-link-api']);
+  const saved = JSON.parse(await read('long-link-api.json'));
+  assert.deepEqual(validateRecipe(saved, 'long-link-api'), []);
+  assert.match(saved.video.url, /^https:\/\/example\.com\/(%E4%B8%AD){230000}$/);
+  await rm(join(dir, 'recipes', 'long-link-api.json'));
 });

@@ -5,7 +5,7 @@
 
 import {
   exportPack, serializePack, packFileName, packLink, packFromLink, hasPackLink, readPack, planImport,
-  packFromRead, PackError, MAX_PACK_CHARS,
+  packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
@@ -283,7 +283,9 @@ export function mount(element, options = {}) {
       const res = await fetchFn(`${options.apiBase ?? ''}/api/packs/import`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ pack: packFromRead(state.read), include: [...state.include] }),
+        // The pack as the user gave it (file text or link JSON), not the cleaned copy: the server measures
+        // the size limit on it, and canonical links can make the cleaned copy too large.
+        body: JSON.stringify({ pack: packSource(state.read), include: [...state.include] }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {

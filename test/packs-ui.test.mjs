@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { renderPicker, renderPlan, esc, mount, importMessage } from '../public/features/packs.mjs';
-import { exportPack, planImport, PACK_FORMAT } from '../lib/pack.mjs';
-import { makeRecipe } from './helpers/bank.mjs';
+import { exportPack, planImport, readPack, applyImport, PACK_FORMAT, MAX_PACK_CHARS } from '../lib/pack.mjs';
+import { makeRecipe, longLinkPackText } from './helpers/bank.mjs';
 
 const HTML = '<img src=x onerror=alert(1)>';
 
@@ -285,5 +285,37 @@ test('the import status line survives the refresh after an import', async () => 
   const status = el('[data-el="import-status"]');
   assert.equal(status.textContent, 'Not imported: alpha (the recipe file could not be written).');
   assert.equal(status.dataset.kind, 'error');
+  panel.destroy();
+});
+
+test('import posts the pack as the file gave it, so canonical links cannot push it over the size limit', async () => {
+  const { element, el } = fakePanel();
+  const pack = longLinkPackText();
+  let sent = null;
+  const fetch = async (url, init) => {
+    if (String(url).includes('/api/packs/import')) sent = JSON.parse(init.body);
+    return { ok: true, json: async () => (sent ? { created: ['long-link'], skipped: [] } : { recipes: [], invalid: [] }) };
+  };
+  const panel = mount(element, { recipes: [], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(el('[data-el="plan"]').innerHTML, /Import 1 recipe/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(sent, 'the import request was sent');
+  assert.equal(sent.pack, pack);
+  assert.deepEqual(sent.include, [0]);
+  // What the server does with it: readPack measures the size on what was sent.
+  const read = readPack(sent.pack);
+  assert.equal(read.ok, true, read.errors[0]);
+  assert.ok(read.entries[0].recipe.video.url.length > MAX_PACK_CHARS);
+  assert.equal(applyImport(planImport(read, []), { include: sent.include }).files.length, 1);
+  assert.equal(el('[data-el="import-status"]').dataset.kind, 'ok');
   panel.destroy();
 });

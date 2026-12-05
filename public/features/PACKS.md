@@ -85,6 +85,10 @@ Content-Type: application/json
 { "pack": { …a pack… }, "include": [0, 2] }      // include is optional: default all new/conflict
 ```
 
+`pack` is a parsed pack or the pack's JSON text. The panel sends the text exactly as the file or link gave it, so the
+size limit counts what the user supplied, not the copy with canonical links (a non-ASCII web address grows when it is
+percent-encoded).
+
 - `201 { created: [ids], skipped: [{ index, id, reason }], counts, dequeued: [queue ids] }` when something was created,
   `200 { created: [], skipped, counts, dequeued }` when nothing was. `dequeued` lists the queue entries removed
   because their video is now in the bank: the selected recipes that were created, and the selected ones skipped
@@ -103,7 +107,7 @@ node scripts/pack.mjs import favourites.recipe-pack.json --write
 node scripts/pack.mjs import 'http://127.0.0.1:4780/#pack=…'
 ```
 
-After `--write`, run `npm run validate` and commit the new files.
+After `--write`, run `npm run validate` and commit the new files. `--write` exits with status 1 when it creates fewer files than the plan lists, including none at all (every recipe already in the bank or invalid), so a script can tell that the bank did not change as planned.
 
 ## Links
 
@@ -122,6 +126,7 @@ A pack is untrusted input from someone else.
 - **Prototype pollution:** any `__proto__`, `constructor` or `prototype` key, anywhere, is refused (the whole pack if it is in the wrapper, the one recipe if it is inside a recipe). Plans use `Set`/`Map`, never objects keyed by pack data. Only objects created by `readPack` count as read results.
 - **Ids and paths:** every file is re-checked with `validateRecipe(recipe, id)` right before it is returned, so its id is a kebab-case slug and the path is always `recipes/<slug>.json`.
 - **HTML:** titles and problems keep their text (control and bidi-override characters become spaces, titles are capped at 120 characters). The panel escapes every string with `esc()`; any other renderer must do the same.
+- **Video links:** a `video.url` the contract accepts is stored in its canonical form (`parseVideoUrl(url).url`: `youtu.be/<id>` becomes the `youtube.com` form, tracking parameters go), the same form the queue and the editor write.
 - **Hostile recipe shapes** (a `null` component, a string where a list belongs) are reported as problems instead of crashing.
 
 ## Error codes

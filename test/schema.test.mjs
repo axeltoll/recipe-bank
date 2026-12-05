@@ -211,7 +211,7 @@ test('bad fixtures are rejected by both', () => {
 });
 
 // Every pairing of these URLs with every platform, and with the parsed id or none, is judged the same
-// way by the schema and the contract. Hosts are lowercase: the schema does not fold case.
+// way by the schema and the contract. Hosts are lowercase: the schema does not fold case (see SPLITS below).
 const VIDEO_URLS = [
   'https://www.youtube.com/shorts/mhNQ8y5ud0A', 'https://youtube.com/shorts/mhNQ8y5ud0A?si=abc',
   'https://m.youtube.com/watch?v=mhNQ8y5ud0A&t=4', 'https://www.youtube.com/watch?feature=share&v=mhNQ8y5ud0A',
@@ -250,6 +250,54 @@ test('schema and contract agree on every platform, URL and id pairing', () => {
       }
     }
   }
+});
+
+// Where the schema and the contract still judge a link differently (#30). Each split is recorded with the side
+// that rejects it, so a change on either side fails here; issue #14 is meant to remove them.
+const SPLITS = [
+  {
+    name: 'upper-case video host',
+    contract: true, schema: false,
+    why: 'parseVideoUrl folds host case; the schema patterns are lowercase',
+    make: () => ({ ...minimal(), video: { platform: 'youtube', id: 'mhNQ8y5ud0A', url: 'https://WWW.YOUTUBE.COM/shorts/mhNQ8y5ud0A' } }),
+  },
+  {
+    name: 'creator.url that URL() cannot parse',
+    contract: false, schema: true, message: 'creator.url must be an http:// or https:// link',
+    why: 'the schema only checks ^https?://\\S+',
+    make: () => ({ ...minimal(), creator: { name: 'C', url: 'http://[bad/' } }),
+  },
+  {
+    name: 'well-formed video.id of another video',
+    contract: false, schema: true, message: 'video.id must be "mhNQ8y5ud0A"',
+    why: 'the schema cannot compare video.id with the id inside video.url',
+    make: () => ({ ...minimal(), video: { platform: 'youtube', id: 'AAAAAAAAAAA', url: 'https://youtu.be/mhNQ8y5ud0A' } }),
+  },
+];
+
+test('documented splits: which side rejects each link the two judge differently', () => {
+  for (const s of SPLITS) {
+    const r = s.make();
+    assert.equal(contractOk(r, 'good-recipe'), s.contract, `contract on ${s.name} (${s.why})`);
+    assert.equal(schemaOk(r), s.schema, `schema on ${s.name} (${s.why})`);
+    if (s.message) assert.deepEqual(validateRecipe(r, 'good-recipe'), [s.message], s.name);
+  }
+
+  // Every pairing that both sides accept with a lowercase host: with the host upper-cased, only the contract accepts.
+  const upperHost = (url) => url.replace(/^(https?:\/\/)([^/?#]+)/, (_, scheme, host) => scheme + host.toUpperCase());
+  let checked = 0;
+  for (const url of VIDEO_URLS) {
+    const parsed = parseVideoUrl(url, { allowWeb: true });
+    if (!parsed) continue;
+    const r = { ...minimal(), video: { platform: parsed.platform, id: parsed.id, url } };
+    if (!contractOk(r, 'good-recipe') || !schemaOk(r)) continue;
+    const upper = { ...r, video: { ...r.video, url: upperHost(url) } };
+    assert.notEqual(upper.video.url, url);
+    assert.ok(contractOk(upper, 'good-recipe'), `contract accepts ${upper.video.url}`);
+    assert.ok(!schemaOk(upper), `schema rejects ${upper.video.url}`);
+    checked++;
+  }
+  assert.ok(checked >= 20, `upper-case hosts checked on ${checked} links`);
 });
 
 test('the schema also checks optional fields that validateRecipe skips', () => {

@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { exportPack, serializePack } from '../../lib/pack.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '..', '..');
 const exec = promisify(execFile);
@@ -43,6 +44,15 @@ export function makeRecipe(id, n, extra = {}) {
     }],
     ...extra,
   };
+}
+
+/**
+ * Pack JSON text well under MAX_PACK_CHARS (about 231,000 characters) holding one web recipe whose link grows past
+ * the limit once it is canonical: percent-encoding turns each of its 230,000 CJK characters into nine.
+ */
+export function longLinkPackText(id = 'long-link', n = 1) {
+  const url = `https://example.com/${'\u4e2d'.repeat(230_000)}`;
+  return serializePack(exportPack([makeRecipe(id, n, { video: { platform: 'web', id: null, url } })], { title: 'Long link' }));
 }
 
 /** A temporary data folder with recipes/ and data/, holding the given recipes. */
