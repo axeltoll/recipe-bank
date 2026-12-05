@@ -83,12 +83,74 @@ export class Connection {
   close() { this.dispose(); this.socket.close(); }
 }
 
-// Stand-ins for remote assets: an empty file of the right type, so Chrome logs no MIME or decode error, with
+/**
+ * The smallest TrueType font Chrome's font sanitiser accepts: one glyph (a box), the ten tables it requires,
+ * correct checksums. Built here so the browser checks need no font file and no network.
+ */
+export function stubFont() {
+  const table = (...fields) => {
+    const size = { u8: 1, u16: 2, i16: 2, u32: 4 };
+    const buf = Buffer.alloc(fields.reduce((n, [type]) => n + size[type], 0));
+    let at = 0;
+    for (const [type, value] of fields) {
+      if (type === 'u8') buf.writeUInt8(value, at);
+      if (type === 'u16') buf.writeUInt16BE(value, at);
+      if (type === 'i16') buf.writeInt16BE(value, at);
+      if (type === 'u32') buf.writeUInt32BE(value >>> 0, at);
+      at += size[type];
+    }
+    return buf;
+  };
+  const u16 = (...v) => v.map((x) => ['u16', x]), i16 = (...v) => v.map((x) => ['i16', x]), u32 = (...v) => v.map((x) => ['u32', x]);
+  const [W, H] = [500, 700]; // the one glyph: a W x H box, advance W, on a 1000-unit em
+  const glyph = table(...i16(1, 0, 0, W, H), ...u16(3, 0), ['u8', 1], ['u8', 1], ['u8', 1], ['u8', 1],
+    ...i16(0, 0, W, 0), ...i16(0, H, 0, -H), ...u16(0)); // 1 contour, 4 on-curve points, padded to an even length
+  const family = Buffer.from('Stub', 'utf16le').swap16();
+  const tables = {
+    'OS/2': table(...u16(4), ...i16(W), ...u16(400, 5, 0), ...i16(650, 600, 0, 75, 650, 600, 0, 350, 50, 250, 0),
+      ...Array(10).fill(['u8', 0]), ...u32(0, 0, 0, 0), ...u32(0x53545542), ...u16(0x40, 0x20, 0x20), ...i16(800, -200, 0),
+      ...u16(800, 200), ...u32(1, 0), ...i16(0, H), ...u16(0, 0x20, 1)),
+    cmap: table(...u16(0, 1, 3, 1), ...u32(12), ...u16(4, 24, 0, 2, 2, 0, 0, 0xffff, 0, 0xffff, 1, 0)),
+    glyf: glyph,
+    head: table(...u32(0x10000, 0x10000, 0, 0x5f0f3cf5), ...u16(0x000b, 1000), ...u32(0, 0, 0, 0), ...i16(0, 0, W, H),
+      ...u16(0, 8), ...i16(2, 0, 0)),
+    hhea: table(...u32(0x10000), ...i16(800, -200, 0), ...u16(W), ...i16(0, 0, W, 1, 0, 0, 0, 0, 0, 0, 0), ...u16(1)),
+    hmtx: table(...u16(W), ...i16(0)),
+    loca: table(...u16(0, glyph.length / 2)),
+    maxp: table(...u32(0x10000), ...u16(1, 4, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)),
+    name: Buffer.concat([table(...u16(0, 1, 18, 3, 1, 0x409, 1, family.length, 0)), family]),
+    post: table(...u32(0x30000, 0), ...i16(-100, 50), ...u32(0, 0, 0, 0, 0)),
+  };
+  const pad = (buf) => Buffer.concat([buf, Buffer.alloc((4 - (buf.length % 4)) % 4)]);
+  const checksum = (buf) => {
+    const padded = pad(buf);
+    let sum = 0;
+    for (let i = 0; i < padded.length; i += 4) sum = (sum + padded.readUInt32BE(i)) >>> 0;
+    return sum;
+  };
+  const tags = Object.keys(tables).sort(); // binary tag order: 'OS/2' first
+  const log2 = Math.floor(Math.log2(tags.length));
+  const header = table(...u32(0x10000), ...u16(tags.length, 16 * 2 ** log2, log2, tags.length * 16 - 16 * 2 ** log2));
+  let offset = header.length + tags.length * 16;
+  const records = [], bodies = [];
+  for (const tag of tags) {
+    records.push(Buffer.concat([Buffer.from(tag, 'latin1'), table(...u32(checksum(tables[tag]), offset, tables[tag].length))]));
+    bodies.push(pad(tables[tag]));
+    offset += bodies.at(-1).length;
+  }
+  const font = Buffer.concat([header, ...records, ...bodies]);
+  const head = header.length + tags.length * 16 + bodies.slice(0, tags.indexOf('head')).reduce((n, b) => n + b.length, 0);
+  font.writeUInt32BE((0xb1b0afba - checksum(font)) >>> 0, head + 8); // head.checkSumAdjustment
+  return font;
+}
+
+// Stand-ins for remote assets: a small valid file of the right type, so Chrome logs no MIME or decode error, with
 // Access-Control-Allow-Origin so a crossorigin font or stylesheet passes CORS. Anything else gets empty HTML.
 const STUBS = {
   Image: ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#ddd"/></svg>'],
   Stylesheet: ['text/css', ''],
   Script: ['application/javascript', ''],
+  Font: ['font/ttf', stubFont()],
 };
 
 /**
