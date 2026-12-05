@@ -103,9 +103,12 @@ export async function withBrowser(run, { headed = false, root = null, args = [],
     const startStatic = async () => {
       if (root) throw new Error('startStatic is not available when withBrowser serves a root folder');
       if (staticSite) throw new Error('Static server already started');
+      // buildStatic deletes and recreates its outDir with the default mode, so it builds into a child of the
+      // 0700 mkdtemp folder: other local users cannot read the bank's recipes and queue notes through it.
       staticDir = await mkdtemp(join(tmpdir(), 'recipe-bank-static-'));
-      await build({ dataDir, outDir: staticDir });
-      staticSite = staticServer(staticDir);
+      const site = join(staticDir, 'site');
+      await build({ dataDir, outDir: site });
+      staticSite = staticServer(site);
       const origin = await listen(staticSite);
       origins.push(origin);
       await browser.page.localOnly(origins);

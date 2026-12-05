@@ -18,14 +18,17 @@ const ROOT = resolve(import.meta.dirname, '..');
  * that set the variable for a private bank must not publish that bank and its queue notes by accident.
  * Another folder is used only when it is passed here as `dataDir` (or as `recipesDir` / `queueFile`).
  */
+// The tag's attributes: a quoted value may hold a ">", so the tag ends at the first ">" outside quotes.
+const HTML_TAG = /<html\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i;
+
 /**
  * `html` with data-static="1" added to its <html> tag, whatever the tag's case, quotes or other attributes.
  * Without the marker the copy's editor, Add video and pack import would try to write, so a page with no <html>
  * tag throws instead of passing unmarked.
  */
 export function markStatic(html) {
-  if (!/<html\b[^>]*>/i.test(html)) throw new Error('public/index.html has no <html> tag to mark as static.');
-  return html.replace(/<html\b([^>]*)>/i, '<html$1 data-static="1">');
+  if (!HTML_TAG.test(html)) throw new Error('public/index.html has no <html> tag to mark as static.');
+  return html.replace(HTML_TAG, (_, attrs) => `<html${attrs} data-static="1">`);
 }
 
 export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT, recipesDir, queueFile } = {}) {

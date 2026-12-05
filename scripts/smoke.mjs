@@ -37,10 +37,19 @@ export function fixtures(recipes, enabled) {
   return { step, page: step ?? recipes[0] };
 }
 
+/**
+ * True once the home grid has rendered: its cards, or the empty state a bank with no recipes shows instead.
+ * Runs in the page as `homeReady`, so it uses nothing from this module.
+ */
+export function homeRendered(doc, { cards, emptyState }) {
+  return Boolean(doc.querySelector(cards) || doc.querySelector(emptyState));
+}
+export const homeReady = `(${homeRendered})(document, ${q({ cards: SELECTORS.cards, emptyState: SELECTORS.emptyState })})`;
+
 async function smoke(page, origin, label, recipes, fileCount) {
   await page.setViewport(1280, 800);
   await page.goto(`${origin}/#/`);
-  await page.waitFor(SELECTORS.cards);
+  await page.waitFor(homeReady);
   const ids = () => page.evaluate(`Array.from(document.querySelectorAll(${q(SELECTORS.cards)}), el => decodeURIComponent(el.hash.slice(4))).sort()`);
   const expectIds = async (expected) => assert.deepEqual(await ids(), expected.map((r) => r.id).sort());
   const input = async (selector, value) => page.evaluate(`(() => {
@@ -186,7 +195,7 @@ async function smoke(page, origin, label, recipes, fileCount) {
   }
   assertClean(page);
   await page.goto(`${origin}/#/`);
-  await page.waitFor(SELECTORS.cards);
+  await page.waitFor(homeReady);
   await page.screenshot(join(ROOT, '.smoke', `${label}-home.png`));
   assertClean(page);
 }

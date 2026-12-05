@@ -74,6 +74,14 @@ test('the static marker does not depend on the exact <html lang="en"> spelling (
   assert.throws(() => markStatic('<body></body>'), /no <html> tag/);
 });
 
+test('the static marker goes after the whole <html> tag when a quoted value holds a ">"', () => {
+  for (const tag of ['<html data-title="a > b">', `<html data-title='a > b' lang="en">`]) {
+    const html = markStatic(`<!doctype html>\n${tag}\n<head></head><body></body></html>`);
+    assert.ok(html.includes(`${tag.slice(0, -1)} data-static="1">`), tag);
+    assert.equal((html.match(/data-static="1"/g) ?? []).length, 1, tag);
+  }
+});
+
 test('every path in the service-worker shell exists in the copy', async () => {
   const sw = await readFile(join(out, 'sw.js'), 'utf8');
   const shell = [...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);

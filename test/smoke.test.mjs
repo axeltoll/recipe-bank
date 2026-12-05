@@ -3,9 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { smokeBank, recipeFiles, fixtures } from '../scripts/smoke.mjs';
+import { smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
+import { SELECTORS } from '../scripts/browser/selectors.mjs';
 import { withBrowser } from '../scripts/browser/support.mjs';
 import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
 
@@ -49,4 +51,42 @@ test('the file count, the live server and the static build all read the one data
     await rm(bank, { recursive: true, force: true });
   }
   assert.deepEqual(await recipeFiles(join(bank, 'recipes')), [], 'a missing recipes folder counts as none');
+});
+
+test('the static build of a private bank stays in a folder only this user can read', async () => {
+  const bank = await tempBank([makeRecipe('private-recipe', 6)]);
+  const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
+  const saved = process.env.TMPDIR;
+  const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+  try {
+    process.env.TMPDIR = tmp; // os.tmpdir() reads it on every call, so startStatic builds under tmp
+    await withBrowser(async (_page, _origins, startStatic) => {
+      const origin = await startStatic();
+      const [dir, ...more] = await readdir(tmp);
+      assert.deepEqual(more, [], 'one temporary folder');
+      // Windows has no POSIX modes to check.
+      if (process.platform !== 'win32') assert.equal((await stat(join(tmp, dir))).mode & 0o777, 0o700, 'the folder stays 0700 after the build');
+      const body = await (await fetch(`${origin}/api/recipes.json`)).json();
+      assert.deepEqual(body.recipes.map((r) => r.id), ['private-recipe']);
+    }, { dataDir: bank, launcher });
+    assert.deepEqual(await readdir(tmp), [], 'cleanup removes the temporary folder');
+  } finally {
+    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+    await rm(tmp, { recursive: true, force: true });
+    await rm(bank, { recursive: true, force: true });
+  }
+});
+
+test('the home check waits for the cards or, for a bank with no recipes, the empty state', () => {
+  // A stand-in document that matches only the given selectors.
+  const doc = (...present) => ({ querySelector: (selector) => (present.includes(selector) ? {} : null) });
+  const selectors = { cards: SELECTORS.cards, emptyState: SELECTORS.emptyState };
+  assert.equal(homeRendered(doc(SELECTORS.cards), selectors), true, 'cards');
+  assert.equal(homeRendered(doc(SELECTORS.emptyState), selectors), true, 'a zero-recipe bank: the empty state, no card');
+  assert.equal(homeRendered(doc(), selectors), false, 'the grid has not rendered yet');
+  // The expression the page evaluates carries its own selectors: it needs nothing but `document`.
+  const inPage = (document) => new Function('document', `return ${homeReady}`)(document);
+  assert.equal(inPage(doc(SELECTORS.emptyState)), true);
+  assert.equal(inPage(doc(SELECTORS.cards)), true);
+  assert.equal(inPage(doc()), false);
 });
