@@ -85,7 +85,10 @@ Content-Type: application/json
 { "pack": { …a pack… }, "include": [0, 2] }      // include is optional: default all new/conflict
 ```
 
-- `201 { created: [ids], skipped: [{ index, id, reason }], counts }` when something was created, `200` with the same shape when nothing was.
+- `201 { created: [ids], skipped: [{ index, id, reason }], counts, dequeued: [queue ids] }` when something was created,
+  `200 { created: [], skipped, counts, dequeued }` when nothing was. `dequeued` lists the queue entries removed
+  because their video is now in the bank: the selected recipes that were created, and the selected ones skipped
+  because the bank already holds their video (so a retry after a failed queue write finishes the cleanup).
 - `400` for a body that is not a usable pack (`error` says why), including one `readPack` refuses because its JSON text is over `MAX_PACK_CHARS` (2,000,000 characters), `415` without a JSON content type, and `413` when the request body is over `MAX_PACK_BYTES + 10_000` bytes. `MAX_PACK_BYTES` is three times `MAX_PACK_CHARS` (6,000,000).
 - The JSON content type is required on purpose: it makes browsers send a CORS preflight, which the server never grants, so other websites cannot write recipes through it.
 

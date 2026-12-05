@@ -90,10 +90,14 @@ export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, t
     let error;
     let bytes = 0;
     let stopped = false;
+    let exited = false;
+    let exitStatus = null;
     const stop = (reason) => {
       error = reason;
       stopped = true;
       killTree(child);
+      // The tool may have exited already while a helper outside its group keeps a pipe open: settle now.
+      if (exited) release(exitStatus);
     };
     const timer = timeout > 0 ? setTimeout(() => {
       stop(new Error(`Timed out after ${timeout / 1000} s; the tool was stopped.`));
@@ -125,12 +129,15 @@ export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, t
       if (child.pid === undefined) settle(null);
     });
     // A stopped tool's output pipes can stay open in a helper that escaped the kill; do not wait for them.
+    const release = (status) => {
+      child.stdout.destroy();
+      child.stderr.destroy();
+      settle(status);
+    };
     child.on('exit', (status) => {
-      if (stopped) {
-        child.stdout.destroy();
-        child.stderr.destroy();
-        settle(status);
-      }
+      exited = true;
+      exitStatus = status;
+      if (stopped) release(status);
     });
     child.on('close', (status) => settle(status));
   });

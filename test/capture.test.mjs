@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -291,6 +291,26 @@ test('a timeout stops the tool and the helpers it started, and still resolves (#
   const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
   for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(alive(), false, 'the helper process is still running');
+});
+
+test('a timeout still resolves when the tool has exited but a detached helper holds its output open', { skip: process.platform === 'win32' && 'POSIX process groups', timeout: 20_000 }, async (t) => {
+  // The tool starts a helper in a group of its own (out of reach of the stop), writes the helper's pid to a file and
+  // exits at once. The helper keeps the tool's stdout open for 30 s.
+  const dir = await mkdtemp(path.join(tmpdir(), 'run-command-'));
+  const pidFile = path.join(dir, 'helper.pid');
+  t.after(async () => {
+    const pid = Number(await readFile(pidFile, 'utf8').catch(() => ''));
+    if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+    await rm(dir, { recursive: true, force: true });
+  });
+  const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'],
+      { stdio: ['ignore', 'inherit', 'ignore'], detached: true });
+    c.unref(); require('node:fs').writeFileSync(process.argv[1], String(c.pid));`;
+  const started = Date.now();
+  const result = await runCommand(process.execPath, ['-e', script, pidFile], { timeout: 250 });
+  assert.ok(Date.now() - started < 5_000, `it waited ${Date.now() - started} ms for the helper`);
+  assert.match(result.error?.message ?? '', /Timed out/);
+  assert.equal(result.status, 0, 'the tool itself exited cleanly');
 });
 
 test('a stalled tool is stopped at its timeout and recorded as failed', async (t) => {
