@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-11-30. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-06. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
@@ -29,8 +29,8 @@ it that fix it.
 | #44 | The website, ready to publish: browser check, staging, publishing settings |
 
 On 30 Nov the whole stack was brought up to date with `main`, which had gained four recipes. The new pho recipe now uses
-the existing `coriander` key, and its other ingredients have shopping-list aisles. At the tip, `npm test` runs 842
-tests: 840 pass, 0 fail. `npm run validate` and `npm run build` pass. The browser smoke test passes against the live
+the existing `coriander` key, and its other ingredients have shopping-list aisles. On 6 Dec the review fixes on #13 (offline cache v5,
+qualified serving counts) were merged up the stack. At the tip, `npm test` runs 845 tests: 843 pass, 0 fail. `npm run validate` and `npm run build` pass. The browser smoke test passes against the live
 server and the static build. Every part is reviewed by a model from a different family from the one that wrote it.
 The findings of the latest round are fixed with regression tests or filed as issues.
 
@@ -39,20 +39,24 @@ no unpainted edges and no console errors. The open findings are four table cells
 
 ## Next
 
-1. Merge the stack at its tip.
-2. Publish the website on Cloudflare Pages at https://recipe-bank-site.pages.dev: `npm run site:stage`, then upload
-   `dist-site/`. The steps are in [site/README.md](../site/README.md#what-a-deploy-needs).
-3. After the first deploy, open the live site once: check the 3D mark with the real three.js download on a real
+1. Merge the stack at its tip, checked on the project's own runner.
+2. When the owner orders it, publish the website on Cloudflare Pages at https://recipe-bank-site.pages.dev
+   (`npm run site:stage`, then upload `dist-site/`; the steps are in
+   [site/README.md](../site/README.md#what-a-deploy-needs)), and redeploy the read-only dashboard copy at
+   https://recipe-bank.pages.dev from `main` (`npm run deploy`).
+3. Merge the round 2 pull requests (#45 to #55). They are reviewed and wait for this merge; #48 adds the website's
+   Live demo link to the dashboard copy.
+4. After the first deploy, open the live site once: check the 3D mark with the real three.js download on a real
    graphics card. The automated check covered only its fallback poster and a local copy.
-4. Round 2: the open issues (#14 to #34, #36, #41 to #43), the four wide table cells, and the roadmap items still
+5. The issues still open after round 2, including the review notes in #56, #58 and #59, and the roadmap items still
    planned.
 
-## Waiting on a decision
+## Decided
 
-- **Whether the website links to a public copy of the dashboard.** Until that is decided, the website shows the
-  project and its documentation, and links only to GitHub and the recipe videos.
-- **GitHub Actions jobs are not starting for this repository**, so each pull request shows a failed check with no
-  run behind it. The same suite runs locally on every change until that is resolved.
+- **6 Dec: the website links to the read-only dashboard copy** ("Live demo", #48). The copy is redeployed from `main`
+  before or together with the website.
+- **6 Dec: checks run on the project's own runner outside GitHub.** The GitHub workflow runs only when started by
+  hand, so pull requests no longer show a failed check with no run behind it.
 
 ## Known gaps
 
