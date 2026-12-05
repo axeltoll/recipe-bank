@@ -26,6 +26,15 @@ export function nextQueued(queue) {
   return queue.filter((entry) => entry.status === 'queued').sort((a, b) => time(a) - time(b))[0] ?? null;
 }
 
+// The contract problems of one recipe file; a shape the validator cannot walk is a problem, not a crash.
+function recipeProblems({ recipe, fileId }) {
+  try {
+    return validateRecipe(recipe, fileId);
+  } catch (err) {
+    return [`malformed recipe (${err.message})`];
+  }
+}
+
 export function markEntry(queue, id, status, { reason, recipes = [], now = new Date().toISOString() } = {}) {
   assertQueue(queue);
   const entry = queue.find((item) => item.id === id);
@@ -33,11 +42,16 @@ export function markEntry(queue, id, status, { reason, recipes = [], now = new D
   if (status === 'done') {
     if (entry.status !== 'analyzing') throw new Error('Only an analyzing entry can be completed.');
     const key = videoKey(parseVideoUrl(entry.video.url, entry.video));
-    const recipe = recipes.find((item) => item.recipe && videoKey(parseVideoUrl(item.recipe.video?.url, item.recipe.video)) === key);
-    if (!recipe || validateRecipe(recipe.recipe, recipe.fileId).length) {
+    // Every file for this video is a candidate: a broken copy listed first must not hide a valid one.
+    const matches = recipes.filter((item) => item.recipe && typeof item.recipe === 'object'
+      && videoKey(parseVideoUrl(item.recipe.video?.url, item.recipe.video)) === key);
+    const checked = matches.map((item) => ({ item, problems: recipeProblems(item) }));
+    if (!checked.some((m) => !m.problems.length)) {
       // A recipe file that does not parse cannot be matched; name it, it may be the one being completed.
       const unreadable = recipes.filter((item) => item.error).map((item) => `recipes/${item.fileId}.json (${item.error})`);
-      throw new Error(`Completion requires a matching valid recipe file.${unreadable.length ? ` Unreadable: ${unreadable.join('; ')}.` : ''}`);
+      const invalid = checked.map((m) => `recipes/${m.item.fileId}.json (${m.problems.join('; ')})`);
+      throw new Error(`Completion requires a matching valid recipe file.${invalid.length ? ` Invalid: ${invalid.join('; ')}.` : ''}`
+        + `${unreadable.length ? ` Unreadable: ${unreadable.join('; ')}.` : ''}`);
     }
     return queue.filter((item) => item.id !== id);
   }

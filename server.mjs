@@ -389,7 +389,8 @@ export function createHandler({
     });
   }
 
-  // POST /api/packs/import { pack, include?: [position, …] }. Plans the import against the
+  // POST /api/packs/import { pack, include?: [position, …] }. `pack` is the pack JSON text or a parsed pack;
+  // readPack applies the size limit to it before any link is rewritten. Plans the import against the
   // recipes on disk right now (never trusting a plan from the browser) and only creates new
   // files: createFileOnce fails instead of overwriting, even if a file appeared meanwhile, and
   // never leaves half a file behind.
@@ -429,7 +430,21 @@ export function createHandler({
         }
       }
       skipped.sort((a, b) => a.index - b.index);
-      return json(res, created.length ? 201 : 200, { created, skipped, counts: plan.counts });
+      // An imported recipe completes its video's queue entry, as a saved one does. So does a selected recipe whose
+      // video is already in the bank, so a retry after a failed queue write finishes the cleanup.
+      const keys = new Set(files.filter((f) => created.includes(f.id)).map((f) => videoKey(f.recipe.video)));
+      for (const item of plan.items) {
+        if (item.status !== 'duplicate' || !item.inBank || (include && !include.includes(item.index))) continue;
+        const entry = read.entries.find((e) => e.index === item.index);
+        if (entry?.recipe) keys.add(videoKey(entry.recipe.video));
+      }
+      let dequeued = [];
+      if (keys.size) {
+        const queue = await loadQueue(dirs.queueFile);
+        dequeued = queue.filter((q) => keys.has(videoKey(q.video))).map((q) => q.id);
+        if (dequeued.length) await saveQueue(dirs.queueFile, queue.filter((q) => !keys.has(videoKey(q.video))));
+      }
+      return json(res, created.length ? 201 : 200, { created, skipped, counts: plan.counts, dequeued });
     });
   }
 

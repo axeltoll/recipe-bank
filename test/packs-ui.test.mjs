@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { renderPicker, renderPlan, esc, mount, importMessage } from '../public/features/packs.mjs';
-import { exportPack, planImport, PACK_FORMAT } from '../lib/pack.mjs';
-import { makeRecipe } from './helpers/bank.mjs';
+import { exportPack, planImport, readPack, applyImport, PACK_FORMAT, MAX_PACK_CHARS } from '../lib/pack.mjs';
+import { makeRecipe, longLinkPackText } from './helpers/bank.mjs';
 
 const HTML = '<img src=x onerror=alert(1)>';
 
@@ -285,5 +285,249 @@ test('the import status line survives the refresh after an import', async () => 
   const status = el('[data-el="import-status"]');
   assert.equal(status.textContent, 'Not imported: alpha (the recipe file could not be written).');
   assert.equal(status.dataset.kind, 'error');
+  panel.destroy();
+});
+
+test('a failed reload after a successful import keeps the confirmation and the bank, and shows nothing as new (#25)', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  const posted = [];
+  const fetch = async (url, init) => {
+    if (!String(url).includes('/api/packs/import')) throw new Error('offline'); // the reload of the bank
+    posted.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ created: ['alpha'], skipped: [{ index: 1, id: 'beta', reason: 'not selected' }] }) };
+  };
+  // The bank already holds beta's video; alpha is new.
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(el('[data-el="plan"]').innerHTML, /data-status="new"/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.deepEqual(posted.map((p) => p.include), [[0]]);
+  const status = el('[data-el="import-status"]');
+  assert.equal(status.textContent, 'Imported 1 recipe: alpha.');
+  assert.equal(status.dataset.kind, 'ok');
+  const plan = el('[data-el="plan"]').innerHTML;
+  assert.doesNotMatch(plan, /data-status="(new|conflict)"/, 'the recipe just imported is not offered again');
+  assert.match(plan, /same video as <a href="#\/r\/alpha">alpha<\/a>/);
+  assert.match(plan, /same video as <a href="#\/r\/beta">beta<\/a>/, 'the bank from before the import is kept');
+  assert.match(plan, /data-act="import" disabled/);
+  panel.destroy();
+});
+
+test('after a failed reload the share list offers the imported recipe and reopening the pack shows it as in the bank', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
+  const fetch = async (url) => {
+    if (!String(url).includes('/api/packs/import')) throw new Error('offline'); // the reload of the bank
+    return { ok: true, json: async () => ({ created: ['alpha'], skipped: [] }) };
+  };
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  const open = async () => {
+    input.files = [{ size: pack.length, text: async () => pack }];
+    const change = new Event('change');
+    Object.defineProperty(change, 'target', { value: input });
+    element.dispatchEvent(change);
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  await open();
+  assert.match(el('[data-el="plan"]').innerHTML, /data-status="new"/);
+  assert.doesNotMatch(el('[data-el="pick"]').innerHTML, /data-pick="alpha"/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(el('[data-el="import-status"]').textContent, 'Imported 1 recipe: alpha.');
+
+  const pick = el('[data-el="pick"]').innerHTML;
+  assert.match(pick, /data-pick="alpha"/, 'the share list offers the recipe just imported');
+  assert.match(pick, /data-pick="beta"/, 'and keeps the bank from before');
+  await open();
+  const plan = el('[data-el="plan"]').innerHTML;
+  assert.doesNotMatch(plan, /data-status="(new|conflict)"/, 'opening the pack again does not offer it as new');
+  assert.match(plan, /same video as <a href="#\/r\/alpha">alpha<\/a>/);
+  panel.destroy();
+});
+
+// ---------- #pack= links through packs-feature.js (#19) ----------
+
+/** A panel mount point whose [data-el] nodes are made fresh each time the route draws, as the router does. */
+function routeRoot(win) {
+  let panel = null;
+  const makePanel = () => {
+    const nodes = new Map();
+    let html = '';
+    const element = Object.assign(new EventTarget(), {
+      classList: { add() {}, remove() {} },
+      ownerDocument: { defaultView: win, documentElement: { dataset: {} } },
+      querySelector(sel) {
+        const name = /\[data-el="([^"]+)"\]/.exec(sel)?.[1];
+        if (!name || !html.includes(`data-el="${name}"`)) return null;
+        if (!nodes.has(name)) {
+          const node = { dataset: {}, value: '', textContent: '', innerHTML: '', hidden: false };
+          node.requestSubmit = () => {
+            const submit = new Event('submit', { cancelable: true });
+            Object.defineProperty(submit, 'target', { value: node });
+            element.dispatchEvent(submit);
+          };
+          nodes.set(name, node);
+        }
+        return nodes.get(name);
+      },
+      querySelectorAll: () => [],
+      contains: () => true,
+    });
+    Object.defineProperty(element, 'innerHTML', { get: () => html, set: (v) => { html = String(v ?? ''); } });
+    return element;
+  };
+  let html = '';
+  const root = {
+    renders: 0,
+    get innerHTML() { return html; },
+    set innerHTML(v) {
+      html = String(v);
+      panel = makePanel();
+      root.renders += 1;
+    },
+    querySelector(sel) {
+      if (sel === '[data-part="packs"]') return panel;
+      return panel?.querySelector(sel) ?? null;
+    },
+    plan: () => panel?.querySelector('[data-el="plan"]')?.innerHTML ?? '',
+  };
+  return root;
+}
+
+/**
+ * Open `hash` on a page whose router and packs feature add their hashchange listeners in the given order.
+ * hashchange is queued after the hash changes, as in a browser. `leaveTo` is a hash the reader moves to in that
+ * same hashchange, before the feature swaps the link; `then` are hashes visited after things settle.
+ * Returns the route root after things settle.
+ */
+async function openPackLink(hash, { featureFirst, leaveTo = null, then = [] }) {
+  const { install } = await import('../public/features/packs-feature.js');
+  const listeners = [];
+  const fire = () => setTimeout(() => { for (const fn of [...listeners]) fn({ type: 'hashchange' }); }, 0);
+  const loc = {
+    hash: '#/',
+    get href() { return `http://127.0.0.1:4780/${loc.hash}`; },
+    replace(h) { loc.hash = h; fire(); },
+  };
+  const win = Object.assign(new EventTarget(), { location: loc, fetch: async () => { throw new Error('offline'); } });
+  const saved = { location: globalThis.location, history: globalThis.history, window: globalThis.window };
+  globalThis.location = loc;
+  globalThis.history = { replaceState: (s, t, url) => { loc.hash = url; } };
+  globalThis.window = { addEventListener: (type, fn) => { if (type === 'hashchange') listeners.push(fn); } };
+  const routes = new Map();
+  const viewHandlers = [];
+  const rb = {
+    isStatic: false,
+    recipes: () => [],
+    addRoute: (name, def) => { routes.set(name, def); },
+    on: (name, fn) => { if (name === 'view') viewHandlers.push(fn); },
+    reload: async () => {},
+    toast() {},
+  };
+  const root = routeRoot(win);
+  const router = () => {
+    const name = loc.hash === '#/packs' ? 'packs' : 'home';
+    if (name === 'packs') routes.get('packs').render(root);
+    for (const fn of viewHandlers) fn({ name });
+  };
+  try {
+    if (featureFirst) install(rb);
+    listeners.push(router);
+    if (!featureFirst) install(rb);
+    if (leaveTo) {
+      const leave = () => {
+        listeners.splice(listeners.indexOf(leave), 1);
+        loc.hash = leaveTo;
+        fire();
+      };
+      listeners.push(leave);
+    }
+    loc.hash = hash;
+    fire();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    for (const next of then) {
+      loc.hash = next;
+      fire();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+  return { root, loc };
+}
+
+test('a #pack= link opens whichever hashchange listener runs first, the router\'s or the feature\'s (#19)', async () => {
+  const { packLink } = await import('../lib/pack.mjs');
+  const link = packLink(exportPack([makeRecipe('alpha', 1)], { title: 'Shared soups' }), 'http://127.0.0.1:4780/');
+  const hash = link.slice(link.indexOf('#'));
+  for (const featureFirst of [false, true]) {
+    const { root, loc } = await openPackLink(hash, { featureFirst });
+    assert.equal(loc.hash, '#/packs', `featureFirst=${featureFirst}`);
+    assert.match(root.plan(), /Shared soups/, `the pack is open (featureFirst=${featureFirst})`);
+    assert.match(root.plan(), /data-status="new"/);
+  }
+});
+
+test('a #pack= link with a bad % escape shows the damaged-link message (#19)', async () => {
+  for (const featureFirst of [false, true]) {
+    const { root } = await openPackLink('#pack=%E0%A4%A', { featureFirst });
+    assert.match(root.plan(), /This pack link is damaged or incomplete\./, `featureFirst=${featureFirst}`);
+  }
+});
+
+test('a #pack= link left before it opens is not opened on a later visit to Share', async () => {
+  const { packLink } = await import('../lib/pack.mjs');
+  const link = packLink(exportPack([makeRecipe('alpha', 1)], { title: 'Shared soups' }), 'http://127.0.0.1:4780/');
+  const hash = link.slice(link.indexOf('#'));
+  for (const featureFirst of [false, true]) {
+    const { root, loc } = await openPackLink(hash, { featureFirst, leaveTo: '#/', then: ['#/packs'] });
+    assert.equal(loc.hash, '#/packs');
+    assert.equal(root.renders, 1, `Share drew once, for the later visit (featureFirst=${featureFirst})`);
+    assert.doesNotMatch(root.plan(), /Shared soups/, `the stale pack stays closed (featureFirst=${featureFirst})`);
+  }
+});
+
+test('import posts the pack as the file gave it, so canonical links cannot push it over the size limit', async () => {
+  const { element, el } = fakePanel();
+  const pack = longLinkPackText();
+  let sent = null;
+  const fetch = async (url, init) => {
+    if (String(url).includes('/api/packs/import')) sent = JSON.parse(init.body);
+    return { ok: true, json: async () => (sent ? { created: ['long-link'], skipped: [] } : { recipes: [], invalid: [] }) };
+  };
+  const panel = mount(element, { recipes: [], static: false, fetch, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(el('[data-el="plan"]').innerHTML, /Import 1 recipe/);
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(sent, 'the import request was sent');
+  assert.equal(sent.pack, pack);
+  assert.deepEqual(sent.include, [0]);
+  // What the server does with it: readPack measures the size on what was sent.
+  const read = readPack(sent.pack);
+  assert.equal(read.ok, true, read.errors[0]);
+  assert.ok(read.entries[0].recipe.video.url.length > MAX_PACK_CHARS);
+  assert.equal(applyImport(planImport(read, []), { include: sent.include }).files.length, 1);
+  assert.equal(el('[data-el="import-status"]').dataset.kind, 'ok');
   panel.destroy();
 });

@@ -183,3 +183,28 @@ test('a success while the dialog is still open queues the video and returns home
   assert.equal(submit.disabled, false);
   assert.equal(submit.textContent, 'Add to queue');
 });
+
+test('a 409 for the recipe already at this address redraws it, since the hash does not change (#33)', async () => {
+  reset();
+  // The page shows #/r/alpha ("not found"), and the recipe file was written after the page loaded.
+  location.hash = '#/r/alpha';
+  click('open-add');
+  submitForm();
+  pending.resolve({ ok: false, status: 409, json: async () => ({ recipeId: 'alpha', error: 'Already a recipe' }) });
+  await flush();
+
+  assert.equal(location.hash, '#/r/alpha');
+  assert.equal(dialog.open, false);
+  assert.equal(hooks.renders, 1, 'the view is drawn again with the reloaded recipe');
+});
+
+test('a 409 for a recipe at another address navigates there and leaves the redraw to the router', async () => {
+  reset();
+  click('open-add');
+  submitForm();
+  pending.resolve({ ok: false, status: 409, json: async () => ({ recipeId: 'alpha', error: 'Already a recipe' }) });
+  await flush();
+
+  assert.equal(location.hash, '#/r/alpha');
+  assert.equal(hooks.renders, 0);
+});

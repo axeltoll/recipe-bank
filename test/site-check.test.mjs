@@ -2,7 +2,11 @@
 // is `npm run site:check`; these tests cover the thresholds without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CDN_HOST, SITE_VIEWPORTS, THEME_KEY, heroIssues, hostOf, siteIssues, summaryLines, visitPages } from '../scripts/browser/site.mjs';
+import {
+  CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues, stagePathIssues,
+  summaryLines, visitPages,
+} from '../scripts/browser/site.mjs';
+import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { SITE, listPages } from '../scripts/sync-site.mjs';
 import { THREE_URL } from '../site/js/hero.js';
 import { readFile } from 'node:fs/promises';
@@ -66,4 +70,38 @@ test('every page is visited once per width and theme, and the home page and gett
   assert.deepEqual(visitPages(pages, false), pages);
   assert.deepEqual(visitPages(pages, true), ['getting-started', 'index']);
   assert.deepEqual(visitPages(['index'], true), ['index'], 'only pages that exist');
+});
+
+test('the stage path (#23): on its slot at the breakpoint, the top and the landing; no jump while scrolling', () => {
+  const at = (x, y) => ({ x, y });
+  const good = {
+    breakpoint: { scrollY: 300, stage: at(900, 100.5), slot: at(900, 100) },
+    path: [{ scrollY: 300, x: 900, y: 100 }, { scrollY: 340, x: 880, y: 104 }, { scrollY: 380, x: 840, y: 110 }],
+    top: { stage: at(900, 400), slot: at(900, 400) },
+    landed: { stage: at(300, 200), slot: at(301, 200) },
+  };
+  assert.deepEqual(stagePathIssues(good), []);
+  // The bug: the stage at the slot's document Y, off by scrollY, and the jump that follows.
+  const bad = {
+    breakpoint: { scrollY: 300, stage: at(900, 400), slot: at(900, 100) },
+    path: [{ scrollY: 300, x: 900, y: 400 }, { scrollY: 301, x: 900, y: 99 }],
+    top: { stage: at(900, 400), slot: at(900, 380) },
+    landed: { stage: at(300, 200), slot: at(300, 230) },
+  };
+  assert.deepEqual(checks(stagePathIssues(bad)), ['stage-breakpoint-jump', 'stage-path-jump', 'stage-top', 'stage-landed']);
+  assert.ok(TRAVEL_WIDTHS.every((width) => width >= TRAVEL_FROM && SITE_VIEWPORTS.some(([w]) => w === width)));
+});
+
+// Review of #55: with SITE_CHECK_THREE set, a live mark that fails to mount must not let the path visits pass
+// unchecked. The visits that sample the path report the missing stage; the others, and stub runs, do not.
+test('the stage path (#23): a visit that should sample it fails when the live mark did not mount', () => {
+  const visit = { three: 'local-copy', reduced: false, theme: 'light', width: 1280 };
+  assert.ok(samplesStagePath(visit));
+  assert.deepEqual(checks(liveStageIssues({ ...visit, live: false })), ['stage-not-live']);
+  assert.deepEqual(liveStageIssues({ ...visit, live: true }), []);
+  for (const other of [{ three: 'stub' }, { reduced: true }, { theme: 'dark' }, { width: 768 }, { width: 2560 }]) {
+    assert.ok(!samplesStagePath({ ...visit, ...other }), JSON.stringify(other));
+    assert.deepEqual(liveStageIssues({ ...visit, ...other, live: false }), [], JSON.stringify(other));
+  }
+  assert.ok(TRAVEL_WIDTHS.every((width) => samplesStagePath({ ...visit, width })));
 });

@@ -362,7 +362,7 @@ test('words, rates, unreadable numbers and amounts scaled but kept apart', () =>
   assert.equal(item(p, 'chicken stock').amount, '100g / 1dl');
   assert.equal(item(p, 'chicken stock').flagged, false);
   assert.deepEqual(item(p, 'chicken stock').parts, [{ kind: 'text', unit: null, text: '100g / 1dl', flag: null, sources: [0] }]);
-  assert.equal(item(p, 'tomato').amount, '1 x 400g tins');
+  assert.equal(item(p, 'tomato').amount, '1 x 400g tin');
   assert.equal(p.flaggedCount, 4);
 });
 
@@ -487,4 +487,62 @@ test('real recipes: every amount is added, scaled apart or flagged, never garble
   assert.deepEqual(item(p, 'tomato').flags, ['unstated']);
   assert.equal(item(p, 'garlic').amount, '½ a garlic head');
   assert.deepEqual(item(p, 'garlic').flags, ['words', 'unstated']);
+});
+
+// #31: a total of 1005 g is 1.01 kg, not 1 kg (Number(1.005.toFixed(2)) is 1).
+test('a metric total rounds on its written digits', () => {
+  const p = purchaseList(plan('heavy'), [recipe('heavy', '2', [ing('Flour', 'flour', '1 kg'), ing('Flour', 'flour', '5 g')])], adults(2));
+  assert.equal(item(p, 'flour').amount, '1.01 kg');
+});
+
+// #31: "of" after the unit names the ingredient, so "2 tbsp of oil" is 2 tbsp and adds up.
+test('an amount with "of" after its unit is read and added up', () => {
+  assert.deepEqual(parseMeasure('2 tbsp of oil'), parseMeasure('2 tbsp'));
+  assert.equal(parseMeasure('3 cloves of garlic').unit, 'clove');
+  assert.equal(parseMeasure('2 of the eggs'), null);
+  const p = purchaseList(plan('oily'), [recipe('oily', '2', [ing('Oil', 'oil', '2 tbsp of oil'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.equal(item(p, 'oil').amount, '3 tbsp');
+  assert.deepEqual(item(p, 'oil').flags, []);
+});
+
+// Review of #47: words after "of" are read only when they are a plain ingredient name, so a second amount behind
+// them is never dropped from the total.
+test('an amount with a second amount, a pack size or nothing after "of" is not read', () => {
+  for (const text of [
+    '2 tbsp of oil + 1 tbsp for pan',
+    '1 tsp of salt spoken / 1 tbsp in description',
+    '1 cup of flour or 2 cups',
+    '2 cans of 400g tomatoes',
+    '2 tbsp of',
+    '1 tbsp of oil for frying',
+  ]) assert.equal(parseMeasure(text), null, text);
+  assert.equal(unitKey('tbsp of @@@ 999'), null);
+  assert.equal(parseMeasure('2 tbsp of the oil').unit, 'tbsp');
+  const p = purchaseList(plan('oily'), [recipe('oily', '2', [ing('Oil', 'oil', '2 tbsp of oil + 1 tbsp for pan'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.notEqual(item(p, 'oil').amount, '3 tbsp');
+});
+
+// #16: one lead-in reader (readLead in lib/scale.mjs) for scaleAmount and parseMeasure.
+test('scaleAmount and parseMeasure read the same lead-in words', async () => {
+  const { scaleAmount } = await import('../lib/scale.mjs');
+  for (const [text, lo, unit] of [['max 2 tbsp', 2, 'tbsp'], ['min. 2 cups', 2, 'cup'], ['approx 2 cups', 2, 'cup'], ['at least 3 cloves', 3, 'clove']]) {
+    assert.equal(scaleAmount(text, 2).reason, 'scaled', text);
+    const m = parseMeasure(text);
+    assert.ok(m, text);
+    assert.equal(m.lo, lo, text);
+    assert.equal(m.unit, unit, text);
+    assert.equal(m.approx, true, text);
+  }
+  const p = purchaseList(plan('capped'), [recipe('capped', '2', [ing('Oil', 'oil', 'max 2 tbsp'), ing('Oil', 'oil', '1 tbsp')])], adults(2));
+  assert.equal(item(p, 'oil').amount, 'about 3 tbsp');
+});
+
+// #31 guard: an amount whose scaled text rounds back to the same words ("1 cup" at ×1.0101) is still scaled
+// and still part of the total.
+test('an amount that rounds back to the same text is still added up', () => {
+  const p = purchaseList(plan('a', 'b'), [recipe('a', '99', [ing('Rice', 'rice', '1 cup')]), recipe('b', '99', [ing('Rice', 'rice', '2 cups')])], adults(100));
+  assert.equal(p.servings, 100);
+  assert.equal(item(p, 'rice').amount, '3.03 cups');
+  assert.deepEqual(item(p, 'rice').flags, []);
+  assert.deepEqual(item(p, 'rice').sources.map((s) => s.status), ['added', 'added']);
 });

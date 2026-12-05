@@ -5,6 +5,7 @@
 export const SELECTORS = {
   // home (public/ui/home.js)
   cards: '#grid .card .card-link', // one link per card; its hash is #/r/<id>
+  emptyState: '#grid .state', // what the grid shows instead of cards: an empty bank, or no match
   chips: '#chips .chip', more: '#more',
   all: '[data-mode="all"]', any: '[data-mode="any"]', clear: '#clear', search: '#search',
   filterToggle: '#filter-toggle', filtersOpen: '#filters[data-open="true"]',
