@@ -4,11 +4,11 @@ import { mkdir, readFile, readdir, rm, truncate, writeFile } from 'node:fs/promi
 import { join } from 'node:path';
 import {
   PACK_FORMAT, PACK_VERSION, MAX_PACK_CHARS, MAX_PACK_BYTES, MAX_PACK_RECIPES, MAX_LINK_CHARS, MAX_TITLE_CHARS, PackError,
-  exportPack, serializePack, packFileName, readPack, packFromRead, planImport, applyImport,
+  exportPack, serializePack, packFileName, readPack, packFromRead, packSource, planImport, applyImport,
   packLink, packFromLink, packParam, hasPackLink, toBase64url, fromBase64url, slugify, uniqueId,
 } from '../lib/pack.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
-import { makeRecipe, videoId, ROOT, tempBank } from './helpers/bank.mjs';
+import { makeRecipe, videoId, ROOT, tempBank, longLinkPackText } from './helpers/bank.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
 
 const EXPORTED = '2026-11-11T10:00:00.000Z';
@@ -495,4 +495,24 @@ test('import stores the canonical video link, the form the queue and the editor 
     assert.equal(saved.video.url, read.entries[f.index].recipe.video.url, f.id);
   }
   assert.equal(JSON.parse(files[0].contents).video.url, `https://www.youtube.com/shorts/${v}`);
+});
+
+test('packSource gives back the pack as supplied, which stays under the limit when canonical links outgrow it', () => {
+  const text = longLinkPackText();
+  assert.ok(text.length < MAX_PACK_CHARS);
+  const read = readPack(text);
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.entries[0].problems, []);
+  assert.ok(read.entries[0].recipe.video.url.length > MAX_PACK_CHARS, 'the canonical link is percent-encoded');
+  // The cleaned copy no longer fits, which is why import must not send it.
+  assert.equal(readPack(packFromRead(read)).ok, false);
+  assert.equal(packSource(read), text);
+  const again = readPack(packSource(read));
+  assert.equal(again.ok, true);
+  assert.equal(applyImport(planImport(again, [])).files.length, 1);
+
+  const pack = wrap([makeRecipe('alpha', 1)]);
+  assert.equal(packSource(readPack(pack)), pack, 'a parsed pack is given back as the same value');
+  assert.equal(packSource(packFromLink(packLink(pack))), JSON.stringify(pack), 'a link gives back its JSON text');
+  assert.equal(packSource({ ok: true, entries: [] }), undefined, 'only readPack results have a source');
 });

@@ -2,16 +2,19 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exportPack, packLink, serializePack } from '../lib/pack.mjs';
-import { makeRecipe, tempBank, recipeText, runScript } from './helpers/bank.mjs';
+import { exportPack, packLink, serializePack, PACK_FORMAT, PACK_VERSION } from '../lib/pack.mjs';
+import { makeRecipe, tempBank, recipeText, runScript, ROOT } from './helpers/bank.mjs';
 
 const alpha = makeRecipe('alpha', 1);
 const beta = makeRecipe('beta', 2);
 let dir;
 let env;
 const pack = (...args) => runScript('pack.mjs', args, env);
+const exec = promisify(execFile);
 const listFiles = async () => (await readdir(join(dir, 'recipes'))).sort();
 
 before(async () => {
@@ -171,4 +174,35 @@ test('import --write stores the canonical video link (#14)', async () => {
   } finally {
     await rm(target, { force: true });
   }
+});
+
+test('import --write exits 1 without losing plan rows a slow pipe has not read yet', { skip: process.platform === 'win32' && 'needs sh' }, async () => {
+  // 200 invalid recipes print about 115,000 characters of rows, more than a pipe holds (64 KiB on Linux).
+  // Each problem list echoes a long basis, so every row is long.
+  const ing = { item: 'Eggs', key: 'egg', amount: null, basis: 'b'.repeat(300) };
+  const ids = Array.from({ length: 200 }, (_, i) => `invalid-${String(i).padStart(3, '0')}-${'x'.repeat(60)}`);
+  const recipes = ids.map((id, i) => makeRecipe(id, i + 100, {
+    components: [{ name: 'Main', ingredients: [ing, ing], steps: [{ text: 'Whisk.' }] }],
+  }));
+  const file = join(dir, 'slow-pipe-pack.json');
+  await writeFile(file, JSON.stringify({ format: PACK_FORMAT, version: PACK_VERSION, title: 'Slow pipe', recipes }));
+  const before = await listFiles();
+
+  // A real pipe to a slow reader that starts reading after a second. process.exit() exits at once and drops what
+  // the pipe could not take; exitCode lets the script wait for the reader. The script's exit code goes to stderr.
+  // (Node's own child pipes are socket pairs with larger buffers, and the parent drops unread output on exit.)
+  const script = '{ "$0" "$@"; echo "exit=$?" >&2; } | { sleep 1; cat; }';
+  const { stdout, stderr } = await exec('sh', ['-c', script, process.execPath, join(ROOT, 'scripts', 'pack.mjs'), 'import', file, '--write'], {
+    cwd: ROOT,
+    env: { ...process.env, ...env },
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  await rm(file);
+
+  assert.match(stderr, /Nothing to import/);
+  assert.match(stderr, /exit=1\b/);
+  const rows = stdout.split('\n').filter((l) => l.startsWith('  ✗ invalid '));
+  assert.equal(rows.length, 200, `got ${rows.length} of 200 rows (${stdout.length} characters)`);
+  for (const [i, id] of ids.entries()) assert.ok(rows[i].includes(id), `row ${i} names ${id}`);
+  assert.deepEqual(await listFiles(), before);
 });

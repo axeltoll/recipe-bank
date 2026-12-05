@@ -85,6 +85,10 @@ Content-Type: application/json
 { "pack": { …a pack… }, "include": [0, 2] }      // include is optional: default all new/conflict
 ```
 
+`pack` is a parsed pack or the pack's JSON text. The panel sends the text exactly as the file or link gave it, so the
+size limit counts what the user supplied, not the copy with canonical links (a non-ASCII web address grows when it is
+percent-encoded).
+
 - `201 { created: [ids], skipped: [{ index, id, reason }], counts }` when something was created, `200` with the same shape when nothing was.
 - `400` for a body that is not a usable pack (`error` says why), including one `readPack` refuses because its JSON text is over `MAX_PACK_CHARS` (2,000,000 characters), `415` without a JSON content type, and `413` when the request body is over `MAX_PACK_BYTES + 10_000` bytes. `MAX_PACK_BYTES` is three times `MAX_PACK_CHARS` (6,000,000).
 - The JSON content type is required on purpose: it makes browsers send a CORS preflight, which the server never grants, so other websites cannot write recipes through it.
