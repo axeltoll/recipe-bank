@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
-  parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor,
+  parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor, readLead,
 } from '../lib/scale.mjs';
 
 test('parseNumber reads every way a number is written in a recipe', () => {
@@ -371,4 +371,62 @@ test('a cup in a bracket straight after the count, or in a contents note, is the
   assert.equal(scaleAmount('1 pack (2 x 1 cup)', 2).amount, '2 packs (2 x 1 cup)');
   // After the container, a cup on its own is still the whole amount.
   assert.equal(scaleAmount('2 jars (about 2 cups)', 2).amount, '4 jars (about 4 cups)');
+});
+
+// #31: decimals round on the written digits, not on the binary value (1.005 is stored as 1.00499…).
+test('formatDecimal rounds half up on the written digits', () => {
+  assert.equal(formatDecimal(1.005), '1.01');
+  assert.equal(formatDecimal(1.045), '1.05');
+  assert.equal(formatDecimal(10.05), '10.1');
+  assert.equal(formatDecimal(1.005, { comma: true }), '1,01');
+  assert.equal(formatDecimal(1.004), '1');
+  assert.equal(formatDecimal(0.004), '0.004');
+});
+
+// #16: the lead-in reader both modules share.
+test('readLead splits hedges and "juice of" off the front', () => {
+  assert.deepEqual(readLead('about 2 cups'), { lead: 'about ', rest: '2 cups', approx: true });
+  assert.deepEqual(readLead('max. ~2 tbsp'), { lead: 'max. ~', rest: '2 tbsp', approx: true });
+  assert.deepEqual(readLead('Juice of 1/2 lime'), { lead: 'Juice of ', rest: '1/2 lime', approx: false });
+  assert.deepEqual(readLead('2 cups'), { lead: '', rest: '2 cups', approx: false });
+  assert.deepEqual(readLead('a good amount'), { lead: '', rest: 'a good amount', approx: false });
+});
+
+// #17: the container word after an "x" pack size agrees with the count.
+test('the count word after an x pack size agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g tins', 0.5, '1 x 400g tin'],
+    ['1 x 400g tin', 2, '2 x 400g tins'],
+    ['2 x 400 g tins', 0.5, '1 x 400 g tin'],
+    ['2 x 14-ounce cans', 0.5, '1 x 14-ounce can'],
+    ['2 x 400g/14oz tins', 0.5, '1 x 400g/14oz tin'],
+    ['1 x 400g (14 oz) tin', 2, '2 x 400g (14 oz) tins'],
+    ['2 x 400g tins (about 3 cups)', 0.5, '1 x 400g tin (about 1½ cups)'],
+    // Not a size: the unit belongs to the measure, not to the count.
+    ['2 x 1 cup', 2, '4 x 1 cup'],
+    // Size first: already handled, must not change.
+    ['400g x 2', 2, '400g x 4'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #31: the scaled recipe is a copy all the way down, so editing it leaves the input alone.
+test('changing the result of scaleRecipe does not change the input recipe', () => {
+  const recipe = {
+    id: 'r', title: 'R', serves: '2', nutrition: { per: 'serving', calories: 500 }, tags: ['quick'],
+    components: [{ name: 'Main', steps: [{ text: 'Cook.', t: 3 }], ingredients: [{ item: 'Rice', key: 'rice', amount: '1 cup', basis: 'spoken' }] }],
+  };
+  const out = scaleRecipe(recipe, 2);
+  out.components[0].steps[0].text = 'Changed.';
+  out.components[0].steps.push({ text: 'Extra.' });
+  out.nutrition.calories = 1;
+  out.tags.push('changed');
+  assert.deepEqual(recipe.components[0].steps, [{ text: 'Cook.', t: 3 }]);
+  assert.equal(recipe.nutrition.calories, 500);
+  assert.deepEqual(recipe.tags, ['quick']);
+  assert.equal(out.components[0].ingredients[0].amount, '2 cups');
+});
+
+// Review of #47: a number that is not finite keeps its own text.
+test('formatDecimal keeps Infinity as Infinity', () => {
+  assert.equal(formatDecimal(Infinity), 'Infinity');
 });
