@@ -235,3 +235,54 @@ test('network first: a cache that refuses to store the answer does not hide it',
     assert.equal((await dispatchFetch(listeners, 'GET', path).responded).tag, 'LIVE', path);
   }
 });
+
+/** A small CacheStorage that fetches with `fetchFn`; each answer it gives says which cache it came from. */
+function fakeCacheStorage(fetchFn) {
+  const store = new Map();
+  const keyOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+  const open = async (name) => {
+    if (!store.has(name)) store.set(name, new Map());
+    const entries = store.get(name);
+    return {
+      match: async (req) => {
+        const hit = entries.get(keyOf(req));
+        return hit && { ...hit, from: name };
+      },
+      put: async (req, res) => { entries.set(keyOf(req), res); },
+      addAll: async (paths) => {
+        for (const path of paths) entries.set(keyOf(path), await fetchFn(path));
+      },
+    };
+  };
+  return {
+    store,
+    caches: { open, keys: async () => [...store.keys()], delete: async (name) => store.delete(name) },
+  };
+}
+
+test('upgrading from a v4 cache: once the new worker is active, no request is answered from the v4 shell', async () => {
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    return { ok: true, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { api, listeners } = loadWorker({ fetch: network, caches });
+  // The caches an older worker left behind, with an old copy of every shell file.
+  for (const name of ['recipe-bank-shell-v4', 'recipe-bank-data-v4']) store.set(name, new Map());
+  for (const path of api.SHELL) store.get('recipe-bank-shell-v4').set(path, { ok: true, body: `v4 ${path}`, clone() { return this; } });
+
+  const run = async (type) => {
+    const waits = [];
+    listeners[type]({ waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+  };
+  await run('install');
+  await run('activate');
+
+  assert.deepEqual([...store.keys()].filter((n) => n.endsWith('-v4')), [], 'activate deletes the v4 caches');
+  for (const path of api.SHELL) {
+    const res = await dispatchFetch(listeners, 'GET', path).responded;
+    assert.notEqual(res.from, 'recipe-bank-shell-v4', `${path} came from the v4 cache`);
+    assert.equal(res.body, `new ${path}`, `${path} is the copy install fetched`);
+  }
+});
