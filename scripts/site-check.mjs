@@ -6,14 +6,20 @@
 //
 // Remote requests never leave the machine (scripts/browser/cdp.mjs answers them with empty stubs), so three.js
 // is stubbed and the live 3D mark is not drawn. To exercise it, point SITE_CHECK_THREE at a local copy of
-// three.module.js r170: it is then served in place of the CDN file.
+// three.module.js r170: it is then served in place of the CDN file, and at the travel widths the stage's path
+// is sampled too (on its slot when the page is widened across the breakpoint while scrolled, no jump while
+// scrolling, on the landing slot after the travel; #23).
 //
 // Options: --only <page name | width | light | dark>, --headed.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { measureLayout } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
-import { CDN_HOST, SITE_VIEWPORTS, THEMES, THEME_KEY, heroIssues, hostOf, siteIssues, summaryLines } from './browser/site.mjs';
+import {
+  CDN_HOST, SITE_VIEWPORTS, THEMES, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues,
+  stagePathIssues, summaryLines,
+} from './browser/site.mjs';
+import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { SITE, listPages } from './sync-site.mjs';
 import { THREE_URL } from '../site/js/hero.js';
 
@@ -51,6 +57,58 @@ const scrollProbe = `(async () => {
   return most;
 })()`;
 
+// The live stage's path at a travel width (#23), sampled from the page. Centres are viewport positions.
+const stageProbe = (step) => `(async () => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const stage = () => document.querySelector('.stage--fixed');
+  const slot = document.getElementById('hero-stage');
+  const land = document.getElementById('how-slot');
+  if (!stage()) return null;
+  const sample = () => ({ scrollY: window.scrollY, ...centre(stage()) });
+  const go = async (y) => { window.scrollTo({ top: y, behavior: 'instant' }); await frame(); return sample(); };
+  // Scroll past the landing (where the landing slot is above the viewport) and back to the top.
+  const bottom = Math.min(document.documentElement.scrollHeight - innerHeight,
+    land.getBoundingClientRect().top + window.scrollY + innerHeight / 2);
+  const path = [sample()];
+  for (let y = window.scrollY + ${step}; y < bottom; y += ${step}) path.push(await go(y));
+  path.push(await go(bottom));
+  // Landed: just past the end of the travel, where the landing slot is where the hero slot was at the top.
+  const end = centre(land).y - centre(slot).y;
+  await go(Math.ceil(end) + ${step});
+  const landed = { stage: centre(stage()), slot: centre(land) };
+  for (let y = bottom - ${step}; y > 0; y -= ${step}) path.push(await go(y));
+  path.push(await go(0));
+  return { path, landed, top: { stage: centre(stage()), slot: centre(slot) } };
+})()`;
+// Scrolls part of the way down (below the breakpoint, where the landing slot is not laid out).
+const scrollPart = (share) => `(async () => {
+  window.scrollTo({ top: Math.round(innerHeight * ${share}), behavior: 'instant' });
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  return window.scrollY;
+})()`;
+const stageAt = `(() => {
+  const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const stage = document.querySelector('.stage--fixed');
+  return stage ? { scrollY: window.scrollY, stage: centre(stage), slot: centre(document.getElementById('hero-stage')) } : null;
+})()`;
+
+// #23: scroll part of the way, cross the breakpoint from below (the stage turns fixed while scrolled), then
+// scroll past the landing and back. Needs the live mark, so only with SITE_CHECK_THREE.
+async function stagePath(page, width, height) {
+  const settle = () => page.evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+  await page.setViewport(TRAVEL_FROM - 1, height);
+  await settle();
+  await page.evaluate(scrollPart(0.4));
+  await page.setViewport(width, height);
+  await settle();
+  const breakpoint = await page.evaluate(stageAt);
+  if (!breakpoint) return { sampled: false, issues: [{ check: 'stage-not-fixed', width }] };
+  const walk = await page.evaluate(stageProbe(40));
+  const issues = stagePathIssues({ breakpoint, ...walk });
+  return { sampled: true, breakpoint, samples: walk.path.length, landed: walk.landed, top: walk.top, issues };
+}
+
 async function threeFiles() {
   const path = process.env.SITE_CHECK_THREE;
   if (!path) return { files: new Map(), source: 'stub' };
@@ -77,6 +135,7 @@ try {
       'Scroll reveals are shown at once before measuring, so content below the fold counts.',
       `Tap targets: under 44 px at the touch widths (below 1280), links inside running text exempt. Line length: about 80 characters, 85 tolerated.`,
       'Edge paint is checked at 1920 and 2560. The home page is scrolled top to bottom to count canvases while the mark travels.',
+      `With the live mark, the stage path is sampled at ${TRAVEL_WIDTHS.join(' and ')} (light theme): widened across the breakpoint while scrolled, then scrolled past the landing and back. A visit there without the live mark is a finding.`,
     ], visits: [] };
     await mkdir(output, { recursive: true });
     // Software WebGL, so the hero can start in a headless browser without a GPU.
@@ -105,6 +164,15 @@ try {
           const cdnRequests = page.requests.slice(marks.requests).filter((r) => hostOf(r.url) === CDN_HOST).length;
           hero = { ...hero, canvases, cdnRequests };
           issues.push(...heroIssues({ ...hero, reduced }));
+          // A visit that should sample the path fails when the mark did not mount, rather than skip the probe.
+          const pathVisit = { three: three.source, reduced, theme, width };
+          issues.push(...liveStageIssues({ ...pathVisit, live: hero.live }));
+          if (hero.live && samplesStagePath(pathVisit)) {
+            const travel = await stagePath(page, width, height);
+            hero = { ...hero, travel: { ...travel, issues: travel.issues.length } };
+            issues.push(...travel.issues);
+            console.log(`  stage path at ${width}: ${travel.sampled ? `${travel.samples} samples, breakpoint at scroll ${Math.round(travel.breakpoint.scrollY)}` : 'not fixed'}, ${travel.issues.length} finding(s)`);
+          }
         }
         issues.push(...page.console.slice(marks.console).filter((entry) => entry.type === 'error').map((entry) => ({ check: 'console-error', text: entry.text })),
           ...page.exceptions.slice(marks.exceptions).map((text) => ({ check: 'exception', text })));

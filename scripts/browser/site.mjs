@@ -46,6 +46,53 @@ export function heroIssues({ canvases, cdnRequests, poster, reduced }) {
   return issues;
 }
 
+/** Widths where the hero's stage travels (from TRAVEL_FROM in site/js/hero-boot.js) and its path is sampled. */
+export const TRAVEL_WIDTHS = [1280, 1920];
+/** How far the stage may be from where it belongs (px), and how far it may move per px of scroll. */
+export const STAGE_TOLERANCE = 2;
+export const STAGE_MAX_SPEED = 6; // the slide itself peaks near 3-4 px per px; a jump by scrollY is far beyond
+
+const off = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * Whether a home page visit samples the stage path: with the live mark (`three` is the run's three.js source,
+ * 'local-copy' when SITE_CHECK_THREE is set), motion allowed, the light theme and a travel width.
+ */
+export const samplesStagePath = ({ three, reduced, theme, width }) =>
+  three === 'local-copy' && !reduced && theme === THEMES[0] && TRAVEL_WIDTHS.includes(width);
+
+/**
+ * Findings for a visit that should sample the stage path but has no live stage (`live` false: the mark did not
+ * mount). Without this the path probe is skipped and the visit passes unchecked.
+ */
+export function liveStageIssues({ live, ...visit }) {
+  if (!samplesStagePath(visit) || live) return [];
+  return [{ check: 'stage-not-live', width: visit.width, text: 'the live mark did not mount, so the stage path was not sampled' }];
+}
+
+/**
+ * Findings for the stage's path on a travel width (#23). Points are viewport centres ({ x, y }).
+ * - `breakpoint`: the page was scrolled, then widened from below the breakpoint: the fixed stage must start
+ *   on its hero slot as the slot is on screen, not at the slot's document position.
+ * - `path`: samples ({ scrollY, x, y }) while scrolling past the landing and back to the top: no step may
+ *   move the stage further than STAGE_MAX_SPEED px per px of scroll.
+ * - `top` and `landed`: the stage on the hero slot at the top, and on the landing slot past the travel.
+ */
+export function stagePathIssues({ breakpoint, path, top, landed }) {
+  const issues = [];
+  if (breakpoint && off(breakpoint.stage, breakpoint.slot) > STAGE_TOLERANCE) {
+    issues.push({ check: 'stage-breakpoint-jump', scrollY: breakpoint.scrollY, stage: breakpoint.stage, slot: breakpoint.slot });
+  }
+  for (let i = 1; i < (path ?? []).length; i += 1) {
+    const [a, b] = [path[i - 1], path[i]];
+    const limit = STAGE_MAX_SPEED * Math.abs(b.scrollY - a.scrollY) + STAGE_TOLERANCE;
+    if (off(a, b) > limit) issues.push({ check: 'stage-path-jump', from: a, to: b, moved: Math.round(off(a, b)) });
+  }
+  if (top && off(top.stage, top.slot) > STAGE_TOLERANCE) issues.push({ check: 'stage-top', ...top });
+  if (landed && off(landed.stage, landed.slot) > STAGE_TOLERANCE) issues.push({ check: 'stage-landed', ...landed });
+  return issues;
+}
+
 /** Summary lines: one verdict, then one line per visit with its findings counted by check. */
 export function summaryLines(visits) {
   const total = visits.reduce((sum, visit) => sum + visit.issues.length, 0);
