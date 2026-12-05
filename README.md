@@ -89,9 +89,10 @@ For local debugging, append `-- --headed` to either command. Narrow a smoke run
 with `-- --only grid|filters|creator|recipe|timestamp|queue|keyboard|features`
 (choose one), or a device audit with
 `-- --only home|recipe|plan|household|packs|editor|390|768|1280|1920|2560`. Keyboard
-smoke checks use Tab and Enter on every timestamp button. CI runs unit tests,
-validation, the static build and a required Chrome smoke check on pushes to `main`
-and pull requests; it does not deploy.
+smoke checks use Tab and Enter on every timestamp button. Pull requests are checked
+on the project's own runner outside GitHub. The GitHub workflow
+(`.github/workflows/ci.yml`) runs the same unit tests, validation, static build and
+required Chrome smoke check when started by hand; it does not deploy.
 
 ## Analyse your own videos
 
