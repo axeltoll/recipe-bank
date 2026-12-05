@@ -148,6 +148,17 @@ test('servingCount: servings scale to a household, counted items do not', async 
   assert.match(feature, /servingCount\(recipe\.serves\) != null/, 'the household button is only offered for servings');
 });
 
+test('servingCount: a size word before servings keeps the count, a size word before items does not', () => {
+  for (const serves of ['4 generous servings', '4 large portions', '4 small servings', '4 hearty servings', '4 big portions', 'serves 4 generous people']) {
+    assert.equal(servingCount(serves), 4, serves);
+    assert.equal(factorFor({ serves }, 2), 0.5, serves);
+  }
+  for (const items of ['4 large burritos', '12 big cookies', '4 burritos', '12 cookies', '1 large batch (as stated; serving count not given)', '4 large']) {
+    assert.equal(servingCount(items), null, items);
+    assert.equal(factorFor({ serves: items }, 2), null, items);
+  }
+});
+
 test('factorFor scales servings to a household, never a count of items', () => {
   assert.equal(factorFor({ serves: '4' }, 6), 1.5);
   assert.equal(factorFor({ serves: '4 servings' }, 2), 0.5);
