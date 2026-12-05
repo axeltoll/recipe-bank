@@ -52,7 +52,7 @@ Two pieces of prose are not driven by the data and need a look when statuses cha
 { "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "demoUrl": "https://recipe-bank.pages.dev" }
 ```
 
-`demoUrl` is the bare https origin of the read-only copy of the dashboard. `npm run site:sync` writes it into the `gen:demo:button` block in the home page hero and the `gen:demo:note` block in `getting-started.html`; an empty `demoUrl` removes both. Moving the demo to another address also needs that origin in `test/helpers/site-links.mjs` and `test/site-demo.test.mjs`, and the facts entry in `brand.json`.
+`demoUrl` is the bare https origin of the read-only copy of the dashboard. `npm run site:sync` writes it into the `gen:demo:button` block in the home page hero and the `gen:demo:note` block in `getting-started.html`; an empty `demoUrl` removes both, and the tests then expect no demo link (they check both settings on every run). Moving the demo to another address also needs that origin as `DEMO_ORIGIN` in `test/helpers/site-links.mjs`, and the facts entry in `brand.json`.
 
 Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
 

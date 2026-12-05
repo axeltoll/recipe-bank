@@ -62,15 +62,19 @@ export function demoUrl(site) {
   return url.origin;
 }
 
-/** The live demo blocks: a secondary button for the hero, and one sentence for getting started. Empty without a demoUrl. */
+/** The names of the live demo blocks: gen:demo:button and gen:demo:note. */
+export const DEMO_BLOCKS = ['button', 'note'];
+
+/**
+ * The live demo blocks: a secondary button for the hero, and one sentence for getting started. Empty without a
+ * demoUrl. null for a name that is not in DEMO_BLOCKS, checked first, so an unknown block is never emptied.
+ */
 export function demoLines(site, kind) {
+  if (!DEMO_BLOCKS.includes(kind)) return null;
   const url = demoUrl(site);
   if (!url) return [];
   if (kind === 'button') return [`<a class="btn btn-ghost" data-cta="demo" href="${esc(url)}">Live demo</a>`];
-  if (kind === 'note') {
-    return [`<p>To look around before you install, the <a href="${esc(url)}">live demo</a> is a read-only copy of the dashboard with the project's own recipe collection, rebuilt from the <code>main</code> branch.</p>`];
-  }
-  return null;
+  return [`<p>To look around before you install, the <a href="${esc(url)}">live demo</a> is a read-only copy of the dashboard with the project's own recipe collection, rebuilt from the <code>main</code> branch.</p>`];
 }
 
 /**
