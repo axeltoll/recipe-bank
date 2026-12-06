@@ -61,9 +61,9 @@ export function reloadOnNewWorker(container, {
   routes.addEventListener?.('hashchange', () => {
     if (!stale || reloading) return;
     let last = 0;
-    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
+    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway */ }
     if (now() - last < guardMs) return;
-    try { storage().setItem(RELOADED, String(now())); } catch { /* the in-page flag still stops a second reload */ }
+    try { storage().setItem(RELOADED, String(now())); } catch { /* blocked storage: no guard across loads; the flag below only covers this reload call */ }
     reloading = true;
     reload();
     // A reader who cancels the editor's beforeunload prompt stays on this page: a later route change may try again.
