@@ -411,7 +411,9 @@ function routeRoot(win) {
  * Open `hash` on a page whose router and packs feature add their hashchange listeners in the given order.
  * hashchange is queued after the hash changes, as in a browser. `leaveTo` is a hash the reader moves to in that
  * same hashchange, before the feature swaps the link; `then` are hashes visited after things settle.
- * Returns the route root after things settle.
+ * `until(root, loc)`, when given, is polled every 10 ms (for up to 5 s) until it returns true: use it to wait for
+ * the state a test expects, since the feature reads the pack asynchronously. Without it, a fixed 30 ms pause.
+ * Returns `{ root, loc }`: the route root and the location after things settle.
  */
 async function openPackLink(hash, { featureFirst, leaveTo = null, then = [], until = null }) {
   const { install } = await import('../public/features/packs-feature.js');
