@@ -365,19 +365,27 @@ export function createHandler({
       const files = new Set(await recipeFiles(dirs.recipesDir));
       if (id && !files.has(`${id}.json`)) return json(res, 404, { error: 'No recipe with that id.' });
       if (problems.length) return json(res, 400, { error: 'The recipe does not match the contract.', problems });
-      if (!id && files.has(`${body.id}.json`)) {
-        return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
-      }
       const key = videoKey(body.video);
       const { recipes } = await loadRecipes(dirs.recipesDir);
+      // A POST of exactly the recipe already on disk (same id, video and content, compared as the JSON the server
+      // writes) is a retry of a save whose queue write failed: it leaves the file as it is and finishes the cleanup
+      // (200, nothing created). Any other recipe with that id, a changed copy included, is a duplicate.
+      let retried = null;
+      if (!id && files.has(`${body.id}.json`)) {
+        const posted = JSON.stringify(body);
+        retried = recipes.find((r) => r.id === body.id && JSON.stringify(r) === posted) ?? null;
+        if (!retried) return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
+      }
       const other = recipes.find((r) => r.id !== body.id && videoKey(r.video) === key);
       if (other) return json(res, 409, { error: 'That video is already in the bank.', recipeId: other.id });
 
-      try {
-        await writeJsonAtomic(join(dirs.recipesDir, `${body.id}.json`), body);
-      } catch (e) {
-        if (e.code !== 'ENAMETOOLONG') throw e;
-        return json(res, 400, { error: 'The recipe does not match the contract.', problems: ['id is too long for a file name'] });
+      if (!retried) {
+        try {
+          await writeJsonAtomic(join(dirs.recipesDir, `${body.id}.json`), body);
+        } catch (e) {
+          if (e.code !== 'ENAMETOOLONG') throw e;
+          return json(res, 400, { error: 'The recipe does not match the contract.', problems: ['id is too long for a file name'] });
+        }
       }
 
       // The recipe file now exists, so its queue entry is done: remove it.
@@ -385,7 +393,7 @@ export function createHandler({
       const next = queue.filter((q) => videoKey(q.video) !== key);
       const dequeued = queue.filter((q) => videoKey(q.video) === key).map((q) => q.id);
       if (dequeued.length) await saveQueue(dirs.queueFile, next);
-      return json(res, id ? 200 : 201, { recipe: body, dequeued });
+      return json(res, id || retried ? 200 : 201, { recipe: retried ?? body, dequeued });
     });
   }
 

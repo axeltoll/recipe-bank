@@ -36,6 +36,41 @@ function whenInstalled(reg) {
   });
 }
 
+const RELOADED = 'rb:sw-reloaded';
+
+/**
+ * Reloads the page once, at the next route change, after a new worker has taken control of a page that an older
+ * worker already controlled. That page still holds the old modules in memory, and a later feature import served by
+ * the new worker could pair a new module with an old one. Waiting for the reader to move on keeps whatever they are
+ * doing (an editor draft still asks through `beforeunload`). A page that had no worker (offline just switched on)
+ * keeps running. `session` records the reload time, so a worker that keeps changing cannot reload the page in a loop:
+ * a reload within `guardMs` of the last one is put off to a later route change.
+ */
+export function reloadOnNewWorker(container, {
+  reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,
+} = {}) {
+  // Reading globalThis.sessionStorage can itself throw (storage blocked), so it is read only inside the try blocks.
+  const storage = () => session ?? globalThis.sessionStorage;
+  let controlled = Boolean(container.controller);
+  let stale = false;
+  let reloading = false;
+  container.addEventListener('controllerchange', () => {
+    if (controlled) stale = true;
+    controlled = Boolean(container.controller);
+  });
+  routes.addEventListener?.('hashchange', () => {
+    if (!stale || reloading) return;
+    let last = 0;
+    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
+    if (now() - last < guardMs) return;
+    try { storage().setItem(RELOADED, String(now())); } catch { /* the in-page flag still stops a second reload */ }
+    reloading = true;
+    reload();
+    // A reader who cancels the editor's beforeunload prompt stays on this page: a later route change may try again.
+    setTimeout(() => { reloading = false; }, 0);
+  });
+}
+
 export function setupOffline() {
   const box = $('#offline-switch');
   const note = $('#offline-note');
@@ -83,7 +118,8 @@ export function setupOffline() {
       store.set(KEY, done);
       if (!current()) return;
       box.checked = done;
-      note.textContent = 'Could not change the offline setting.';
+      // A silent sync on load while offline mode is off changed nothing the reader asked for: no note.
+      if (announce || done) note.textContent = 'Could not change the offline setting.';
     }
   };
   const apply = (announce) => {
@@ -92,6 +128,7 @@ export function setupOffline() {
     return queue;
   };
 
+  reloadOnNewWorker(navigator.serviceWorker);
   box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);
