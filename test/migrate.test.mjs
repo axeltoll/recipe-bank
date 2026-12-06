@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readFile, readdir, rm } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { migrate, schemaVersion, MIGRATIONS } from '../lib/migrate.mjs';
 import { SCHEMA_VERSION, validateRecipe } from '../lib/recipe.mjs';
-import { makeRecipe, tempBank, writeRecipe, recipeText, runScript } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, writeRecipe, recipeText, runScript, ROOT } from './helpers/bank.mjs';
 
 test('version 1 is the identity and does not touch the input', () => {
   const r = makeRecipe('eggs', 1);
@@ -106,5 +108,21 @@ test('scripts/migrate.mjs: dry run by default, writes only with --write', async 
     assert.equal(out.code, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// An empty RECIPE_BANK_DIR means "not set", as in server.mjs and validate.mjs: this repository, not the
+// folder the command happens to run in.
+test('an empty RECIPE_BANK_DIR migrates this repository, not the current folder', async () => {
+  const cwd = await tempBank([makeRecipe('only-in-cwd', 1)]);
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [join(ROOT, 'scripts', 'migrate.mjs'), '--stamp'], {
+      cwd, env: { ...process.env, RECIPE_BANK_DIR: '' },
+    });
+    const own = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json')).length;
+    assert.doesNotMatch(stdout, /only-in-cwd/);
+    assert.match(stdout, new RegExp(`^${own} recipe\\(s\\)`, 'm'));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
 });
