@@ -82,6 +82,15 @@ test('the static marker goes after the whole <html> tag when a quoted value hold
   }
 });
 
+test('the static marker goes on the <html> tag, not on a custom element whose name starts with html', () => {
+  const html = markStatic('<!doctype html>\n<html-note hidden></html-note>\n<html lang="en">\n<head></head><body></body></html>');
+  assert.ok(html.includes('<html-note hidden>'), 'the custom element is left alone');
+  assert.ok(html.includes('<html lang="en" data-static="1">'), html);
+  assert.throws(() => markStatic('<html-note></html-note><body></body>'), /no <html> tag/);
+  const lines = markStatic('<html\n  lang="en">');
+  assert.equal(lines, '<html\n  lang="en" data-static="1">', 'attributes on the next line');
+});
+
 test('every path in the service-worker shell exists in the copy', async () => {
   const sw = await readFile(join(out, 'sw.js'), 'utf8');
   const shell = [...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
