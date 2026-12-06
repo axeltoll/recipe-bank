@@ -64,7 +64,7 @@ test('ordinary forms scale as documented', () => {
   const cases = [
     ['800g', 2, '1600g'], ['1 1/2 cups', 2, '3 cups'], ['½ cup (about 110 g)', 2, '1 cup (about 220 g)'],
     ['2–3 cloves', 2, '4–6 cloves'], ['1/2–1 tsp', 2, '1–2 tsp'], ['2 x 400g', 2, '4 x 400g'],
-    ['1,5 dl', 3, '4,5 dl'], ['1,000 g', 2, '2000 g'], ['Juice of 1/2 lime', 2, 'Juice of 1 lime'], ['1 can', 3, '3 cans'],
+    ['1,5 dl', 3, '4,5 dl'], ['1,000 g', 2, '2,000 g'], ['Juice of 1/2 lime', 2, 'Juice of 1 lime'], ['1 can', 3, '3 cans'],
     ['3 eggs', 1 / 3, '1 egg'], ['200g / 7oz', 2, '400g / 14oz'], ['about 2 cups', 0.5, 'about 1 cup'],
   ];
   for (const [a, f, want] of cases) assert.equal(scaleAmount(a, f).amount, want, `${a} ×${f}`);
