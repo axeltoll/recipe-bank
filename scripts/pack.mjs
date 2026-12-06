@@ -137,7 +137,8 @@ async function importCommand() {
   // --write fails (exit 1) unless it created every planned file: a pack that leaves the bank unchanged
   // (all duplicates or invalid) or a file another writer took first is not a success for a script.
   if (!files.length) {
-    console.error('✗ Nothing to import: no recipe in this pack is new to the bank.');
+    const { invalid, duplicate } = plan.counts;
+    console.error(`✗ Nothing to import: no recipe in this pack can be imported (${invalid} invalid, ${duplicate} duplicate).`);
     process.exitCode = 1;
     return;
   }
@@ -154,7 +155,7 @@ async function importCommand() {
       console.error(`! recipes/${f.id}.json already exists; left untouched`);
     }
   }
-  console.log(`${created} recipe file(s) created. Run npm run validate, then commit them.`);
+  if (created) console.log(`${created} recipe file(s) created. Run npm run validate, then commit them.`);
   if (created < files.length) {
     console.error(`✗ ${files.length - created} of ${files.length} planned recipe file(s) were not created.`);
     process.exitCode = 1;

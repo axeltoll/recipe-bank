@@ -74,7 +74,7 @@ test('import is a dry run by default and --write only creates new files', async 
   // Importing the same pack again plans no new file: --write fails, the dry run still succeeds.
   r = await pack('import', file, '--write');
   assert.equal(r.code, 1, r.stdout);
-  assert.match(r.stderr, /Nothing to import/);
+  assert.match(r.stderr, /Nothing to import: no recipe in this pack can be imported \(0 invalid, 3 duplicate\)\./);
   assert.equal((await listFiles()).length, 4);
   r = await pack('import', file);
   assert.equal(r.code, 0, r.stderr);
@@ -95,6 +95,7 @@ test('import --write exits 1 when another writer takes a planned file first', as
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /recipes\/raced\.json already exists; left untouched/);
     assert.match(r.stderr, /1 of 1 planned recipe file\(s\) were not created/);
+    assert.doesNotMatch(r.stdout, /recipe file\(s\) created/, 'no "0 created, now validate and commit" line');
     assert.match(await readFile(target, 'utf8'), /by someone else/, 'the other writer\'s file is left as it was');
   } finally {
     await rm(target, { force: true });
@@ -199,7 +200,8 @@ test('import --write exits 1 without losing plan rows a slow pipe has not read y
   });
   await rm(file);
 
-  assert.match(stderr, /Nothing to import/);
+  assert.match(stderr, /Nothing to import: no recipe in this pack can be imported \(200 invalid, 0 duplicate\)\./);
+  assert.doesNotMatch(stderr, /new to the bank/, 'invalid recipes are not called duplicates');
   assert.match(stderr, /exit=1\b/);
   const rows = stdout.split('\n').filter((l) => l.startsWith('  ✗ invalid '));
   assert.equal(rows.length, 200, `got ${rows.length} of 200 rows (${stdout.length} characters)`);
