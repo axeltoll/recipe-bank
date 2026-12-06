@@ -51,7 +51,7 @@ const scales = [
   ['1.5dl', 2, '3dl'],
   ['1.5dl', 1 / 3, '0.5dl'],
   ['1,5 dl', 1.5, '2,25 dl'],
-  ['1,000 g', 2, '2000 g'],
+  ['1,000 g', 2, '2,000 g'],
   ['2 tbsp', 0.5, '1 tbsp'],
   ['2 tbsp', 0.25, '½ tbsp'],
   ['2 tbsp', 1 / 3, '⅔ tbsp'],
@@ -565,7 +565,7 @@ test('a bracket splits at a comma or semicolon with no space, but not inside a n
     ['1 can (400g each;800g in all)', 2, '2 cans (400g each;1600g in all)'],
     ['1 can (1,000g each)', 2, '2 cans (1,000g each)'],
     ['2 cans (400g each,1,000g total)', 0.5, '1 can (400g each,500g total)'],
-    ['2 cans (1,000g each, 2,000g total)', 0.5, '1 can (1,000g each, 1000g total)'],
+    ['2 cans (1,000g each, 2,000g total)', 0.5, '1 can (1,000g each, 1,000g total)'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
 
@@ -588,6 +588,18 @@ test('the container after a bracket with each and total agrees with the count', 
     ['2 (800g total, 400g each) cans', 0.5, '1 (400g total, 400g each) can'],
     ['2 (400g each, 800g total) cans', 0.5, '1 (400g each, 400g total) can'],
     ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #42: a number with two or more thousands commas is one number, and the scaled number keeps the creator's grouping.
+test('a number with thousands commas scales as one number and keeps its commas', () => {
+  for (const [text, factor, want] of [
+    ['about 1,000,000g', 2, 'about 2,000,000g'],
+    ['1,000,000 g', 0.5, '500,000 g'],
+    ['1,000 g', 2, '2,000 g'],
+    ['1,000 g', 0.5, '500 g'],
+    ['1,000–1,500 g', 2, '2,000–3,000 g'],
+    ['1000 g', 2, '2000 g'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
 
@@ -638,6 +650,31 @@ test('after a bracket with each behind a container, only a container word agrees
     ['2 cans (400g each) tins', 0.5, '1 can (400g each) tin'],
     ['2 (50g) eggs', 0.5, '1 (50g) egg'],
     ['1 large (28 oz) can', 2, '2 large (28 oz) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #79: a scaled number that carries a fraction gets no thousands commas, so it reads back as one
+// number ("1000½", not "1,000½").
+test('a scaled number with a fraction gets no thousands commas and reads back', () => {
+  for (const [text, factor, want] of [
+    ['2,001 cups', 0.5, '1000½ cups'],
+    ['2,001 cups', 0.25, '500¼ cups'],
+    ['2,002 cups', 0.5, '1,001 cups'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+  assert.equal(parseNumber('1000½').value, 1000.5);
+  assert.equal(scaleAmount(scaleAmount('2,001 cups', 0.5).amount, 2).amount, '2001 cups');
+});
+
+// Office review of #79: a decimal point after thousands commas belongs to the number ("1,500.5" is 1500.5). A decimal
+// comma ("1,5 dl") is still a decimal comma.
+test('a number with thousands commas and a decimal point is one number', () => {
+  assert.deepEqual(parseNumber('1,500.5'), { value: 1500.5, style: 'decimal', comma: false });
+  for (const [text, factor, want] of [
+    ['1,500.5 g', 2, '3,001 g'],
+    ['1,500.5 g', 0.5, '750 g'],
+    ['about 1,000.25 ml', 3, 'about 3,001 ml'],
+    ['1,5 dl', 2, '3 dl'],
+    ['1,5 dl', 1.5, '2,25 dl'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
 

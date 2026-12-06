@@ -553,3 +553,17 @@ test('parseMeasure: "of" followed only by articles is not a plain measure', () =
   assert.equal(parseMeasure('2 tbsp of the oil').unit, 'tbsp');
   assert.equal(parseMeasure('1 cup of a good stock').unit, 'cup');
 });
+
+// #42: a number with two or more thousands commas is one number, as it is in lib/scale.mjs.
+test('parseMeasure reads a number with several thousands commas', () => {
+  assert.equal(parseMeasure('about 1,000,000g').lo, 1_000_000);
+  assert.equal(parseMeasure('1,000,000 g').hi, 1_000_000);
+  assert.equal(parseMeasure('1,000–1,500 g').hi, 1500);
+});
+
+// Office review of #79: "1,500.5" is one number in purchase amounts too; "1,5 dl" stays a decimal comma.
+test('parseMeasure reads thousands commas with a decimal point as one number', () => {
+  assert.equal(parseMeasure('1,500.5 g').lo, 1500.5);
+  assert.equal(parseMeasure('1,500.5 g').unit, 'g');
+  assert.equal(parseMeasure('1,5 dl').lo, 1.5);
+});
