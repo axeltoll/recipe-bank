@@ -163,7 +163,7 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 
 `npm run site:check` does part of this. It serves `site/` on a local port, opens every page in a headless Chrome at 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in the light and the dark theme (set through `rb-site-theme`), and writes screenshots and `summary.txt` / `summary.json` to `.smoke/site/`. It needs Chrome or Chromium on the machine and skips without one. Nothing leaves the machine: requests to other hosts are answered with empty stand-ins, so three.js is not loaded and the hero keeps its poster. To exercise the live mark, set `SITE_CHECK_THREE` to a local copy of `three.module.js` r170; it is served in place of the CDN file. Fonts are whatever the machine has.
 
-Ticked items are measured by the check; the rest still needs a person. Last run: 110 page visits, all pass except four table cells listed below.
+Ticked items are measured by the check; the rest still needs a person. A full run is 120 page visits: the ten pages at five widths in both themes (100), then the home page and getting started again under reduced motion at the same five widths and two themes (20). Open findings: four table cells, listed below.
 
 **At 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in both themes, on every page**
 
@@ -181,7 +181,7 @@ Ticked items are measured by the check; the rest still needs a person. Last run:
 
 - [x] At most one canvas, also while the page is scrolled from top to bottom (the mark travels from 1280 px).
 - [x] Under `prefers-reduced-motion: reduce`: no canvas, no request to cdn.jsdelivr.net, the poster stays. Checked at all five widths in both themes.
-- [x] With three.js served from a local copy (`SITE_CHECK_THREE`), the live mark mounts at every width in both themes. That ran on software WebGL; a real GPU and a real CDN request are still untested.
+- [x] With three.js served from a local copy (`SITE_CHECK_THREE`), the live mark mounts at every width in both themes: a home page visit with motion allowed where it does not is a finding (`hero-not-live`, or `stage-not-live` on a visit that samples the stage path). That ran on software WebGL; a real GPU and a real CDN request are still untested.
 - [ ] The live mark looks right in both themes. The light intensities in `js/hero.js` were chosen without seeing them: expect to tune `LIGHTS`.
 - [ ] Scrolling the mark out of view stops the render loop.
 - [ ] Below 1280 px: hovering lifts tiles; a click or tap on the mark and the button under it switch between video and recipe; a vertical swipe that starts on the canvas scrolls the page.
@@ -199,7 +199,7 @@ Ticked items are measured by the check; the rest still needs a person. Last run:
 - [ ] Print `recipe-format-cheatsheet.html`: it fits one page, without header, sidebar or footer.
 - [ ] Contrast with a real tool, in both themes, including text on the accent button, the badges and the code block. Turn on "increase contrast" in the system and look again.
 - [ ] A screen reader pass over the hero, the showcase, the feature list and a docs page.
-- [x] The only request to another host is three.js on the home page (the check logs every request; locally there is no other).
+- [x] The only request to another host is three.js on the home page. The check records every request to a host other than the local server, per visit (`remote` in `summary.json`), and any other one is a finding (`remote-request`); locally there is no other.
 - [ ] All of the above against the deployed address. The check only serves `site/` locally.
 
 ## What a deploy needs
