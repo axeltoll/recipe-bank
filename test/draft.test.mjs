@@ -165,6 +165,9 @@ test('nutrition numbers are numbers; an all-blank nutrition panel is no nutritio
   const r = recipeFromDraft(d);
   assert.deepEqual(r.nutrition, { per: 'slice', basis: 'description', calories: 120, protein_g: 4.5, fat_g: 'lots' });
   assert.deepEqual(checkDraft(d), ['nutrition.fat_g must be a number']);
+  // A negative figure is a number, so it is told what is wrong with it.
+  d.nutrition.fat_g = '-3';
+  assert.deepEqual(checkDraft(d), ['nutrition.fat_g must be 0 or more']);
   d.nutrition = { per: '', basis: '', calories: '', protein_g: '', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
   assert.ok(!('nutrition' in recipeFromDraft(d)));
 });
