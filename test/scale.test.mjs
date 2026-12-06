@@ -556,3 +556,15 @@ test('a weight with no count before size words and a count word leaves the word 
     ['100g onion', 2, '200g onion'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #69: a comma or semicolon with no space after it still splits a bracket into parts. Only a comma
+// with a digit on both sides belongs to a number ("1,000", "1,5").
+test('a bracket splits at a comma or semicolon with no space, but not inside a number', () => {
+  for (const [text, factor, want] of [
+    ['1 can (400g each,800g total)', 2, '2 cans (400g each,1600g total)'],
+    ['1 can (400g each;800g in all)', 2, '2 cans (400g each;1600g in all)'],
+    ['1 can (1,000g each)', 2, '2 cans (1,000g each)'],
+    ['2 cans (400g each,1,000g total)', 0.5, '1 can (400g each,500g total)'],
+    ['2 cans (1,000g each, 2,000g total)', 0.5, '1 can (1,000g each, 1000g total)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
