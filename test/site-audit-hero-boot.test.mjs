@@ -9,9 +9,13 @@ const { initHero } = await import('../site/js/hero-boot.js');
 
 const REDUCE = '(prefers-reduced-motion: reduce)';
 
-/** A fresh page with the hero on screen; returns the DOM, the stub's controls and the reduced-motion list. */
-function startHero({ gate = null } = {}) {
+/**
+ * A fresh page with the hero on screen, put back after test `t`; returns the DOM, the stub's controls and the
+ * reduced-motion list.
+ */
+function startHero(t, { gate = null } = {}) {
   const dom = installSiteDom(['hero-slot', 'hero-stage', 'how-slot', 'hero-toggle']);
+  t.after(dom.restore);
   dom.document.documentElement.setAttribute('data-theme', 'light');
   const stub = resetHeroStub();
   stub.gate = gate;
@@ -24,8 +28,8 @@ function startHero({ gate = null } = {}) {
 
 const flip = (list, matches) => { list.matches = matches; list.fire('change'); };
 
-test('a theme change during the three.js download reaches the live mark', async () => {
-  const { dom, stub, live } = startHero();
+test('a theme change during the three.js download reaches the live mark', async (t) => {
+  const { dom, stub, live } = startHero(t);
   await settle();
   assert.equal(stub.mounts.length, 1);
   assert.equal(stub.mounts[0].theme, 'light');
@@ -37,8 +41,8 @@ test('a theme change during the three.js download reaches the live mark', async 
   assert.equal(stub.mounts[0].api.theme, 'dark', 'the mark follows the page theme, not the one it was mounted with');
 });
 
-test('reduced motion switched on and off while the mark mounts still ends with the live mark', async () => {
-  const { stub, reduce, live } = startHero();
+test('reduced motion switched on and off while the mark mounts still ends with the live mark', async (t) => {
+  const { stub, reduce, live } = startHero(t);
   await settle();
   assert.equal(stub.mounts.length, 1);
   flip(reduce, true);
@@ -53,16 +57,16 @@ test('reduced motion switched on and off while the mark mounts still ends with t
   assert.equal(stub.mounts[1].api.disposed, false);
 });
 
-test('a renderer that cannot start is not tried again on its own', async () => {
-  const { stub, live } = startHero();
+test('a renderer that cannot start is not tried again on its own', async (t) => {
+  const { stub, live } = startHero(t);
   stub.fail = true;
   await settle();
   assert.equal(stub.mounts.length, 1, 'one failed mount, no retry');
   assert.ok(!live());
 });
 
-test('reduced motion switched on and off during a mount that fails: one retry, never a loop', async () => {
-  const { stub, reduce, live } = startHero();
+test('reduced motion switched on and off during a mount that fails: one retry, never a loop', async (t) => {
+  const { stub, reduce, live } = startHero(t);
   await settle();
   assert.equal(stub.mounts.length, 1);
   flip(reduce, true);
@@ -74,9 +78,9 @@ test('reduced motion switched on and off during a mount that fails: one retry, n
   assert.ok(!live());
 });
 
-test('reduced motion switched on during the three.js download: no mount at all', async () => {
+test('reduced motion switched on during the three.js download: no mount at all', async (t) => {
   let open;
-  const { stub, reduce, live } = startHero({ gate: new Promise((resolve) => { open = resolve; }) });
+  const { stub, reduce, live } = startHero(t, { gate: new Promise((resolve) => { open = resolve; }) });
   await settle();
   flip(reduce, true);
   open();
@@ -84,3 +88,23 @@ test('reduced motion switched on during the three.js download: no mount at all',
   assert.equal(stub.mounts.length, 0, 'mountHero is not called once reduced motion is on');
   assert.ok(!live());
 });
+
+for (const [cause, end] of [
+  ['reduced motion switched on', ({ reduce }) => flip(reduce, true)],
+  ['the WebGL context lost', ({ stub }) => stub.mounts[0].onLost()],
+]) {
+  test(`${cause} while the mark gets ready: the poster stays`, async (t) => {
+    const hero = startHero(t);
+    const { dom, stub, live } = hero;
+    stub.holdReady = true;
+    await settle();
+    stub.mounts[0].resolve();
+    await settle();
+    end(hero); // teardown while `ready` is still pending
+    stub.mounts[0].ready();
+    await settle();
+    assert.ok(!live(), 'no live mark: the poster stays');
+    assert.equal(dom.els['hero-toggle'].hidden, true, 'no toggle for a disposed mark');
+    assert.ok(stub.mounts[0].api.disposed);
+  });
+}
