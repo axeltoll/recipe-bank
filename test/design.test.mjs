@@ -173,18 +173,36 @@ test('reduced motion, print, focus and safe areas are handled', () => {
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
 });
 
+/**
+ * True when a declaration block hides the outline: `outline`, `outline-style` or `outline-width` with a `none`
+ * or zero-width token (`outline: 0`, `outline: 0 none`, `outline-width: 0px`). Function arguments such as
+ * `rgb(0 0 0)` are not tokens of the outline itself.
+ */
+const hidesOutline = (body) => [...body.matchAll(/(?:^|;)\s*outline(?:-style|-width)?\s*:([^;]*)/g)].some(([, value]) => {
+  let v = value.replace(/!important/i, ' ');
+  while (/[\w-]+\([^()]*\)/.test(v)) v = v.replace(/[\w-]+\([^()]*\)/g, ' ');
+  return v.trim().split(/\s+/).some((t) => t === 'none' || /^[+-]?(?:0+\.?0*|\.0+)(?:[a-z]+)?$/i.test(t));
+});
+
 test('main keeps a visible focus ring for keyboard readers (#33)', () => {
   // main (tabindex="-1") takes focus from the skip link and on route changes. The browser only matches
   // :focus-visible there after a key press, so the ring shows for keyboard readers and not after a click or tap.
   for (const m of css.matchAll(/([^{}]*main[^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g)) {
-    assert.doesNotMatch(m[2], /outline:\s*none|outline-style:\s*none|outline-width:\s*0/, `${m[1].trim()} hides the focus ring`);
+    assert.ok(!hidesOutline(m[2]), `${m[1].trim()} hides the focus ring`);
   }
   const ring = block(css, 'main:focus-visible');
   assert.match(ring, /outline-offset:\s*-/, 'the ring is drawn inside main, which spans the page');
   // DESIGN.md: never set outline: none on main. Only a click or tap focus may drop it, and only by name.
-  const HIDES = /outline:\s*none|outline-style:\s*none|outline-width:\s*0/;
+  for (const body of ['outline: none', 'outline:0', 'outline: 0 none', 'outline: none 0', 'outline: 0px solid red',
+    'color: red;\n  outline: 0 !important', 'outline-style: none', 'outline-width: 0', 'outline-width: 0px']) {
+    assert.ok(hidesOutline(body), `${body} hides the ring`);
+  }
+  for (const body of ['outline: 2px solid var(--focus)', 'outline: 0.5px solid red', 'outline: 2px solid rgb(0 0 0)',
+    'outline: 2px solid #000', 'outline-offset: 0', 'outline-offset: -2px']) {
+    assert.ok(!hidesOutline(body), `${body} keeps the ring`);
+  }
   for (const [, selectors, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!HIDES.test(body)) continue;
+    if (!hidesOutline(body)) continue;
     for (const selector of selectors.split(',').map((s) => s.trim())) {
       const target = selector.split(/\s*[\s>+~]\s*/).at(-1);
       if (!/^main(?![\w-])/.test(target)) continue;
