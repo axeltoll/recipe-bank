@@ -3,9 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
 import { SELECTORS } from '../scripts/browser/selectors.mjs';
 import { withBrowser } from '../scripts/browser/support.mjs';
@@ -78,6 +80,47 @@ test('the static build of a private bank stays in a folder only this user can re
     await rm(tmp, { recursive: true, force: true });
     await rm(bank, { recursive: true, force: true });
   }
+});
+
+test('process.exit() during a check still removes the private static build', async () => {
+  const bank = await tempBank([makeRecipe('private-recipe', 6)]);
+  const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
+  try {
+    const script = join(bank, 'runner.mjs');
+    await writeFile(script, `import { withBrowser } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'support.mjs')).href)};
+const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+await withBrowser(async (_page, _origins, startStatic) => {
+  await startStatic();
+  process.exit(3);
+}, { dataDir: process.env.BANK, launcher });
+`);
+    const child = spawn(process.execPath, [script], {
+      env: { ...process.env, BANK: bank, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    child.stderr.on('data', (c) => { stderr += c; });
+    const code = await new Promise((ok) => child.on('exit', (c, sig) => ok(c ?? sig)));
+    assert.equal(code, 3, stderr);
+    assert.deepEqual(await readdir(tmp), [], 'the exit guard removes the temporary build');
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+    await rm(bank, { recursive: true, force: true });
+  }
+});
+
+test('withBrowser removes its process guards when it returns', async () => {
+  const events = ['SIGINT', 'SIGTERM', 'exit'];
+  const before = events.map((e) => process.listenerCount(e));
+  const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+  const bank = await tempBank();
+  try {
+    await withBrowser(async () => {
+      assert.deepEqual(events.map((e) => process.listenerCount(e)), before.map((n) => n + 1), 'installed while it runs');
+    }, { dataDir: bank, launcher });
+  } finally {
+    await rm(bank, { recursive: true, force: true });
+  }
+  assert.deepEqual(events.map((e) => process.listenerCount(e)), before);
 });
 
 test('the home check waits for the cards or, for a bank with no recipes, the empty state', () => {
