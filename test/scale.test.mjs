@@ -556,3 +556,155 @@ test('a weight with no count before size words and a count word leaves the word 
     ['100g onion', 2, '200g onion'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #69: a comma or semicolon with no space after it still splits a bracket into parts. Only a comma
+// with a digit on both sides belongs to a number ("1,000", "1,5").
+test('a bracket splits at a comma or semicolon with no space, but not inside a number', () => {
+  for (const [text, factor, want] of [
+    ['1 can (400g each,800g total)', 2, '2 cans (400g each,1600g total)'],
+    ['1 can (400g each;800g in all)', 2, '2 cans (400g each;1600g in all)'],
+    ['1 can (1,000g each)', 2, '2 cans (1,000g each)'],
+    ['2 cans (400g each,1,000g total)', 0.5, '1 can (400g each,500g total)'],
+    ['2 cans (1,000g each, 2,000g total)', 0.5, '1 can (1,000g each, 1000g total)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #69: a hyphenated size in either half of a dual unit is still the size of one pack.
+test('a dual-unit pack size with a hyphenated half stays; only the count scales', () => {
+  for (const [text, factor, want] of [
+    ['1 14-ounce/400g can', 2, '2 14-ounce/400g cans'],
+    ['1 400g/14-ounce can', 2, '2 400g/14-ounce cans'],
+    ['2 14-ounce/400g cans', 0.5, '1 14-ounce/400g can'],
+    ['14-ounce/400g x 2', 2, '14-ounce/400g x 4'],
+    ['400g/14-ounce x 2', 2, '400g/14-ounce x 4'],
+    ['2 x 14-ounce/400g cans', 0.5, '1 x 14-ounce/400g can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #69: with an each and a total in the bracket before the container, the container agrees with the
+// count.
+test('the container after a bracket with each and total agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 (800g total, 400g each) cans', 0.5, '1 (400g total, 400g each) can'],
+    ['2 (400g each, 800g total) cans', 0.5, '1 (400g each, 400g total) can'],
+    ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74: after a total in the bracket, only a container word straight after the bracket agrees with
+// the count before it. An ingredient word there stays as written.
+test('after a bracketed total, only a container word agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['1 bag (500g total) tortilla chips', 2, '2 bags (1000g total) tortilla chips'],
+    ['2 bags (1000g total) tortilla chips', 0.5, '1 bag (500g total) tortilla chips'],
+    ['2 (400g each, 800g total) cans', 0.5, '1 (400g each, 400g total) can'],
+    ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74: a size is not a count, also when a bracketed total follows it.
+test('a size before a bracketed total does not inflect the container', () => {
+  for (const [text, factor, want] of [
+    ['400g (400g total) can', 2, '800g (800g total) can'],
+    ['800g (800g total) cans', 0.5, '400g (400g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74: a hyphenated size ("14-ounce") works like "14 ounce" and "14oz" in an "x" pack with its other
+// unit in brackets, and in a bracket that counts the containers again.
+test('a hyphenated size in an x pack keeps its bracketed other unit', () => {
+  for (const [text, factor, want] of [
+    ['2 x 14-ounce (400g) cans', 0.5, '1 x 14-ounce (400g) can'],
+    ['2 x 14 ounce (400g) cans', 0.5, '1 x 14 ounce (400g) can'],
+    ['2 x 14oz (400g) cans', 0.5, '1 x 14oz (400g) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+test('a hyphenated size in a bracket that counts the containers again', () => {
+  for (const [text, factor, want] of [
+    ['2 tins (14-ounce x 2)', 0.5, '1 tin (14-ounce x 1)'],
+    ['2 tins (14 ounce x 2)', 0.5, '1 tin (14 ounce x 1)'],
+    ['2 tins (14oz x 2)', 0.5, '1 tin (14oz x 1)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74, the same for a bracket with each: when a container comes before the bracket, the count is
+// that container's, so only a container word straight after the bracket agrees with it. With no container before
+// the bracket, the word after it is what is counted and still agrees.
+test('after a bracket with each behind a container, only a container word agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['1 bag (500g each) tortilla chips', 2, '2 bags (500g each) tortilla chips'],
+    ['2 bags (500g each) tortillas', 0.5, '1 bag (500g each) tortillas'],
+    ['2 cans (400g each) tins', 0.5, '1 can (400g each) tin'],
+    ['2 (50g) eggs', 0.5, '1 (50g) egg'],
+    ['1 large (28 oz) can', 2, '2 large (28 oz) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office re-review of #74: the container after a total agrees with the count that opens the amount, never with a
+// number scaled inside the bracket.
+test('the container after a total agrees with the lead count, not with a clause inside the bracket', () => {
+  for (const [text, factor, want] of [
+    ['4 (2 cups, 800g total) cans', 0.5, '2 (1 cup, 400g total) cans'],
+    ['3 (2 cups, 900g total) cans', 0.5, '1½ (1 cup, 450g total) cans'],
+    ['2 (3 cups, 800g total) cans', 0.5, '1 (1½ cups, 400g total) can'],
+    ['4 (2 cups; 800g total) cans', 0.5, '2 (1 cup; 400g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office re-review of #74: after a total or each bracket, a container agrees only when it ends the amount or "of"
+// follows it, and size words may come before it. A container word that is part of the food stays as written.
+test('after a total or each bracket, only a container that ends the amount or takes "of" agrees', () => {
+  for (const [text, factor, want] of [
+    ['1 bag (500g total) block chocolate', 2, '2 bags (1000g total) block chocolate'],
+    ['1 pack (500g total) tin foil', 2, '2 packs (1000g total) tin foil'],
+    ['1 bag (500g each) block chocolate', 2, '2 bags (500g each) block chocolate'],
+    ['1 bag (500g each) tin foil', 2, '2 bags (500g each) tin foil'],
+    ['2 (400g each, 800g total) large cans', 0.5, '1 (400g each, 400g total) large can'],
+    ['2 cans (400g each) large tins', 0.5, '1 can (400g each) large tin'],
+    ['2 (400g each, 800g total) cans of tomatoes', 0.5, '1 (400g each, 400g total) can of tomatoes'],
+    ['2 cans (400g each) tins of tomatoes', 0.5, '1 can (400g each) tin of tomatoes'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// The amount also ends at a comma, semicolon or full stop after the container ("tins, drained").
+test('a container after a bracket agrees when a comma or semicolon ends the amount', () => {
+  for (const [text, factor, want] of [
+    ['2 cans (400g each) tins, drained', 0.5, '1 can (400g each) tin, drained'],
+    ['2 (400g each, 800g total) cans; drained', 0.5, '1 (400g each, 400g total) can; drained'],
+    ['1 pack (500g total) tin foil, cut', 2, '2 packs (1000g total) tin foil, cut'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74 (third round): the words after a bracket with a total are decided once for the bracket, so a
+// clause after the total that owns the `)` still lets the container agree with the count that opens the amount.
+test('with the total first in the bracket, the container after it still agrees with the lead count', () => {
+  for (const [text, factor, want] of [
+    ['2 (800g total, 2 cups) cans', 0.5, '1 (400g total, 1 cup) can'],
+    ['1 (800g total, 2 cups) can', 2, '2 (1600g total, 4 cups) cans'],
+    ['2 (400g total, 14 oz) cans', 0.5, '1 (200g total, 7 oz) can'],
+    ['2 (800g total, about 2 cups) cans', 0.5, '1 (400g total, about 1 cup) can'],
+    ['1 bag (500g total, 2 cups) tortilla chips', 2, '2 bags (1000g total, 4 cups) tortilla chips'],
+    ['2 (800g total, 5% fat) cans', 0.5, '1 (400g total, 5% fat) can'],
+    ['4 (2 cups, 800g total) cans', 0.5, '2 (1 cup, 400g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74 (third round): a bracket straight after the count that counts the same containers again
+// ("2 (400g x 2) cans") lets the container after it agree with the count.
+test('the container after a recount bracket agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 (14-ounce x 2) tins', 0.5, '1 (14-ounce x 1) tin'],
+    ['2 (400g x 2) cans', 0.5, '1 (400g x 1) can'],
+    ['1 (400g x 1) can', 3, '3 (400g x 3) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74 (third round): a full stop after the count word does not stop it agreeing.
+test('a count word followed by a full stop still agrees', () => {
+  for (const [text, factor, want] of [
+    ['2 (400g total) cans.', 0.5, '1 (200g total) can.'],
+    ['2 cans.', 0.5, '1 can.'],
+    ['1 can.', 2, '2 cans.'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
