@@ -17,7 +17,7 @@ All tokens are custom properties on `:root` in `public/styles.css`. Components u
 
 ### Colour
 
-The theme follows the system (`prefers-color-scheme`) until the reader chooses one. The header's theme button steps through **same as your device, light, dark**; light and dark set `data-theme` on `<html>` and are remembered in `localStorage` (`rb:theme`), and "same as your device" removes both. CSS needs the dark values in two rules (the media query and the attribute); `test/design.test.mjs` fails if the two lists differ, and checks every pair in the contrast table below against the real values.
+The theme follows the system (`prefers-color-scheme`) until the reader chooses one. The header's theme button steps through **same as your device, light, dark**; light and dark set `data-theme` on `<html>` and are remembered in `localStorage` (`rb:theme`), and "same as your device" removes both. The browser bar follows too: `index.html` has one `theme-color` meta per `prefers-color-scheme` (each scheme's `--bg`) for first paint, and `public/ui/theme.js` gives both metas the chosen theme's `--bg` and puts their own colours back for "same as your device" (`test/theme-color.test.mjs`). CSS needs the dark values in two rules (the media query and the attribute); `test/design.test.mjs` fails if the two lists differ, and checks every pair in the contrast table below against the real values.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -240,6 +240,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 - Visible focus on everything: a 2 px `--focus` ring with a 2 px `--bg` halo, drawn with `outline` and `box-shadow` so it never changes the element's shape. Feature modules use the same ring from the same token.
 - A skip link moves focus to `main`. Every route change moves focus to `main` and updates `document.title`.
+- `main` shows the focus ring only when the browser matches `:focus-visible`, which it does after a key press (the skip link, Enter on a card) and not after a click or tap. The ring is drawn 2 px inside its edge, without the halo, because `main` spans the page. Never set `outline: none` on it.
 - Result counts are announced through one polite live region.
 - Tap targets are at least 44 × 44 px on phones and coarse pointers, 8 px apart. That includes links inside sentences and `summary` elements.
 - Keyboard: `/` focuses search; arrow keys, Home and End move through the card grid; Up and Down move between step timestamps; in cook mode Left and Right change step and Escape leaves.
