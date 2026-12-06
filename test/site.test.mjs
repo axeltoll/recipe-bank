@@ -369,7 +369,7 @@ test('with or without a demoUrl, the pages npm run site:sync writes pass the lin
     assert.equal(expectedLinkOrigins(set.site).includes(DEMO_ORIGIN), Boolean(demo), label);
     for (const [name, { html, doc }] of pages) {
       assert.equal(syncPage(html, name, set), html, `${label}: ${name} is in step`);
-      const demoLinks = els(doc, (e) => e.attrs['data-cta'] === 'demo' || (e.attrs.href ?? '').startsWith(DEMO_ORIGIN));
+      const demoLinks = els(doc, (e) => e.attrs['data-cta'] === 'demo' || linkOrigin(e.attrs.href ?? '') === DEMO_ORIGIN);
       assert.equal(demoLinks.length, !demo ? 0 : { 'index.html': 1, 'getting-started.html': 1 }[name] ?? 0, `${label}: demo links in ${name}`);
     }
   }
