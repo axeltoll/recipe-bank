@@ -68,7 +68,7 @@ export const filterRecipes = (recipes, filter) => recipes.filter((r) => matches(
  */
 export function emptyMessage({ q = '', keys = [], mode = 'all' } = {}) {
   const picked = (keys.size ?? keys.length) > 0;
-  const searched = String(q).trim() !== '';
+  const searched = String(q ?? '').trim() !== '';
   if (!picked) return 'No recipe matches that search. Try other words, or clear the search.';
   if (mode === 'all') {
     return searched
