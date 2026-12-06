@@ -2,7 +2,8 @@
 // and the dark theme, measured for sideways scroll, unpainted edges, tap targets under 44 px at the touch
 // widths (links inside running text exempt), over-long lines, console errors and exceptions. On the home page
 // it also counts canvases (at most one) and, under emulated prefers-reduced-motion, checks that there is no
-// canvas and no request to the three.js CDN. Screenshots and a summary go to .smoke/site/.
+// canvas and no request to the three.js CDN. The home page and getting started are measured again under
+// reduced motion (REDUCED_MOTION_PAGES). Screenshots and a summary go to .smoke/site/.
 //
 // Remote requests never leave the machine (scripts/browser/cdp.mjs answers them with empty stubs), so three.js
 // is stubbed and the live 3D mark is not drawn. To exercise it, point SITE_CHECK_THREE at a local copy of
@@ -17,7 +18,7 @@ import { measureLayout } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
 import {
   CDN_HOST, SITE_VIEWPORTS, THEMES, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues,
-  stagePathIssues, summaryLines,
+  stagePathIssues, summaryLines, visitPages,
 } from './browser/site.mjs';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { SITE, listPages } from './sync-site.mjs';
@@ -187,8 +188,8 @@ try {
           });
           for (const [width, height] of SITE_VIEWPORTS) {
             await page.setViewport(width, height, width === 390);
-            // Reduced motion: the home page only, where it changes what loads.
-            for (const name of reduced ? ['index'] : pages) {
+            // Reduced motion: the pages in REDUCED_MOTION_PAGES.
+            for (const name of visitPages(pages, reduced)) {
               if (wanted(name, width, theme)) await visit({ name, width, height, theme, reduced });
             }
           }

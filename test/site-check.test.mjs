@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues, stagePathIssues,
-  summaryLines,
+  summaryLines, visitPages,
 } from '../scripts/browser/site.mjs';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
+import { SITE, listPages } from '../scripts/sync-site.mjs';
 import { THREE_URL } from '../site/js/hero.js';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -62,6 +63,13 @@ test('the summary counts findings by check and names every visit', () => {
   ]);
   assert.deepEqual(lines, ['FAIL: site check (1 of 2 visits, 2 findings)', 'index 390x844 light: {"tap-target":2}', 'index 390x844 dark: pass']);
   assert.equal(summaryLines([{ label: 'a', issues: [] }])[0], 'PASS: site check (1 visits)');
+});
+
+test('every page is visited once per width and theme, and the home page and getting started again under reduced motion', async () => {
+  const pages = (await listPages(SITE)).map((file) => file.replace(/\.html$/, ''));
+  assert.deepEqual(visitPages(pages, false), pages);
+  assert.deepEqual(visitPages(pages, true), ['getting-started', 'index']);
+  assert.deepEqual(visitPages(['index'], true), ['index'], 'only pages that exist');
 });
 
 test('the stage path (#23): on its slot at the breakpoint, the top and the landing; no jump while scrolling', () => {

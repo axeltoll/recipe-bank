@@ -10,6 +10,11 @@ export const THEME_KEY = 'rb-site-theme';
 export const CDN_HOST = 'cdn.jsdelivr.net';
 /** Below the desktop breakpoint the layouts are the touch ones (phone and tablet): tap targets count there. */
 export const TOUCH_BELOW = 1280;
+/**
+ * Pages visited again under prefers-reduced-motion: the home page, where it changes what loads, and getting
+ * started, the other page with the live demo link.
+ */
+export const REDUCED_MOTION_PAGES = ['index', 'getting-started'];
 const MIN_TARGET = 44;
 const CODE_TAGS = new Set(['code', 'pre', 'kbd', 'samp']);
 
@@ -29,6 +34,9 @@ export function siteIssues(measurements, viewport = measurements.width) {
   }
   return issues;
 }
+
+/** The pages (names without .html) to visit in one pass: every page, or under reduced motion REDUCED_MOTION_PAGES. */
+export const visitPages = (pages, reduced) => (reduced ? pages.filter((page) => REDUCED_MOTION_PAGES.includes(page)) : pages);
 
 /** The host of a URL, or '' when it is not one. */
 export const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };

@@ -21,6 +21,7 @@ import {
 import { PALETTES, THREE_URL } from '../site/js/hero.js';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { recipeKeys, stepCount } from '../site/js/showcase-core.js';
+import { DEMO_ORIGIN, expectedLinkOrigins, linkOrigin } from './helpers/site-links.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SITE = join(ROOT, 'site');
@@ -305,23 +306,37 @@ test('ids are unique and every reference to an id resolves', () => {
   });
 });
 
-test('every internal link, script and stylesheet resolves to a file, and every fragment to an id in it', async () => {
+/** Every href and src in the pages and every link in features.json, as [from, url]. */
+function linkTargets(pages, features) {
   const targets = [];
   // The canonical link names the page's own public address (checked in the publishing-settings test below).
   const canonical = (e) => e.tag === 'link' && e.attrs.rel === 'canonical';
-  eachPage((page, doc) => {
+  for (const [page, { doc }] of pages) {
     for (const e of els(doc)) for (const attr of ['href', 'src']) if (has(e, attr) && !canonical(e)) targets.push([page, e.attrs[attr]]);
-  });
-  for (const f of data.features.features) if (f.link) targets.push(['data/features.json', f.link.href]);
+  }
+  for (const f of features.features) if (f.link) targets.push(['data/features.json', f.link.href]);
+  return targets;
+}
+
+/** The origins the outside links go to, sorted. Each link must be https and on the exact-origin allowlist. */
+function outboundOrigins(targets) {
+  const origins = new Set();
+  for (const [from, url] of targets) {
+    if (!/^https?:/.test(url)) continue;
+    assert.ok(url.startsWith('https://'), `${from}: ${url} is not https`);
+    const origin = linkOrigin(url);
+    assert.ok(origin, `${from}: ${url} links to a host the site does not link to (test/helpers/site-links.mjs)`);
+    origins.add(origin);
+  }
+  return [...origins].sort();
+}
+
+test('every internal link, script and stylesheet resolves to a file, and every fragment to an id in it', async () => {
+  const targets = linkTargets(docs, data.features);
   assert.ok(targets.length > 200, 'links were found');
 
-  const hosts = new Set();
   for (const [from, url] of targets) {
-    if (/^https?:/.test(url)) {
-      assert.ok(url.startsWith('https://'), `${from}: ${url} is not https`);
-      hosts.add(new URL(url).host);
-      continue;
-    }
+    if (/^https?:/.test(url)) continue; // checked by outboundOrigins below
     if (url.startsWith('#')) continue; // checked per page above
     assert.doesNotMatch(url, /^(?:[a-z]+:|\/\/)/i, `${from}: unexpected kind of link ${url}`);
     const [path, hash] = url.replace(/^\//, '').split('#');
@@ -331,12 +346,33 @@ test('every internal link, script and stylesheet resolves to a file, and every f
       assert.ok(idsOf(docs.get(path).doc).includes(hash), `${from}: ${url} has no such id`);
     }
   }
-  // Pages link out to the repository and, in the static recipe list, to the videos. Nothing else.
-  assert.deepEqual([...hosts].sort(), ['github.com', 'www.youtube.com']);
+  // Pages link out to the repository, to the videos in the static recipe list, and to the live demo when
+  // site.json names one. Nothing else.
+  assert.deepEqual(outboundOrigins(targets), expectedLinkOrigins(data.site));
 
   // Every page can be reached from the home page's header, footer or body.
   const linked = new Set(targets.filter(([from]) => from === 'index.html').map(([, url]) => url.split('#')[0]));
   for (const page of INDEXED) if (page !== 'index.html') assert.ok(linked.has(page), `index.html does not link to ${page}`);
+});
+
+test('with or without a demoUrl, the pages npm run site:sync writes pass the link and sync checks', () => {
+  // Turning the demo off (an empty demoUrl, then site:sync) must leave the suite green, and so must turning
+  // it on. The pages are regenerated in memory for both settings.
+  for (const demo of ['', DEMO_ORIGIN]) {
+    const set = { ...data, site: { ...data.site, demoUrl: demo } };
+    const pages = new Map([...docs].map(([name, { html }]) => {
+      const next = syncPage(html, name, set);
+      return [name, { html: next, doc: parseHtml(next) }];
+    }));
+    const label = `demoUrl "${demo}"`;
+    assert.deepEqual(outboundOrigins(linkTargets(pages, data.features)), expectedLinkOrigins(set.site), label);
+    assert.equal(expectedLinkOrigins(set.site).includes(DEMO_ORIGIN), Boolean(demo), label);
+    for (const [name, { html, doc }] of pages) {
+      assert.equal(syncPage(html, name, set), html, `${label}: ${name} is in step`);
+      const demoLinks = els(doc, (e) => e.attrs['data-cta'] === 'demo' || (e.attrs.href ?? '').startsWith(DEMO_ORIGIN));
+      assert.equal(demoLinks.length, !demo ? 0 : { 'index.html': 1, 'getting-started.html': 1 }[name] ?? 0, `${label}: demo links in ${name}`);
+    }
+  }
 });
 
 // ---------- the shared shell ----------

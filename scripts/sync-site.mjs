@@ -2,13 +2,15 @@
 //
 //   site/data/features.json  ->  the feature and roadmap groups on the home page and the status notes in the
 //                                docs, so every page is complete without JavaScript
-//   site/data/site.json      ->  canonical, og:url and og:image in every page, robots.txt and sitemap.xml
+//   site/data/site.json      ->  canonical, og:url and og:image in every page, robots.txt and sitemap.xml,
+//                                and the live demo link (demoUrl) on the home page and in getting started
 //
 // The pages are hand-written HTML. This script only rewrites the lines between marker comments:
 //
 //   <!-- gen:features:shipped -->  ...  <!-- /gen:features:shipped -->     (also :next and :planned)
 //   <!-- gen:status:<feature id> -->  ...  <!-- /gen:status:<feature id> -->
 //   <!-- gen:meta -->  ...  <!-- /gen:meta -->
+//   <!-- gen:demo:button -->  ...  <!-- /gen:demo:button -->    (also :note)
 //
 // It is not a build step: the site is served as it is in the repository. test/site.test.mjs fails when a
 // page, robots.txt or sitemap.xml differs from what this script would write.
@@ -42,6 +44,37 @@ export function ogImagePath(site) {
     throw new Error(`site.json ogImage must be a relative path inside site/, got "${raw}"`);
   }
   return raw;
+}
+
+/**
+ * demoUrl from site.json: the https origin of the read-only copy of the dashboard (the static export), or ''
+ * when there is none. Only a bare origin is accepted (no path, query, credentials or port), so the link the
+ * pages carry is exactly the origin the tests allow. Throws on a bad value.
+ */
+export function demoUrl(site) {
+  const raw = String(site?.demoUrl ?? '').trim();
+  if (!raw) return '';
+  let url = null;
+  try { url = new URL(raw); } catch { /* reported below */ }
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.port || raw.replace(/\/$/, '') !== url.origin) {
+    throw new Error(`site.json demoUrl must be a bare https origin such as https://demo.example, got "${raw}"`);
+  }
+  return url.origin;
+}
+
+/** The names of the live demo blocks: gen:demo:button and gen:demo:note. */
+export const DEMO_BLOCKS = ['button', 'note'];
+
+/**
+ * The live demo blocks: a secondary button for the hero, and one sentence for getting started. Empty without a
+ * demoUrl. null for a name that is not in DEMO_BLOCKS, checked first, so an unknown block is never emptied.
+ */
+export function demoLines(site, kind) {
+  if (!DEMO_BLOCKS.includes(kind)) return null;
+  const url = demoUrl(site);
+  if (!url) return [];
+  if (kind === 'button') return [`<a class="btn btn-ghost" data-cta="demo" href="${esc(url)}">Live demo</a>`];
+  return [`<p>To look around before you install, the <a href="${esc(url)}">live demo</a> is a read-only copy of the dashboard with the project's own recipe collection, rebuilt from the <code>main</code> branch.</p>`];
 }
 
 /**
@@ -93,6 +126,10 @@ export function renderSitemap(site, pages) {
 /** The lines for one marker block, by its name. Throws on a name this script does not know. */
 export function blockLines(name, page, { site, features }) {
   if (name === 'meta') return metaLines(site, page);
+  if (name.startsWith('demo:')) {
+    const lines = demoLines(site, name.slice(5));
+    if (lines) return lines;
+  }
   const [kind, arg] = [name.slice(0, name.indexOf(':')), name.slice(name.indexOf(':') + 1)];
   if (kind === 'features' && STATUSES.includes(arg)) return renderGroup(features.features, arg);
   if (kind === 'status') {
@@ -120,6 +157,7 @@ export async function loadData(dir = SITE) {
   const errs = validateFeatures(data.features);
   if (errs.length) throw new Error(`site/data/features.json is not valid:\n  ${errs.join('\n  ')}`);
   baseUrl(data.site);
+  demoUrl(data.site);
   return data;
 }
 
