@@ -12,7 +12,7 @@ import { isMain } from './is-main.mjs';
 
 export { SELECTORS };
 
-const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
+export const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
 let opts = { headed: false, only: null }; // set in the try block below, so bad options print a FAIL line
 const enabled = (name) => !opts.only || opts.only === name;
 const q = JSON.stringify;

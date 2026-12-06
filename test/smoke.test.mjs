@@ -8,7 +8,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
+import { checks, smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
 import { SELECTORS } from '../scripts/browser/selectors.mjs';
 import { withBrowser } from '../scripts/browser/support.mjs';
 import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
@@ -38,6 +38,11 @@ test('--only features on a bank with no recipes fails at once with a clear messa
   const only = (name) => (check) => check === name;
   assert.throws(() => fixtures([], only('features')), /the bank has no recipe/);
   assert.deepEqual(fixtures([], only('grid')), { step: undefined, page: undefined }, 'the grid check runs on an empty bank');
+});
+
+test('the README lists every smoke check --only accepts', async () => {
+  const readme = await readFile(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`--only ${checks.join('|')}\``), `README.md: --only ${checks.join('|')}`);
 });
 
 test('the smoke test checks its fixtures before it starts the browser', async () => {
