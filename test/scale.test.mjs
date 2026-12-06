@@ -627,3 +627,16 @@ test('a hyphenated size in a bracket that counts the containers again', () => {
     ['2 tins (14oz x 2)', 0.5, '1 tin (14oz x 1)'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #74, the same for a bracket with each: when a container comes before the bracket, the count is
+// that container's, so only a container word straight after the bracket agrees with it. With no container before
+// the bracket, the word after it is what is counted and still agrees.
+test('after a bracket with each behind a container, only a container word agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['1 bag (500g each) tortilla chips', 2, '2 bags (500g each) tortilla chips'],
+    ['2 bags (500g each) tortillas', 0.5, '1 bag (500g each) tortillas'],
+    ['2 cans (400g each) tins', 0.5, '1 can (400g each) tin'],
+    ['2 (50g) eggs', 0.5, '1 (50g) egg'],
+    ['1 large (28 oz) can', 2, '2 large (28 oz) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
