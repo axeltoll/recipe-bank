@@ -17,7 +17,7 @@ All tokens are custom properties on `:root` in `public/styles.css`. Components u
 
 ### Colour
 
-The theme follows the system (`prefers-color-scheme`) until the reader chooses one. The header's theme button steps through **same as your device, light, dark**; light and dark set `data-theme` on `<html>` and are remembered in `localStorage` (`rb:theme`), and "same as your device" removes both. CSS needs the dark values in two rules (the media query and the attribute); `test/design.test.mjs` fails if the two lists differ, and checks every pair in the contrast table below against the real values.
+The theme follows the system (`prefers-color-scheme`) until the reader chooses one. The header's theme button steps through **same as your device, light, dark**; light and dark set `data-theme` on `<html>` and are remembered in `localStorage` (`rb:theme`), and "same as your device" removes both. The browser bar follows too: `index.html` has one `theme-color` meta per `prefers-color-scheme` (each scheme's `--bg`) for first paint, and `public/ui/theme.js` gives both metas the chosen theme's `--bg` and puts their own colours back for "same as your device" (`test/theme-color.test.mjs`). CSS needs the dark values in two rules (the media query and the attribute); `test/design.test.mjs` fails if the two lists differ, and checks every pair in the contrast table below against the real values.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
