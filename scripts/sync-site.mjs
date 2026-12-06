@@ -26,14 +26,24 @@ export const PLACEHOLDER_BASE = 'https://base-url.invalid';
 /** Pages that search engines should not list. */
 export const NOINDEX = ['404.html'];
 
-const BLOCK = /^([ \t]*)<!-- gen:([a-z0-9:-]+) -->\n([\s\S]*?)^[ \t]*<!-- \/gen:\2 -->/gm;
+// The newline after the opening marker is captured, so a CRLF page is matched and keeps its line endings.
+const BLOCK = /^([ \t]*)<!-- gen:([a-z0-9:-]+) -->(\r?\n)([\s\S]*?)^[ \t]*<!-- \/gen:\2 -->/gm;
 
-/** The base URL from site.json without trailing slashes, or '' when it is not set. Throws on a bad value. */
+/**
+ * The base URL from site.json without trailing slashes, or '' when it is not set. Throws on a bad value: it must
+ * parse as an https address with a host (a path is allowed), without query, fragment or credentials.
+ */
 export function baseUrl(site) {
   const raw = String(site?.baseUrl ?? '').trim();
   if (!raw) return '';
-  if (!/^https:\/\/[^\s"'<>]+$/.test(raw)) throw new Error(`site.json baseUrl must be an https address, got "${raw}"`);
-  return raw.replace(/\/+$/, '');
+  let url = null;
+  if (/^https:\/\/[^\s"'<>/]+(\/[^\s"'<>]*)?$/.test(raw) && !/[?#]/.test(raw)) {
+    try { url = new URL(raw); } catch { /* reported below */ }
+  }
+  if (!url || url.protocol !== 'https:' || !url.hostname || url.search || url.hash || url.username || url.password) {
+    throw new Error(`site.json baseUrl must be an https address with a host and no query, fragment or credentials, got "${raw}"`);
+  }
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
 }
 
 /** ogImage from site.json: a relative path to a file inside site/ (no scheme, no leading slash, no ..). */
@@ -130,7 +140,9 @@ export function blockLines(name, page, { site, features }) {
     const lines = demoLines(site, name.slice(5));
     if (lines) return lines;
   }
-  const [kind, arg] = [name.slice(0, name.indexOf(':')), name.slice(name.indexOf(':') + 1)];
+  const colon = name.indexOf(':');
+  if (colon < 0) throw new Error(`${page}: unknown block gen:${name}`);
+  const [kind, arg] = [name.slice(0, colon), name.slice(colon + 1)];
   if (kind === 'features' && STATUSES.includes(arg)) return renderGroup(features.features, arg);
   if (kind === 'status') {
     const feature = features.features.find((f) => f.id === arg);
@@ -142,9 +154,9 @@ export function blockLines(name, page, { site, features }) {
 
 /** Returns the page with every marker block rewritten from the data. Text outside the blocks is untouched. */
 export function syncPage(html, page, data) {
-  return html.replace(BLOCK, (all, indent, name) => {
+  return html.replace(BLOCK, (all, indent, name, nl) => {
     const lines = blockLines(name, page, data);
-    return `${indent}<!-- gen:${name} -->\n${lines.map((l) => `${indent}${l}\n`).join('')}${indent}<!-- /gen:${name} -->`;
+    return `${indent}<!-- gen:${name} -->${nl}${lines.map((l) => `${indent}${l}${nl}`).join('')}${indent}<!-- /gen:${name} -->`;
   });
 }
 
@@ -161,20 +173,28 @@ export async function loadData(dir = SITE) {
   return data;
 }
 
-if (isMain(import.meta.url)) {
-  const data = await loadData();
-  const pages = await listPages();
-  const changed = [];
-  const put = async (rel, next) => {
-    const file = join(SITE, rel);
-    const before = await readFile(file, 'utf8').catch(() => null);
-    if (before === next) return;
-    await writeFile(file, next);
-    changed.push(rel);
+/**
+ * What `npm run site:sync` would rewrite in `dir`, without writing: `changes` lists each page, robots.txt or
+ * sitemap.xml that differs from what the data files give, as { rel, next }. Also used by npm run site:stage.
+ */
+export async function syncChanges(dir = SITE) {
+  const data = await loadData(dir);
+  const pages = await listPages(dir);
+  const changes = [];
+  const compare = async (rel, next) => {
+    const before = await readFile(join(dir, rel), 'utf8').catch(() => null);
+    if (before !== next) changes.push({ rel, next });
   };
-  for (const page of pages) await put(page, syncPage(await readFile(join(SITE, page), 'utf8'), page, data));
-  await put('robots.txt', renderRobots(data.site));
-  await put('sitemap.xml', renderSitemap(data.site, pages));
+  for (const page of pages) await compare(page, syncPage(await readFile(join(dir, page), 'utf8'), page, data));
+  await compare('robots.txt', renderRobots(data.site));
+  await compare('sitemap.xml', renderSitemap(data.site, pages));
+  return { data, changes };
+}
+
+if (isMain(import.meta.url)) {
+  const { data, changes } = await syncChanges();
+  for (const { rel, next } of changes) await writeFile(join(SITE, rel), next);
+  const changed = changes.map(({ rel }) => rel);
   console.log(changed.length ? `site: rewrote ${changed.join(', ')}` : 'site: already in step with data/');
   if (!baseUrl(data.site)) console.log('site: baseUrl is empty, so no canonical or og:url was written (see site/README.md)');
 }
