@@ -44,7 +44,11 @@ export function fixtures(recipes, enabled) {
 export function homeRendered(doc, { cards, emptyState }) {
   return Boolean(doc.querySelector(cards) || doc.querySelector(emptyState));
 }
-export const homeReady = `(${homeRendered})(document, ${q({ cards: SELECTORS.cards, emptyState: SELECTORS.emptyState })})`;
+// A function, not a string: page.waitFor reads a string as a CSS selector. Built with new Function so its source
+// text, which is what the page runs, carries the selectors and needs nothing but `document`.
+export const homeReady = new Function(
+  `return (${homeRendered})(document, ${q({ cards: SELECTORS.cards, emptyState: SELECTORS.emptyState })});`,
+);
 
 async function smoke(page, origin, label, recipes, fileCount) {
   await page.setViewport(1280, 800);
