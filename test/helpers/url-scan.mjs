@@ -111,12 +111,13 @@ function bracketPairs(src) {
  * True when the `=` of an assignment to a name at `at` is a default in a destructuring pattern or a parameter
  * list (`{ link = f(x) } = r`, `function g(link = f(x))`), read from the brackets around it: a pattern's closing
  * bracket is followed by `=`, `of` or `in`, or the pattern sits in another pattern or a parameter list; a
- * parameter list is followed by `=>`, or by `{` when no `if`, `for`, `while`, `switch`, `catch` or `with` opens it.
+ * parameter list is followed by `=>`, or by `{` when no `if`, `for`, `while`, `switch` or `with` opens it (`catch (…)`
+ * takes only a binding, so its brackets are a parameter list).
  */
 function isDefault(src, pairs, at) {
   const inside = (pos) => pairs.filter((p) => p.open < pos && pos < p.close).reduce((a, p) => (!a || p.open > a.open ? p : a), null);
   const params = (p) => p.ch === '(' && (/^\s*=>/.test(src.slice(p.close + 1))
-    || (/^\s*\{/.test(src.slice(p.close + 1)) && !/\b(?:if|for|while|switch|catch|with)\s*$/.test(src.slice(0, p.open))));
+    || (/^\s*\{/.test(src.slice(p.close + 1)) && !/\b(?:if|for|while|switch|with)\s*$/.test(src.slice(0, p.open))));
   const pattern = (p) => {
     if (!p || (p.ch !== '{' && p.ch !== '[')) return false;
     if (/^\s*(?:=(?![=>])|(?:of|in)\b)/.test(src.slice(p.close + 1))) return true;

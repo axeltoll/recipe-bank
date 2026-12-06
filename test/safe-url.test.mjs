@@ -210,6 +210,9 @@ test('the raw-URL scan needs the builder to make the whole value', () => {
     `const o = { m(link = safeUrl(x)) { return ${A}; } };`,
     `list.map(({ link = safeUrl(x) }) => ${A});`,
     `\`\${list.map(({ link = safeUrl(x) }) => ${A})}\``,
+    // `catch (…)` takes only a binding, so its brackets are a parameter list too.
+    `try { f(); } catch ({ link = safeUrl(x) }) { ${A}; }`,
+    `try { f(); } catch ([link = safeUrl(x)]) { ${A}; }`,
   ]) assert.deepEqual(rawUrlAttributes(code), ['esc(link)'], code);
   for (const code of [
     `function f(link = safeUrl(x)) { link = safeUrl(link); return ${A}; }`,
@@ -218,6 +221,7 @@ test('the raw-URL scan needs the builder to make the whole value', () => {
     `let link; if (link = safeUrl(x)) { use(link); } ${A}`,
     `let link; f(a, link = safeUrl(x)); ${A}`,
     `let link; const list = [link = safeUrl(x)]; ${A}`,
+    `let link; try { f(); } catch (e) { link = safeUrl(x); } ${A}`,
   ]) assert.deepEqual(rawUrlAttributes(code), [], code);
   // A default that is not built still fails, even with a later plain built `=` (the order is not read).
   assert.deepEqual(rawUrlAttributes(`function f(link = r.url) { link = safeUrl(link); return ${A}; }`), ['esc(link)']);
