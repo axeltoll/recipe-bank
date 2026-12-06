@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutIssues, deviceRecipe, filterSheetIssues, measureLayout } from '../scripts/browser/layout.mjs';
+import { runInNewContext } from 'node:vm';
+import { layoutIssues, deviceRecipe, filterSheetIssues, measureLayout, pseudoBox } from '../scripts/browser/layout.mjs';
 
 const snapshot = (overrides = {}) => ({ width: 390, scrollWidth: 390, targets: [], textLines: [], edgeSamples: [], ...overrides });
 test('device audit fails sideways scroll, undersized mobile targets and long lines', () => {
@@ -57,4 +58,43 @@ test('the open filter sheet reports only findings the closed page did not have',
   assert.deepEqual([sheet.opened, sheet.close], [true, true]);
   const already = await filterSheetIssues(fakePage({ state: 'open', measured }), [old], 390);
   assert.equal(already.close, false, 'a sheet that was already open stays open');
+});
+
+test('a pseudo-element hit box is measured from the padding box, not the border box', () => {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  assert.deepEqual(pseudoBox({ width: 40, height: 30 }, none, [-4, -4, -4, -4]), { width: 48, height: 38 });
+  assert.deepEqual(pseudoBox({ width: 40, height: 30 }, { top: 1, right: 2, bottom: 3, left: 4 }, [-4, -4, -4, -4]),
+    { width: 42, height: 34 }, 'the borders are not part of the containing block');
+  assert.deepEqual(pseudoBox({ width: 40, height: 30 }, { top: 2, right: 2, bottom: 2, left: 2 }, [0, 5, 0, 5]), { width: 26, height: 26 });
+});
+
+/** A page with one 40 x 40 button, 2 px borders and a ::before with -4 px insets: as the page runs it, in a vm. */
+function measureFakeButton() {
+  const paints = { opacity: '1', visibility: 'visible', backgroundColor: 'rgb(255, 255, 255)', backgroundImage: 'none' };
+  const button = {
+    tagName: 'BUTTON', id: 'go', disabled: false, textContent: 'Go', labels: [],
+    getAttribute: () => null, matches: () => false, getClientRects: () => [{}], checkVisibility: () => true,
+    getBoundingClientRect: () => ({ width: 40, height: 40 }),
+  };
+  const styles = {
+    '::before': { content: '""', position: 'absolute', top: '-4px', right: '-4px', bottom: '-4px', left: '-4px' },
+    '::after': { content: 'none' },
+    '': { position: 'relative', display: 'inline-block', getPropertyValue: (name) => (/^border-\w+-width$/.test(name) ? '2px' : '') },
+  };
+  const page = {
+    NodeFilter: { SHOW_TEXT: 4 }, innerWidth: 390, innerHeight: 844,
+    getComputedStyle: (el, pseudo = '') => (el === button ? styles[pseudo] : paints),
+    document: {
+      documentElement: { scrollWidth: 390 }, body: { scrollWidth: 390 },
+      querySelectorAll: () => [button], elementsFromPoint: () => [],
+      createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 0 }) }) }),
+      createTreeWalker: () => ({ nextNode: () => null }),
+    },
+  };
+  return runInNewContext(`(${measureLayout})()`, page);
+}
+
+test('measureLayout runs from its source text and counts the border in a pseudo-element hit box', () => {
+  const [target] = measureFakeButton().targets;
+  assert.deepEqual([target.width, target.height], [44, 44], '40 - 2 * 2 + 2 * 4');
 });
