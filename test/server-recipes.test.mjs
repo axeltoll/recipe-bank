@@ -142,6 +142,44 @@ test('creating a recipe for a queued video removes that queue entry only', async
   assert.deepEqual(queue.map((q) => q.id), ['queued-2']);
 });
 
+test('a retried POST after a failed queue write removes the queue entry; another recipe with that id still gets 409', {
+  skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs a folder this process cannot write to',
+}, async () => {
+  const { chmod } = await import('node:fs/promises');
+  const dataDir = join(dir, 'data');
+  const queueFile = join(dataDir, 'queue.json');
+  const video = { platform: 'youtube', id: 'TestVideo04', url: 'https://www.youtube.com/shorts/TestVideo04' };
+  const before = await readQueue();
+  await writeFile(queueFile, JSON.stringify([...before, { ...before[0], id: 'queued-retry', video }], null, 2) + '\n');
+  const saved = recipe({ id: 'retry-toast', video });
+
+  // The data folder refuses writes: the recipe file is created, the queue write fails.
+  await chmod(dataDir, 0o555);
+  let first;
+  try {
+    first = await send('POST', '/api/recipes', saved);
+  } finally {
+    await chmod(dataDir, 0o755);
+  }
+  assert.equal(first.status, 500);
+  assert.equal(await readRecipe('retry-toast'), JSON.stringify(saved, null, 2) + '\n');
+  assert.ok((await readQueue()).some((q) => q.id === 'queued-retry'));
+
+  // Same id, another video: still a duplicate, and the queue is left alone.
+  const other = await send('POST', '/api/recipes', recipe({
+    id: 'retry-toast',
+    video: { platform: 'youtube', id: 'TestVideo07', url: 'https://www.youtube.com/shorts/TestVideo07' },
+  }));
+  assert.equal(other.status, 409);
+  assert.ok((await readQueue()).some((q) => q.id === 'queued-retry'));
+
+  const retry = await send('POST', '/api/recipes', saved);
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { recipe: saved, dequeued: ['queued-retry'] });
+  assert.deepEqual((await readQueue()).map((q) => q.id), before.map((q) => q.id));
+  assert.equal(await readRecipe('retry-toast'), JSON.stringify(saved, null, 2) + '\n');
+});
+
 test('PUT /api/recipes/<id> replaces the file', async () => {
   const changed = recipe({ title: 'Better Test Toast', notes: ['Edited in the dashboard'] });
   const res = await send('PUT', '/api/recipes/test-toast', changed);
