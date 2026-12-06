@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { createSiteServer, resolveSitePath } from '../scripts/serve-site.mjs';
 
 test('the preview server does not follow a symlink out of the site folder', async (t) => {
@@ -42,8 +42,11 @@ test('the preview server takes a relative site folder or one with a trailing sla
   const root = join(dir, 'site');
   await mkdir(root);
   await writeFile(join(root, 'index.html'), 'home page');
-  // relative() gives a normalised path; a './'-prefixed one is not, and is how a person types it.
-  for (const given of [`${root}/`, relative(process.cwd(), root), `./${relative(process.cwd(), root)}`]) {
+  // relative() gives a normalised path; a './'-prefixed one is not, and is how a person types it. When the
+  // temporary folder is on another drive than the working folder (Windows), relative() gives an absolute path
+  // and there is no relative form to try.
+  const rel = relative(process.cwd(), root);
+  for (const given of [`${root}/`, ...(isAbsolute(rel) ? [] : [rel, `./${rel}`])]) {
     const server = createSiteServer(given);
     await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
     try {
