@@ -81,7 +81,8 @@ function initProgress() {
   const draw = () => {
     frame = 0;
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max).toFixed(4) : 0})`;
+    // Clamped both ways: overscroll (Safari's bounce) gives a negative scrollY at the top.
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)).toFixed(4) : 0})`;
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
   window.addEventListener('scroll', schedule, { passive: true });
@@ -103,7 +104,8 @@ function initSticky() {
     bar.classList.toggle('is-on', on);
     bar.toggleAttribute('inert', !on);
   };
-  new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; sync(); }).observe(hero);
+  // One batch can hold several entries for the hero, oldest first: the last one is where it is now.
+  new IntersectionObserver((entries) => { heroVisible = entries[entries.length - 1].isIntersecting; sync(); }).observe(hero);
   const watch = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.isIntersecting) onScreen.add(entry.target); else onScreen.delete(entry.target);

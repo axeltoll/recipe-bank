@@ -201,7 +201,10 @@ input[type='checkbox'] { accent-color: var(--accent); }
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--bg);
 }
-main:focus-visible { outline: none; box-shadow: none; }
+/* main (tabindex="-1") takes focus from the skip link and on every route change. Browsers match :focus-visible there
+   only after a key press, so a click or tap leaves it plain and a keyboard reader sees where focus went. The ring is
+   drawn inside main's edge, which spans the page, and without the halo. */
+main:focus-visible { outline-offset: -2px; box-shadow: none; }
 
 .muted { color: var(--muted); }
 .sr-only {

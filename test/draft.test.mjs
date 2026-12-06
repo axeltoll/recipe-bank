@@ -4,12 +4,14 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, slugify, checkDraft, parseTimestamp, formatTimestamp,
-  handleFromUrl, emptyIngredient, emptyStep, formatRecipe, today, draftIndexMap, problemField,
+  handleFromUrl, emptyIngredient, emptyStep, formatRecipe, today, draftIndexMap, problemField, optionalFieldProblems,
 } from '../lib/draft.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
+import { validateSchema } from '../lib/json-schema.mjs';
 import { videoKey, PLATFORMS } from '../lib/video.mjs';
 
 const DIR = resolve(import.meta.dirname, '..', 'recipes');
+const schema = JSON.parse(await readFile(resolve(import.meta.dirname, '..', 'schema', 'recipe.schema.json'), 'utf8'));
 
 async function allRecipes() {
   const files = (await readdir(DIR)).filter((f) => f.endsWith('.json')).sort();
@@ -165,6 +167,72 @@ test('nutrition numbers are numbers; an all-blank nutrition panel is no nutritio
   assert.deepEqual(checkDraft(d), ['nutrition.fat_g must be a number']);
   d.nutrition = { per: '', basis: '', calories: '', protein_g: '', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
   assert.ok(!('nutrition' in recipeFromDraft(d)));
+});
+
+// #43: npm run validate also applies the JSON Schema's optional-field rules; the editor must not pass what it rejects.
+test('checkDraft applies the schema\'s optional-field rules: nutrition needs per and basis, a handle starts with @', () => {
+  const d = filledDraft();
+  d.nutrition = { per: '', basis: '', calories: '100', protein_g: '', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
+  d.creator.handle = 'nohandle';
+  const problems = checkDraft(d);
+  assert.deepEqual(problems.map((p) => p.split(' ')[0]), ['creator.handle', 'nutrition.per', 'nutrition.basis'], problems.join('\n'));
+  assert.deepEqual(problems.map((p) => problemField(p, d)), ['creator.handle', 'nutrition.per', 'nutrition.basis']);
+  assert.ok(validateSchema(schema, recipeFromDraft(d)).length > 0, 'npm run validate rejects it too');
+
+  d.creator.handle = '@handle';
+  Object.assign(d.nutrition, { per: 'slice', basis: 'description' });
+  assert.deepEqual(checkDraft(d), []);
+  assert.deepEqual(validateSchema(schema, recipeFromDraft(d)), []);
+});
+
+test('optionalFieldProblems and the JSON Schema judge optional fields the same way', async () => {
+  const base = () => recipeFromDraft(Object.assign(filledDraft(), {
+    nutrition: { per: 'slice', basis: 'description', calories: '120', protein_g: '', carbs_g: '', fat_g: '', note: 'n', extra: {}, blank: {} },
+  }));
+  const cases = {
+    'as built': () => {},
+    'handle with @': (r) => { r.creator.handle = '@a.b'; },
+    'handle null': (r) => { r.creator.handle = null; },
+    'handle without @': (r) => { r.creator.handle = 'nohandle'; },
+    'handle with a space': (r) => { r.creator.handle = '@a b'; },
+    'handle bare @': (r) => { r.creator.handle = '@'; },
+    'handle as number': (r) => { r.creator.handle = 3; },
+    'nutrition null': (r) => { r.nutrition = null; },
+    'nutrition absent': (r) => { delete r.nutrition; },
+    'nutrition as text': (r) => { r.nutrition = 'lots'; },
+    'nutrition as list': (r) => { r.nutrition = []; },
+    'nutrition without per': (r) => { delete r.nutrition.per; },
+    'nutrition per blank': (r) => { r.nutrition.per = ' '; },
+    'nutrition per null': (r) => { r.nutrition.per = null; },
+    'nutrition without basis': (r) => { delete r.nutrition.basis; },
+    'nutrition basis unstated': (r) => { r.nutrition.basis = 'unstated'; },
+    'nutrition basis spoken': (r) => { r.nutrition.basis = 'spoken'; },
+    'calories null': (r) => { r.nutrition.calories = null; },
+    'calories as text': (r) => { r.nutrition.calories = '120'; },
+    'negative fat': (r) => { r.nutrition.fat_g = -1; },
+    'nutrition note null': (r) => { r.nutrition.note = null; },
+    'nutrition extra field': (r) => { r.nutrition.fibre_g = 3; },
+    'source null': (r) => { r.source = null; },
+    'source as text': (r) => { r.source = 'captions'; },
+    'source evidence as number': (r) => { r.source = { evidence: 3 }; },
+    'source quantity_basis null': (r) => { r.source = { quantity_basis: null }; },
+    'source empty': (r) => { r.source = {}; },
+    'ingredient note': (r) => { r.components[0].ingredients[0].note = 'thick'; },
+    'ingredient note as number': (r) => { r.components[0].ingredients[0].note = 3; },
+    'ingredient note null': (r) => { r.components[0].ingredients[0].note = null; },
+    'serves null': (r) => { r.serves = null; },
+    'serves as text': (r) => { r.serves = '2'; },
+    'serves as number': (r) => { r.serves = 4; },
+  };
+  for (const [name, change] of Object.entries(cases)) {
+    const r = base();
+    change(r);
+    assert.deepEqual(validateRecipe(r), [], `${name}: the contract passes, so only the optional fields differ`);
+    const ours = optionalFieldProblems(r);
+    const theirs = validateSchema(schema, r);
+    assert.equal(ours.length > 0, theirs.length > 0, `${name}: ours ${JSON.stringify(ours)}, schema ${JSON.stringify(theirs)}`);
+  }
+  for (const { f, r } of await allRecipes()) assert.deepEqual(optionalFieldProblems(r), [], f);
 });
 
 test('tags, notes and gaps drop blank entries; tags are lowercased', () => {

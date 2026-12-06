@@ -92,7 +92,8 @@ test('the CLI scripts run their main block when started through a symlink', asyn
       child.stdout.on('data', (c) => { out += c; });
       child.stderr.on('data', (c) => { out += c; });
       child.on('error', fail);
-      child.on('exit', (code) => ok({ code, out }));
+      // 'close', not 'exit': the pipes may still hold the last output when the process exits.
+      child.on('close', (code) => ok({ code, out }));
     });
   };
   const queue = await run('queue.mjs', ['no-such-command']);
