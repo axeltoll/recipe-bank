@@ -214,7 +214,7 @@
     "No nutrition information is provided on any surface."
   ],
   "source": {
-    "evidence": "Public description (measured ingredient list + 6-step method), YouTube transcript-API (17 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 11 sampled frames: tesseract sweep (noise only) plus one control-proven auxiliary-vision read confirming ground chicken, the oil-pour, the filling scoop, steaming dumplings and no on-screen text. Master video not retained; SHA-256 and re-fetch command kept in the vault evidence bundle.",
+    "evidence": "Public description (measured ingredient list + 6-step method), YouTube transcript-API (17 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 11 sampled frames: tesseract sweep (noise only) plus one control-proven auxiliary-vision read confirming ground chicken, the oil-pour, the filling scoop, steaming dumplings and no on-screen text. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
     "quantity_basis": "Quantities come from the creator's description; the narration supplies two additional filling ingredients (honey, white pepper) with no amounts. Where the two sources conflict (chicken form, chili-oil placement, steam time, broth/stock wording), both readings are recorded and none is silently chosen. No amounts, temperatures or times were invented from generic cooking knowledge; vague narration ('a little bit', 'some') is treated as unstated."
   }
 }

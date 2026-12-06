@@ -214,7 +214,7 @@
     "Fish-sauce brand: the description says Chin-Su; the visible bottle says PHU QUOC. The source never reconciles this."
   ],
   "source": {
-    "evidence": "Public description (full measured recipe), YouTube transcript-API (21 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 10 sampled frames: tesseract sweep (noise except a CHIN-SU bottle label at ~0:23) and one control-proven auxiliary-vision read. Master video not retained; SHA-256 and re-fetch command kept in the vault evidence bundle.",
+    "evidence": "Public description (full measured recipe), YouTube transcript-API (21 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 10 sampled frames: tesseract sweep (noise except a CHIN-SU bottle label at ~0:23) and one control-proven auxiliary-vision read. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
     "quantity_basis": "All quantities and the method order come from the creator's public description; narration timestamps anchor the steps it covers (rice cooker, molds, nori, fridge). Tuna-cooking and filling-chill steps are description-only and carry no invented timestamps. No amounts were taken from generic cooking knowledge; vague source wording ('a small amount', 'some', 'a few minutes') is preserved as-is."
   }
 }
