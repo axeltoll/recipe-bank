@@ -156,7 +156,15 @@ test('the raw-URL scan catches every quoting and expression form', () => {
   assert.deepEqual(rawUrlAttributes('const src = v && embedUrl(v); `<iframe src="${esc(src)}">`'), []);
   assert.deepEqual(rawUrlAttributes('const src = v && v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
   assert.deepEqual(rawUrlAttributes('const { link } = r; `<a href="${esc(link)}">`'), ['esc(link)'], 'destructured: never assigned from safeUrl');
-  for (const good of ['href="${esc(safeUrl(r.creator.url))}"', "src='${esc(watchUrl(r.video, t))}'", 'href="#/r/${esc(r.id)}"']) {
+  // Issue #58: the browser trims the value before it reads the scheme, and a builder may give an empty value.
+  assert.deepEqual(rawUrlAttributes('<a href=" ${r.url}">'), ['r.url']);
+  assert.deepEqual(rawUrlAttributes("<a href='\n  ${esc(r.url)}'>"), ['esc(r.url)']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(safeUrl(a))}${b}">'), ['b']);
+  assert.deepEqual(rawUrlAttributes('<a href="${esc(safeUrl(a))} ${esc(b)}">'), ['esc(b)']);
+  assert.deepEqual(rawUrlAttributes('<a href=${safeUrl(a)}${b}>'), ['b']);
+  assert.deepEqual(rawUrlAttributes('<a href="${safeUrl(a)}${safeUrl(b)}">'), []);
+  for (const good of ['href="${esc(safeUrl(r.creator.url))}"', "src='${esc(watchUrl(r.video, t))}'", 'href="#/r/${esc(r.id)}"',
+    'href="${recipeHash(a)}/${b}"', 'href="#/r/${a}${b}"']) {
     assert.deepEqual(rawUrlAttributes(`<a ${good}>`), [], good);
   }
 });
@@ -168,6 +176,19 @@ test('the raw-URL scan needs the builder to make the whole value', () => {
   assert.deepEqual(rawUrlAttributes('<a href="${esc(recipeHash(r.id)) + r.url}">'), ['esc(recipeHash(r.id)) + r.url']);
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) || v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
   assert.deepEqual(rawUrlAttributes('const src = v && embedUrl(v) || v.url; `<iframe src="${esc(src)}">`'), ['esc(src)']);
+  // Issue #58: a fallback on the next line, a logical or other compound assignment.
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\n  || v.url;\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) ||\n  v.url\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) // the player\n  ?? v.url\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
+  for (const op of ['||=', '??=', '&&=', '+=']) {
+    assert.deepEqual(rawUrlAttributes(`let link = safeUrl(a); link ${op} r.url; \`<a href="\${esc(link)}">\``), ['esc(link)'], op);
+  }
+  assert.deepEqual(rawUrlAttributes('let link = safeUrl(a); link += safeUrl(b); `<a href="${esc(link)}">`'), ['esc(link)'], '+= appends');
+  assert.deepEqual(rawUrlAttributes('let link = safeUrl(a); link ??= safeUrl(b); `<a href="${esc(link)}">`'), []);
+  // A statement that ends at a line break without a semicolon, or whose value starts on the next line.
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\nconst y = v.url\n`<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes('const src =\n  embedUrl(v, {\n    start: t,\n  });\n`<iframe src="${esc(src)}">`'), []);
+  assert.deepEqual(rawUrlAttributes("const src = embedUrl(v) // it's the player\n// || v.url\n`<iframe src=\"${esc(src)}\">`"), []);
   // Still fine: one builder call, with nested calls and brackets inside it.
   assert.deepEqual(rawUrlAttributes('<a href="${esc(watchUrl(r.video, Math.max(0, s[i].t)))}">'), []);
   assert.deepEqual(rawUrlAttributes('<iframe src="${esc(v && embedUrl(v, { start: (t) }))}">'), []);
