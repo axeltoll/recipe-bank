@@ -56,13 +56,16 @@ test('the file count, the live server and the static build all read the one data
 test('the static build of a private bank stays in a folder only this user can read', async () => {
   const bank = await tempBank([makeRecipe('private-recipe', 6)]);
   const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
-  const saved = process.env.TMPDIR;
+  // os.tmpdir() reads these on every call (TMPDIR on POSIX, TEMP then TMP on Windows), so startStatic builds under tmp.
+  const VARS = ['TMPDIR', 'TEMP', 'TMP'];
+  const saved = Object.fromEntries(VARS.map((name) => [name, process.env[name]]));
   const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
   try {
-    process.env.TMPDIR = tmp; // os.tmpdir() reads it on every call, so startStatic builds under tmp
+    for (const name of VARS) process.env[name] = tmp;
     await withBrowser(async (_page, _origins, startStatic) => {
       const origin = await startStatic();
       const [dir, ...more] = await readdir(tmp);
+      assert.ok(dir, 'the build went into the temporary folder');
       assert.deepEqual(more, [], 'one temporary folder');
       // Windows has no POSIX modes to check.
       if (process.platform !== 'win32') assert.equal((await stat(join(tmp, dir))).mode & 0o777, 0o700, 'the folder stays 0700 after the build');
@@ -71,7 +74,7 @@ test('the static build of a private bank stays in a folder only this user can re
     }, { dataDir: bank, launcher });
     assert.deepEqual(await readdir(tmp), [], 'cleanup removes the temporary folder');
   } finally {
-    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+    for (const name of VARS) if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name];
     await rm(tmp, { recursive: true, force: true });
     await rm(bank, { recursive: true, force: true });
   }
