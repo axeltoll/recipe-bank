@@ -413,7 +413,7 @@ function routeRoot(win) {
  * same hashchange, before the feature swaps the link; `then` are hashes visited after things settle.
  * Returns the route root after things settle.
  */
-async function openPackLink(hash, { featureFirst, leaveTo = null, then = [] }) {
+async function openPackLink(hash, { featureFirst, leaveTo = null, then = [], until = null }) {
   const { install } = await import('../public/features/packs-feature.js');
   const listeners = [];
   const fire = () => setTimeout(() => { for (const fn of [...listeners]) fn({ type: 'hashchange' }); }, 0);
@@ -457,7 +457,14 @@ async function openPackLink(hash, { featureFirst, leaveTo = null, then = [] }) {
     }
     loc.hash = hash;
     fire();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    // The feature reads and decodes the pack asynchronously: with `until`, wait for that state (a busy CI host can
+    // take far longer than a fixed pause); without it, a short pause for tests that assert something stays absent.
+    if (until) {
+      const deadline = Date.now() + 5000;
+      while (!until(root, loc) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
     for (const next of then) {
       loc.hash = next;
       fire();
@@ -474,7 +481,8 @@ test('a #pack= link opens whichever hashchange listener runs first, the router\'
   const link = packLink(exportPack([makeRecipe('alpha', 1)], { title: 'Shared soups' }), 'http://127.0.0.1:4780/');
   const hash = link.slice(link.indexOf('#'));
   for (const featureFirst of [false, true]) {
-    const { root, loc } = await openPackLink(hash, { featureFirst });
+    const opened = (root, loc) => loc.hash === '#/packs' && /Shared soups/.test(root.plan());
+    const { root, loc } = await openPackLink(hash, { featureFirst, until: opened });
     assert.equal(loc.hash, '#/packs', `featureFirst=${featureFirst}`);
     assert.match(root.plan(), /Shared soups/, `the pack is open (featureFirst=${featureFirst})`);
     assert.match(root.plan(), /data-status="new"/);
@@ -483,7 +491,7 @@ test('a #pack= link opens whichever hashchange listener runs first, the router\'
 
 test('a #pack= link with a bad % escape shows the damaged-link message (#19)', async () => {
   for (const featureFirst of [false, true]) {
-    const { root } = await openPackLink('#pack=%E0%A4%A', { featureFirst });
+    const { root } = await openPackLink('#pack=%E0%A4%A', { featureFirst, until: (r) => /damaged or incomplete/.test(r.plan()) });
     assert.match(root.plan(), /This pack link is damaged or incomplete\./, `featureFirst=${featureFirst}`);
   }
 });
