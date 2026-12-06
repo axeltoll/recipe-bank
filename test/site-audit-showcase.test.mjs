@@ -23,4 +23,10 @@ test('matches treats a null search like no search, as emptyMessage does', () => 
   assert.equal(matches(r, { q: null }), true);
   assert.equal(matches(r, { q: undefined }), true);
   assert.match(emptyMessage({ q: null, keys: [] }), /^No recipe matches that search/);
+  // With an ingredient picked the message reads `searched`: a null search is no search, not the text "null".
+  for (const q of [null, undefined]) {
+    const m = emptyMessage({ q, keys: ['egg'] });
+    assert.doesNotMatch(m, /matches the search/, String(q));
+    assert.equal(m, emptyMessage({ q: '', keys: ['egg'] }));
+  }
 });
