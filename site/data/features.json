@@ -12,7 +12,7 @@
       "id": "cook-from-video",
       "status": "shipped",
       "title": "Cook from the video",
-      "text": "Each recipe embeds the original video. Every step has a play from here timestamp, and you can tick off ingredients as you go.",
+      "text": "Each recipe embeds the original video where the platform allows it, and links to it otherwise. On a YouTube recipe, a step with a timestamp has a play from here button. Other platforms show the time as text. You can tick off ingredients as you go.",
       "source": "README.md (What it does), public/app.js"
     },
     {
