@@ -528,3 +528,31 @@ test('an amount that rounds back to itself keeps the creator\'s own characters',
   const recipe = { id: 'p', title: 'P', serves: '6', components: [{ name: 'M', steps: [], ingredients: [ing] }] };
   assert.doesNotMatch(renderScale(recipe, 6.1 / 6), /rbf-scaled/);
 });
+
+// Office review of #61: agree() skips size words the same way leadingPack() does: several of them, with a period.
+test('the count word agrees through several size words, as the container after an x pack size does', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g whole large tins', 0.5, '1 x 400g whole large tin'],
+    ['2 x 400g whole large. tins', 0.5, '1 x 400g whole large. tin'],
+    ['1 whole large onion', 2, '2 whole large onions'],
+    ['2 large whole onions', 0.5, '1 large whole onion'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #61: a range in either half of a dual-unit size before an x count is still the size of one pack.
+test('a dual-unit size with a range keeps its size before an x count; only the count scales', () => {
+  for (const [text, factor, want] of [
+    ['400-450g/14oz x 2', 2, '400-450g/14oz x 4'],
+    ['400-450g x 2', 2, '400-450g x 4'],
+    ['400g/14-15oz x 2', 2, '400g/14-15oz x 4'],
+    ['1 400-450g/14oz can', 2, '2 400-450g/14oz cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #61: a weight with no count leaves the word after it as written, size words or not.
+test('a weight with no count before size words and a count word leaves the word as written', () => {
+  for (const [text, factor, want] of [
+    ['100g large onion', 2, '200g large onion'],
+    ['100g onion', 2, '200g onion'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
