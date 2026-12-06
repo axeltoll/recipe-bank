@@ -223,7 +223,7 @@ test('no renderer puts a URL from data into href or src without safeUrl', async 
   ];
   for (const file of files) {
     const src = await readFile(file, 'utf8');
-    const rel = file.slice(ROOT.length + 1);
+    const rel = file.slice(ROOT.length + 1).replace(/\\/g, '/'); // Windows paths use backslashes
     assert.deepEqual(rawUrlAttributes(src).filter((e) => !REVIEWED[rel]?.includes(e)), [], rel);
   }
 });
