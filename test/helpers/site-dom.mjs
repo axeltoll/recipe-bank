@@ -45,7 +45,8 @@ function element(id) {
 
 /**
  * Installs a fresh document, window (globalThis), matchMedia and IntersectionObserver with one element per id.
- * Returns { els, media(query), observers, setScroll(y) }.
+ * Returns { els, document, media(query), observers, restore() }: `media` is the installed matchMedia, and
+ * restore() puts back every global the install replaced (call it in t.after, so tests can share a process).
  */
 export function installSiteDom(ids) {
   const els = Object.fromEntries(ids.map((id) => [id, element(id)]));
@@ -68,8 +69,7 @@ export function installSiteDom(ids) {
   });
   document.documentElement.scrollHeight = 5000;
   const matchMedia = (query) => (lists[query] ??= events({ matches: false, media: query }));
-  events(globalThis);
-  Object.assign(globalThis, {
+  const globals = events({
     window: globalThis,
     document,
     matchMedia,
@@ -82,7 +82,15 @@ export function installSiteDom(ids) {
     scrollY: 0,
     innerHeight: 800,
   });
-  return { els, document, media: matchMedia, observers };
+  const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  Object.assign(globalThis, globals);
+  const restore = () => {
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  };
+  return { els, document, media: matchMedia, observers, restore };
 }
 
 /** Lets pending promises and dynamic imports finish. */
