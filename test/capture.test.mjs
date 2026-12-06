@@ -363,7 +363,11 @@ test('a timeout after the output limit stopped the tool keeps the first error an
     if (pid < 0) { groupKills.push(pid); firstKillAt ??= Date.now(); return true; }
     return realKill.call(process, pid, signal);
   };
-  t.after(() => { process.kill = realKill; });
+  t.after(() => {
+    process.kill = realKill;
+    // Also when an assertion fails early: never leave the 30 s sleeper running.
+    for (const pid of groupKills) try { realKill.call(process, pid, 'SIGKILL'); } catch { /* already gone */ }
+  });
   const timeout = 1000;
   const started = Date.now();
   const pending = runCommand(process.execPath, ['-e', 'process.stdout.write("x".repeat(4096)); setTimeout(() => {}, 30000)'], { maxBuffer: 100, timeout });
@@ -373,7 +377,7 @@ test('a timeout after the output limit stopped the tool keeps the first error an
   await new Promise((r) => setTimeout(r, Math.max(0, started + timeout + 300 - Date.now())));
   process.kill = realKill;
   const kills = groupKills.length;
-  if (groupKills.length) realKill.call(process, groupKills[0], 'SIGKILL');
+  if (groupKills.length) try { realKill.call(process, groupKills[0], 'SIGKILL'); } catch { /* already gone */ }
   const result = await pending;
   if (!limitFirst) return t.skip('the tool took longer than the timeout to start');
   assert.equal(kills, 1, 'the process tree is killed once');

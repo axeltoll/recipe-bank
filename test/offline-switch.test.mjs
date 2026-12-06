@@ -262,6 +262,7 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
   const routes = new EventTarget();
   const realLocation = globalThis.location;
   globalThis.location = { hash: '', reload: () => reloads.push(1) };
+  const saved = ['sessionStorage', 'addEventListener'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   globalThis.sessionStorage = { getItem: () => null, setItem() {} };
   globalThis.addEventListener = routes.addEventListener.bind(routes);
   try {
@@ -274,7 +275,9 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     assert.equal(reloads.length, 1);
   } finally {
     globalThis.location = realLocation;
-    delete globalThis.sessionStorage;
-    delete globalThis.addEventListener;
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
   }
 });
