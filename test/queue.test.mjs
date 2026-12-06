@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
@@ -94,6 +95,27 @@ test('failed transformations and competing helper locks preserve the original qu
   await assert.rejects(updateQueueFile(file, assert.fail), /queue\.json\.agent\.tmp exists .*delete that file and retry .*agent\/QUEUE\.md/s);
   assert.equal(await readFile(`${file}.agent.tmp`, 'utf8'), 'another helper');
   assert.equal(await readFile(file, 'utf8'), original);
+});
+
+// The race: once this helper has renamed its staging file onto queue.json, the lock path is free and the next
+// helper may claim it at once. A cleanup that still removes that path would delete the other helper's lock, and a
+// third helper could then win the lock too. rename is swapped (through the builtin's live ESM bindings) for one that
+// creates the second helper's lock right after the real rename, which is exactly the moment of the race.
+test('a lock taken by the next helper right after the rename survives this helper\'s cleanup', async (t) => {
+  const { file } = await fixture(t);
+  const fsp = createRequire(import.meta.url)('node:fs/promises');
+  const realRename = fsp.rename;
+  const lock = `${file}.agent.tmp`;
+  fsp.rename = async (from, to) => {
+    await realRename(from, to);
+    if (from === lock) await writeFile(lock, 'next helper', { flag: 'wx' });
+  };
+  syncBuiltinESMExports();
+  t.after(() => { fsp.rename = realRename; syncBuiltinESMExports(); });
+  const next = await updateQueueFile(file, (queue) => markEntry(queue, 'a', 'analyzing'));
+  assert.equal(next[0].status, 'analyzing');
+  assert.equal(JSON.parse(await readFile(file, 'utf8'))[0].status, 'analyzing');
+  assert.equal(await readFile(lock, 'utf8'), 'next helper', 'the next helper\'s lock file is not removed');
 });
 
 test('concurrent external edits abort rather than overwrite the changed queue', async (t) => {

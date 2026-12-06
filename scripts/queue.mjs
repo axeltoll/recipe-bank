@@ -79,6 +79,7 @@ export async function updateQueueFile(file, transform) {
     throw new Error(`${path.basename(temporary)} exists (EEXIST): another queue helper is running, or one stopped `
       + 'without cleaning up. If no helper is running, delete that file and retry (see agent/QUEUE.md).');
   }
+  let renamed = false;
   try {
     const before = await readFile(file, 'utf8');
     const next = await transform(JSON.parse(before));
@@ -86,10 +87,12 @@ export async function updateQueueFile(file, transform) {
     await handle.close();
     if (await readFile(file, 'utf8') !== before) throw new Error('Queue changed during update; retry after stopping other writers.');
     await rename(temporary, file);
+    renamed = true;
     return next;
   } finally {
     await handle.close();
-    await rm(temporary, { force: true });
+    // After the rename the path is free and may already be the next helper's lock: leave it alone.
+    if (!renamed) await rm(temporary, { force: true });
   }
 }
 
