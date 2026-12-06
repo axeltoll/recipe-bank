@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,6 +32,19 @@ test('--only grid needs no timestamped YouTube recipe; the step checks still do'
   }
   const timed = makeRecipe('timed', 3);
   assert.deepEqual(fixtures([untimed, timed], only('recipe')), { step: timed, page: timed });
+});
+
+test('--only features on a bank with no recipes fails at once with a clear message', () => {
+  const only = (name) => (check) => check === name;
+  assert.throws(() => fixtures([], only('features')), /the bank has no recipe/);
+  assert.deepEqual(fixtures([], only('grid')), { step: undefined, page: undefined }, 'the grid check runs on an empty bank');
+});
+
+test('the smoke test checks its fixtures before it starts the browser', async () => {
+  const src = await readFile(join(ROOT, 'scripts', 'smoke.mjs'), 'utf8');
+  const main = src.slice(src.indexOf('if (isMain('));
+  assert.ok(main.indexOf('fixtures(recipes, enabled)') > 0, 'main checks the fixtures');
+  assert.ok(main.indexOf('fixtures(recipes, enabled)') < main.indexOf('withBrowser('), 'before the browser starts');
 });
 
 test('the file count, the live server and the static build all read the one data folder', async () => {
