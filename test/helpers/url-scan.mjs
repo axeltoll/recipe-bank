@@ -80,6 +80,67 @@ function statementEnd(src, i) {
   return src.length;
 }
 
+/**
+ * Every bracket pair in the source, as `{ open, close, ch }`, brackets inside a template's `${…}` included.
+ * Strings, comments and template text are skipped; a `${…}` itself is recorded with `ch: '${'`.
+ */
+function bracketPairs(src) {
+  const pairs = [];
+  const stack = [];
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (stack.at(-1)?.ch === '`') {
+      if (c === '\\') i++;
+      else if (c === '`') stack.pop();
+      else if (c === '$' && src[i + 1] === '{') stack.push({ ch: '${', open: ++i });
+    } else if (c === '"' || c === "'") i = endOfString(src, i);
+    else if (c === '/' && (src[i + 1] === '/' || src[i + 1] === '*')) {
+      const end = src[i + 1] === '/' ? src.indexOf('\n', i) : src.indexOf('*/', i + 2) + 1;
+      i = end <= 0 ? src.length : end;
+    }
+    else if (c === '`' || CLOSERS[c]) stack.push({ ch: c, open: i });
+    else if (c === ')' || c === ']' || c === '}') {
+      const top = stack.at(-1);
+      if (top && top.ch !== '`' && (CLOSERS[top.ch] ?? '}') === c) pairs.push({ ...stack.pop(), close: i });
+    }
+  }
+  return pairs;
+}
+
+/**
+ * True when the `=` of an assignment to a name at `at` is a default in a destructuring pattern or a parameter
+ * list (`{ link = f(x) } = r`, `function g(link = f(x))`), read from the brackets around it: a pattern's closing
+ * bracket is followed by `=`, `of` or `in`, or the pattern sits in another pattern or a parameter list; a
+ * parameter list is followed by `=>`, or by `{` when no `if`, `for`, `while`, `switch`, `catch` or `with` opens it.
+ */
+function isDefault(src, pairs, at) {
+  const inside = (pos) => pairs.filter((p) => p.open < pos && pos < p.close).reduce((a, p) => (!a || p.open > a.open ? p : a), null);
+  const params = (p) => p.ch === '(' && (/^\s*=>/.test(src.slice(p.close + 1))
+    || (/^\s*\{/.test(src.slice(p.close + 1)) && !/\b(?:if|for|while|switch|catch|with)\s*$/.test(src.slice(0, p.open))));
+  const pattern = (p) => {
+    if (!p || (p.ch !== '{' && p.ch !== '[')) return false;
+    if (/^\s*(?:=(?![=>])|(?:of|in)\b)/.test(src.slice(p.close + 1))) return true;
+    const outer = inside(p.open);
+    return !!outer && (pattern(outer) || params(outer));
+  };
+  const p = inside(at);
+  return !!p && (pattern(p) || params(p));
+}
+
+/** `value` up to its first comma outside brackets, strings and templates: where a default ends. */
+function untilComma(value) {
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (c === '"' || c === "'") i = endOfString(value, i);
+    else if (c === '`') i = endOfTemplate(value, i);
+    else if (CLOSERS[c]) {
+      i = closing(value, i);
+      if (i < 0) return value;
+    } else if (c === ',') return value.slice(0, i);
+  }
+  return value;
+}
+
 /** The arguments when `value` is one call to `name` and nothing else (`f(a) || b` is not), else null. */
 function wholeCall(value, names) {
   const m = value.match(new RegExp(`^(?:${names.join('|')})\\s*\\(`));
@@ -106,18 +167,23 @@ function built(value) {
  * whole value. Every expression counts, whatever its name (`esc(r.video)` names no URL but is one), and
  * each is read to its matching `}`, nested templates included. A plain local (`esc(videoUrl)`) passes only
  * when every assignment to that name in the file is from a builder in the same way, and at least one of them is a
- * plain `=` (a destructured or parameter binding has none, so it never passes).
+ * plain `=` (a destructured or parameter binding has none, so it never passes; nor is a default in either one,
+ * `{ link = safeUrl(x) } = r`, which applies only when the value is undefined).
  */
 export function rawUrlAttributes(src) {
   // Assignments to a local of that name, `||=`, `??=` and `&&=` included; any other compound assignment
   // (`+=`) adds to the value, so it never counts as built. `href="…"` in a template is attribute text, not an
   // assignment, so a quoted right-hand side is skipped (a string literal is code, not data from a file).
   // The right-hand side is read to the end of its statement, across line breaks (`= f(v)\n  || v.url`).
+  // A destructuring or parameter default keeps any value that is not undefined, like `??=`: it is no plain `=`,
+  // and its value ends at the next comma.
+  let pairs;
   const assignments = (name) =>
     [...src.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*(\\|\\||\\?\\?|&&|\\*\\*|<<|>>>?|[-+*/%&|^])?=(?![=>])(?!\\s*(?:["']|\\$\\{))`, 'g'))]
       .map((m) => {
         const start = m.index + m[0].length;
         const value = src.slice(start, statementEnd(src, start));
+        if (!m[1] && isDefault(src, (pairs ??= bracketPairs(src)), m.index)) return { plain: false, value: untilComma(value) };
         return { plain: !m[1], value: !m[1] || ['||', '??', '&&'].includes(m[1]) ? value : `(${value}) + ${name}` };
       });
   // `||=` and `??=` keep a value that is already there (a parameter, a destructured binding), so a local is
