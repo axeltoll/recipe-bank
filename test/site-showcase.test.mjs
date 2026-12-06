@@ -138,7 +138,7 @@ test('strings from recipe data are escaped, and a partial recipe is labelled', (
 test('the empty-list message offers Has any only when it could help', () => {
   assert.match(emptyMessage({ keys: new Set(), mode: 'all' }), /^No recipe matches that search/);
   assert.match(emptyMessage({ keys: new Set(), mode: 'any' }), /^No recipe matches that search/);
-  assert.match(emptyMessage({ keys: new Set(['egg']), mode: 'all' }), /switching to Has any/);
+  assert.match(emptyMessage({ keys: new Set(['egg', 'rice']), mode: 'all' }), /switching to Has any/);
   const any = emptyMessage({ keys: new Set(['egg']), mode: 'any' });
   assert.doesNotMatch(any, /Has any/, 'already on Has any');
   for (const m of [emptyMessage({ keys: new Set() }), any]) assert.doesNotMatch(m, /switching/);
@@ -149,7 +149,7 @@ test('the empty-list message mentions the search whenever there is search text (
   const onlySearch = emptyMessage({ q: 'zzz', keys: new Set(), mode: 'all' });
   assert.equal(onlySearch, 'No recipe matches that search. Try other words, or clear the search.', 'unchanged');
   assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'all' }), /search/, 'chips, Has all and search text');
-  assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'all' }), /switching to Has any/);
+  assert.match(emptyMessage({ q: 'zzz', keys: new Set(['egg', 'rice']), mode: 'all' }), /switching to Has any/);
   assert.match(emptyMessage({ q: 'zzz', keys: egg, mode: 'any' }), /search/, 'chips, Has any and search text');
   assert.doesNotMatch(emptyMessage({ q: '', keys: egg, mode: 'all' }), /search/, 'no search text, no mention');
   assert.doesNotMatch(emptyMessage({ q: '  ', keys: egg, mode: 'any' }), /search/, 'blank search text counts as none');

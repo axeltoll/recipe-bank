@@ -61,12 +61,12 @@ Anything else renders home. Feature routes are registered with `rb.addRoute` and
 | Route | What | Errors |
 |---|---|---|
 | `GET /api/recipes` | `{ recipes, invalid }` | 403 |
-| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }` | 400 problems, 403, 409 duplicate id or video, 413, 415 |
+| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }`; a retry (exactly the recipe on disk) writes nothing and finishes the queue cleanup → 200 | 400 problems, 403, 409 duplicate id or video, 413, 415 |
 | `PUT /api/recipes/<id>` | replace it → 200 `{ recipe, dequeued }` | 400, 403, 404, 409, 413, 415 |
 | `GET /api/queue` | `{ queue }` | 403 |
 | `POST /api/queue` | `{ url, note, allowWeb? }` → 201 `{ entry }` | 400 not a supported link, 403, 409 already there, 413, 415 |
 | `DELETE /api/queue/<id>` | → 200 `{ ok: true }` | 403, 404 |
-| `POST /api/packs/import` | `{ pack, include? }` → 201/200 `{ created, skipped, counts }` | 400, 403, 413, 415 |
+| `POST /api/packs/import` | `{ pack, include? }` → 201/200 `{ created, skipped, counts, dequeued }` | 400, 403, 413, 415 |
 
 403 comes from the Host check on every route (`hostRefusal` for reads, `writeRefusal` for changes). 413 means the body
 is over the route's limit: 10 kB for the queue, 500 kB for a recipe, the pack ceiling for an import.

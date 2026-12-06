@@ -30,6 +30,7 @@ export function initHero() {
   let api = null;
   let stage = null;
   let booting = false;
+  let again = false; // boot was asked for while one was running (reduced motion off again): one more try at the end
   let wanted = false; // the hero has been on screen after load: the live mark may be requested
   let travel = false;
   let home = null;
@@ -111,11 +112,13 @@ export function initHero() {
   }
 
   async function boot() {
+    if (booting) again = true; // asked for again during a boot: see `finally`
     if (api || booting || !wanted || reduce.matches || saveData()) return;
     booting = true;
     try {
       const mod = await import('./hero.js');
-      if (!mod.webgl2Available()) return;
+      // Reduced motion may have been switched on while three.js downloaded.
+      if (reduce.matches || !mod.webgl2Available()) return;
       stage = document.createElement('div');
       stage.setAttribute('aria-hidden', 'true');
       measure();
@@ -124,6 +127,8 @@ export function initHero() {
       const mounted = await mod.mountHero(stage, { theme: theme(), onState: setToggle, onLost: teardown });
       if (reduce.matches || !stage) { mounted.dispose(); teardown(); return; }
       api = mounted;
+      // The page theme may have changed while three.js loaded, when there was no api to tell.
+      api.setTheme(theme());
       await api.ready;
       wrap.classList.add('is-live');
       if (toggle) { setToggle(false); toggle.hidden = false; }
@@ -135,6 +140,9 @@ export function initHero() {
       teardown();
     } finally {
       booting = false;
+      // Reduced motion on and off during this boot: its teardown ended it, so start once more. Only a request
+      // made during the boot sets `again`, so a renderer that cannot start is never retried in a loop.
+      if (again) { again = false; boot(); }
     }
   }
 

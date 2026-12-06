@@ -1,0 +1,124 @@
+// Just enough of a browser for the website's page scripts (site/js/main.js, site/js/hero-boot.js) in node:test:
+// elements by id, matchMedia lists that can be switched, IntersectionObserver instances the test drives by
+// hand, and window events. installHeroStub() swaps hero-boot.js's `import('./hero.js')` (three.js from a CDN)
+// for test/helpers/hero-stub.mjs, so the boot path runs without WebGL or a network.
+
+import { registerHooks } from 'node:module';
+
+/** Adds addEventListener / dispatchEvent and `fire(type)` to a plain object. */
+function events(target) {
+  const listeners = {};
+  target.addEventListener = (type, fn) => (listeners[type] ??= []).push(fn);
+  target.removeEventListener = (type, fn) => { listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn); };
+  target.dispatchEvent = (event) => { for (const fn of listeners[event.type] ?? []) fn(event); return true; };
+  target.fire = (type) => target.dispatchEvent({ type });
+  return target;
+}
+
+function element(id) {
+  const classes = new Set();
+  const attrs = {};
+  return events({
+    id,
+    hidden: false,
+    textContent: '',
+    style: { removeProperty() {} },
+    parentNode: null,
+    offsetParent: {},
+    classes,
+    attrs,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+      toggle: (c, force) => ((force ?? !classes.has(c)) ? classes.add(c) : classes.delete(c)),
+    },
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    getAttribute: (k) => attrs[k] ?? null,
+    removeAttribute: (k) => { delete attrs[k]; },
+    toggleAttribute: (k, force) => { if (force) attrs[k] = ''; else delete attrs[k]; },
+    appendChild(child) { child.parentNode = this; return child; },
+    remove() { this.parentNode = null; },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 400 }),
+  });
+}
+
+/**
+ * Installs a fresh document, window (globalThis), matchMedia and IntersectionObserver with one element per id.
+ * Returns { els, media(query), observers, setScroll(y) }.
+ */
+export function installSiteDom(ids) {
+  const els = Object.fromEntries(ids.map((id) => [id, element(id)]));
+  const lists = {};
+  const observers = [];
+  class IntersectionObserver {
+    constructor(callback, options) { this.callback = callback; this.options = options; this.targets = []; observers.push(this); }
+    observe(target) { this.targets.push(target); }
+    unobserve() {}
+    disconnect() {}
+  }
+  const document = events({
+    readyState: 'complete',
+    body: element('body'),
+    documentElement: element('html'),
+    getElementById: (id) => els[id] ?? null,
+    createElement: () => element('div'),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  });
+  document.documentElement.scrollHeight = 5000;
+  const matchMedia = (query) => (lists[query] ??= events({ matches: false, media: query }));
+  events(globalThis);
+  Object.assign(globalThis, {
+    window: globalThis,
+    document,
+    matchMedia,
+    IntersectionObserver,
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    requestIdleCallback: (fn) => fn(),
+    scrollX: 0,
+    scrollY: 0,
+    innerHeight: 800,
+  });
+  return { els, document, media: matchMedia, observers };
+}
+
+/** Lets pending promises and dynamic imports finish. */
+export async function settle(rounds = 10) {
+  for (let i = 0; i < rounds; i++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+let stubInstalled = false;
+
+/**
+ * Makes hero-boot.js load test/helpers/hero-stub.mjs instead of hero.js, as a fresh module on every import (so
+ * a test can hold each import pending). Returns the stub's controls, reset for each test with resetHeroStub().
+ */
+export function installHeroStub() {
+  if (!stubInstalled) {
+    stubInstalled = true;
+    const stub = new URL('./hero-stub.mjs', import.meta.url).href;
+    let n = 0;
+    registerHooks({
+      resolve(specifier, context, next) {
+        if (specifier === './hero.js' && context.parentURL?.includes('/site/js/hero-boot.js')) {
+          return { url: `${stub}?n=${++n}`, shortCircuit: true };
+        }
+        return next(specifier, context);
+      },
+    });
+  }
+  return resetHeroStub();
+}
+
+/**
+ * Controls of the stub: `gate` (a promise the next import waits for), `webgl` (webgl2Available's answer),
+ * `fail` (mountHero rejects at once), and `mounts`, one record per mountHero call:
+ * { theme, reduce, resolve(), reject(), api }.
+ */
+export function resetHeroStub() {
+  globalThis.__heroStub = { gate: null, webgl: true, fail: false, mounts: [] };
+  return globalThis.__heroStub;
+}

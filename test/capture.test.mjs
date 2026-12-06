@@ -277,6 +277,40 @@ test('audio failure skips transcription, but still attempts visual evidence', as
   assert.equal(report.results.find((r) => r.id === 'video').status, 'ok');
 });
 
+// A killed process stays in the process table until its parent reaps it, and kill(pid, 0) still succeeds on it. An
+// orphaned helper is reaped by PID 1, which in some containers never does. On Linux, /proc says a zombie (Z) or dead
+// (X) process is gone; elsewhere kill(pid, 0) is the check.
+async function isRunning(pid) {
+  if (process.platform === 'linux') {
+    let stat;
+    try {
+      stat = await readFile(`/proc/${pid}/stat`, 'utf8');
+    } catch {
+      return false;
+    }
+    // "pid (command) state …": the command may itself hold ")", so the state follows the last one.
+    return !/^[ZX]/.test(stat.slice(stat.lastIndexOf(')') + 1).trim());
+  }
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+
+test('the liveness check counts a zombie as gone', { skip: process.platform !== 'linux' && '/proc is Linux only' }, async (t) => {
+  // The shell starts a short `sleep` in the background, prints its pid and becomes `sleep 30`, which never reaps it:
+  // once the short one exits it stays a zombie, still answering kill(pid, 0). (A bare `true` could exit and be reaped
+  // by the shell before the exec.)
+  const { spawn } = await import('node:child_process');
+  const parent = spawn('sh', ['-c', 'sleep 0.1 & echo $!; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  t.after(() => parent.kill('SIGKILL'));
+  const pid = Number(await new Promise((resolve) => parent.stdout.once('data', (d) => resolve(String(d).trim()))));
+  assert.ok(pid > 0);
+  const state = async () => { const s = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => ''); return s.slice(s.lastIndexOf(')') + 1).trim()[0]; };
+  for (let i = 0; i < 100 && await state() !== 'Z'; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(await state(), 'Z', 'the background process is a zombie');
+  assert.doesNotThrow(() => process.kill(pid, 0), 'kill(pid, 0) alone would call it running');
+  assert.equal(await isRunning(pid), false);
+  assert.equal(await isRunning(process.pid), true, 'this process is running');
+});
+
 test('a timeout stops the tool and the helpers it started, and still resolves (#32)', { skip: process.platform === 'win32' && 'POSIX process groups' }, async (t) => {
   // The tool starts a sleeper that shares its output pipe, prints the sleeper's pid, then stalls.
   const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'inherit' });
@@ -288,29 +322,62 @@ test('a timeout stops the tool and the helpers it started, and still resolves (#
   const pid = Number(result.stdout.trim());
   assert.ok(pid > 0, `the helper's pid was printed (${JSON.stringify(result.stdout)})`);
   t.after(() => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
-  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.equal(alive(), false, 'the helper process is still running');
+  for (let i = 0; i < 50 && await isRunning(pid); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(await isRunning(pid), false, 'the helper process is still running');
 });
 
 test('a timeout still resolves when the tool has exited but a detached helper holds its output open', { skip: process.platform === 'win32' && 'POSIX process groups', timeout: 20_000 }, async (t) => {
   // The tool starts a helper in a group of its own (out of reach of the stop), writes the helper's pid to a file and
   // exits at once. The helper keeps the tool's stdout open for 30 s.
+  // The timeout must fire after the tool has exited. A busy machine can take longer than 250 ms to start the tool
+  // and its helper; then the timer stops the tool first (status null), so the run is repeated with more time.
   const dir = await mkdtemp(path.join(tmpdir(), 'run-command-'));
-  const pidFile = path.join(dir, 'helper.pid');
+  const helpers = [];
   t.after(async () => {
-    const pid = Number(await readFile(pidFile, 'utf8').catch(() => ''));
-    if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+    for (const pid of helpers) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
     await rm(dir, { recursive: true, force: true });
   });
   const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'],
       { stdio: ['ignore', 'inherit', 'ignore'], detached: true });
     c.unref(); require('node:fs').writeFileSync(process.argv[1], String(c.pid));`;
-  const started = Date.now();
-  const result = await runCommand(process.execPath, ['-e', script, pidFile], { timeout: 250 });
-  assert.ok(Date.now() - started < 5_000, `it waited ${Date.now() - started} ms for the helper`);
-  assert.match(result.error?.message ?? '', /Timed out/);
+  let result;
+  for (const [i, timeout] of [250, 1000, 4000].entries()) {
+    const pidFile = path.join(dir, `helper-${i}.pid`);
+    const started = Date.now();
+    result = await runCommand(process.execPath, ['-e', script, pidFile], { timeout });
+    const pid = Number(await readFile(pidFile, 'utf8').catch(() => ''));
+    if (pid > 0) helpers.push(pid);
+    assert.ok(Date.now() - started < timeout + 5_000, `it waited ${Date.now() - started} ms for the helper`);
+    assert.match(result.error?.message ?? '', /Timed out/);
+    if (result.status === 0 && pid > 0) break;
+  }
   assert.equal(result.status, 0, 'the tool itself exited cleanly');
+});
+
+test('a timeout after the output limit stopped the tool keeps the first error and kills the tree once', { skip: process.platform === 'win32' && 'POSIX process groups', timeout: 20_000 }, async (t) => {
+  // The output limit's kill is held back, so the tool is still running when the timeout fires.
+  const realKill = process.kill;
+  const groupKills = [];
+  let firstKillAt = null;
+  process.kill = (pid, signal) => {
+    if (pid < 0) { groupKills.push(pid); firstKillAt ??= Date.now(); return true; }
+    return realKill.call(process, pid, signal);
+  };
+  t.after(() => { process.kill = realKill; });
+  const timeout = 1000;
+  const started = Date.now();
+  const pending = runCommand(process.execPath, ['-e', 'process.stdout.write("x".repeat(4096)); setTimeout(() => {}, 30000)'], { maxBuffer: 100, timeout });
+  while (!groupKills.length && Date.now() - started < 10_000) await new Promise((r) => setTimeout(r, 10));
+  // Timed at the kill itself, not after the 10 ms poll, so a late wake-up under load does not skip the test.
+  const limitFirst = firstKillAt != null && firstKillAt - started < timeout;
+  await new Promise((r) => setTimeout(r, Math.max(0, started + timeout + 300 - Date.now())));
+  process.kill = realKill;
+  const kills = groupKills.length;
+  if (groupKills.length) realKill.call(process, groupKills[0], 'SIGKILL');
+  const result = await pending;
+  if (!limitFirst) return t.skip('the tool took longer than the timeout to start');
+  assert.equal(kills, 1, 'the process tree is killed once');
+  assert.match(result.error?.message ?? '', /output exceeded/);
 });
 
 test('a stalled tool is stopped at its timeout and recorded as failed', async (t) => {

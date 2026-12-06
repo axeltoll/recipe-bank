@@ -92,9 +92,13 @@ export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, t
     let stopped = false;
     let exited = false;
     let exitStatus = null;
+    // Only the first stop counts: a timeout that fires after the output limit stopped the tool (before it exited)
+    // keeps the first error and does not kill the tree again.
     const stop = (reason) => {
+      if (stopped) return;
       error = reason;
       stopped = true;
+      if (timer) clearTimeout(timer);
       killTree(child);
       // The tool may have exited already while a helper outside its group keeps a pipe open: settle now.
       if (exited) release(exitStatus);
@@ -107,7 +111,7 @@ export function runCommand(command, args, { cwd, maxBuffer = 16 * 1024 * 1024, t
     const collect = (target) => (chunk) => {
       bytes += Buffer.byteLength(chunk);
       if (bytes > maxBuffer) {
-        if (!stopped) stop(new Error('Tool output exceeded the capture log limit.'));
+        stop(new Error('Tool output exceeded the capture log limit.'));
         return;
       }
       if (target === 'stdout') stdout += chunk;

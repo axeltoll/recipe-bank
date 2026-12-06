@@ -105,20 +105,30 @@ test('process.exit() during a check still removes the private static build', asy
   const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
   try {
     const script = join(bank, 'runner.mjs');
-    await writeFile(script, `import { withBrowser } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'support.mjs')).href)};
+    // The child prints what the temporary folder holds just before it exits, so the test knows a build was there.
+    await writeFile(script, `import { readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { withBrowser } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'support.mjs')).href)};
 const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
 await withBrowser(async (_page, _origins, startStatic) => {
   await startStatic();
+  process.stdout.write('\\ntmp-before-exit ' + JSON.stringify(readdirSync(tmpdir())) + '\\n');
   process.exit(3);
 }, { dataDir: process.env.BANK, launcher });
 `);
     const child = spawn(process.execPath, [script], {
-      env: { ...process.env, BANK: bank, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, BANK: bank, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, stdio: ['ignore', 'pipe', 'pipe'],
     });
+    let stdout = '';
     let stderr = '';
+    child.stdout.on('data', (c) => { stdout += c; });
     child.stderr.on('data', (c) => { stderr += c; });
-    const code = await new Promise((ok) => child.on('exit', (c, sig) => ok(c ?? sig)));
+    // 'close' waits for the pipes to end as well, so stderr is complete.
+    const code = await new Promise((ok) => child.on('close', (c, sig) => ok(c ?? sig)));
     assert.equal(code, 3, stderr);
+    const before = stdout.match(/^tmp-before-exit (.*)$/m);
+    assert.ok(before, `the child reported the temporary folder\n${stdout}\n${stderr}`);
+    assert.equal(JSON.parse(before[1]).length, 1, 'one temporary build existed before the exit');
     assert.deepEqual(await readdir(tmp), [], 'the exit guard removes the temporary build');
   } finally {
     await rm(tmp, { recursive: true, force: true });

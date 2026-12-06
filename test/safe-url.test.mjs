@@ -180,11 +180,19 @@ test('the raw-URL scan needs the builder to make the whole value', () => {
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\n  || v.url;\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) ||\n  v.url\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v) // the player\n  ?? v.url\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
+  // A whole-line comment between the call and the fallback does not end the statement.
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\n// fallback\n|| v.url\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
+  assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\n  /* fallback */\n  ?? v.url;\n`<iframe src="${esc(src)}">`'), ['esc(src)']);
   for (const op of ['||=', '??=', '&&=', '+=']) {
     assert.deepEqual(rawUrlAttributes(`let link = safeUrl(a); link ${op} r.url; \`<a href="\${esc(link)}">\``), ['esc(link)'], op);
   }
   assert.deepEqual(rawUrlAttributes('let link = safeUrl(a); link += safeUrl(b); `<a href="${esc(link)}">`'), ['esc(link)'], '+= appends');
   assert.deepEqual(rawUrlAttributes('let link = safeUrl(a); link ??= safeUrl(b); `<a href="${esc(link)}">`'), []);
+  // `||=` and `??=` keep a value already there, so they make a local safe only after a plain `=` from a builder.
+  assert.deepEqual(rawUrlAttributes('let { link } = r; link ??= safeUrl(b); `<a href="${esc(link)}">`'), ['esc(link)'], 'destructured');
+  assert.deepEqual(rawUrlAttributes('function f(link) { link ||= safeUrl(b); return `<a href="${esc(link)}">`; }'), ['esc(link)'], 'parameter');
+  assert.deepEqual(rawUrlAttributes('let link = r.url; link ??= safeUrl(b); `<a href="${esc(link)}">`'), ['esc(link)'], 'plain = not built');
+  assert.deepEqual(rawUrlAttributes('let link; link = safeUrl(a); link ||= safeUrl(b); `<a href="${esc(link)}">`'), [], 'plain reassignment');
   // A statement that ends at a line break without a semicolon, or whose value starts on the next line.
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\nconst y = v.url\n`<iframe src="${esc(src)}">`'), []);
   assert.deepEqual(rawUrlAttributes('const src =\n  embedUrl(v, {\n    start: t,\n  });\n`<iframe src="${esc(src)}">`'), []);
