@@ -11,8 +11,8 @@ copy at https://recipe-bank.pages.dev, which the website's Live demo button open
 its poster and land under How it works. That browser draws 3D in software; a look on a real graphics card is still
 open.
 
-Rounds 1 and 2 are merged (#3 to #55, the Live demo link #48 included), and so are the review notes and the code-audit
-fixes that followed (#60 to #76, except #74). On `main`, `npm test` runs 996 tests: 994 pass, 0 fail, 1 is skipped
+Rounds 1 and 2 are merged (#3 to #55, the Live demo link #48 included), and so are the follow-up pull requests: review
+notes, code-audit fixes and status updates (#60 to #77, except #74). On `main`, `npm test` runs 996 tests: 994 pass, 0 fail, 1 is skipped
 without Chrome and 1 is a known to-do (a web page link with a `#fragment`). `npm run validate`, `npm run build`, the
 browser smoke test and the website check pass. The website check visits 120 pages and widths with no findings; the
 four long table cells at 1280 px were fixed in round 2 (#53).
@@ -23,8 +23,9 @@ and test fixes) go live with the next deploy.
 ## Next
 
 1. Merge #74 (scaling notes) and one batch of the small review notes collected in #56 and #59.
-2. Redeploy the website and the dashboard copy from `main` when the owner wants the fixes live: `npm run deploy`, then
-   `npm run site:stage` and the upload of `dist-site/` (steps in [site/README.md](../site/README.md#what-a-deploy-needs)).
+2. Redeploy from `main` when the owner wants the fixes live: first the dashboard copy (`npm run deploy`), then the
+   website (`npm run site:stage` and the upload of `dist-site/`; steps in
+   [site/README.md](../site/README.md#what-a-deploy-needs)).
 3. Open the live site once on a real graphics card.
 4. Open issues: #42 (scaling: numbers with two or more thousands commas), #21 (needs a TikTok or Instagram capture
    sample to check), and the owner items: canonical video URLs in the contract (#14), the notched-phone inset (#20) and
@@ -33,10 +34,10 @@ and test fixes) go live with the next deploy.
 
 ## Decided
 
-- **6 Dec: the website links to the read-only dashboard copy** ("Live demo", #48). The copy is redeployed from `main`
-  before or together with the website.
 - **6 Dec: the website and the dashboard copy are live** on Cloudflare Pages (the owner's order), deployed from
   542f36d.
+- **6 Dec: the website links to the read-only dashboard copy** ("Live demo", #48). The copy is redeployed from `main`
+  before or together with the website.
 - **6 Dec: rounds 1 and 2 merged** (#3 to #55), each part reviewed by another model family.
 - **6 Dec: checks run on the project's own runner outside GitHub.** The GitHub workflow runs only when started by
   hand, so pull requests no longer show a failed check with no run behind it.
