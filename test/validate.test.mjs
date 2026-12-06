@@ -49,3 +49,22 @@ test('schema problems are reported once the contract passes; --json lists everyt
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+// scripts/queue.mjs refuses a queue with a missing or repeated id and says to run npm run validate, so the
+// validator must name those entries too.
+test('queue entries need an id, and no two may share one', async () => {
+  const dir = await tempBank([]);
+  const entry = (id, n) => ({ id, video: makeRecipe('x', n).video, status: 'queued' });
+  await writeFile(join(dir, 'data', 'queue.json'), JSON.stringify([entry('q1', 1), entry('q1', 2), entry('', 3), entry('q2', 4)]));
+  try {
+    const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    const report = JSON.parse(r.stdout);
+    assert.deepEqual(report.problems, [
+      { where: 'data/queue.json[1]', message: 'id "q1" is also used by data/queue.json[0]' },
+      { where: 'data/queue.json[2]', message: 'id is required' },
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

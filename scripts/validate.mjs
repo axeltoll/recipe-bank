@@ -83,9 +83,12 @@ try {
   if (e.code !== 'ENOENT') fail('data/queue.json', e.message);
 }
 const STATUSES = ['queued', 'analyzing', 'failed'];
+const queueIds = new Map();
 queue.forEach((q, i) => {
   const at = `data/queue.json[${i}]`;
   if (!q?.id) fail(at, 'id is required');
+  else if (queueIds.has(q.id)) fail(at, `id ${JSON.stringify(q.id)} is also used by ${queueIds.get(q.id)}`);
+  else queueIds.set(q.id, at);
   const parsed = parseVideoUrl(q?.video?.url, { allowWeb: q?.video?.platform === 'web' });
   if (!parsed) fail(at, 'video.url is not a supported link (web pages require platform "web" and HTTPS)');
   if (parsed && q.video.platform !== parsed.platform) fail(at, `video.platform must be "${parsed.platform}"`);
