@@ -666,3 +666,12 @@ test('after a total or each bracket, only a container that ends the amount or ta
     ['2 cans (400g each) tins of tomatoes', 0.5, '1 can (400g each) tin of tomatoes'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// The amount also ends at a comma, semicolon or full stop after the container ("tins, drained").
+test('a container after a bracket agrees when a comma or semicolon ends the amount', () => {
+  for (const [text, factor, want] of [
+    ['2 cans (400g each) tins, drained', 0.5, '1 can (400g each) tin, drained'],
+    ['2 (400g each, 800g total) cans; drained', 0.5, '1 (400g each, 400g total) can; drained'],
+    ['1 pack (500g total) tin foil, cut', 2, '2 packs (1000g total) tin foil, cut'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
