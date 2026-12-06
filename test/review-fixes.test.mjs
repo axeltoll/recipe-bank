@@ -12,7 +12,7 @@ import { createApp, createHandler, hostRefusal } from '../server.mjs';
 import { server as siteServer } from '../scripts/serve-site.mjs';
 import { assertQueue, nextQueued } from '../scripts/queue.mjs';
 import { servingCount, parseServes, factorFor } from '../lib/scale.mjs';
-import { makeRecipe, tempBank, ROOT } from './helpers/bank.mjs';
+import { makeRecipe, tempBank } from './helpers/bank.mjs';
 
 let dir, server, port, handle, sitePort;
 
@@ -134,7 +134,8 @@ test('the queue helper accepts an entry the dashboard marked as a web page', () 
   assert.throws(() => assertQueue([{ ...web, video: { ...web.video, platform: 'youtube' } }]));
 });
 
-test('servingCount: servings scale to a household, counted items do not', async () => {
+// The household button on the recipe page is driven through install() in test/feature-installers.test.mjs.
+test('servingCount: servings scale to a household, counted items do not', () => {
   assert.equal(servingCount('4'), 4);
   assert.equal(servingCount('4 servings'), 4);
   assert.equal(servingCount('10 bowls'), 10);
@@ -144,9 +145,6 @@ test('servingCount: servings scale to a household, counted items do not', async 
   }
   assert.equal(servingCount(null), null);
   assert.equal(servingCount('2 thighs per person'), null);
-  const feature = await readFile(join(ROOT, 'public', 'features', 'scale-feature.js'), 'utf8');
-  // The rendered button itself is checked in test/feature-installers.test.mjs; this only pins where the rule lives.
-  assert.match(feature, /servingCount\(recipe\.serves\) != null/, 'scale-feature.js asks servingCount before it offers the household button');
 });
 
 test('servingCount: a size word before servings keeps the count, a size word before items does not', () => {
