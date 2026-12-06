@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { createSiteServer } from '../scripts/serve-site.mjs';
 
 test('the preview server does not follow a symlink out of the site folder', async (t) => {
@@ -34,4 +34,22 @@ test('the preview server does not follow a symlink out of the site folder', asyn
   assert.deepEqual(await get('/leak.txt'), { status: 404, body: 'not found page' });
   assert.deepEqual(await get('/folder/secret.txt'), { status: 404, body: 'not found page' });
   assert.deepEqual(await get('/folder/'), { status: 404, body: 'not found page' });
+});
+
+test('the preview server takes a relative site folder or one with a trailing slash', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-site-root-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = join(dir, 'site');
+  await mkdir(root);
+  await writeFile(join(root, 'index.html'), 'home page');
+  for (const given of [`${root}/`, relative(process.cwd(), root)]) {
+    const server = createSiteServer(given);
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/`);
+      assert.deepEqual({ status: res.status, body: await res.text() }, { status: 200, body: 'home page' }, given);
+    } finally {
+      await new Promise((ok) => server.close(ok));
+    }
+  }
 });
