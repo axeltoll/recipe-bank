@@ -568,3 +568,15 @@ test('a bracket splits at a comma or semicolon with no space, but not inside a n
     ['2 cans (1,000g each, 2,000g total)', 0.5, '1 can (1,000g each, 1000g total)'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #69: a hyphenated size in either half of a dual unit is still the size of one pack.
+test('a dual-unit pack size with a hyphenated half stays; only the count scales', () => {
+  for (const [text, factor, want] of [
+    ['1 14-ounce/400g can', 2, '2 14-ounce/400g cans'],
+    ['1 400g/14-ounce can', 2, '2 400g/14-ounce cans'],
+    ['2 14-ounce/400g cans', 0.5, '1 14-ounce/400g can'],
+    ['14-ounce/400g x 2', 2, '14-ounce/400g x 4'],
+    ['400g/14-ounce x 2', 2, '400g/14-ounce x 4'],
+    ['2 x 14-ounce/400g cans', 0.5, '1 x 14-ounce/400g can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
