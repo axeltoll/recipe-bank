@@ -44,7 +44,7 @@ console.log(isMain(import.meta.url) ? 'main' : 'imported');
     let out = '';
     child.stdout.on('data', (c) => { out += c; });
     child.on('error', fail);
-    child.on('exit', () => ok(out.trim()));
+    child.on('close', () => ok(out.trim())); // 'close': the pipe may still hold the line when the process exits
   });
   assert.equal(await run('script.mjs'), 'main');
   assert.equal(await run('link.mjs'), 'main');
@@ -68,7 +68,7 @@ test('npm run site, started through a symlink, listens', async (t) => {
     let out = '';
     const timer = setTimeout(() => ok(out), 5000);
     child.stdout.on('data', (c) => { out += c; if (out.includes('\n')) { clearTimeout(timer); ok(out); } });
-    child.on('exit', () => { clearTimeout(timer); ok(out); });
+    child.on('close', () => { clearTimeout(timer); ok(out); }); // an early exit still delivers what it printed
   });
   assert.match(line, /Recipe Bank site/);
 });
