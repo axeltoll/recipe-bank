@@ -64,12 +64,18 @@ export const filterRecipes = (recipes, filter) => recipes.filter((r) => matches(
 
 /**
  * What the list says when nothing matches. It names the search only when there is search text, and offers
- * switching mode only when it could help.
+ * switching mode only when it could help (Has all with more than one ingredient picked).
  */
 export function emptyMessage({ q = '', keys = [], mode = 'all' } = {}) {
-  const picked = (keys.size ?? keys.length) > 0;
+  const picked = keys.size ?? keys.length;
   const searched = String(q ?? '').trim() !== '';
   if (!picked) return 'No recipe matches that search. Try other words, or clear the search.';
+  // One ingredient: Has all and Has any find the same recipes, so switching cannot help.
+  if (picked === 1) {
+    return searched
+      ? 'No recipe has that ingredient and matches the search. Try other words, or clear the search.'
+      : 'No recipe has that ingredient. Try another one.';
+  }
   if (mode === 'all') {
     return searched
       ? 'No recipe has all of those and matches the search. Try other words, removing an ingredient or switching to Has any.'
