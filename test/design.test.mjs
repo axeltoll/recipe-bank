@@ -15,6 +15,7 @@ const exists = (path) => access(path).then(() => true, () => false);
 const css = await read('public', 'styles.css');
 const html = await read('public', 'index.html');
 const mountDoc = await read('docs', 'design', 'MOUNT-POINTS.md');
+const designDoc = await read('docs', 'design', 'DESIGN.md');
 
 // Every script the browser loads from public/: path relative to public/ → source.
 const scripts = new Map();
@@ -172,6 +173,17 @@ test('reduced motion, print, focus and safe areas are handled', () => {
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
 });
 
+test('main keeps a visible focus ring for keyboard readers (#33)', () => {
+  // main (tabindex="-1") takes focus from the skip link and on route changes. The browser only matches
+  // :focus-visible there after a key press, so the ring shows for keyboard readers and not after a click or tap.
+  for (const m of css.matchAll(/([^{}]*main[^{}]*:focus-visible[^{}]*)\{([^}]*)\}/g)) {
+    assert.doesNotMatch(m[2], /outline:\s*none|outline-style:\s*none|outline-width:\s*0/, `${m[1].trim()} hides the focus ring`);
+  }
+  const ring = block(css, 'main:focus-visible');
+  assert.match(ring, /outline-offset:\s*-/, 'the ring is drawn inside main, which spans the page');
+  assert.match(designDoc, /`main` shows the focus ring/, 'DESIGN.md records the rule');
+});
+
 test('controls take their minimum size from the tap token', () => {
   for (const selector of ['.btn', '.chip', '.segmented button', '.search input', '.ing', '.ts', '.back', '.nav a', '.switch']) {
     assert.match(block(css, selector), /min-height:\s*var\(--tap\)/, `${selector} needs min-height: var(--tap)`);
@@ -287,9 +299,12 @@ test('the rb API documented for features is what app.js hands out', async () => 
   const app = scripts.get('app.js');
   const members = [
     'version', 'isStatic', 'recipes', 'recipe', 'queue', 'filters', 'current', 'mount', 'mounts', 'on',
-    'addFilter', 'refresh', 'addRoute', 'navigate', 'store', 'toast', 'copy', 'esc', 'icon',
+    'addFilter', 'refresh', 'addRoute', 'navigate', 'reload', 'store', 'toast', 'copy', 'esc', 'icon',
   ];
   const api = block(app, 'const rb =');
+  // Both ways: a member app.js hands out but this list leaves out goes untested (#33: reload was missing).
+  const given = [...api.matchAll(/^ {2}([A-Za-z]+)\b/gm)].map((m) => m[1]);
+  assert.deepEqual([...given].sort(), [...members].sort(), 'the members of rb in app.js');
   for (const m of members) {
     assert.match(api, new RegExp(`(?:^|\\n)\\s{2}${m}\\b`), `rb.${m} is missing from app.js`);
     assert.ok(mountDoc.includes(`rb.${m}`), `rb.${m} is not in MOUNT-POINTS.md`);
