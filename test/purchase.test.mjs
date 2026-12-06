@@ -546,3 +546,10 @@ test('an amount that rounds back to the same text is still added up', () => {
   assert.deepEqual(item(p, 'rice').flags, []);
   assert.deepEqual(item(p, 'rice').sources.map((s) => s.status), ['added', 'added']);
 });
+
+// Nit of #58: an article after "of" must still be followed by a name.
+test('parseMeasure: "of" followed only by articles is not a plain measure', () => {
+  for (const text of ['2 tbsp of the', '2 tbsp of a', '1 cup of the a']) assert.equal(parseMeasure(text), null, text);
+  assert.equal(parseMeasure('2 tbsp of the oil').unit, 'tbsp');
+  assert.equal(parseMeasure('1 cup of a good stock').unit, 'cup');
+});
