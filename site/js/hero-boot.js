@@ -105,6 +105,7 @@ export function initHero() {
     stage?.remove();
     stage = null;
     travel = false;
+    from = null;
     wrap.classList.remove('is-live');
     if (toggle) toggle.hidden = true;
   }
@@ -126,6 +127,8 @@ export function initHero() {
       await api.ready;
       wrap.classList.add('is-live');
       if (toggle) { setToggle(false); toggle.hidden = false; }
+      // The start was fixed while the poster showed; the visitor may have scrolled since three.js began loading.
+      from = null;
       relayout();
     } catch {
       // three.js did not load, or the renderer could not start: keep the poster.
