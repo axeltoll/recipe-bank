@@ -590,3 +590,40 @@ test('the container after a bracket with each and total agrees with the count', 
     ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #74: after a total in the bracket, only a container word straight after the bracket agrees with
+// the count before it. An ingredient word there stays as written.
+test('after a bracketed total, only a container word agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['1 bag (500g total) tortilla chips', 2, '2 bags (1000g total) tortilla chips'],
+    ['2 bags (1000g total) tortilla chips', 0.5, '1 bag (500g total) tortilla chips'],
+    ['2 (400g each, 800g total) cans', 0.5, '1 (400g each, 400g total) can'],
+    ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74: a size is not a count, also when a bracketed total follows it.
+test('a size before a bracketed total does not inflect the container', () => {
+  for (const [text, factor, want] of [
+    ['400g (400g total) can', 2, '800g (800g total) can'],
+    ['800g (800g total) cans', 0.5, '400g (400g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74: a hyphenated size ("14-ounce") works like "14 ounce" and "14oz" in an "x" pack with its other
+// unit in brackets, and in a bracket that counts the containers again.
+test('a hyphenated size in an x pack keeps its bracketed other unit', () => {
+  for (const [text, factor, want] of [
+    ['2 x 14-ounce (400g) cans', 0.5, '1 x 14-ounce (400g) can'],
+    ['2 x 14 ounce (400g) cans', 0.5, '1 x 14 ounce (400g) can'],
+    ['2 x 14oz (400g) cans', 0.5, '1 x 14oz (400g) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+test('a hyphenated size in a bracket that counts the containers again', () => {
+  for (const [text, factor, want] of [
+    ['2 tins (14-ounce x 2)', 0.5, '1 tin (14-ounce x 1)'],
+    ['2 tins (14 ounce x 2)', 0.5, '1 tin (14 ounce x 1)'],
+    ['2 tins (14oz x 2)', 0.5, '1 tin (14oz x 1)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
