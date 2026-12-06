@@ -198,6 +198,8 @@ test('bad fixtures are rejected by both', () => {
     'tiktok url without a video': mutate((r) => { r.video = { platform: 'tiktok', id: '12345', url: 'https://www.tiktok.com/@cook' }; })(),
     'tiktok short link with an id': mutate((r) => { r.video = { platform: 'tiktok', id: '12345', url: 'https://vm.tiktok.com/ZMabc123/' }; })(),
     'facebook url with extra path': mutate((r) => { r.video = { platform: 'facebook', id: '12345', url: 'https://facebook.com/reel/12345/other' }; })(),
+    'instagram shortcode with a quote': mutate((r) => { r.video = { platform: 'instagram', id: "Dexe'TQ", url: 'https://www.instagram.com/reel/Dexe%27TQ/' }; })(),
+    'instagram id with a slash': mutate((r) => { r.video = { platform: 'instagram', id: 'a/b', url: 'https://www.instagram.com/reel/DexeTQVzoT8/' }; })(),
     'x url with extra path': mutate((r) => { r.video = { platform: 'x', id: '12345', url: 'https://x.com/kitchen/status/12345/other' }; })(),
   };
   for (const [name, r] of Object.entries(fixtures)) {
@@ -223,6 +225,7 @@ const VIDEO_URLS = [
   'https://vm.tiktok.com/ZMabc123/', 'https://vt.tiktok.com/ZMabc123', 'https://vm.tiktok.com/ZMabc123/other',
   'https://www.tiktok.com/t/ZTabc123/', 'https://www.tiktok.com/t/',
   'https://www.instagram.com/reel/DexeTQVzoT8/', 'https://instagram.com/p/DexeTQVzoT8/?igsh=x', 'https://www.instagram.com/explore/',
+  'https://www.instagram.com/reel/Dexe%27TQ/', 'https://www.instagram.com/p/Dexe.TQ/', 'https://www.instagram.com/reels/a%2Fb/',
   'https://www.facebook.com/watch/?v=12345', 'https://facebook.com/watch?v=12345&t=7', 'https://facebook.com/watch?v=abc',
   'https://m.facebook.com/reel/12345/?igsh=abc', 'https://web.facebook.com/kitchen/videos/12345/',
   'https://facebook.com/reel/12345/other', 'https://facebook.com/watch/other?v=12345', 'https://l.facebook.com/l.php?u=x',
