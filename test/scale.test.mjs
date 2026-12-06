@@ -712,3 +712,36 @@ test('a container after a bracket agrees when a comma or semicolon ends the amou
     ['1 pack (500g total) tin foil, cut', 2, '2 packs (1000g total) tin foil, cut'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #74 (third round): the words after a bracket with a total are decided once for the bracket, so a
+// clause after the total that owns the `)` still lets the container agree with the count that opens the amount.
+test('with the total first in the bracket, the container after it still agrees with the lead count', () => {
+  for (const [text, factor, want] of [
+    ['2 (800g total, 2 cups) cans', 0.5, '1 (400g total, 1 cup) can'],
+    ['1 (800g total, 2 cups) can', 2, '2 (1600g total, 4 cups) cans'],
+    ['2 (400g total, 14 oz) cans', 0.5, '1 (200g total, 7 oz) can'],
+    ['2 (800g total, about 2 cups) cans', 0.5, '1 (400g total, about 1 cup) can'],
+    ['1 bag (500g total, 2 cups) tortilla chips', 2, '2 bags (1000g total, 4 cups) tortilla chips'],
+    ['2 (800g total, 5% fat) cans', 0.5, '1 (400g total, 5% fat) can'],
+    ['4 (2 cups, 800g total) cans', 0.5, '2 (1 cup, 400g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74 (third round): a bracket straight after the count that counts the same containers again
+// ("2 (400g x 2) cans") lets the container after it agree with the count.
+test('the container after a recount bracket agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 (14-ounce x 2) tins', 0.5, '1 (14-ounce x 1) tin'],
+    ['2 (400g x 2) cans', 0.5, '1 (400g x 1) can'],
+    ['1 (400g x 1) can', 3, '3 (400g x 3) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #74 (third round): a full stop after the count word does not stop it agreeing.
+test('a count word followed by a full stop still agrees', () => {
+  for (const [text, factor, want] of [
+    ['2 (400g total) cans.', 0.5, '1 (200g total) can.'],
+    ['2 cans.', 0.5, '1 can.'],
+    ['1 can.', 2, '2 cans.'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
