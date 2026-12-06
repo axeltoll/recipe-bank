@@ -129,9 +129,9 @@ test('ten concurrent POSTs of the same new recipe create it once; the others are
   const res = await Promise.all(Array.from({ length: 10 }, () => send('POST', '/api/recipes', r)));
   const codes = res.map((x) => x.status).sort();
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 200, 200, 200, 201]);
-  // Another recipe with that id is still refused.
-  const other = await send('POST', '/api/recipes', { ...makeRecipe('probe-race', 13) });
-  assert.equal(other.status, 409);
+  // Another recipe with that id is still refused, and so is a changed copy of this one.
+  assert.equal((await send('POST', '/api/recipes', makeRecipe('probe-race', 13))).status, 409);
+  assert.equal((await send('POST', '/api/recipes', { ...r, title: 'Changed' })).status, 409);
 });
 
 test('concurrent POSTs of one video under different ids create one recipe', async () => {

@@ -61,7 +61,7 @@ Anything else renders home. Feature routes are registered with `rb.addRoute` and
 | Route | What | Errors |
 |---|---|---|
 | `GET /api/recipes` | `{ recipes, invalid }` | 403 |
-| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }`; a retry (same id and video as the file on disk) writes nothing and finishes the queue cleanup → 200 | 400 problems, 403, 409 duplicate id or video, 413, 415 |
+| `POST /api/recipes` | create `recipes/<id>.json` → 201 `{ recipe, dequeued }`; a retry (exactly the recipe on disk) writes nothing and finishes the queue cleanup → 200 | 400 problems, 403, 409 duplicate id or video, 413, 415 |
 | `PUT /api/recipes/<id>` | replace it → 200 `{ recipe, dequeued }` | 400, 403, 404, 409, 413, 415 |
 | `GET /api/queue` | `{ queue }` | 403 |
 | `POST /api/queue` | `{ url, note, allowWeb? }` → 201 `{ entry }` | 400 not a supported link, 403, 409 already there, 413, 415 |

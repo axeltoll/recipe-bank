@@ -142,7 +142,7 @@ test('creating a recipe for a queued video removes that queue entry only', async
   assert.deepEqual(queue.map((q) => q.id), ['queued-2']);
 });
 
-test('a retried POST after a failed queue write removes the queue entry; another recipe with that id still gets 409', {
+test('a retried POST of the same recipe after a failed queue write removes the queue entry; a changed or other recipe with that id still gets 409', {
   skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'needs a folder this process cannot write to',
 }, async () => {
   const { chmod } = await import('node:fs/promises');
@@ -171,6 +171,13 @@ test('a retried POST after a failed queue write removes the queue entry; another
     video: { platform: 'youtube', id: 'TestVideo07', url: 'https://www.youtube.com/shorts/TestVideo07' },
   }));
   assert.equal(other.status, 409);
+  assert.ok((await readQueue()).some((q) => q.id === 'queued-retry'));
+
+  // Same id and video, changed content: not a retry. The change is refused, not silently dropped.
+  const changed = await send('POST', '/api/recipes', { ...saved, title: 'Changed Toast' });
+  assert.equal(changed.status, 409);
+  assert.equal((await changed.json()).recipeId, 'retry-toast');
+  assert.equal(await readRecipe('retry-toast'), JSON.stringify(saved, null, 2) + '\n');
   assert.ok((await readQueue()).some((q) => q.id === 'queued-retry'));
 
   const retry = await send('POST', '/api/recipes', saved);

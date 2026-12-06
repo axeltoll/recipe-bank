@@ -87,8 +87,9 @@ back on the page.
 
 - **Reads**: `GET /api/recipes` (unless `recipes` is passed) for ids, video keys and ingredient keys. Nothing else is
   fetched; the embedded video player loads only when the user opens "Watch the video while you write".
-- **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`; `PUT /api/recipes/<id>` →
-  `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
+- **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that
+  recipe is already on disk (a retry after a failed queue write: nothing is written, the queue entry is removed);
+  `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
   recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The editor shows server problems in its
   problem list and links to the existing recipe on a 409.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the

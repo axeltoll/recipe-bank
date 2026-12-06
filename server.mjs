@@ -367,12 +367,13 @@ export function createHandler({
       if (problems.length) return json(res, 400, { error: 'The recipe does not match the contract.', problems });
       const key = videoKey(body.video);
       const { recipes } = await loadRecipes(dirs.recipesDir);
-      // A POST whose file is already on disk with the same id and video is a retry of a save whose queue write
-      // failed: it leaves the file as it is and finishes the cleanup (200, nothing created). Any other recipe with
-      // that id is a duplicate.
+      // A POST of exactly the recipe already on disk (same id, video and content, compared as the JSON the server
+      // writes) is a retry of a save whose queue write failed: it leaves the file as it is and finishes the cleanup
+      // (200, nothing created). Any other recipe with that id, a changed copy included, is a duplicate.
       let retried = null;
       if (!id && files.has(`${body.id}.json`)) {
-        retried = recipes.find((r) => r.id === body.id && videoKey(r.video) === key) ?? null;
+        const posted = JSON.stringify(body);
+        retried = recipes.find((r) => r.id === body.id && JSON.stringify(r) === posted) ?? null;
         if (!retried) return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
       }
       const other = recipes.find((r) => r.id !== body.id && videoKey(r.video) === key);
