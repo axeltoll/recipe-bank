@@ -7,11 +7,14 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT } from './helpers/bank.mjs';
 
-const boot = await readFile(join(ROOT, 'site', 'js', 'hero-boot.js'), 'utf8');
+// A checkout with CRLF line endings reads the same.
+const boot = (await readFile(join(ROOT, 'site', 'js', 'hero-boot.js'), 'utf8')).replace(/\r\n/g, '\n');
 const body = (name) => {
   const start = boot.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);
-  return boot.slice(start, boot.indexOf('\n  }\n', start));
+  const end = boot.indexOf('\n  }\n', start);
+  assert.ok(end > start, `${name} ends with a closing brace at two spaces`);
+  return boot.slice(start, end);
 };
 
 test('the travel start is measured again when the live mark appears, not kept from the poster', () => {
