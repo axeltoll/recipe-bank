@@ -4,9 +4,9 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
 import { detectTools, runCommand } from './local-tools.mjs';
+import { isMain } from './is-main.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -352,6 +352,6 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
   } catch (err) { error(err.message); return 1; }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = await captureMain(process.argv.slice(2));
 }
