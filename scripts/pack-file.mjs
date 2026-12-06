@@ -1,12 +1,14 @@
 // Reads a pack file for scripts/pack.mjs. Kept apart from the CLI so tests can call it directly.
 
+import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { MAX_PACK_BYTES } from '../lib/pack.mjs';
 
 // Checks the size before reading and reads at most that many bytes, so a huge file or a device such
-// as /dev/zero is refused instead of filling memory.
+// as /dev/zero is refused instead of filling memory. The open does not block, so a named pipe is refused
+// at once instead of waiting for a writer (O_NONBLOCK does nothing for a regular file; Windows has none).
 export async function readPackFile(path) {
-  const file = await open(path, 'r');
+  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     const info = await file.stat();
     if (!info.isFile()) throw new Error('not a regular file');

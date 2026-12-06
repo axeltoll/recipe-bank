@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, readdir, rm, truncate, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { constants } from 'node:fs';
+import { mkdir, open, readFile, readdir, rm, truncate, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   PACK_FORMAT, PACK_VERSION, MAX_PACK_CHARS, MAX_PACK_BYTES, MAX_PACK_RECIPES, MAX_LINK_CHARS, MAX_TITLE_CHARS, PackError,
@@ -147,6 +149,22 @@ test('pack files are size-checked before they are read', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+// Opening a named pipe for reading waits for a writer, so a FIFO given as a pack must be refused, not hang.
+test('a named pipe given as a pack file is refused at once', { skip: process.platform !== 'linux' && 'needs mkfifo' }, async (t) => {
+  const dir = await tempBank([]);
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fifo = join(dir, 'pipe.recipe-pack.json');
+  execFileSync('mkfifo', [fifo]);
+  let timer;
+  const hung = new Promise((ok) => { timer = setTimeout(() => ok('hung'), 2000); });
+  const result = await Promise.race([readPackFile(fifo).then(() => 'read', (e) => e), hung]);
+  clearTimeout(timer);
+  // A reader left waiting would keep the test process alive: give it a writer, then close it at once.
+  if (result === 'hung') await (await open(fifo, constants.O_WRONLY | constants.O_NONBLOCK)).close();
+  assert.ok(result instanceof Error, `readPackFile ${result}`);
+  assert.match(result.message, /not a regular file/);
 });
 
 test('hostile packs: prototype-pollution keys are refused, nothing is polluted', () => {

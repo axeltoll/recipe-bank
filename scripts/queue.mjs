@@ -1,6 +1,5 @@
 // Offline queue maintenance. Stop the dashboard before changing its queue file.
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { parseVideoUrl as parseUrl, videoKey } from '../lib/video.mjs';
 
@@ -8,6 +7,7 @@ import { parseVideoUrl as parseUrl, videoKey } from '../lib/video.mjs';
 const parseVideoUrl = (url, video) => parseUrl(url, { allowWeb: video?.platform === 'web' });
 import { validateRecipe } from '../lib/recipe.mjs';
 import { dataPaths } from '../server.mjs';
+import { isMain } from './is-main.mjs';
 
 export function assertQueue(queue) {
   if (!Array.isArray(queue)) throw new Error('Queue must be an array.');
@@ -79,6 +79,7 @@ export async function updateQueueFile(file, transform) {
     throw new Error(`${path.basename(temporary)} exists (EEXIST): another queue helper is running, or one stopped `
       + 'without cleaning up. If no helper is running, delete that file and retry (see agent/QUEUE.md).');
   }
+  let renamed = false;
   try {
     const before = await readFile(file, 'utf8');
     const next = await transform(JSON.parse(before));
@@ -86,10 +87,12 @@ export async function updateQueueFile(file, transform) {
     await handle.close();
     if (await readFile(file, 'utf8') !== before) throw new Error('Queue changed during update; retry after stopping other writers.');
     await rename(temporary, file);
+    renamed = true;
     return next;
   } finally {
     await handle.close();
-    await rm(temporary, { force: true });
+    // After the rename the path is free and may already be the next helper's lock: leave it alone.
+    if (!renamed) await rm(temporary, { force: true });
   }
 }
 
@@ -122,6 +125,6 @@ export async function queueMain(args, { root = dataPaths().root, log = console.l
   } catch (err) { error(err.message); return 1; }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = await queueMain(process.argv.slice(2));
 }

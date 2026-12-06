@@ -3,7 +3,7 @@
 // way a static host with a 404 page does. It is for local preview only; the site itself is static files.
 
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { isMain } from './is-main.mjs';
 
@@ -51,32 +51,40 @@ async function send(res, status, file) {
   res.end(data);
 }
 
-export const server = createServer(async (req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
-    return res.end('Method not allowed');
-  }
-  let pathname;
-  try {
-    ({ pathname } = new URL(req.url, 'http://localhost'));
-  } catch {
-    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
-    return res.end('Bad request path');
-  }
-  try {
-    let file = resolveSitePath(pathname);
-    if (file && (await stat(file)).isDirectory()) file = join(file, 'index.html');
-    if (!file) throw new Error('outside the site');
-    await send(res, 200, file);
-  } catch {
-    try {
-      await send(res, 404, join(SITE_ROOT, '404.html'));
-    } catch {
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('Not found');
+/** The preview server for the site folder `root` (tests pass a temporary one). */
+export function createSiteServer(root = SITE_ROOT) {
+  return createServer(async (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Method not allowed');
     }
-  }
-});
+    let pathname;
+    try {
+      ({ pathname } = new URL(req.url, 'http://localhost'));
+    } catch {
+      res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Bad request path');
+    }
+    try {
+      let file = resolveSitePath(pathname, root);
+      if (file && (await stat(file)).isDirectory()) file = join(file, 'index.html');
+      if (!file) throw new Error('outside the site');
+      // The check above is lexical and does not see symlinks: resolve both and check again before reading.
+      const [realRoot, realFile] = await Promise.all([realpath(root), realpath(file)]);
+      if (!realFile.startsWith(realRoot + sep)) throw new Error('outside the site');
+      await send(res, 200, realFile);
+    } catch {
+      try {
+        await send(res, 404, join(root, '404.html'));
+      } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+      }
+    }
+  });
+}
+
+export const server = createSiteServer();
 
 if (isMain(import.meta.url)) {
   server.listen(PORT, HOST, () => console.log(`Recipe Bank site → http://${HOST}:${PORT}`));

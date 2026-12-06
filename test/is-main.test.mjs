@@ -72,3 +72,38 @@ test('npm run site, started through a symlink, listens', async (t) => {
   });
   assert.match(line, /Recipe Bank site/);
 });
+
+// The CLI scripts must also run their main block when started through a symlink, not do nothing and exit 0.
+// build-static would write dist/, so its fs `rm` (its first write) is swapped for one that throws: a started
+// build then exits 1 with that message, and nothing is written.
+const STOP_BUILD = `data:text/javascript,${encodeURIComponent(`import fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+fs.rm = async () => { throw new Error('build started'); };
+syncBuiltinESMExports();`)}`;
+
+test('the CLI scripts run their main block when started through a symlink', async (t) => {
+  const dir = await scratch(t);
+  const run = async (name, args = [], nodeArgs = []) => {
+    const link = join(dir, name);
+    await symlink(join(ROOT, 'scripts', name), link);
+    return new Promise((ok, fail) => {
+      const child = spawn(process.execPath, [...nodeArgs, link, ...args], { cwd: dir, env: { ...process.env, RECIPE_BANK_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let out = '';
+      child.stdout.on('data', (c) => { out += c; });
+      child.stderr.on('data', (c) => { out += c; });
+      child.on('error', fail);
+      child.on('exit', (code) => ok({ code, out }));
+    });
+  };
+  const queue = await run('queue.mjs', ['no-such-command']);
+  assert.equal(queue.code, 1, queue.out);
+  assert.match(queue.out, /Usage: node scripts\/queue\.mjs/);
+  const capture = await run('capture.mjs');
+  assert.equal(capture.code, 1, capture.out);
+  assert.match(capture.out, /Usage: node scripts\/capture\.mjs/);
+  const doctor = await run('doctor.mjs', ['--json']);
+  assert.ok(JSON.parse(doctor.out).node, doctor.out);
+  const build = await run('build-static.mjs', [], ['--import', STOP_BUILD]);
+  assert.equal(build.code, 1, build.out);
+  assert.match(build.out, /build started/);
+});

@@ -23,7 +23,7 @@ if (unknown.length) {
 const write = args.includes('--write');
 const stamp = args.includes('--stamp');
 
-const DIR = join(resolve(process.env.RECIPE_BANK_DIR ?? join(import.meta.dirname, '..')), 'recipes');
+const DIR = join(resolve(process.env.RECIPE_BANK_DIR || join(import.meta.dirname, '..')), 'recipes');
 const files = (await readdir(DIR)).filter((f) => f.endsWith('.json')).sort();
 let changed = 0;
 let problems = 0;

@@ -7,6 +7,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadQueue, loadRecipes, dataPaths } from '../server.mjs';
 import { videoKey } from '../lib/video.mjs';
+import { isMain } from './is-main.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -64,7 +65,7 @@ export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT,
   return { recipes: recipes.length, queue: queue.length };
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (isMain(import.meta.url)) {
   try {
     const n = await buildStatic();
     console.log(`dist/: ${n.recipes} recipes, ${n.queue} queued`);
