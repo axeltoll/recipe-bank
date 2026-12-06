@@ -115,10 +115,10 @@ export function installHeroStub() {
 
 /**
  * Controls of the stub: `gate` (a promise the next import waits for), `webgl` (webgl2Available's answer),
- * `fail` (mountHero rejects at once), and `mounts`, one record per mountHero call:
- * { theme, reduce, resolve(), reject(), api }.
+ * `fail` (mountHero rejects at once), `holdReady` (the mounted api's `ready` waits for the record's ready()),
+ * and `mounts`, one record per mountHero call: { theme, reduce, onLost, resolve(), reject(), ready(), api }.
  */
 export function resetHeroStub() {
-  globalThis.__heroStub = { gate: null, webgl: true, fail: false, mounts: [] };
+  globalThis.__heroStub = { gate: null, webgl: true, fail: false, holdReady: false, mounts: [] };
   return globalThis.__heroStub;
 }

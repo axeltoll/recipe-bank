@@ -84,3 +84,23 @@ test('reduced motion switched on during the three.js download: no mount at all',
   assert.equal(stub.mounts.length, 0, 'mountHero is not called once reduced motion is on');
   assert.ok(!live());
 });
+
+for (const [cause, end] of [
+  ['reduced motion switched on', ({ reduce }) => flip(reduce, true)],
+  ['the WebGL context lost', ({ stub }) => stub.mounts[0].onLost()],
+]) {
+  test(`${cause} while the mark gets ready: the poster stays`, async () => {
+    const hero = startHero();
+    const { dom, stub, live } = hero;
+    stub.holdReady = true;
+    await settle();
+    stub.mounts[0].resolve();
+    await settle();
+    end(hero); // teardown while `ready` is still pending
+    stub.mounts[0].ready();
+    await settle();
+    assert.ok(!live(), 'no live mark: the poster stays');
+    assert.equal(dom.els['hero-toggle'].hidden, true, 'no toggle for a disposed mark');
+    assert.ok(stub.mounts[0].api.disposed);
+  });
+}

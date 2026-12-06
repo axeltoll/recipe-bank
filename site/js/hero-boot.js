@@ -129,7 +129,9 @@ export function initHero() {
       api = mounted;
       // The page theme may have changed while three.js loaded, when there was no api to tell.
       api.setTheme(theme());
-      await api.ready;
+      await mounted.ready;
+      // Torn down while it got ready (reduced motion switched on, or the WebGL context lost): keep the poster.
+      if (api !== mounted || reduce.matches || !stage) return;
       wrap.classList.add('is-live');
       if (toggle) { setToggle(false); toggle.hidden = false; }
       // The start was fixed while the poster showed; the visitor may have scrolled since three.js began loading.
