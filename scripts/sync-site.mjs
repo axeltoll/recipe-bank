@@ -37,7 +37,8 @@ export function baseUrl(site) {
   const raw = String(site?.baseUrl ?? '').trim();
   if (!raw) return '';
   let url = null;
-  if (/^https:\/\/[^\s"'<>/]+(\/[^\s"'<>]*)?$/.test(raw) && !/[?#]/.test(raw)) {
+  // `@` and a backslash are refused before parsing: URL() reads `https://@host` as no credentials and a backslash as `/`.
+  if (/^https:\/\/[^\s"'<>/]+(\/[^\s"'<>]*)?$/.test(raw) && !/[?#@\\]/.test(raw)) {
     try { url = new URL(raw); } catch { /* reported below */ }
   }
   if (!url || url.protocol !== 'https:' || !url.hostname || url.search || url.hash || url.username || url.password) {
@@ -181,11 +182,14 @@ export async function syncChanges(dir = SITE) {
   const data = await loadData(dir);
   const pages = await listPages(dir);
   const changes = [];
-  const compare = async (rel, next) => {
-    const before = await readFile(join(dir, rel), 'utf8').catch(() => null);
-    if (before !== next) changes.push({ rel, next });
+  const read = (rel) => readFile(join(dir, rel), 'utf8').catch(() => null);
+  const compare = async (rel, next, before) => {
+    if ((before === undefined ? await read(rel) : before) !== next) changes.push({ rel, next });
   };
-  for (const page of pages) await compare(page, syncPage(await readFile(join(dir, page), 'utf8'), page, data));
+  for (const page of pages) {
+    const before = await readFile(join(dir, page), 'utf8');
+    await compare(page, syncPage(before, page, data), before);
+  }
   await compare('robots.txt', renderRobots(data.site));
   await compare('sitemap.xml', renderSitemap(data.site, pages));
   return { data, changes };

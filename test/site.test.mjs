@@ -612,6 +612,9 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
   assert.equal(baseUrl({ baseUrl: '  ' }), '');
   assert.throws(() => baseUrl({ baseUrl: 'http://recipes.example' }), /https/);
   assert.throws(() => baseUrl({ baseUrl: 'https://a.example/"><script>' }), /https/);
+  for (const bad of ['https://@recipes.example', 'https://\\recipes.example', 'https://recipes.example\\path']) {
+    assert.throws(() => baseUrl({ baseUrl: bad }), /https/, bad);
+  }
   assert.equal(pageUrl('https://recipes.example', 'index.html'), 'https://recipes.example/');
   assert.equal(pageUrl('https://recipes.example', 'recipe-format.html'), 'https://recipes.example/recipe-format',
     'no .html: the host serves page.html at /page and redirects the .html address');

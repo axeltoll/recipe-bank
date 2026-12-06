@@ -41,8 +41,14 @@ export const visitPages = (pages, reduced) => (reduced ? pages.filter((page) => 
 /** The host of a URL, or '' when it is not one. */
 export const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
 
-/** The hosts other than the local server a page may request, by page name: three.js from CDN_HOST, home page only. */
-export const REMOTE_ALLOWED = { index: [CDN_HOST] };
+/**
+ * What a page may request from a host other than the local server, by page name: three.js over https from CDN_HOST
+ * (the three package's path, THREE_URL in site/js/hero.js), on the home page only.
+ */
+export const REMOTE_ALLOWED = { index: [{ host: CDN_HOST, path: '/npm/three@' }] };
+
+const remoteAllowed = (name, url) => url.protocol === 'https:' && Object.hasOwn(REMOTE_ALLOWED, name)
+  && REMOTE_ALLOWED[name].some(({ host, path }) => url.host === host && url.pathname.startsWith(path));
 
 /**
  * The requests of one visit to a host other than the local server (`origin`), and a finding for each one
@@ -55,7 +61,7 @@ export function remoteRequests({ name, origin, urls }) {
     let url;
     try { url = new URL(raw); } catch { continue; }
     if (!['http:', 'https:'].includes(url.protocol) || url.origin === origin) continue;
-    remote.push({ url: raw, host: url.host, allowed: (REMOTE_ALLOWED[name] ?? []).includes(url.host) });
+    remote.push({ url: raw, host: url.host, allowed: remoteAllowed(name, url) });
   }
   const issues = remote.filter((r) => !r.allowed).map(({ url, host }) => ({ check: 'remote-request', url, host }));
   return { remote, issues };
@@ -112,12 +118,12 @@ export function heroLiveIssues({ live, ...visit }) {
 
 /**
  * The result of the stage path probe at a travel width. `breakpoint` is the stage after widening across the
- * breakpoint (null: the stage did not turn fixed), `walk` the sampled path (null: the fixed stage was gone
- * before the walk started). Either is a finding, never a crash.
+ * breakpoint (null: the stage did not turn fixed), `walk` the sampled path (null: the fixed stage was gone before
+ * or during the walk). Either is a finding, never a crash.
  */
 export function stagePathResult({ width, breakpoint, walk }) {
   if (!breakpoint) return { sampled: false, issues: [{ check: 'stage-not-fixed', width }] };
-  if (!walk) return { sampled: false, issues: [{ check: 'stage-lost', width, text: 'the fixed stage disappeared before the path was sampled' }] };
+  if (!walk) return { sampled: false, issues: [{ check: 'stage-lost', width, text: 'the fixed stage disappeared before or while the path was sampled' }] };
   const issues = stagePathIssues({ breakpoint, ...walk });
   return { sampled: true, breakpoint, samples: walk.path.length, landed: walk.landed, top: walk.top, issues };
 }

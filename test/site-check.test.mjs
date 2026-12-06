@@ -124,6 +124,15 @@ test('requests to another host: all are recorded, only the CDN on the home page 
   assert.deepEqual(remoteRequests({ name: 'index', origin, urls: [] }), { remote: [], issues: [] });
 });
 
+test('the CDN allowance is three.js over https only, and a page name cannot reach the prototype', () => {
+  const origin = 'http://127.0.0.1:4790';
+  const notAllowed = ['http://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/left-pad@1.3.0/index.js'];
+  assert.deepEqual(remoteRequests({ name: 'index', origin, urls: notAllowed }).issues.map((i) => i.url), notAllowed);
+  for (const name of ['__proto__', 'constructor', 'toString']) {
+    assert.deepEqual(remoteRequests({ name, origin, urls: [THREE_URL] }).issues.map((i) => i.url), [THREE_URL], name);
+  }
+});
+
 test('with the local three.js copy, a home page visit with motion allowed fails when the mark did not mount', () => {
   const visit = { three: 'local-copy', reduced: false, theme: 'dark', width: 390 };
   assert.deepEqual(checks(heroLiveIssues({ ...visit, live: false })), ['hero-not-live']);
