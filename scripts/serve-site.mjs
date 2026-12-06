@@ -52,7 +52,9 @@ async function send(res, status, file) {
 }
 
 /** The preview server for the site folder `root` (tests pass a temporary one). */
-export function createSiteServer(root = SITE_ROOT) {
+export function createSiteServer(siteRoot = SITE_ROOT) {
+  // The inside-root checks compare against `root + sep`: a relative path or a trailing slash would refuse every file.
+  const root = resolve(siteRoot);
   return createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
