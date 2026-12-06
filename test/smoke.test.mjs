@@ -84,8 +84,10 @@ test('the home check waits for the cards or, for a bank with no recipes, the emp
   assert.equal(homeRendered(doc(SELECTORS.cards), selectors), true, 'cards');
   assert.equal(homeRendered(doc(SELECTORS.emptyState), selectors), true, 'a zero-recipe bank: the empty state, no card');
   assert.equal(homeRendered(doc(), selectors), false, 'the grid has not rendered yet');
-  // The expression the page evaluates carries its own selectors: it needs nothing but `document`.
-  const inPage = (document) => new Function('document', `return ${homeReady}`)(document);
+  // page.waitFor reads a string as a CSS selector, so the check must be a function.
+  assert.equal(typeof homeReady, 'function', 'waitFor would read a string as a selector');
+  // The page runs its source text, `(${homeReady})()`: it carries its own selectors and needs nothing but `document`.
+  const inPage = (document) => new Function('document', `return (${homeReady})()`)(document);
   assert.equal(inPage(doc(SELECTORS.emptyState)), true);
   assert.equal(inPage(doc(SELECTORS.cards)), true);
   assert.equal(inPage(doc()), false);
