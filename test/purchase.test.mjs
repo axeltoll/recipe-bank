@@ -560,3 +560,10 @@ test('parseMeasure reads a number with several thousands commas', () => {
   assert.equal(parseMeasure('1,000,000 g').hi, 1_000_000);
   assert.equal(parseMeasure('1,000–1,500 g').hi, 1500);
 });
+
+// Office review of #79: "1,500.5" is one number in purchase amounts too; "1,5 dl" stays a decimal comma.
+test('parseMeasure reads thousands commas with a decimal point as one number', () => {
+  assert.equal(parseMeasure('1,500.5 g').lo, 1500.5);
+  assert.equal(parseMeasure('1,500.5 g').unit, 'g');
+  assert.equal(parseMeasure('1,5 dl').lo, 1.5);
+});
