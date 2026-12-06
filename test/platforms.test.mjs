@@ -198,6 +198,11 @@ test('new public embeds use fixed platform URLs; link-only sources have no embed
     assert.equal(embedUrl({ platform, id: '123&other=value', url: 'https://example.com' }), null);
     assert.equal(thumbnailUrl({ platform, id: '12345' }), null);
   }
+  // Instagram shortcodes are re-checked too: a hand-made video object cannot reach the iframe path.
+  assert.equal(embedUrl({ platform: 'instagram', id: 'DexeTQVzoT8' }), 'https://www.instagram.com/reel/DexeTQVzoT8/embed');
+  for (const id of ['a/b', '..', 'a%2Fb', 'a"b', 'a?x=1', 'a b']) {
+    assert.equal(embedUrl({ platform: 'instagram', id }), null, id);
+  }
   assert.equal(embedUrl(null), null);
   assert.equal(thumbnailUrl(null), null);
 });
