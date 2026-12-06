@@ -295,10 +295,11 @@ async function isRunning(pid) {
 }
 
 test('the liveness check counts a zombie as gone', { skip: process.platform !== 'linux' && '/proc is Linux only' }, async (t) => {
-  // The shell starts `true` in the background, prints its pid and becomes `sleep`, which never reaps it: once `true`
-  // exits it stays a zombie, still answering kill(pid, 0).
+  // The shell starts a short `sleep` in the background, prints its pid and becomes `sleep 30`, which never reaps it:
+  // once the short one exits it stays a zombie, still answering kill(pid, 0). (A bare `true` could exit and be reaped
+  // by the shell before the exec.)
   const { spawn } = await import('node:child_process');
-  const parent = spawn('sh', ['-c', 'true & echo $!; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const parent = spawn('sh', ['-c', 'sleep 0.1 & echo $!; exec sleep 30'], { stdio: ['ignore', 'pipe', 'ignore'] });
   t.after(() => parent.kill('SIGKILL'));
   const pid = Number(await new Promise((resolve) => parent.stdout.once('data', (d) => resolve(String(d).trim()))));
   assert.ok(pid > 0);
@@ -357,8 +358,9 @@ test('a timeout after the output limit stopped the tool keeps the first error an
   // The output limit's kill is held back, so the tool is still running when the timeout fires.
   const realKill = process.kill;
   const groupKills = [];
+  let firstKillAt = null;
   process.kill = (pid, signal) => {
-    if (pid < 0) { groupKills.push(pid); return true; }
+    if (pid < 0) { groupKills.push(pid); firstKillAt ??= Date.now(); return true; }
     return realKill.call(process, pid, signal);
   };
   t.after(() => { process.kill = realKill; });
@@ -366,7 +368,8 @@ test('a timeout after the output limit stopped the tool keeps the first error an
   const started = Date.now();
   const pending = runCommand(process.execPath, ['-e', 'process.stdout.write("x".repeat(4096)); setTimeout(() => {}, 30000)'], { maxBuffer: 100, timeout });
   while (!groupKills.length && Date.now() - started < 10_000) await new Promise((r) => setTimeout(r, 10));
-  const limitFirst = Date.now() - started < timeout;
+  // Timed at the kill itself, not after the 10 ms poll, so a late wake-up under load does not skip the test.
+  const limitFirst = firstKillAt != null && firstKillAt - started < timeout;
   await new Promise((r) => setTimeout(r, Math.max(0, started + timeout + 300 - Date.now())));
   process.kill = realKill;
   const kills = groupKills.length;

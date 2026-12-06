@@ -47,9 +47,10 @@ const RELOADED = 'rb:sw-reloaded';
  * a reload within `guardMs` of the last one is put off to a later route change.
  */
 export function reloadOnNewWorker(container, {
-  reload = () => location.reload(), session = globalThis.sessionStorage, now = Date.now, guardMs = 10_000,
-  routes = globalThis,
+  reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,
 } = {}) {
+  // Reading globalThis.sessionStorage can itself throw (storage blocked), so it is read only inside the try blocks.
+  const storage = () => session ?? globalThis.sessionStorage;
   let controlled = Boolean(container.controller);
   let stale = false;
   let reloading = false;
@@ -60,11 +61,13 @@ export function reloadOnNewWorker(container, {
   routes.addEventListener?.('hashchange', () => {
     if (!stale || reloading) return;
     let last = 0;
-    try { last = Number(session.getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
+    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
     if (now() - last < guardMs) return;
-    try { session.setItem(RELOADED, String(now())); } catch { /* the in-page flag still stops a second reload */ }
+    try { storage().setItem(RELOADED, String(now())); } catch { /* the in-page flag still stops a second reload */ }
     reloading = true;
     reload();
+    // A reader who cancels the editor's beforeunload prompt stays on this page: a later route change may try again.
+    setTimeout(() => { reloading = false; }, 0);
   });
 }
 
