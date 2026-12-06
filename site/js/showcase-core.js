@@ -51,7 +51,7 @@ export function matches(r, { q = '', keys = [], mode = 'all' } = {}) {
     const ok = mode === 'all' ? sel.every((k) => own.includes(k)) : sel.some((k) => own.includes(k));
     if (!ok) return false;
   }
-  const query = q.trim().toLowerCase();
+  const query = String(q ?? '').trim().toLowerCase();
   if (!query) return true;
   const hay = [
     r.title, r.summary, r.creator.name, ...(r.tags ?? []),
