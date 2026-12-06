@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, symlink, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, symlink, rm, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runCommand } from '../scripts/local-tools.mjs';
@@ -125,6 +125,20 @@ test('linked checkout discovery uses local Git metadata and falls back for a sou
   }), ['/checkout', '/main', '/other']);
   assert.deepEqual(await repositoryRoots({ root: '/archive', info: missing }), ['/archive']);
   assert.deepEqual(await repositoryRoots({ root: '/main', info: () => ({ isDirectory: () => true }), read: missing, list: missing }), ['/main']);
+});
+
+// A stray file where Git keeps folders (.git/worktrees itself, or an entry in it) is not a linked checkout:
+// reading below it fails with ENOTDIR, which counts as missing like ENOENT.
+test('a stray file in the Git worktree metadata is skipped, not an error', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'recipe-capture-roots-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, '.git', 'worktrees', 'linked'), { recursive: true });
+  await writeFile(path.join(root, '.git', 'worktrees', 'linked', 'gitdir'), '/elsewhere/linked/.git\n');
+  await writeFile(path.join(root, '.git', 'worktrees', 'stray'), '');
+  assert.deepEqual(await repositoryRoots({ root }), [root, '/elsewhere/linked']);
+  await rm(path.join(root, '.git', 'worktrees'), { recursive: true });
+  await writeFile(path.join(root, '.git', 'worktrees'), '');
+  assert.deepEqual(await repositoryRoots({ root }), [root]);
 });
 
 // The project's own images outside docs/, by exact path: the website's social preview, exported from
