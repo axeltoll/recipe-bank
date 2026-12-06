@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CDN_HOST, SITE_VIEWPORTS, THEME_KEY, TRAVEL_WIDTHS, heroIssues, hostOf, liveStageIssues, samplesStagePath, siteIssues, stagePathIssues,
-  summaryLines, visitPages,
+  CDN_HOST, REDUCED_MOTION_PAGES, SITE_VIEWPORTS, THEMES, THEME_KEY, TRAVEL_WIDTHS, heroIssues, heroLiveIssues, hostOf, liveStageIssues,
+  remoteRequests, samplesStagePath, siteIssues, stagePathIssues, stagePathResult, summaryLines, visitPages,
 } from '../scripts/browser/site.mjs';
 import { TRAVEL_FROM } from '../site/js/hero-boot.js';
 import { SITE, listPages } from '../scripts/sync-site.mjs';
@@ -104,4 +104,59 @@ test('the stage path (#23): a visit that should sample it fails when the live ma
     assert.deepEqual(liveStageIssues({ ...visit, ...other, live: false }), [], JSON.stringify(other));
   }
   assert.ok(TRAVEL_WIDTHS.every((width) => samplesStagePath({ ...visit, width })));
+});
+
+// README "What to check in a browser": every request to another host is logged, and the only one allowed is
+// three.js from its CDN on the home page.
+test('requests to another host: all are recorded, only the CDN on the home page passes', () => {
+  const origin = 'http://127.0.0.1:4790';
+  const urls = [`${origin}/index.html`, `${origin}/js/site.js`, THREE_URL, 'data:image/png;base64,AAAA', 'blob:http://127.0.0.1:4790/x'];
+  assert.deepEqual(remoteRequests({ name: 'index', origin, urls }), {
+    remote: [{ url: THREE_URL, host: CDN_HOST, allowed: true }], issues: [],
+  });
+  const other = remoteRequests({ name: 'getting-started', origin, urls });
+  assert.deepEqual(other.remote, [{ url: THREE_URL, host: CDN_HOST, allowed: false }]);
+  assert.deepEqual(other.issues, [{ check: 'remote-request', url: THREE_URL, host: CDN_HOST }]);
+  const fonts = 'https://fonts.googleapis.com/css2?family=Inter';
+  const elsewhere = [fonts, 'http://127.0.0.1:9999/x.js', 'https://example.com/a.png'];
+  assert.deepEqual(remoteRequests({ name: 'index', origin, urls: elsewhere }).issues.map((i) => i.host),
+    ['fonts.googleapis.com', '127.0.0.1:9999', 'example.com'], 'another port of the same machine is another host');
+  assert.deepEqual(remoteRequests({ name: 'index', origin, urls: [] }), { remote: [], issues: [] });
+});
+
+test('with the local three.js copy, a home page visit with motion allowed fails when the mark did not mount', () => {
+  const visit = { three: 'local-copy', reduced: false, theme: 'dark', width: 390 };
+  assert.deepEqual(checks(heroLiveIssues({ ...visit, live: false })), ['hero-not-live']);
+  assert.deepEqual(heroLiveIssues({ ...visit, live: true }), []);
+  // A visit that samples the path reports it once, as stage-not-live.
+  assert.deepEqual(checks(heroLiveIssues({ ...visit, theme: 'light', width: 1280, live: false })), ['stage-not-live']);
+  // The stub never mounts the mark, and reduced motion must not: neither is a finding here.
+  for (const width of SITE_VIEWPORTS.map(([w]) => w)) {
+    for (const theme of THEMES) {
+      assert.deepEqual(heroLiveIssues({ three: 'stub', reduced: false, theme, width, live: false }), []);
+      assert.deepEqual(heroLiveIssues({ three: 'local-copy', reduced: true, theme, width, live: false }), []);
+      assert.equal(heroLiveIssues({ three: 'local-copy', reduced: false, theme, width, live: false }).length, 1, `${width} ${theme}`);
+    }
+  }
+});
+
+test('the stage path: a stage that is gone before or during the walk is a finding, not a crash', () => {
+  const at = (x, y) => ({ x, y });
+  const breakpoint = { scrollY: 300, stage: at(900, 100), slot: at(900, 100) };
+  assert.deepEqual(stagePathResult({ width: 1280, breakpoint: null, walk: null }),
+    { sampled: false, issues: [{ check: 'stage-not-fixed', width: 1280 }] });
+  const lost = stagePathResult({ width: 1920, breakpoint, walk: null });
+  assert.equal(lost.sampled, false);
+  assert.deepEqual(checks(lost.issues), ['stage-lost']);
+  const walk = { path: [{ scrollY: 300, x: 900, y: 100 }], top: { stage: at(1, 1), slot: at(1, 1) }, landed: { stage: at(2, 2), slot: at(2, 2) } };
+  assert.deepEqual(stagePathResult({ width: 1280, breakpoint, walk }),
+    { sampled: true, breakpoint, samples: 1, landed: walk.landed, top: walk.top, issues: [] });
+});
+
+test('a full site check visits every page at five widths in two themes, and REDUCED_MOTION_PAGES again', async () => {
+  const pages = (await listPages(SITE)).map((file) => file.replace(/\.html$/, ''));
+  const visits = [false, true].reduce((sum, reduced) => sum + visitPages(pages, reduced).length * SITE_VIEWPORTS.length * THEMES.length, 0);
+  assert.equal(visits, (pages.length + REDUCED_MOTION_PAGES.length) * 5 * 2);
+  const readme = await readFile(join(ROOT, 'site/README.md'), 'utf8');
+  assert.ok(readme.includes(`${visits} page visits`), `site/README.md states ${visits} page visits`);
 });

@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { SHOWCASE_IDS } from '../scripts/build-site-data.mjs';
 import { resolveSitePath, SITE_ROOT, TYPES } from '../scripts/serve-site.mjs';
 import {
-  NOINDEX, PLACEHOLDER_BASE, baseUrl, blockNames, listPages, loadData, metaLines, pageUrl, renderRobots,
+  NOINDEX, PLACEHOLDER_BASE, baseUrl, blockLines, blockNames, listPages, loadData, metaLines, pageUrl, renderRobots,
   renderSitemap, sitemapPages, syncPage,
 } from '../scripts/sync-site.mjs';
 import showcase from '../site/data/showcase.js';
@@ -369,7 +369,7 @@ test('with or without a demoUrl, the pages npm run site:sync writes pass the lin
     assert.equal(expectedLinkOrigins(set.site).includes(DEMO_ORIGIN), Boolean(demo), label);
     for (const [name, { html, doc }] of pages) {
       assert.equal(syncPage(html, name, set), html, `${label}: ${name} is in step`);
-      const demoLinks = els(doc, (e) => e.attrs['data-cta'] === 'demo' || (e.attrs.href ?? '').startsWith(DEMO_ORIGIN));
+      const demoLinks = els(doc, (e) => e.attrs['data-cta'] === 'demo' || linkOrigin(e.attrs.href ?? '') === DEMO_ORIGIN);
       assert.equal(demoLinks.length, !demo ? 0 : { 'index.html': 1, 'getting-started.html': 1 }[name] ?? 0, `${label}: demo links in ${name}`);
     }
   }
@@ -658,6 +658,42 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
   assert.ok(map.includes('<url><loc>https://recipes.example/</loc></url>\n  <url><loc>https://recipes.example/b</loc></url>'));
   assert.ok(!map.includes('.html'), 'sitemap addresses have no .html');
   assert.ok(!map.includes('404'));
+});
+
+test('sync: a CRLF page is synced and keeps its line endings', () => {
+  const site = { baseUrl: 'https://recipes.example', ogImage: 'assets/og.png' };
+  const before = '<head>\r\n  <!-- gen:meta -->\r\n  old\r\n  <!-- /gen:meta -->\r\n</head>\r\n';
+  assert.deepEqual(blockNames(before), ['meta']);
+  const after = syncPage(before, 'a.html', { site, features: { features: [] } });
+  assert.equal(after, [
+    '<head>',
+    '  <!-- gen:meta -->',
+    '  <link rel="canonical" href="https://recipes.example/a">',
+    '  <meta property="og:url" content="https://recipes.example/a">',
+    '  <meta property="og:image" content="https://recipes.example/assets/og.png">',
+    '  <!-- /gen:meta -->',
+    '</head>',
+    '',
+  ].join('\r\n'));
+  assert.equal(syncPage(after, 'a.html', { site, features: { features: [] } }), after, 'a second run changes nothing');
+});
+
+test('sync: baseUrl must parse as https with a host and no query, fragment or credentials', () => {
+  for (const bad of ['https:///', 'https://', 'https://recipes.example?a=1', 'https://recipes.example/?', 'https://recipes.example#top',
+    'https://user@recipes.example', 'https://user:pw@recipes.example', 'https:///recipes.example']) {
+    assert.throws(() => baseUrl({ baseUrl: bad }), /baseUrl must be an https address/, bad);
+  }
+  assert.equal(baseUrl({ baseUrl: 'https://recipes.example/site/' }), 'https://recipes.example/site');
+  assert.equal(baseUrl({ baseUrl: 'https://recipes.example:8443' }), 'https://recipes.example:8443');
+  assert.equal(renderRobots({ baseUrl: 'https://recipes.example/' }).split('\n')[3], 'Sitemap: https://recipes.example/sitemap.xml');
+});
+
+test('sync: a block name without a colon is an unknown block, not a missing feature', () => {
+  const data = { site: {}, features: { features: [] } };
+  for (const name of ['statusx', 'featuresshipped', 'status']) {
+    assert.throws(() => blockLines(name, 'a.html', data), new RegExp(`a\\.html: unknown block gen:${name}$`), name);
+  }
+  assert.throws(() => blockLines('status:gone', 'a.html', data), /not in features\.json/);
 });
 
 // ---------- one visual language ----------

@@ -56,7 +56,7 @@ test('the demo blocks: a secondary button and one sentence, both gone without a 
   assert.deepEqual(demoLines(withDemo, 'button'), [`<a class="btn btn-ghost" data-cta="demo" href="${DEMO}">Live demo</a>`]);
   const [note] = demoLines(withDemo, 'note');
   assert.match(note, /read-only copy of the dashboard/);
-  assert.match(note, new RegExp(`href="${DEMO}"`));
+  assert.ok(note.includes(`href="${DEMO}"`), 'the note links to the demo');
   assert.deepEqual(blockLines('demo:button', 'index.html', { site: noDemo }), []);
   assert.deepEqual(blockLines('demo:note', 'getting-started.html', { site: noDemo }), []);
   assert.throws(() => blockLines('demo:other', 'index.html', { site: withDemo }), /unknown block gen:demo:other/);

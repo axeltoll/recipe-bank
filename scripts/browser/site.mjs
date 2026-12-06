@@ -41,6 +41,26 @@ export const visitPages = (pages, reduced) => (reduced ? pages.filter((page) => 
 /** The host of a URL, or '' when it is not one. */
 export const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };
 
+/** The hosts other than the local server a page may request, by page name: three.js from CDN_HOST, home page only. */
+export const REMOTE_ALLOWED = { index: [CDN_HOST] };
+
+/**
+ * The requests of one visit to a host other than the local server (`origin`), and a finding for each one
+ * REMOTE_ALLOWED does not allow on that page. `urls` are every request URL of the visit; data: and blob: URLs
+ * never reach a host and are left out. Each recorded request is { url, host, allowed }.
+ */
+export function remoteRequests({ name, origin, urls }) {
+  const remote = [];
+  for (const raw of urls) {
+    let url;
+    try { url = new URL(raw); } catch { continue; }
+    if (!['http:', 'https:'].includes(url.protocol) || url.origin === origin) continue;
+    remote.push({ url: raw, host: url.host, allowed: (REMOTE_ALLOWED[name] ?? []).includes(url.host) });
+  }
+  const issues = remote.filter((r) => !r.allowed).map(({ url, host }) => ({ check: 'remote-request', url, host }));
+  return { remote, issues };
+}
+
 /**
  * Findings for the home page hero. `canvases` is the most canvases seen at once, `cdnRequests` the requests to
  * CDN_HOST, `poster` whether the SVG poster is in the page, `reduced` whether prefers-reduced-motion was on.
@@ -76,6 +96,30 @@ export const samplesStagePath = ({ three, reduced, theme, width }) =>
 export function liveStageIssues({ live, ...visit }) {
   if (!samplesStagePath(visit) || live) return [];
   return [{ check: 'stage-not-live', width: visit.width, text: 'the live mark did not mount, so the stage path was not sampled' }];
+}
+
+/**
+ * Findings for a home page visit whose live mark should have mounted and did not: with the local three.js copy
+ * (`three` 'local-copy') and motion allowed, at every width and in both themes. A visit that samples the stage
+ * path reports it once, as liveStageIssues does. The stub never mounts the mark and reduced motion must not, so
+ * neither is a finding here (heroIssues covers reduced motion).
+ */
+export function heroLiveIssues({ live, ...visit }) {
+  if (live || visit.three !== 'local-copy' || visit.reduced) return [];
+  if (samplesStagePath(visit)) return liveStageIssues({ live, ...visit });
+  return [{ check: 'hero-not-live', width: visit.width, theme: visit.theme, text: 'the live mark did not mount with the local three.js copy' }];
+}
+
+/**
+ * The result of the stage path probe at a travel width. `breakpoint` is the stage after widening across the
+ * breakpoint (null: the stage did not turn fixed), `walk` the sampled path (null: the fixed stage was gone
+ * before the walk started). Either is a finding, never a crash.
+ */
+export function stagePathResult({ width, breakpoint, walk }) {
+  if (!breakpoint) return { sampled: false, issues: [{ check: 'stage-not-fixed', width }] };
+  if (!walk) return { sampled: false, issues: [{ check: 'stage-lost', width, text: 'the fixed stage disappeared before the path was sampled' }] };
+  const issues = stagePathIssues({ breakpoint, ...walk });
+  return { sampled: true, breakpoint, samples: walk.path.length, landed: walk.landed, top: walk.top, issues };
 }
 
 /**

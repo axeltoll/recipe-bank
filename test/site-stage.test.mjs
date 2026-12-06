@@ -6,9 +6,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LEFT_OUT, STAGE, checkSettings, listFiles, ships, stageSite } from '../scripts/stage-site.mjs';
+import { renderRobots, renderSitemap } from '../scripts/sync-site.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
+// A site in step with its data files, as npm run site:sync leaves it (robots.txt and sitemap.xml are only
+// rendered while baseUrl is valid; the stage refuses the others before it compares).
 async function fakeSite(site) {
   const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-stage-'));
   const put = async (rel, text) => { await mkdir(join(dir, rel, '..'), { recursive: true }); await writeFile(join(dir, rel), text); };
@@ -18,6 +21,9 @@ async function fakeSite(site) {
   await put('assets/og.png', 'png');
   await put('js/main.js', '');
   await put('data/site.json', JSON.stringify(site));
+  await put('data/features.json', JSON.stringify({ features: [] }));
+  await put('robots.txt', renderRobots(site));
+  await put('sitemap.xml', renderSitemap(site, ['index.html']));
   return dir;
 }
 
@@ -28,7 +34,7 @@ test('the stage leaves out README.md and brand.json and keeps everything else, f
   await mkdir(to);
   await writeFile(join(to, 'stale.html'), 'old');
   const staged = await stageSite({ from, to });
-  assert.deepEqual(staged, ['assets/og.png', 'data/site.json', 'index.html', 'js/main.js']);
+  assert.deepEqual(staged, ['assets/og.png', 'data/features.json', 'data/site.json', 'index.html', 'js/main.js', 'robots.txt', 'sitemap.xml']);
   assert.deepEqual(await listFiles(to), staged, 'a stale file from an earlier stage is gone');
   assert.deepEqual(LEFT_OUT, ['README.md', 'brand.json']);
   assert.equal(ships('README.md'), false);
@@ -44,6 +50,26 @@ test('the stage refuses an empty baseUrl, an SVG ogImage and a missing PNG', asy
   await assert.rejects(stageSite({ from, to: join(from, 'never') }), /no baseUrl/);
   await writeFile(join(from, 'data/site.json'), JSON.stringify({ baseUrl: 'https://recipes.example', ogImage: 'assets/missing.png' }));
   await assert.rejects(stageSite({ from, to: join(from, 'never') }), /assets\/missing\.png is missing/);
+});
+
+test('the stage refuses a site that npm run site:sync would change, and leaves the stage alone', async (t) => {
+  const site = { baseUrl: 'https://recipes.example', ogImage: 'assets/og.png' };
+  const from = await fakeSite(site);
+  const to = join(from, 'out');
+  t.after(() => rm(from, { recursive: true, force: true }));
+  await mkdir(to);
+  await writeFile(join(to, 'kept.html'), 'earlier stage');
+  // site.json edited without a sync: robots.txt and sitemap.xml still name the old address.
+  await writeFile(join(from, 'data/site.json'), JSON.stringify({ ...site, baseUrl: 'https://new.example' }));
+  await assert.rejects(stageSite({ from, to }), /robots\.txt, sitemap\.xml.*run npm run site:sync/);
+  assert.deepEqual(await listFiles(to), ['kept.html'], 'nothing was staged');
+  // A page whose generated block is stale.
+  await writeFile(join(from, 'data/site.json'), JSON.stringify(site));
+  await writeFile(join(from, 'index.html'), '<head>\n<!-- gen:meta -->\nold\n<!-- /gen:meta -->\n</head>\n');
+  await assert.rejects(stageSite({ from, to }), /not in step.*index\.html.*run npm run site:sync/);
+  // Bad feature data is refused too.
+  await writeFile(join(from, 'data/features.json'), JSON.stringify({ features: [{ id: 'x' }] }));
+  await assert.rejects(stageSite({ from, to }), /features\.json is not valid/);
 });
 
 test('dist-site/ is the stage and is git-ignored', async () => {
