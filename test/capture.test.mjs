@@ -378,6 +378,7 @@ test('a timeout after the output limit stopped the tool keeps the first error an
   process.kill = realKill;
   const kills = groupKills.length;
   if (groupKills.length) try { realKill.call(process, groupKills[0], 'SIGKILL'); } catch { /* already gone */ }
+  groupKills.length = 0; // killed here: t.after must not signal a process group that is already reaped
   const result = await pending;
   if (!limitFirst) return t.skip('the tool took longer than the timeout to start');
   assert.equal(kills, 1, 'the process tree is killed once');

@@ -61,7 +61,7 @@ export function reloadOnNewWorker(container, {
   routes.addEventListener?.('hashchange', () => {
     if (!stale || reloading) return;
     let last = 0;
-    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
+    try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway */ }
     if (now() - last < guardMs) return;
     try { storage().setItem(RELOADED, String(now())); } catch { /* blocked storage: no guard across loads; the flag below only covers this reload call */ }
     reloading = true;

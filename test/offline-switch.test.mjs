@@ -260,12 +260,19 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
   sw.controller = { scriptURL: `${ORIGIN}/sw.js` };
   const reloads = [];
   const routes = new EventTarget();
-  const realLocation = globalThis.location;
-  globalThis.location = { hash: '', reload: () => reloads.push(1) };
-  const saved = ['sessionStorage', 'addEventListener'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
-  globalThis.sessionStorage = { getItem: () => null, setItem() {} };
-  globalThis.addEventListener = routes.addEventListener.bind(routes);
+  const fakeSession = { getItem: () => null, setItem() {} };
+  const standIns = {
+    location: { hash: '', reload: () => reloads.push(1) },
+    sessionStorage: fakeSession,
+    addEventListener: routes.addEventListener.bind(routes),
+  };
+  // Replace the property itself: assigning would go through Node's own sessionStorage setter, which keeps the
+  // stand-in in its backing store even after the descriptor is put back.
+  const saved = Object.keys(standIns).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   try {
+    for (const [key, value] of Object.entries(standIns)) {
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    }
     setup(sw, true);
     await wait(20);
     sw.controller = { scriptURL: `${ORIGIN}/sw.js` };
@@ -274,10 +281,13 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     routes.dispatchEvent(new Event('hashchange'));
     assert.equal(reloads.length, 1);
   } finally {
-    globalThis.location = realLocation;
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else delete globalThis[key];
     }
   }
+  for (const [key, descriptor] of saved) {
+    assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, key), descriptor, `${key} is put back`);
+  }
+  if (saved.find(([key]) => key === 'sessionStorage')[1]) assert.notEqual(globalThis.sessionStorage, fakeSession, 'the real session storage is back');
 });
