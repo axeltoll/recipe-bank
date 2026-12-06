@@ -580,3 +580,13 @@ test('a dual-unit pack size with a hyphenated half stays; only the count scales'
     ['2 x 14-ounce/400g cans', 0.5, '1 x 14-ounce/400g can'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #69: with an each and a total in the bracket before the container, the container agrees with the
+// count.
+test('the container after a bracket with each and total agrees with the count', () => {
+  for (const [text, factor, want] of [
+    ['2 (800g total, 400g each) cans', 0.5, '1 (400g total, 400g each) can'],
+    ['2 (400g each, 800g total) cans', 0.5, '1 (400g each, 400g total) can'],
+    ['1 (400g each, 800g total) can', 2, '2 (400g each, 1600g total) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
