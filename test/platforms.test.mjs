@@ -203,6 +203,18 @@ test('new public embeds use fixed platform URLs; link-only sources have no embed
   for (const id of ['a/b', '..', 'a%2Fb', 'a"b', 'a?x=1', 'a b']) {
     assert.equal(embedUrl({ platform: 'instagram', id }), null, id);
   }
+  // YouTube and TikTok ids are re-checked the same way, in the embed and the poster image.
+  assert.equal(embedUrl({ platform: 'youtube', id: 'dQw4w9WgXcQ' }),
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1');
+  assert.equal(thumbnailUrl({ platform: 'youtube', id: 'dQw4w9WgXcQ' }), 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+  for (const id of ['a/b/c/d/e/f', '../../x?y=1', 'dQw4w9WgXc', 'dQw4w9WgXcQQ', 'dQw4w9WgX%2', 'dQw4w9WgX"Q', 'dQw4w9 gXcQ']) {
+    assert.equal(embedUrl({ platform: 'youtube', id }), null, id);
+    assert.equal(thumbnailUrl({ platform: 'youtube', id }), null, id);
+  }
+  assert.equal(embedUrl({ platform: 'tiktok', id: '7301234567890123456' }), 'https://www.tiktok.com/embed/v2/7301234567890123456');
+  for (const id of ['abc', '123/../x', '123?x=1', '12 3', '-1', '']) {
+    assert.equal(embedUrl({ platform: 'tiktok', id }), null, id);
+  }
   assert.equal(embedUrl(null), null);
   assert.equal(thumbnailUrl(null), null);
 });
