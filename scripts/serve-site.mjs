@@ -26,10 +26,12 @@ export const TYPES = {
 };
 
 /**
- * Maps a URL path to a file path inside `root`, or null when the path is malformed or leaves the root.
- * A path that ends in "/" (or is empty) maps to index.html in that folder.
+ * Maps a URL path to a file path inside `siteRoot`, or null when the path is malformed or leaves the root.
+ * A path that ends in "/" (or is empty) maps to index.html in that folder. The root may be relative or end in "/".
  */
-export function resolveSitePath(pathname, root = SITE_ROOT) {
+export function resolveSitePath(pathname, siteRoot = SITE_ROOT) {
+  // The inside-root check compares against `root + sep`: a relative path or a trailing slash would refuse every file.
+  const root = resolve(siteRoot);
   let rel;
   try {
     rel = decodeURIComponent(pathname);
@@ -51,9 +53,9 @@ async function send(res, status, file) {
   res.end(data);
 }
 
-/** The preview server for the site folder `root` (tests pass a temporary one). */
+/** The preview server for the site folder `siteRoot` (tests pass a temporary one). */
 export function createSiteServer(siteRoot = SITE_ROOT) {
-  // The inside-root checks compare against `root + sep`: a relative path or a trailing slash would refuse every file.
+  // The realpath check below compares against `root + sep` too, so the root is resolved here as well.
   const root = resolve(siteRoot);
   return createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {

@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
-import { createSiteServer } from '../scripts/serve-site.mjs';
+import { join, relative, resolve } from 'node:path';
+import { createSiteServer, resolveSitePath } from '../scripts/serve-site.mjs';
 
 test('the preview server does not follow a symlink out of the site folder', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'recipe-site-root-'));
@@ -42,7 +42,8 @@ test('the preview server takes a relative site folder or one with a trailing sla
   const root = join(dir, 'site');
   await mkdir(root);
   await writeFile(join(root, 'index.html'), 'home page');
-  for (const given of [`${root}/`, relative(process.cwd(), root)]) {
+  // relative() gives a normalised path; a './'-prefixed one is not, and is how a person types it.
+  for (const given of [`${root}/`, relative(process.cwd(), root), `./${relative(process.cwd(), root)}`]) {
     const server = createSiteServer(given);
     await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
     try {
@@ -51,5 +52,16 @@ test('the preview server takes a relative site folder or one with a trailing sla
     } finally {
       await new Promise((ok) => server.close(ok));
     }
+  }
+});
+
+test('resolveSitePath resolves its root, so a relative root or a trailing slash still maps paths inside it', () => {
+  for (const root of ['./site', 'site/', './site/', 'site', resolve('site') + '/']) {
+    assert.equal(resolveSitePath('/', root), resolve('site', 'index.html'), root);
+    assert.equal(resolveSitePath('/docs/a.html', root), resolve('site', 'docs', 'a.html'), root);
+    assert.equal(resolveSitePath('/docs/', root), resolve('site', 'docs', 'index.html'), root);
+    assert.equal(resolveSitePath('/../secret.txt', root), null, root);
+    assert.equal(resolveSitePath('/%2e%2e/secret.txt', root), null, root);
+    assert.equal(resolveSitePath('/../site-other/a.html', root), null, 'a sibling folder whose name starts the same');
   }
 });

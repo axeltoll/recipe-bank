@@ -193,6 +193,34 @@ test('the raw-URL scan needs the builder to make the whole value', () => {
   assert.deepEqual(rawUrlAttributes('function f(link) { link ||= safeUrl(b); return `<a href="${esc(link)}">`; }'), ['esc(link)'], 'parameter');
   assert.deepEqual(rawUrlAttributes('let link = r.url; link ??= safeUrl(b); `<a href="${esc(link)}">`'), ['esc(link)'], 'plain = not built');
   assert.deepEqual(rawUrlAttributes('let link; link = safeUrl(a); link ||= safeUrl(b); `<a href="${esc(link)}">`'), [], 'plain reassignment');
+  // A destructuring or parameter default applies only when the value is undefined, so a hostile value passes it:
+  // it is no plain `=`. A later plain `=` from a builder still makes the local safe.
+  const A = '`<a href="${esc(link)}">`';
+  for (const code of [
+    `const { link = safeUrl(x) } = r; ${A}`,
+    `let { a: link = safeUrl(x) } = r; ${A}`,
+    `const { a: { link = safeUrl(x) } } = r; ${A}`,
+    `const [link = safeUrl(x)] = list; ${A}`,
+    `for (const { link = safeUrl(x) } of list) ${A}`,
+    `function f(link = safeUrl(x)) { return ${A}; }`,
+    `function f(/* a ( */ link = safeUrl(x)) { // it's a link (or not\n  return ${A}; }`,
+    `function f(a, { link = safeUrl(x) } = {}) { return ${A}; }`,
+    `const f = (link = safeUrl(x)) => ${A};`,
+    `const f = async (a, link = safeUrl(x)) => { return ${A}; };`,
+    `const o = { m(link = safeUrl(x)) { return ${A}; } };`,
+    `list.map(({ link = safeUrl(x) }) => ${A});`,
+    `\`\${list.map(({ link = safeUrl(x) }) => ${A})}\``,
+  ]) assert.deepEqual(rawUrlAttributes(code), ['esc(link)'], code);
+  for (const code of [
+    `function f(link = safeUrl(x)) { link = safeUrl(link); return ${A}; }`,
+    `let { link = safeUrl(x), other } = r; link = safeUrl(link); ${A}`,
+    `let link; if (a) { link = safeUrl(x); } ${A}`,
+    `let link; if (link = safeUrl(x)) { use(link); } ${A}`,
+    `let link; f(a, link = safeUrl(x)); ${A}`,
+    `let link; const list = [link = safeUrl(x)]; ${A}`,
+  ]) assert.deepEqual(rawUrlAttributes(code), [], code);
+  // A default that is not built still fails, even with a later plain built `=` (the order is not read).
+  assert.deepEqual(rawUrlAttributes(`function f(link = r.url) { link = safeUrl(link); return ${A}; }`), ['esc(link)']);
   // A statement that ends at a line break without a semicolon, or whose value starts on the next line.
   assert.deepEqual(rawUrlAttributes('const src = embedUrl(v)\nconst y = v.url\n`<iframe src="${esc(src)}">`'), []);
   assert.deepEqual(rawUrlAttributes('const src =\n  embedUrl(v, {\n    start: t,\n  });\n`<iframe src="${esc(src)}">`'), []);

@@ -181,6 +181,16 @@ test('main keeps a visible focus ring for keyboard readers (#33)', () => {
   }
   const ring = block(css, 'main:focus-visible');
   assert.match(ring, /outline-offset:\s*-/, 'the ring is drawn inside main, which spans the page');
+  // DESIGN.md: never set outline: none on main. Only a click or tap focus may drop it, and only by name.
+  const HIDES = /outline:\s*none|outline-style:\s*none|outline-width:\s*0/;
+  for (const [, selectors, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!HIDES.test(body)) continue;
+    for (const selector of selectors.split(',').map((s) => s.trim())) {
+      const target = selector.split(/\s*[\s>+~]\s*/).at(-1);
+      if (!/^main(?![\w-])/.test(target)) continue;
+      assert.equal(target, 'main:focus:not(:focus-visible)', `${selector} hides main's focus ring`);
+    }
+  }
   assert.match(designDoc, /`main` shows the focus ring/, 'DESIGN.md records the rule');
 });
 

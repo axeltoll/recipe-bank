@@ -34,7 +34,6 @@ test('normalizeFilter fills defaults and drops junk', () => {
   });
   assert.deepEqual(n, { q: '', keys: ['chicken'], mode: 'all', without: ['pork'], tags: [], minProtein: 40, maxCalories: null });
   assert.equal(normalizeFilter({ minProtein: '' }).minProtein, null);
-  assert.equal(normalizeFilter({ minProtein: true }).minProtein, null);
   // Values that are neither number nor text (Number() reads [] as 0) set no limit.
   for (const v of [[], [5], {}, true, () => 1]) {
     assert.equal(normalizeFilter({ minProtein: v }).minProtein, null, String(v));
