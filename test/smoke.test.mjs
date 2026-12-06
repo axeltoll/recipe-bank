@@ -106,13 +106,14 @@ test('process.exit() during a check still removes the private static build', asy
   try {
     const script = join(bank, 'runner.mjs');
     // The child prints what the temporary folder holds just before it exits, so the test knows a build was there.
-    await writeFile(script, `import { readdirSync } from 'node:fs';
+    // writeSync: process.stdout.write() to a pipe is asynchronous, so process.exit() could drop the line.
+    await writeFile(script, `import { readdirSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { withBrowser } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'support.mjs')).href)};
 const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
 await withBrowser(async (_page, _origins, startStatic) => {
   await startStatic();
-  process.stdout.write('\\ntmp-before-exit ' + JSON.stringify(readdirSync(tmpdir())) + '\\n');
+  writeSync(1, '\\ntmp-before-exit ' + JSON.stringify(readdirSync(tmpdir())) + '\\n');
   process.exit(3);
 }, { dataDir: process.env.BANK, launcher });
 `);
