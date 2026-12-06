@@ -4,6 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor, readLead,
+  servingCount,
 } from '../lib/scale.mjs';
 
 test('parseNumber reads every way a number is written in a recipe', () => {
@@ -429,4 +430,43 @@ test('changing the result of scaleRecipe does not change the input recipe', () =
 // Review of #47: a number that is not finite keeps its own text.
 test('formatDecimal keeps Infinity as Infinity', () => {
   assert.equal(formatDecimal(Infinity), 'Infinity');
+});
+
+// Nits of #56/#58: a dual-unit size before its count keeps both units ("400g/14oz x 2"), as it does after the count.
+test('a dual-unit pack size before an x count stays; only the count scales', () => {
+  for (const [text, factor, want] of [
+    ['400g/14oz x 2', 2, '400g/14oz x 4'],
+    ['400 g / 14 oz x 2', 2, '400 g / 14 oz x 4'],
+    ['2 x 400g/14oz', 2, '4 x 400g/14oz'],
+    ['400g/14oz', 2, '800g/28oz'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// A Unicode fraction on the size side of a contents note reads like its ASCII spelling.
+test('a contents note with a Unicode fraction is read like the same note with an ASCII fraction', () => {
+  for (const [text, want] of [
+    ['1 pack (2 x 1/2 cup)', '2 packs (2 x 1/2 cup)'],
+    ['1 pack (2 x ½ cup)', '2 packs (2 x ½ cup)'],
+    ['1 pack (1/2 cup x 2)', '2 packs (1/2 cup x 2)'],
+    ['1 pack (½ cup x 2)', '2 packs (½ cup x 2)'],
+    ['2 tins (2 x 1/2 cup)', '4 tins (4 x 1/2 cup)'],
+    ['2 tins (2 x ½ cup)', '4 tins (4 x ½ cup)'],
+  ]) assert.equal(scaleAmount(text, 2).amount, want, text);
+});
+
+// Size words between an x pack's size and its container do not stop the container agreeing with the count.
+test('the container after an x pack size agrees with the count through size adjectives', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g tins', 0.5, '1 x 400g tin'],
+    ['2 x 400g large tins', 0.5, '1 x 400g large tin'],
+    ['1 x 400g large tin', 2, '2 x 400g large tins'],
+    ['2 x 1 cup', 0.5, '1 x 1 cup'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// The size word that decides servings or items is the one after the count, not an earlier one.
+test('servingCount reads the size word after the count', () => {
+  assert.equal(servingCount('Large pot makes 4 large servings'), 4);
+  assert.equal(servingCount('Makes a big meal — 4 big burritos'), null);
+  assert.equal(servingCount('4 generous servings (large pot)'), 4);
 });

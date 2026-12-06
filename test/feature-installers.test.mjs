@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { esc } from '../public/features/shared.mjs';
-import { scaleRecipe } from '../lib/scale.mjs';
+import { scaleRecipe, formatFactor } from '../lib/scale.mjs';
 
 // ---------- browser stand-ins (set before the installers are imported) ----------
 
@@ -291,16 +291,31 @@ test('scaling: with a saved household, the household button is offered for servi
   const saved = JSON.stringify({ people: { adult: 2, child6to10: 1 } });
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'recipe-bank:household' ? saved : null) } });
   try {
-    const offered = (serves) => {
-      const slot = fakeElement({ querySelector: (sel) => (sel === '[data-scale]' ? fakeElement() : null) });
+    const servings = householdTarget().servings;
+    // Installs the scaler on a recipe with this `serves`; returns whether the household button is offered and,
+    // when it is, the control's markup after it is clicked.
+    const view = (serves) => {
+      const inner = fakeElement();
+      const button = fakeElement();
+      const slot = fakeElement({
+        querySelector: (sel) => (sel === '[data-scale]' ? inner : sel === '[data-scale-household]' && /data-scale-household/.test(slot.innerHTML) ? button : null),
+      });
       const recipe = { ...alpha, serves };
       const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
       installScale(rb);
       rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
-      return /data-scale-household/.test(slot.innerHTML);
+      const offered = /data-scale-household/.test(slot.innerHTML);
+      if (offered) button.listeners.click();
+      return { offered, control: inner.innerHTML };
     };
-    for (const serves of ['4', '10 bowls']) assert.equal(offered(serves), true, `${serves}: servings scale to the household`);
-    for (const serves of ['about 12 nuggets', '9 rolls', null]) assert.equal(offered(serves), false, `${serves}: no household button`);
+    for (const [serves, count] of [['4', 4], ['10 bowls', 10], ['4 generous servings', 4], ['Large pot makes 4 large servings', 4]]) {
+      const { offered, control } = view(serves);
+      assert.equal(offered, true, `${serves}: servings scale to the household`);
+      assert.ok(control.includes(`Scaled ${esc(formatFactor(servings / count))}`), `${serves}: the button scales to ${servings} servings`);
+    }
+    for (const serves of ['about 12 nuggets', '9 rolls', '4 large burritos', 'Makes a big meal — 4 big burritos', null]) {
+      assert.equal(view(serves).offered, false, `${serves}: no household button`);
+    }
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before);
     else delete globalThis.localStorage;
