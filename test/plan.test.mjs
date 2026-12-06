@@ -101,6 +101,8 @@ test('planByDay, isPlanned and planRecipes', () => {
 test('aisleOf: table, word rules, overrides', () => {
   assert.equal(aisleOf('chicken'), 'meat');
   assert.equal(aisleOf('chicken stock'), 'sauces');
+  assert.equal(aisleOf('chicken bouillon'), 'sauces');
+  assert.equal(aisleOf('beef bouillon'), 'sauces');
   assert.equal(aisleOf(' Chicken '), 'meat');
   assert.equal(aisleOf('salt'), 'staples');
   assert.equal(aisleOf('lamb shoulder'), 'meat');

@@ -35,6 +35,11 @@ test('normalizeFilter fills defaults and drops junk', () => {
   assert.deepEqual(n, { q: '', keys: ['chicken'], mode: 'all', without: ['pork'], tags: [], minProtein: 40, maxCalories: null });
   assert.equal(normalizeFilter({ minProtein: '' }).minProtein, null);
   assert.equal(normalizeFilter({ minProtein: true }).minProtein, null);
+  // Values that are neither number nor text (Number() reads [] as 0) set no limit.
+  for (const v of [[], [5], {}, true, () => 1]) {
+    assert.equal(normalizeFilter({ minProtein: v }).minProtein, null, String(v));
+    assert.equal(normalizeFilter({ maxCalories: v }).maxCalories, null, String(v));
+  }
   assert.equal(normalizeFilter({ maxCalories: 'abc' }).maxCalories, null);
   assert.equal(normalizeFilter({ maxCalories: 0 }).maxCalories, 0);
 });
@@ -84,6 +89,8 @@ test('nutrition filters only pass recipes that state the value', () => {
   // No nutrition at all: passes only when no nutrition filter is set.
   assert.equal(matchesNutrition(padKraPao, {}), true);
   assert.equal(matchesNutrition(padKraPao, { minProtein: 0 }), false);
+  assert.equal(matchesNutrition(padKraPao, { minProtein: [] }), true);
+  assert.equal(isFiltering({ maxCalories: [] }), false);
   // A string where a number belongs is not a stated value.
   assert.equal(statedNutrition({ nutrition: { calories: '500' } }, 'calories'), null);
   assert.equal(statesMacros(caloriesOnly), true);

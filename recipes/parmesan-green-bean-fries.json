@@ -59,7 +59,7 @@
     "Salt and pepper quantities are 'to taste' — no amounts."
   ],
   "source": {
-    "evidence": "Public description (measured ingredient list + 5-step method + macro block + recipe credit), YouTube transcript-API (49 English auto-generated segments), public oEmbed, sanitized extractor metadata, ffprobe receipt, 30-frame sweep + 32-frame dense pass + 24-frame protein-window pass (tesseract), three control-proven auxiliary-vision batches confirming the macro cards and the credited-original inset footage, and an Instagram credit-handle probe. Master video not retained; SHA-256 and re-fetch command in the vault evidence bundle.",
+    "evidence": "Public description (measured ingredient list + 5-step method + macro block + recipe credit), YouTube transcript-API (49 English auto-generated segments), public oEmbed, sanitized extractor metadata, ffprobe receipt, 30-frame sweep + 32-frame dense pass + 24-frame protein-window pass (tesseract), three control-proven auxiliary-vision batches confirming the macro cards and the credited-original inset footage, and an Instagram credit-handle probe. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
     "quantity_basis": "Quantities come from the creator's description (the spec surface). The narration supplies unit/temperature/protein drifts that are recorded as conflicts, never silently harmonized. 'To taste' salt and pepper are null-amount unstated rows. No amounts, times or temperatures were invented from generic cooking knowledge."
   }
 }

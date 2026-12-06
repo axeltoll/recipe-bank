@@ -134,8 +134,8 @@
           "then": {
             "required": ["id"],
             "properties": {
-              "id": { "$ref": "#/$defs/text" },
-              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:reels?|p|tv)/[^/?#\\s]+(?:[/?#]\\S*)?$" }
+              "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:reels?|p|tv)/[A-Za-z0-9_-]+(?:[/?#]\\S*)?$" }
             }
           }
         },

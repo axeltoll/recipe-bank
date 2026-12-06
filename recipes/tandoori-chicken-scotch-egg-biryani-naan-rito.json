@@ -211,7 +211,7 @@
     "No nutrition information is given on any surface."
   ],
   "source": {
-    "evidence": "YouTube transcript-API (37 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 16 sampled source frames reviewed natively and via an auxiliary vision pass (no on-screen ingredient text or quantities). Description empty. Master video not retained; SHA-256 and re-fetch command kept in the vault evidence bundle.",
+    "evidence": "YouTube transcript-API (37 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 16 sampled source frames reviewed natively and via an auxiliary vision pass (no on-screen ingredient text or quantities). Description empty. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
     "quantity_basis": "No quantities are stated on any inspected surface (empty description, no on-screen text, unmeasured narration), so all amounts are null and basis is 'spoken' for named-but-unmeasured ingredients. Method and step order come from the narration and were cross-checked against the sampled frames; no amounts, temperatures or times were invented from generic cooking knowledge."
   }
 }
