@@ -78,6 +78,11 @@ test('POST /api/queue answers 409 when the queue file is not a list and does not
   const dir = await tempBank([]);
   const file = join(dir, 'data', 'queue.json');
   await writeFile(file, '{"nope":true}');
+  // The server logs the error it answers with (#42: the stack used to land in the suite's output). Capture what it
+  // logs instead, and fail if it is anything but that one error.
+  const logged = [];
+  const consoleError = console.error;
+  console.error = (...args) => { logged.push(args); };
   try {
     await withApp(dir, async (base) => {
       const res = await post(base, '/api/queue', { url: `https://youtu.be/${videoId(8)}` });
@@ -86,8 +91,11 @@ test('POST /api/queue answers 409 when the queue file is not a list and does not
       assert.equal(await readFile(file, 'utf8'), '{"nope":true}');
     });
   } finally {
+    console.error = consoleError;
     await rm(dir, { recursive: true, force: true });
   }
+  assert.equal(logged.length, 1, `logged: ${logged.map((a) => a.join(' ')).join('\n')}`);
+  assert.match(String(logged[0][0]?.message), /queue\.json must be a JSON list/);
 });
 
 test('GET /api/recipes stays 200 when a saved file makes the contract throw', async () => {
