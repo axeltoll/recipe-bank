@@ -43,6 +43,39 @@ function closing(src, open) {
   return -1;
 }
 
+/** True when the code after a line break carries on the expression before it: either side has an operator. */
+function continues(before, after) {
+  return /(?:[-+*/%&|^!~?:,<>=.]|\?\?)\s*$/.test(before) || /^\s*(?!\/[/*])(?:[-+*/%&|^?:,<>=.]|\?\.)/.test(after);
+}
+
+/**
+ * Index where the statement starting at `i` ends: a `;`, a bracket it did not open, or a line break that does
+ * not carry the expression on. Strings, templates and brackets are skipped whole, line breaks inside them
+ * included; a `//` comment is not part of the value.
+ */
+function statementEnd(src, i) {
+  let line = i;
+  for (let j = i; j < src.length; j++) {
+    const c = src[j];
+    const comment = c === '/' && src[j + 1] === '/';
+    if (c === '\n' || comment) {
+      const eol = comment ? src.indexOf('\n', j) : j;
+      if (eol < 0) return j;
+      if (src.slice(i, j).trim() && !continues(src.slice(line, j), src.slice(eol + 1, eol + 200))) return j;
+      j = eol;
+      line = j + 1;
+    } else if (c === '"' || c === "'") {
+      j = endOfString(src, j);
+      if (src[j] === '\n') j--; // an unclosed string stops at the line break, which is still read next
+    } else if (c === '`') j = endOfTemplate(src, j);
+    else if (CLOSERS[c]) {
+      j = closing(src, j);
+      if (j < 0) return src.length;
+    } else if (c === ';' || c === ')' || c === ']' || c === '}') return j;
+  }
+  return src.length;
+}
+
 /** The arguments when `value` is one call to `name` and nothing else (`f(a) || b` is not), else null. */
 function wholeCall(value, names) {
   const m = value.match(new RegExp(`^(?:${names.join('|')})\\s*\\(`));
@@ -71,18 +104,33 @@ function built(value) {
  * when every assignment to that name in the file is from a builder in the same way.
  */
 export function rawUrlAttributes(src) {
-  // Assignments to a local of that name. `href="…"` in a template is attribute text, not an assignment, so a
-  // quoted right-hand side is skipped (a string literal is code, not data from a file).
+  // Assignments to a local of that name, `||=`, `??=` and `&&=` included; any other compound assignment
+  // (`+=`) adds to the value, so it never counts as built. `href="…"` in a template is attribute text, not an
+  // assignment, so a quoted right-hand side is skipped (a string literal is code, not data from a file).
+  // The right-hand side is read to the end of its statement, across line breaks (`= f(v)\n  || v.url`).
   const assignments = (name) =>
-    [...src.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*=(?![=>])(?!\\s*(?:["']|\\$\\{))([^;\\n]*)`, 'g'))].map((m) => m[1]);
+    [...src.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*(\\|\\||\\?\\?|&&|\\*\\*|<<|>>>?|[-+*/%&|^])?=(?![=>])(?!\\s*(?:["']|\\$\\{))`, 'g'))]
+      .map((m) => {
+        const start = m.index + m[0].length;
+        const value = src.slice(start, statementEnd(src, start));
+        return !m[1] || ['||', '??', '&&'].includes(m[1]) ? value : `(${value}) + ${name}`;
+      });
   const checked = (name) => {
     const all = assignments(name);
     return all.length > 0 && all.every(built);
   };
-  const expressions = [...src.matchAll(/\b(?:href|src)\s*=\s*["']?\$\{/gi)].map((m) => {
-    const open = m.index + m[0].length - 1;
-    const close = closing(src, open);
-    return { expr: src.slice(open + 1, close < 0 ? src.length : close), closed: close >= 0 };
+  // A browser trims the value before it reads the scheme, so a `${…}` after leading spaces starts the value,
+  // and so does one after another `${…}` (which may be empty): `href=" ${a}"`, `href="${safeUrl(a)}${b}"`.
+  const expressions = [...src.matchAll(/\b(?:href|src)\s*=\s*(["']?)\s*\$\{/gi)].flatMap((m) => {
+    const found = [];
+    let open = m.index + m[0].length - 1;
+    for (;;) {
+      const close = closing(src, open);
+      found.push({ expr: src.slice(open + 1, close < 0 ? src.length : close), closed: close >= 0 });
+      const next = close < 0 ? null : src.slice(close + 1).match(m[1] ? /^\s*\$\{/ : /^\$\{/);
+      if (!next) return found;
+      open = close + next[0].length;
+    }
   });
   // An unclosed `${` cannot be read, so it is never safe; the rest of the source stands in for it.
   return expressions.filter(({ expr, closed }) => {

@@ -18,8 +18,9 @@ const ROOT = resolve(import.meta.dirname, '..');
  * that set the variable for a private bank must not publish that bank and its queue notes by accident.
  * Another folder is used only when it is passed here as `dataDir` (or as `recipesDir` / `queueFile`).
  */
-// The tag's attributes: a quoted value may hold a ">", so the tag ends at the first ">" outside quotes.
-const HTML_TAG = /<html\b((?:[^>"']|"[^"]*"|'[^']*')*)>/i;
+// The tag's attributes: a quoted value may hold a ">", so the tag ends at the first ">" outside quotes. The name
+// ends at a space or ">", so a custom element such as <html-foo> is not the <html> tag.
+const HTML_TAG = /<html(?=[\s>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i;
 
 /**
  * `html` with data-static="1" added to its <html> tag, whatever the tag's case, quotes or other attributes.

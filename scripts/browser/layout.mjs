@@ -1,7 +1,20 @@
 import { SELECTORS } from './selectors.mjs';
 
+/**
+ * The size of an absolutely positioned ::before or ::after with px insets on all four sides. Its containing
+ * block is the element's padding box, so the insets are taken from the border box less the borders.
+ * `box` is the element's border box ({ width, height }), `border` its border widths and `inset` the pseudo's
+ * [top, right, bottom, left]. Pure: it runs in the page as part of measureLayout.
+ */
+export function pseudoBox(box, border, [top, right, bottom, left]) {
+  return {
+    width: box.width - border.left - border.right - left - right,
+    height: box.height - border.top - border.bottom - top - bottom,
+  };
+}
+
 // Runs in the page. Return measurements only; keep thresholds independently testable.
-export function measureLayout() {
+function measure(pseudoBox) {
   const visible = (el) => el.getClientRects().length > 0 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   const describe = (el) => ({
     tag: el.tagName.toLowerCase(), id: el.id || undefined,
@@ -23,14 +36,16 @@ export function measureLayout() {
       const r = hit.getBoundingClientRect();
       // A positioned ::before or ::after with negative insets widens the hit area past the element's box.
       let { width, height } = r;
+      const own = getComputedStyle(hit);
+      const border = Object.fromEntries(['top', 'right', 'bottom', 'left'].map((side) => [side, parseFloat(own.getPropertyValue(`border-${side}-width`)) || 0]));
       for (const pseudo of ['::before', '::after']) {
         const ps = getComputedStyle(hit, pseudo);
-        if (ps.content === 'none' || ps.position !== 'absolute' || getComputedStyle(hit).position === 'static') continue;
+        if (ps.content === 'none' || ps.position !== 'absolute' || own.position === 'static') continue;
         const inset = ['top', 'right', 'bottom', 'left'].map((side) => (/^-?[\d.]+px$/.test(ps[side]) ? parseFloat(ps[side]) : null));
         if (inset.includes(null)) continue;
-        const [top, right, bottom, left] = inset;
-        width = Math.max(width, r.width - left - right);
-        height = Math.max(height, r.height - top - bottom);
+        const box = pseudoBox(r, border, inset);
+        width = Math.max(width, box.width);
+        height = Math.max(height, box.height);
       }
       return { ...describe(el), width: Math.round(width * 10) / 10, height: Math.round(height * 10) / 10, inText: inText(el) };
     });
@@ -72,6 +87,12 @@ export function measureLayout() {
     background: { html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor },
   };
 }
+
+/**
+ * Runs in the page: `page.evaluate(measureLayout)` sends its source text (cdp.mjs), so the helpers it uses are
+ * written into that text rather than imported.
+ */
+export const measureLayout = new Function(`return (${measure})(${pseudoBox});`);
 
 // The phone and wide rules follow the viewport that was asked for; innerWidth can be a scrollbar narrower.
 const TOLERANCE = 20;

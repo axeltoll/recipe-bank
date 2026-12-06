@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -91,8 +92,14 @@ export async function withBrowser(run, { headed = false, root = null, args = [],
     if (failed) throw failed.reason;
   })();
   const onSignal = () => { cleanup().catch(() => {}).finally(() => process.exit(130)); };
+  // A process.exit() or fatal error ends the process without awaiting cleanup: remove the private build
+  // synchronously then, as cdp.mjs does for the browser profile.
+  const onExit = () => {
+    if (staticDir) try { rmSync(staticDir, { recursive: true, force: true }); } catch { /* best effort */ }
+  };
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
+  process.on('exit', onExit);
   try {
     if (root) staticSite = staticServer(resolve(root));
     const live = await listen(staticSite ?? server);
@@ -125,6 +132,7 @@ export async function withBrowser(run, { headed = false, root = null, args = [],
   } finally {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
+    process.off('exit', onExit);
   }
   if (failure) throw failure;
 }

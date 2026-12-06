@@ -12,7 +12,7 @@ import { isMain } from './is-main.mjs';
 
 export { SELECTORS };
 
-const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
+export const checks = ['grid', 'font', 'filters', 'creator', 'recipe', 'timestamp', 'queue', 'keyboard', 'features'];
 let opts = { headed: false, only: null }; // set in the try block below, so bad options print a FAIL line
 const enabled = (name) => !opts.only || opts.only === name;
 const q = JSON.stringify;
@@ -29,12 +29,16 @@ export async function recipeFiles(recipesDir) {
 
 /**
  * The recipes the checks open: `step` is a YouTube recipe with a positive step timestamp, required only when the
- * recipe, timestamp or keyboard check runs; `page` is the one the feature routes open (that one, else any).
+ * recipe, timestamp or keyboard check runs; `page` is the one the feature routes open (that one, else any),
+ * required only when the features check runs. Called before the browser starts, so a bank that lacks one fails
+ * at once with that message, not by a timeout.
  */
 export function fixtures(recipes, enabled) {
   const step = recipes.find((r) => r.video?.platform === 'youtube' && r.components.some((c) => c.steps.some((s) => s.t > 0)));
   if (!step && ['recipe', 'timestamp', 'keyboard'].some(enabled)) assert.fail('a YouTube recipe with a positive timestamp is required');
-  return { step, page: step ?? recipes[0] };
+  const page = step ?? recipes[0];
+  if (!page && enabled('features')) assert.fail('the bank has no recipe, so the features check has no recipe page to open; add a recipe or run another --only check');
+  return { step, page };
 }
 
 /**
@@ -212,6 +216,7 @@ if (isMain(import.meta.url)) try {
     const fileCount = (await recipeFiles(bank.recipesDir)).length;
     const { recipes, invalid } = await loadRecipes(bank.recipesDir);
     assert.deepEqual(invalid, [], 'all recipe files must be valid');
+    fixtures(recipes, enabled);
     await withBrowser(async (page, [live], startStatic) => {
       try {
         await smoke(page, live, 'live', recipes, fileCount);

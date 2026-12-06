@@ -86,7 +86,7 @@ review, especially with production fonts and video embeds. The selectors both
 checks use are in `scripts/browser/selectors.mjs`.
 
 For local debugging, append `-- --headed` to either command. Narrow a smoke run
-with `-- --only grid|filters|creator|recipe|timestamp|queue|keyboard|features`
+with `-- --only grid|font|filters|creator|recipe|timestamp|queue|keyboard|features`
 (choose one), or a device audit with
 `-- --only home|recipe|plan|household|packs|editor|390|768|1280|1920|2560`. Keyboard
 smoke checks use Tab and Enter on every timestamp button. Pull requests are checked

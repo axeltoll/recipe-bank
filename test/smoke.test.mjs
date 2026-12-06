@@ -3,10 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
+import { pathToFileURL } from 'node:url';
+import { checks, smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
 import { SELECTORS } from '../scripts/browser/selectors.mjs';
 import { withBrowser } from '../scripts/browser/support.mjs';
 import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
@@ -30,6 +32,24 @@ test('--only grid needs no timestamped YouTube recipe; the step checks still do'
   }
   const timed = makeRecipe('timed', 3);
   assert.deepEqual(fixtures([untimed, timed], only('recipe')), { step: timed, page: timed });
+});
+
+test('--only features on a bank with no recipes fails at once with a clear message', () => {
+  const only = (name) => (check) => check === name;
+  assert.throws(() => fixtures([], only('features')), /the bank has no recipe/);
+  assert.deepEqual(fixtures([], only('grid')), { step: undefined, page: undefined }, 'the grid check runs on an empty bank');
+});
+
+test('the README lists every smoke check --only accepts', async () => {
+  const readme = await readFile(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`--only ${checks.join('|')}\``), `README.md: --only ${checks.join('|')}`);
+});
+
+test('the smoke test checks its fixtures before it starts the browser', async () => {
+  const src = await readFile(join(ROOT, 'scripts', 'smoke.mjs'), 'utf8');
+  const main = src.slice(src.indexOf('if (isMain('));
+  assert.ok(main.indexOf('fixtures(recipes, enabled)') > 0, 'main checks the fixtures');
+  assert.ok(main.indexOf('fixtures(recipes, enabled)') < main.indexOf('withBrowser('), 'before the browser starts');
 });
 
 test('the file count, the live server and the static build all read the one data folder', async () => {
@@ -56,13 +76,16 @@ test('the file count, the live server and the static build all read the one data
 test('the static build of a private bank stays in a folder only this user can read', async () => {
   const bank = await tempBank([makeRecipe('private-recipe', 6)]);
   const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
-  const saved = process.env.TMPDIR;
+  // os.tmpdir() reads these on every call (TMPDIR on POSIX, TEMP then TMP on Windows), so startStatic builds under tmp.
+  const VARS = ['TMPDIR', 'TEMP', 'TMP'];
+  const saved = Object.fromEntries(VARS.map((name) => [name, process.env[name]]));
   const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
   try {
-    process.env.TMPDIR = tmp; // os.tmpdir() reads it on every call, so startStatic builds under tmp
+    for (const name of VARS) process.env[name] = tmp;
     await withBrowser(async (_page, _origins, startStatic) => {
       const origin = await startStatic();
       const [dir, ...more] = await readdir(tmp);
+      assert.ok(dir, 'the build went into the temporary folder');
       assert.deepEqual(more, [], 'one temporary folder');
       // Windows has no POSIX modes to check.
       if (process.platform !== 'win32') assert.equal((await stat(join(tmp, dir))).mode & 0o777, 0o700, 'the folder stays 0700 after the build');
@@ -71,10 +94,51 @@ test('the static build of a private bank stays in a folder only this user can re
     }, { dataDir: bank, launcher });
     assert.deepEqual(await readdir(tmp), [], 'cleanup removes the temporary folder');
   } finally {
-    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+    for (const name of VARS) if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name];
     await rm(tmp, { recursive: true, force: true });
     await rm(bank, { recursive: true, force: true });
   }
+});
+
+test('process.exit() during a check still removes the private static build', async () => {
+  const bank = await tempBank([makeRecipe('private-recipe', 6)]);
+  const tmp = await mkdtemp(join(tmpdir(), 'recipe-smoke-tmp-'));
+  try {
+    const script = join(bank, 'runner.mjs');
+    await writeFile(script, `import { withBrowser } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'support.mjs')).href)};
+const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+await withBrowser(async (_page, _origins, startStatic) => {
+  await startStatic();
+  process.exit(3);
+}, { dataDir: process.env.BANK, launcher });
+`);
+    const child = spawn(process.execPath, [script], {
+      env: { ...process.env, BANK: bank, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    child.stderr.on('data', (c) => { stderr += c; });
+    const code = await new Promise((ok) => child.on('exit', (c, sig) => ok(c ?? sig)));
+    assert.equal(code, 3, stderr);
+    assert.deepEqual(await readdir(tmp), [], 'the exit guard removes the temporary build');
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+    await rm(bank, { recursive: true, force: true });
+  }
+});
+
+test('withBrowser removes its process guards when it returns', async () => {
+  const events = ['SIGINT', 'SIGTERM', 'exit'];
+  const before = events.map((e) => process.listenerCount(e));
+  const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
+  const bank = await tempBank();
+  try {
+    await withBrowser(async () => {
+      assert.deepEqual(events.map((e) => process.listenerCount(e)), before.map((n) => n + 1), 'installed while it runs');
+    }, { dataDir: bank, launcher });
+  } finally {
+    await rm(bank, { recursive: true, force: true });
+  }
+  assert.deepEqual(events.map((e) => process.listenerCount(e)), before);
 });
 
 test('the home check waits for the cards or, for a bank with no recipes, the empty state', () => {
