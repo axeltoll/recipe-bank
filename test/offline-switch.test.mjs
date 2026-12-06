@@ -192,6 +192,34 @@ test('a new worker taking over a page an older one controlled reloads it once, a
   assert.equal(h.reloads.length, 1, 'one reload per page');
 });
 
+test('blocked session storage, whose getter throws, neither breaks the setup nor stops the reload', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  const { session, ...options } = h.options;
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try {
+    assert.doesNotThrow(() => reloadOnNewWorker(h.sw, options));
+    h.take({ scriptURL: `${ORIGIN}/sw.js` });
+    h.navigate();
+    assert.equal(h.reloads.length, 1, 'it still reloads, once');
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
+    else delete globalThis.sessionStorage;
+  }
+});
+
+test('a reload the reader cancels (beforeunload) is tried again at a later route change', async () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  reloadOnNewWorker(h.sw, h.options);
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  h.navigate();
+  assert.equal(h.reloads.length, 1);
+  await new Promise((r) => setTimeout(r, 0)); // the page is still here: the reader cancelled
+  h.tick(60_000);
+  h.navigate();
+  assert.equal(h.reloads.length, 2, 'the next route change after the guard tries again');
+});
+
 test('a page without a worker is not reloaded when offline mode is switched on', () => {
   const h = controllerHarness(null);
   reloadOnNewWorker(h.sw, h.options);
