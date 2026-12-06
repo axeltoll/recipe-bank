@@ -6,6 +6,7 @@ import {
   parseNumber, formatDecimal, formatFraction, scaleAmount, scaleIngredient, scaleRecipe, parseServes, factorFor, formatFactor, readLead,
   servingCount,
 } from '../lib/scale.mjs';
+import { amountHtml, renderScale } from '../public/features/scale.mjs';
 
 test('parseNumber reads every way a number is written in a recipe', () => {
   assert.deepEqual(parseNumber('3'), { value: 3, style: 'int', comma: false });
@@ -226,8 +227,8 @@ test('a bare pack size keeps its weight when the unit is spelled out', () => {
     ['1 14-ounce can', '2 14-ounce cans'],
     ['1 14 ounce can', '2 14 ounce cans'],
     ['1 28-oz can', '2 28-oz cans'],
-    ['1 250g tub', '2 250g tub'],
-    ['1 330ml bottle', '2 330ml bottle'],
+    ['1 250g tub', '2 250g tubs'],
+    ['1 330ml bottle', '2 330ml bottles'],
     ['1 large 800g tin', '2 large 800g tins'],
   ];
   for (const [input, expected] of rows) {
@@ -469,4 +470,61 @@ test('servingCount reads the size word after the count', () => {
   assert.equal(servingCount('Large pot makes 4 large servings'), 4);
   assert.equal(servingCount('Makes a big meal — 4 big burritos'), null);
   assert.equal(servingCount('4 generous servings (large pot)'), 4);
+});
+
+// #41: tub, bottle, carton and package are count words too.
+test('tub, bottle, carton and package take a plural after the count, and lose it at one', () => {
+  for (const [text, factor, want] of [
+    ['1 250g tub', 2, '2 250g tubs'],
+    ['2 250g tubs', 0.5, '1 250g tub'],
+    ['1 330ml bottle', 2, '2 330ml bottles'],
+    ['1 bottle (330ml)', 2, '2 bottles (330ml)'],
+    ['1 1l carton', 2, '2 1l cartons'],
+    ['2 cartons', 0.5, '1 carton'],
+    ['1 500g package', 2, '2 500g packages'],
+    ['1 package (16 oz)', 2, '2 packages (16 oz)'],
+    ['2 packages (16 oz)', 0.5, '1 package (16 oz)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #42: a bracket that gives both the size of each one and the total scales the total and keeps the size.
+test('a bracket with each and total keeps the size of each and scales the total', () => {
+  for (const [text, factor, want] of [
+    ['1 can (400g each, 800g total)', 2, '2 cans (400g each, 1600g total)'],
+    ['2 cans (400g each, 800g total)', 0.5, '1 can (400g each, 400g total)'],
+    ['2 cans (800g total, 400g each)', 0.5, '1 can (400g total, 400g each)'],
+    ['2 cans (400g each; 800g in all)', 2, '4 cans (400g each; 1600g in all)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #42: both halves of a dual-unit pack size after a count are the size of one pack.
+test('a dual-unit pack size after a count stays; only the count scales', () => {
+  for (const [text, factor, want] of [
+    ['1 400g/14oz can', 2, '2 400g/14oz cans'],
+    ['1 400 g / 14 oz can', 2, '2 400 g / 14 oz cans'],
+    ['2 400g/14oz cans', 0.5, '1 400g/14oz can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #42: with no count, the weight is the amount (as "400g/14oz" is) and scales; the word after it does not agree
+// with that weight, so "400g can" doubled is "800g can", not "800g cans".
+test('a size with no count scales as a measure and leaves the container word as written', () => {
+  for (const [text, factor, want] of [
+    ['400g can', 2, '800g can'],
+    ['400g tin', 2, '800g tin'],
+    ['400g tins', 0.5, '200g tins'],
+    ['14-ounce can', 2, '28-ounce can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// #42: "1⁄2 cup" (fraction slash) that rounds back to the same amount keeps the creator's text, so the row is not
+// marked as changed.
+test('an amount that rounds back to itself keeps the creator\'s own characters', () => {
+  const r = scaleAmount('1\u20442 cup', 6.1 / 6);
+  assert.equal(r.amount, '1\u20442 cup');
+  assert.equal(r.scaled, true);
+  const ing = { item: 'Milk', key: 'milk', amount: '1\u20442 cup', basis: 'on-screen' };
+  assert.doesNotMatch(amountHtml(scaleIngredient(ing, 6.1 / 6), 6.1 / 6), /rbf-scaled/);
+  const recipe = { id: 'p', title: 'P', serves: '6', components: [{ name: 'M', steps: [], ingredients: [ing] }] };
+  assert.doesNotMatch(renderScale(recipe, 6.1 / 6), /rbf-scaled/);
 });
