@@ -43,9 +43,13 @@ function closing(src, open) {
   return -1;
 }
 
-/** True when the code after a line break carries on the expression before it: either side has an operator. */
+/**
+ * True when the code after a line break carries on the expression before it: either side has an operator.
+ * Comments at the start of `after` are skipped, so a comment line between a call and `|| fallback` is no end.
+ */
 function continues(before, after) {
-  return /(?:[-+*/%&|^!~?:,<>=.]|\?\?)\s*$/.test(before) || /^\s*(?!\/[/*])(?:[-+*/%&|^?:,<>=.]|\?\.)/.test(after);
+  const code = after.replace(/^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/, '');
+  return /(?:[-+*/%&|^!~?:,<>=.]|\?\?)\s*$/.test(before) || /^(?!\/[/*])(?:[-+*/%&|^?:,<>=.]|\?\.)/.test(code);
 }
 
 /**
@@ -61,7 +65,7 @@ function statementEnd(src, i) {
     if (c === '\n' || comment) {
       const eol = comment ? src.indexOf('\n', j) : j;
       if (eol < 0) return j;
-      if (src.slice(i, j).trim() && !continues(src.slice(line, j), src.slice(eol + 1, eol + 200))) return j;
+      if (src.slice(i, j).trim() && !continues(src.slice(line, j), src.slice(eol + 1))) return j;
       j = eol;
       line = j + 1;
     } else if (c === '"' || c === "'") {
@@ -101,7 +105,8 @@ function built(value) {
  * recipeHash or queueHash (lib/nav.mjs), which write an in-page `#/` route. The builder must make the
  * whole value. Every expression counts, whatever its name (`esc(r.video)` names no URL but is one), and
  * each is read to its matching `}`, nested templates included. A plain local (`esc(videoUrl)`) passes only
- * when every assignment to that name in the file is from a builder in the same way.
+ * when every assignment to that name in the file is from a builder in the same way, and at least one of them is a
+ * plain `=` (a destructured or parameter binding has none, so it never passes).
  */
 export function rawUrlAttributes(src) {
   // Assignments to a local of that name, `||=`, `??=` and `&&=` included; any other compound assignment
@@ -113,11 +118,14 @@ export function rawUrlAttributes(src) {
       .map((m) => {
         const start = m.index + m[0].length;
         const value = src.slice(start, statementEnd(src, start));
-        return !m[1] || ['||', '??', '&&'].includes(m[1]) ? value : `(${value}) + ${name}`;
+        return { plain: !m[1], value: !m[1] || ['||', '??', '&&'].includes(m[1]) ? value : `(${value}) + ${name}` };
       });
+  // `||=` and `??=` keep a value that is already there (a parameter, a destructured binding), so a local is
+  // safe only when at least one plain `=` gives it a built value, and every assignment, logical ones included,
+  // is built.
   const checked = (name) => {
     const all = assignments(name);
-    return all.length > 0 && all.every(built);
+    return all.some((a) => a.plain && built(a.value)) && all.every((a) => built(a.value));
   };
   // A browser trims the value before it reads the scheme, so a `${…}` after leading spaces starts the value,
   // and so does one after another `${…}` (which may be empty): `href=" ${a}"`, `href="${safeUrl(a)}${b}"`.
