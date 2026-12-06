@@ -124,11 +124,14 @@ test('unicode in one packet round-trips through POST and GET', async () => {
 
 // ---------- duplicates and concurrency ----------
 
-test('ten concurrent POSTs of the same new recipe create it once; the others get 409', async () => {
+test('ten concurrent POSTs of the same new recipe create it once; the others are retries (200, nothing created)', async () => {
   const r = makeRecipe('probe-race', 11);
   const res = await Promise.all(Array.from({ length: 10 }, () => send('POST', '/api/recipes', r)));
   const codes = res.map((x) => x.status).sort();
-  assert.deepEqual(codes, [201, ...Array(9).fill(409)]);
+  assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 200, 200, 200, 201]);
+  // Another recipe with that id is still refused.
+  const other = await send('POST', '/api/recipes', { ...makeRecipe('probe-race', 13) });
+  assert.equal(other.status, 409);
 });
 
 test('concurrent POSTs of one video under different ids create one recipe', async () => {
