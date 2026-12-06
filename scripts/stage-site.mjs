@@ -1,11 +1,12 @@
 // Stages the public website for upload (`npm run site:stage`): copies site/ into dist-site/ (git-ignored),
 // without the files the pages do not need (site/README.md, "What a deploy needs"). Refuses while
 // data/site.json has no baseUrl, because the pages would then have no canonical address, no og:image, and a
-// robots.txt and sitemap.xml written for a placeholder host. Uploads nothing: point the host at dist-site/.
+// robots.txt and sitemap.xml written for a placeholder host, and while npm run site:sync would still change a
+// page, robots.txt or sitemap.xml (a stage would publish them stale). Uploads nothing: point the host at dist-site/.
 
 import { cp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import { baseUrl, ogImagePath, SITE } from './sync-site.mjs';
+import { baseUrl, ogImagePath, SITE, syncChanges } from './sync-site.mjs';
 import { isMain } from './is-main.mjs';
 
 export const STAGE = resolve(import.meta.dirname, '..', 'dist-site');
@@ -39,6 +40,10 @@ export async function stageSite({ from = SITE, to = STAGE } = {}) {
   checkSettings(site);
   const files = (await listFiles(from)).filter(ships);
   if (!files.includes(ogImagePath(site))) throw new Error(`${ogImagePath(site)} is missing: export it from assets/og.svg first`);
+  const { changes } = await syncChanges(from);
+  if (changes.length) {
+    throw new Error(`site/ is not in step with data/site.json and data/features.json (${changes.map(({ rel }) => rel).join(', ')}): run npm run site:sync first`);
+  }
   await rm(to, { recursive: true, force: true });
   await mkdir(to, { recursive: true });
   for (const rel of files) await cp(join(from, rel), join(to, rel));
