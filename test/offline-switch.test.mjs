@@ -32,7 +32,8 @@ function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [], 
     return { reg, worker };
   };
   for (const path of existing) makeReg(path, 'activated');
-  return {
+  return Object.assign(new EventTarget(), {
+    controller: null,
     regs,
     ours: () => [...regs].filter((r) => (r.installing ?? r.active)?.scriptURL === `${ORIGIN}/sw.js`).length,
     others: () => [...regs].filter((r) => (r.installing ?? r.active)?.scriptURL !== `${ORIGIN}/sw.js`).length,
@@ -55,10 +56,10 @@ function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [], 
       if (listFails) throw new DOMException('The operation is insecure.', 'SecurityError');
       return [...regs];
     },
-  };
+  });
 }
 
-const { setupOffline } = await import('../public/ui/offline.js');
+const { setupOffline, reloadOnNewWorker } = await import('../public/ui/offline.js');
 
 /** A fresh switch and note, wired up with `sw` and the stored flag set to `on`. */
 function setup(sw, on = false) {
@@ -131,6 +132,92 @@ test('a failed sync on load leaves the switch off and the stored flag off', asyn
   assert.equal(s.box.checked, false, 'the switch is not turned on by a failure');
   assert.equal(s.flag(), false, 'stored flag');
   assert.equal(sw.ours(), 0);
+  assert.equal(s.note.textContent, '', 'no error under a switch the reader did not touch and that was off');
+});
+
+test('a failed sync on load while offline mode is on says so', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'], listFails: true });
+  sw.register = async () => { throw new DOMException('Failed to register', 'SecurityError'); };
+  const s = setup(sw, true);
+  await wait(20);
+  assert.equal(s.box.checked, true);
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
+});
+
+/** A container whose controller changes on `take(worker)`, and a session store, for reloadOnNewWorker. */
+function controllerHarness(controller = null) {
+  const sw = Object.assign(new EventTarget(), { controller });
+  const session = new Map();
+  const reloads = [];
+  let clock = 1_000_000;
+  const options = {
+    reload: () => reloads.push(clock),
+    session: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) },
+    now: () => clock,
+  };
+  const take = (worker) => {
+    sw.controller = worker;
+    sw.dispatchEvent(new Event('controllerchange'));
+  };
+  return { sw, options, reloads, take, session, tick: (ms) => { clock += ms; } };
+}
+
+test('a new worker taking over a page an older one controlled reloads it once', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  reloadOnNewWorker(h.sw, h.options);
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(h.reloads.length, 1);
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(h.reloads.length, 1, 'one reload per page');
+});
+
+test('a page without a worker is not reloaded when offline mode is switched on', () => {
+  const h = controllerHarness(null);
+  reloadOnNewWorker(h.sw, h.options);
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(h.reloads.length, 0, 'the first worker claiming the page changes no module');
+  // A later new worker does replace modules the page already holds.
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(h.reloads.length, 1);
+});
+
+test('the reload guard stops a loop across page loads, and lets a later update through', () => {
+  const first = controllerHarness({});
+  reloadOnNewWorker(first.sw, first.options);
+  first.take({});
+  assert.equal(first.reloads.length, 1);
+
+  // The reloaded page sees another new worker at once: no second reload.
+  const again = controllerHarness({});
+  again.session.set('rb:sw-reloaded', first.session.get('rb:sw-reloaded'));
+  reloadOnNewWorker(again.sw, again.options);
+  again.tick(2_000);
+  again.take({});
+  assert.equal(again.reloads.length, 0);
+
+  // A minute later, another update reloads it.
+  again.tick(60_000);
+  again.take({});
+  assert.equal(again.reloads.length, 1);
+});
+
+test('setupOffline wires the reload: a page controlled at load reloads when a new worker takes over', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  sw.controller = { scriptURL: `${ORIGIN}/sw.js` };
+  const reloads = [];
+  const realLocation = globalThis.location;
+  globalThis.location = { reload: () => reloads.push(1) };
+  globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+  try {
+    setup(sw, true);
+    await wait(20);
+    sw.controller = { scriptURL: `${ORIGIN}/sw.js` };
+    sw.dispatchEvent(new Event('controllerchange'));
+    assert.equal(reloads.length, 1);
+  } finally {
+    globalThis.location = realLocation;
+    delete globalThis.sessionStorage;
+  }
 });
 
 test('a switch-off that fails puts the switch back on, with the flag and the worker still on', async () => {

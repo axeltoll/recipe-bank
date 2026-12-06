@@ -36,6 +36,32 @@ function whenInstalled(reg) {
   });
 }
 
+const RELOADED = 'rb:sw-reloaded';
+
+/**
+ * Reloads the page once when a new worker takes control of a page that an older worker already controlled. That page
+ * still holds the old modules in memory, and a later feature import served by the new worker could pair a new module
+ * with an old one. A page that had no worker (offline just switched on) keeps running. `session` records the reload
+ * time, so a worker that keeps changing cannot reload the page in a loop: a second reload within `guardMs` is skipped.
+ */
+export function reloadOnNewWorker(container, {
+  reload = () => location.reload(), session = globalThis.sessionStorage, now = Date.now, guardMs = 10_000,
+} = {}) {
+  let controlled = Boolean(container.controller);
+  let reloading = false;
+  container.addEventListener('controllerchange', () => {
+    const before = controlled;
+    controlled = Boolean(container.controller);
+    if (!before || reloading) return;
+    let last = 0;
+    try { last = Number(session.getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway, once */ }
+    if (now() - last < guardMs) return;
+    try { session.setItem(RELOADED, String(now())); } catch { /* the in-page flag still stops a second reload */ }
+    reloading = true;
+    reload();
+  });
+}
+
 export function setupOffline() {
   const box = $('#offline-switch');
   const note = $('#offline-note');
@@ -83,7 +109,8 @@ export function setupOffline() {
       store.set(KEY, done);
       if (!current()) return;
       box.checked = done;
-      note.textContent = 'Could not change the offline setting.';
+      // A silent sync on load while offline mode is off changed nothing the reader asked for: no note.
+      if (announce || done) note.textContent = 'Could not change the offline setting.';
     }
   };
   const apply = (announce) => {
@@ -92,6 +119,7 @@ export function setupOffline() {
     return queue;
   };
 
+  reloadOnNewWorker(navigator.serviceWorker);
   box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);
