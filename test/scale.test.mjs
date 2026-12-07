@@ -794,3 +794,33 @@ test('a container word that ends the amount after a total agrees with the count,
     ['1 pack (500g total) tin foil', 2, '2 packs (1000g total) tin foil'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Office review of #82: a size behind a count is a pack size only when a container follows its bracket. Then the
+// whole bracket stays with it, whatever its unit. With anything else after the bracket, the size and its bracket
+// both scale, and a note in the bracket changes nothing.
+test('a size and its bracket stay together: a pack only when a container follows the bracket', () => {
+  for (const [text, factor, want] of [
+    ['1 400g (14 oz) chicken', 2, '2 800g (28 oz) chicken'],
+    ['2 14-ounce (400g) chicken breasts', 2, '4 28-ounce (800g) chicken breasts'],
+    ['1 400g (14 oz) chopped tomatoes', 2, '2 800g (28 oz) chopped tomatoes'],
+    ['1 250g (about 1 cup) spinach', 2, '2 500g (about 2 cups) spinach'],
+    ['1 250g (about 1 cup)', 2, '2 500g (about 2 cups)'],
+    ['1 200g (finely chopped) onion', 2, '2 400g (finely chopped) onion'],
+    ['1 400g (14 oz) can', 2, '2 400g (14 oz) cans'],
+    ['1 400g (about 2 cups) can', 2, '2 400g (about 2 cups) cans'],
+    ['1 400g (14 oz) large can', 2, '2 400g (14 oz) large cans'],
+    ['1 large 800g (28 oz) tin', 2, '2 large 800g (28 oz) tins'],
+    ['1 400g (drained) can', 2, '2 400g (drained) cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Office review of #82: "fl oz" is a size like "ounces", so its bracketed other unit scales with it and the container
+// word after it stays as written.
+test('a bracket after fl oz scales with it like a bracket after ounces', () => {
+  for (const [text, factor, want] of [
+    ['8 ounces (225 g) can', 2, '16 ounces (450 g) can'],
+    ['8 fl oz (240 ml) can', 2, '16 fl oz (480 ml) can'],
+    ['8 fl. oz (240 ml) can', 2, '16 fl. oz (480 ml) can'],
+    ['8 fl oz (240 ml)', 2, '16 fl oz (480 ml)'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
