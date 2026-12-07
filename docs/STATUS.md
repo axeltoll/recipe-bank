@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-06. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-07. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
@@ -16,8 +16,8 @@ list on the Plan page shows how much to buy for everyone at the table, next to t
 in the dashboard copy. The website still lists it as planned until the website is redeployed.
 
 Rounds 1 and 2 are merged (#3 to #55, the Live demo link #48 included), and so are the follow-up pull requests: review
-notes, code-audit fixes, status updates and the household amounts (#60 to #85). On `main`, `npm test` runs 1029 tests:
-1027 pass, 0 fail, 1 is skipped without Chrome and 1 is a known to-do (a web page link with a `#fragment`).
+notes, code-audit fixes, status updates and the household amounts (#60 to #85). On `main`, `npm test` runs 1050 tests:
+1048 pass, 0 fail, 1 is skipped without Chrome and 1 is a known to-do (a web page link with a `#fragment`).
 `npm run validate`, `npm run build`, the browser smoke test and the website check pass. The website check visits 120
 pages and widths with no findings.
 
@@ -25,10 +25,19 @@ Merged after 3b220af and live with the next deploy: serving scaling for pack siz
 measures beside an "each" (#82). Every amount in `recipes/` scales to the same text as before the scaling changes of
 #74, #79 and #82.
 
+Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
+fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
+output; `npm run validate` and `npm run migrate` report a recipe file the validator cannot read and go on with the
+rest; capture takes the newest video download. On the website (#91, #92, live with the next website deploy):
+clicking the open showcase recipe again keeps the ticked ingredients; a deselected extra ingredient chip leaves the
+short list; the copy message lands on the recipe still open; the reading-progress line follows a growing page; the 3D
+mark's switch always names the other shape, hover lifts the tiles under the pointer, the mark settles when it pauses,
+and it stays sharp after a resize. #93, a follow-up for the progress line, is in review.
+
 ## Next
 
-1. Redeploy the website from `main` when the owner wants it, so it lists the household amounts as shipped and the
-   dashboard copy gets #82: first the dashboard copy (`npm run deploy`), then the website (`npm run site:stage` and the
+1. Redeploy the website from `main` when the owner wants it, so it lists the household amounts as shipped, gets the
+   website fixes (#91, #92) and the dashboard copy gets #82: first the dashboard copy (`npm run deploy`), then the website (`npm run site:stage` and the
    upload of `dist-site/`; steps in [site/README.md](../site/README.md#what-a-deploy-needs)).
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
@@ -38,6 +47,8 @@ measures beside an "each" (#82). Every amount in `recipes/` scales to the same t
 
 ## Decided
 
+- **7 Dec: two second-opinion code audits are fixed.** Each finding was checked against `main` first; the pull
+  requests list the ones already fixed or wrong, with the reason.
 - **7 Dec: scaling reviews block only on real input.** A wrong amount for a recipe in `recipes/`, a case in the
   table test or a shape found in real recipe text blocks a merge; a new invented shape is a note on one follow-up issue
   (#86).
