@@ -31,6 +31,20 @@ const PUSH = 2.4; // how far a tile under the pointer lifts, in tile units
 const RADIUS = 4.2; // pointer reach, in tile units
 const REST_TILT = -0.08;
 
+/**
+ * The shape the mark moves towards: 0 is the video, 1 the recipe. Until the visitor uses the switch, the
+ * scroll turns the video into the recipe on the way down; once they have, their choice wins over the scroll,
+ * so the switch's label and the drawn shape always agree.
+ */
+export function morphTarget(base, progress, userSet) {
+  return userSet ? base : Math.max(base, smoothstep(progress));
+}
+
+/** The renderer's device pixel ratio: capped at 1.5 on touch and narrow (under 768 px) screens, 1.75 elsewhere. */
+export function pixelRatio(dpr, coarse, width) {
+  return Math.min(dpr || 1, coarse || width < 768 ? 1.5 : 1.75);
+}
+
 /** three.js r163+ needs WebGL 2. Probe it on a throwaway canvas before constructing a renderer. */
 export function webgl2Available() {
   try {
@@ -56,8 +70,10 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
-  const touchy = matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchy ? 1.5 : 1.75));
+  // Measured again on every resize: a wider window or a denser screen changes the cap.
+  const ratio = () => pixelRatio(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches, window.innerWidth);
+  let dpr = ratio();
+  renderer.setPixelRatio(dpr);
   const canvas = renderer.domElement;
   canvas.className = 'stage-canvas';
   container.appendChild(canvas);
@@ -100,12 +116,16 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
   const pointer = { active: false, x: 0, y: 0, nx: 0, ny: 0 };
   const ndc = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  // The tiles lie on the group's own z = 0 plane; the group tilts and turns, so the pointer is cast onto that
+  // plane moved into world space, not onto the world's z = 0.
+  const tilePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const plane = new THREE.Plane();
   const hit = new THREE.Vector3();
   let progress = 0; // scroll progress from the page, 0..1
   let base = 0; // 0 = video, 1 = recipe: the shape when the page is not scrolled
   let morph = 0; // the smoothed shape actually drawn
   let userSet = false;
+  let shown = false; // what the switch reports: true while the shape being drawn towards is the recipe
   let autoClock = 0;
   let autoStage = 0; // 0 waiting, 1 showing the recipe, 2 finished (the demo runs once, then stops)
   let time = 0;
@@ -115,9 +135,17 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
   let rafId = 0;
   let last = 0;
 
+  // Tells the page when the shape being drawn towards changes, by the switch, the demo or the scroll.
+  function report() {
+    const next = morphTarget(base, progress, userSet) >= 0.5;
+    if (next === shown) return;
+    shown = next;
+    onState?.(shown);
+  }
+
   function setBase(value) {
     base = value;
-    onState?.(base === 1);
+    report();
   }
 
   function step(dt) {
@@ -130,7 +158,7 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
       else if (autoStage === 1 && autoClock > 4.2) { autoStage = 2; setBase(0); }
     }
 
-    const target = Math.max(base, smoothstep(progress));
+    const target = morphTarget(base, progress, userSet);
     morph += (target - morph) * (1 - Math.exp(-dt * 3.2));
     if (Math.abs(target - morph) < 0.0005) morph = target;
 
@@ -179,6 +207,8 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (!w || !h) return;
+    const next = ratio();
+    if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); }
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
@@ -209,6 +239,8 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
       running = false;
       cancelAnimationFrame(rafId);
       rafId = 0;
+      // Pointer moves are ignored while paused, so the mark would come back tilted with tiles lifted.
+      onPointerOut();
     }
   }
 
@@ -229,6 +261,7 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
     pointer.ny = ndc.y;
     raycaster.setFromCamera(ndc, camera);
     group.updateMatrixWorld();
+    plane.copy(tilePlane).applyMatrix4(group.matrixWorld);
     if (raycaster.ray.intersectPlane(plane, hit)) {
       group.worldToLocal(hit);
       pointer.x = hit.x;
@@ -241,10 +274,11 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
     pointer.nx = 0;
     pointer.ny = 0;
   }
+  // Flips what the visitor sees, which before the first use may be the recipe the scroll made.
   function toggle() {
     userSet = true;
-    setBase(base === 1 ? 0 : 1);
-    return base === 1;
+    setBase(shown ? 0 : 1);
+    return shown;
   }
   function onContextLost(e) {
     e.preventDefault();
@@ -276,7 +310,7 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
 
   return {
     ready: Promise.resolve(true),
-    setProgress(p) { progress = clamp01(Number(p) || 0); },
+    setProgress(p) { progress = clamp01(Number(p) || 0); report(); },
     setTheme(name) { applyTheme(name); },
     toggle,
     dispose() {
