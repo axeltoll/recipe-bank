@@ -87,6 +87,8 @@ function initProgress() {
   const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule);
+  // The page also grows without a scroll or resize (images, fonts, the sticky bar's padding): redraw then too.
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
   draw();
 }
 
