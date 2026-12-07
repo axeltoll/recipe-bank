@@ -3,8 +3,11 @@ node_modules/
 .DS_Store
 .env
 dist/
+# A build or site:stage stopped by force leaves its unfinished copy here (scripts/replace-dir.mjs).
+dist.tmp-*/
 .wrangler/
 evidence/
 
 .smoke/
 dist-site/
+dist-site.tmp-*/

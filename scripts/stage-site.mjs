@@ -4,10 +4,11 @@
 // robots.txt and sitemap.xml written for a placeholder host, and while npm run site:sync would still change a
 // page, robots.txt or sitemap.xml (a stage would publish them stale). Uploads nothing: point the host at dist-site/.
 
-import { cp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { cp, readFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { baseUrl, ogImagePath, SITE, syncChanges } from './sync-site.mjs';
 import { isMain } from './is-main.mjs';
+import { replaceDir } from './replace-dir.mjs';
 
 export const STAGE = resolve(import.meta.dirname, '..', 'dist-site');
 /** Paths inside site/ that are not needed by the pages. */
@@ -34,7 +35,7 @@ export async function listFiles(dir) {
   return out.sort();
 }
 
-/** Empties `to` and copies the files of `from` that ship. Returns the staged paths. */
+/** Replaces `to` with a copy of the files of `from` that ship, only once every copy succeeded. Returns the staged paths. */
 export async function stageSite({ from = SITE, to = STAGE } = {}) {
   const site = JSON.parse(await readFile(join(from, 'data/site.json'), 'utf8'));
   checkSettings(site);
@@ -44,9 +45,10 @@ export async function stageSite({ from = SITE, to = STAGE } = {}) {
   if (changes.length) {
     throw new Error(`site/ is not in step with data/site.json and data/features.json (${changes.map(({ rel }) => rel).join(', ')}): run npm run site:sync first`);
   }
-  await rm(to, { recursive: true, force: true });
-  await mkdir(to, { recursive: true });
-  for (const rel of files) await cp(join(from, rel), join(to, rel));
+  // Copied into a temporary folder and swapped in only when complete: a failed copy leaves the previous stage as it was.
+  await replaceDir(to, async (dir) => {
+    for (const rel of files) await cp(join(from, rel), join(dir, rel));
+  });
   return files;
 }
 

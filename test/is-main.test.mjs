@@ -74,11 +74,11 @@ test('npm run site, started through a symlink, listens', async (t) => {
 });
 
 // The CLI scripts must also run their main block when started through a symlink, not do nothing and exit 0.
-// build-static would write dist/, so its fs `rm` (its first write) is swapped for one that throws: a started
-// build then exits 1 with that message, and nothing is written.
+// build-static would write dist/, so its fs `mkdir` (its first write: the temporary folder it builds in) and `rm`
+// are swapped for ones that throw: a started build then exits 1 with that message, and nothing is written.
 const STOP_BUILD = `data:text/javascript,${encodeURIComponent(`import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
-fs.rm = async () => { throw new Error('build started'); };
+fs.mkdir = fs.rm = async () => { throw new Error('build started'); };
 syncBuiltinESMExports();`)}`;
 
 test('the CLI scripts run their main block when started through a symlink', async (t) => {

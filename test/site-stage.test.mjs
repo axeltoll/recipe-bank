@@ -2,7 +2,7 @@
 // refuses while the publishing settings are not filled in (site/README.md, "What a deploy needs").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LEFT_OUT, STAGE, checkSettings, listFiles, ships, stageSite } from '../scripts/stage-site.mjs';
@@ -72,7 +72,43 @@ test('the stage refuses a site that npm run site:sync would change, and leaves t
   await assert.rejects(stageSite({ from, to }), /features\.json is not valid/);
 });
 
+// A copy that fails part way (here a file the stage cannot read) must leave the previous dist-site/ as it was, and a
+// stage that succeeds must leave nothing next to it (no temporary or set-aside folder).
+test('a stage that fails while copying leaves the previous stage untouched and no temporary folder', { skip: process.getuid?.() === 0 && 'root reads any file' }, async (t) => {
+  const from = await fakeSite({ baseUrl: 'https://recipes.example', ogImage: 'assets/og.png' });
+  const parent = await mkdtemp(join(tmpdir(), 'recipe-bank-stage-out-'));
+  const to = join(parent, 'dist-site');
+  t.after(() => Promise.all([chmod(join(from, 'assets/locked.bin'), 0o644).catch(() => {}).then(() => rm(from, { recursive: true, force: true })), rm(parent, { recursive: true, force: true })]));
+  await mkdir(to);
+  await writeFile(join(to, 'kept.html'), 'earlier stage');
+  await writeFile(join(from, 'assets/locked.bin'), 'unreadable');
+  await chmod(join(from, 'assets/locked.bin'), 0);
+  await assert.rejects(stageSite({ from, to }), { code: 'EACCES' });
+  assert.deepEqual(await listFiles(to), ['kept.html'], 'the earlier stage is still there');
+  assert.equal(await readFile(join(to, 'kept.html'), 'utf8'), 'earlier stage');
+  assert.deepEqual(await readdir(parent), ['dist-site'], 'no temporary folder is left next to the stage');
+});
+
+test('a stage that succeeds replaces the previous one and leaves no temporary or set-aside folder', async (t) => {
+  const from = await fakeSite({ baseUrl: 'https://recipes.example', ogImage: 'assets/og.png' });
+  const parent = await mkdtemp(join(tmpdir(), 'recipe-bank-stage-out-'));
+  const to = join(parent, 'dist-site');
+  t.after(() => Promise.all([rm(from, { recursive: true, force: true }), rm(parent, { recursive: true, force: true })]));
+  await mkdir(to);
+  await writeFile(join(to, 'kept.html'), 'earlier stage');
+  const staged = await stageSite({ from, to });
+  assert.deepEqual(await listFiles(to), staged);
+  assert.deepEqual(await readdir(parent), ['dist-site']);
+  await rm(to, { recursive: true });
+  assert.deepEqual(await stageSite({ from, to }), staged, 'a first stage, with no earlier one, works too');
+  assert.deepEqual(await readdir(parent), ['dist-site']);
+});
+
 test('dist-site/ is the stage and is git-ignored', async () => {
   assert.equal(STAGE, join(ROOT, 'dist-site'));
-  assert.match(await readFile(join(ROOT, '.gitignore'), 'utf8'), /^dist-site\/$/m);
+  const ignore = await readFile(join(ROOT, '.gitignore'), 'utf8');
+  assert.match(ignore, /^dist-site\/$/m);
+  // The unfinished copy a build or stage stopped by force leaves behind (scripts/replace-dir.mjs) holds the queue too.
+  assert.match(ignore, /^dist\.tmp-\*\/$/m);
+  assert.match(ignore, /^dist-site\.tmp-\*\/$/m);
 });

@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeRecipe, tempBank, ROOT } from './helpers/bank.mjs';
+import { buildStatic } from '../scripts/build-static.mjs';
 
 const exec = promisify(execFile);
 
@@ -48,4 +49,45 @@ test('buildStatic builds another folder only when it is passed explicitly', asyn
   const counts = await build({ RECIPE_BANK_DIR: '' }, { outDir: out, dataDir: dir });
   assert.deepEqual(counts, { recipes: 1, queue: 1 });
   assert.deepEqual(await builtIds(out), ['private-recipe']);
+});
+
+// `npm run deploy` publishes dist/, so a build that fails part way must leave the previous dist/ as it was, and a
+// build that succeeds must leave nothing but the new dist/ behind (no temporary or set-aside folder).
+async function previousBuild(t) {
+  const bank = await tempBank([makeRecipe('atomic-recipe', 1)]);
+  const parent = await mkdtemp(join(tmpdir(), 'recipe-bank-atomic-'));
+  const out = join(parent, 'dist');
+  await mkdir(out);
+  await writeFile(join(out, 'previous.txt'), 'previous build');
+  t.after(() => Promise.all([rm(bank, { recursive: true, force: true }), rm(parent, { recursive: true, force: true })]));
+  return { parent, out, options: { outDir: out, recipesDir: join(bank, 'recipes'), queueFile: join(bank, 'data', 'queue.json') } };
+}
+
+test('a build that fails after the data is read leaves the previous dist/ untouched and no temporary folder', async (t) => {
+  const { parent, out, options } = await previousBuild(t);
+  // A public/ whose index.html has no <html> tag: the build only finds out once it marks the copy as static.
+  const publicDir = join(parent, 'public');
+  await mkdir(publicDir);
+  await writeFile(join(publicDir, 'index.html'), '<!doctype html><body>no html tag</body>');
+  await writeFile(join(publicDir, 'app.js'), '');
+  await assert.rejects(buildStatic({ ...options, publicDir }), /no <html> tag/);
+  assert.deepEqual(await readdir(out), ['previous.txt']);
+  assert.equal(await readFile(join(out, 'previous.txt'), 'utf8'), 'previous build');
+  assert.deepEqual((await readdir(parent)).sort(), ['dist', 'public'], 'no temporary folder is left next to dist/');
+});
+
+test('a build that succeeds replaces the previous dist/ and leaves no temporary or set-aside folder', async (t) => {
+  const { parent, out, options } = await previousBuild(t);
+  assert.deepEqual(await buildStatic(options), { recipes: 1, queue: 0 });
+  const files = await readdir(out);
+  assert.ok(!files.includes('previous.txt'), 'the previous build is gone');
+  assert.ok(files.includes('app.js') && files.includes('_headers'), files.join(', '));
+  assert.match(await readFile(join(out, 'index.html'), 'utf8'), /data-static="1"/);
+  assert.deepEqual(await readFile(join(out, 'lib', 'video.mjs'), 'utf8'), await readFile(join(ROOT, 'lib', 'video.mjs'), 'utf8'));
+  assert.deepEqual(await readdir(parent), ['dist']);
+  // A first build, with no previous dist/, works the same way.
+  await rm(out, { recursive: true });
+  await buildStatic(options);
+  assert.ok((await readdir(out)).includes('index.html'));
+  assert.deepEqual(await readdir(parent), ['dist']);
 });
