@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
 import { detectTools, runCommand } from './local-tools.mjs';
 import { isMain } from './is-main.mjs';
@@ -273,6 +273,18 @@ async function usableCaptions(dir, language, uploaded) {
 // step's own log, nor an unfinished video.mp4.part or video.f137.mp4 fragment.
 const VIDEO_FILE = /^video\.(mp4|webm|mkv|mov|flv|avi|m4v|ts|mts|m2ts|3gp|3g2|ogv|wmv|mpg|mpeg)$/i;
 
+// The capture folder is reused and yt-dlp never overwrites, so a re-run that gets another container leaves the
+// older download beside the new one: take the newest, by name on a tie. lstat and regular files only, so a
+// link out of the capture folder is never handed to ffmpeg.
+async function downloadedVideo(dir) {
+  let newest = null;
+  for (const name of (await readdir(dir)).filter((n) => VIDEO_FILE.test(n)).sort()) {
+    const info = await lstat(path.join(dir, name));
+    if (info.isFile() && (!newest || info.mtimeMs > newest.mtimeMs)) newest = { name, mtimeMs: info.mtimeMs };
+  }
+  return newest?.name;
+}
+
 export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT] } = {}) {
   assertPrivateCaptureDir(plan.captureDir, repoRoots);
   await mkdir(plan.captureDir, { recursive: true, mode: 0o700 });
@@ -305,7 +317,7 @@ export async function runCapturePlan(plan, { run = runCommand, repoRoots = [ROOT
       continue;
     }
     if (spec.id === 'frames') {
-      const file = (await readdir(plan.captureDir)).find((name) => VIDEO_FILE.test(name));
+      const file = await downloadedVideo(plan.captureDir);
       if (!successful.has('video') || !file) {
         report.results.push({ id: spec.id, status: 'skipped', reason: 'No downloaded video available.' });
         continue;
