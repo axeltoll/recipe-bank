@@ -2,8 +2,9 @@
 // and render logic (site/js/showcase-core.js) must behave like the dashboard's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import showcase from '../site/data/showcase.js';
-import { buildShowcase, SHOWCASE_IDS, slimRecipe } from '../scripts/build-site-data.mjs';
+import { buildShowcase, OUT_FILE, renderModule, SHOWCASE_IDS, slimRecipe } from '../scripts/build-site-data.mjs';
 import { ingredientKeys } from '../lib/recipe.mjs';
 import {
   emptyMessage, filterRecipes, keyCounts, mmss, recipeKeys, renderCard, renderChips, renderDetail, shoppingList, stepCount,
@@ -15,6 +16,8 @@ const [coldPan, nuggets, banana] = showcase;
 test('site/data/showcase.js equals the recipes it was generated from', async () => {
   assert.deepEqual(showcase.map((r) => r.id), SHOWCASE_IDS);
   assert.deepEqual(showcase, await buildShowcase(), 'out of date: run `npm run site:data`');
+  // Byte for byte too: a hand-formatted copy with the same values still makes `npm run site:data` rewrite the file.
+  assert.equal(await readFile(OUT_FILE, 'utf8'), renderModule(await buildShowcase()), 'not as generated: run `npm run site:data`');
 });
 
 test('slimRecipe keeps a fixed shape and leaves out notes, dates and sources', () => {
