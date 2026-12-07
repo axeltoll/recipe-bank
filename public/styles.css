@@ -879,6 +879,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .feature-head .feature-note { color: var(--ink-2); }
 .feature-cols { display: grid; gap: var(--s-5); align-items: start; min-width: 0; }
 .feature-cols > * { min-width: 0; }
+/* #/plan with a household: Creator's amounts / For your household, above the shopping list. */
+.plan-amounts { margin-bottom: var(--s-3); }
 /* The editor is a form: the whole page is capped and centred together (D3). */
 main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { width: 100%; max-width: 960px; margin-inline: auto; }
 /* The filter mounts sit inside the dashboard's filter panel, whose "Clear all" and chips already cover clearing. */
@@ -1074,7 +1076,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   button.ts::before { content: 'at '; }
   .callout { border: 1px solid var(--line-strong); }
   /* The week-plan page prints as the shopping list alone. */
-  .feature-head p, .feature-cols > [data-part='week'] { display: none; }
+  .feature-head p, .feature-cols > [data-part='week'], .plan-amounts { display: none; }
   .feature-cols { display: block; }
   a { text-decoration: none; }
 }

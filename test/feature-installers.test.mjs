@@ -366,6 +366,145 @@ test('week plan: a route with a header link, and "Add to week" on cards and reci
   }
 });
 
+// ---------- #/plan: the creator's amounts or the amounts to buy for the household ----------
+
+/** localStorage with a saved household profile (or none) while `fn` runs. */
+function withHousehold(profile, fn) {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const value = profile ? JSON.stringify(profile) : null;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => (k === 'recipe-bank:household' ? value : null), setItem() {}, removeItem() {} },
+  });
+  try {
+    return fn();
+  } finally {
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved);
+    else delete globalThis.localStorage;
+  }
+}
+
+/** A button of the amounts choice, read from the markup the route wrote. */
+function choiceButton(value, pressed) {
+  const attrs = { 'aria-pressed': pressed };
+  return {
+    dataset: { amounts: value },
+    attrs,
+    setAttribute(name, v) { attrs[name] = String(v); },
+    getAttribute: (name) => attrs[name] ?? null,
+  };
+}
+
+/**
+ * The plan route installed with stand-in modules, rendered into a fake root. Returns the rb, the root's markup,
+ * the stand-ins (with what they were mounted with and every update), and click(value) on the amounts choice.
+ */
+function planPage({ household = null, stored = {}, store = null } = {}) {
+  const made = { week: [], shop: [] };
+  const part = (list) => (el, options) => {
+    const ctl = { el, options, updates: [], destroyed: false, update(next) { ctl.updates.push(next); }, destroy() { ctl.destroyed = true; } };
+    list.push(ctl);
+    return ctl;
+  };
+  const rb = fakeRb({ recipes: [alpha, beta], stored });
+  if (store) rb.store = store;
+  installPlan(rb, { mountWeek: part(made.week), mountShop: part(made.shop) });
+
+  let choice = null;
+  const els = {};
+  const root = {
+    innerHTML: '',
+    querySelector(sel) {
+      if (sel === '[data-amounts-choice]') {
+        if (!/data-amounts-choice/.test(root.innerHTML)) return null;
+        const buttons = [...root.innerHTML.matchAll(/<button[^>]*data-amounts="([a-z]+)"[^>]*aria-pressed="(true|false)"/g)]
+          .map(([, value, on]) => choiceButton(value, on));
+        choice = fakeElement({ buttons, querySelectorAll: (s) => (s === '[data-amounts]' ? buttons : []) });
+        return choice;
+      }
+      const name = /^\[data-part="([a-z]+)"\]$/.exec(sel)?.[1];
+      if (!name || !root.innerHTML.includes(`data-part="${name}"`)) return null;
+      els[name] ??= fakeElement({ part: name });
+      return els[name];
+    },
+  };
+  withHousehold(household, () => rb.routes.get('plan').render(root, '', rb));
+  const click = (value) => {
+    const btn = choice.buttons.find((b) => b.dataset.amounts === value);
+    choice.listeners.click({ target: { closest: (sel) => (sel === '[data-amounts]' ? btn : null) } });
+  };
+  return { rb, root, made, get choice() { return choice; }, click, shop: made.shop[0], week: made.week[0] };
+}
+const family = { people: { adult: 2, child6to10: 1 } };
+const pressed = (page) => Object.fromEntries(page.choice.buttons.map((b) => [b.dataset.amounts, b.attrs['aria-pressed']]));
+
+test('#/plan without a household: the creator\'s amounts and no choice; the tip says a household gives amounts to buy', () => {
+  const page = planPage({ stored: { 'rb:plan-amounts': 'household' } });
+  assert.doesNotMatch(page.root.innerHTML, /data-amounts/, 'no choice to make');
+  assert.equal(page.choice, null);
+  assert.ok(page.shop, 'the shopping list is mounted');
+  assert.equal(page.shop.options.household, false, 'a stored choice does nothing without a household');
+  assert.equal(page.shop.el.part, 'list');
+  assert.deepEqual(page.shop.options.recipes, [alpha, beta]);
+  assert.match(page.root.innerHTML, /<a href="#\/household">household<\/a>[^<]*how much to buy/);
+});
+
+test('#/plan with a household: a two-way choice above the list switches to the purchase view and back, and is kept', () => {
+  const page = planPage({ household: family });
+  const html = page.root.innerHTML;
+  assert.match(html, /<div class="segmented[^"]*"[^>]*role="group"[^>]*aria-label="[^"]+"[^>]*data-amounts-choice/);
+  assert.ok(html.indexOf('data-amounts-choice') < html.indexOf('data-part="list"'), 'the choice sits above the list');
+  assert.match(html, /<button type="button" data-amounts="creator" aria-pressed="true">Creator's amounts<\/button>/);
+  assert.match(html, /<button type="button" data-amounts="household" aria-pressed="false">For your household<\/button>/);
+  assert.equal(page.shop.options.household, false, 'the creator\'s amounts until the reader picks the household');
+
+  page.click('household');
+  assert.deepEqual(page.shop.updates, [{ household: true }]);
+  assert.deepEqual(pressed(page), { creator: 'false', household: 'true' });
+  assert.equal(page.rb.stored('rb:plan-amounts'), 'household');
+  page.click('household');
+  assert.equal(page.shop.updates.length, 1, 'the pressed button changes nothing');
+
+  page.click('creator');
+  assert.deepEqual(page.shop.updates.at(-1), { household: false });
+  assert.deepEqual(pressed(page), { creator: 'true', household: 'false' });
+  assert.equal(page.rb.stored('rb:plan-amounts'), 'creator');
+});
+
+test('#/plan: the stored choice is restored, an unknown value means the creator\'s amounts, and blocked storage is harmless', () => {
+  const kept = planPage({ household: family, stored: { 'rb:plan-amounts': 'household' } });
+  assert.equal(kept.shop.options.household, true);
+  assert.match(kept.root.innerHTML, /data-amounts="household" aria-pressed="true"/);
+
+  const odd = planPage({ household: family, stored: { 'rb:plan-amounts': { household: true } } });
+  assert.equal(odd.shop.options.household, false);
+
+  const blocked = { get() { throw new Error('denied'); }, set() { throw new Error('quota'); }, remove() { throw new Error('denied'); } };
+  const page = planPage({ household: family, store: blocked });
+  assert.equal(page.shop.options.household, false);
+  page.click('household');
+  assert.deepEqual(page.shop.updates, [{ household: true }], 'the switch works even when it cannot be remembered');
+  assert.deepEqual(pressed(page), { creator: 'false', household: 'true' });
+});
+
+test('#/plan: leaving the page destroys both parts and drops the choice listener', () => {
+  const page = planPage({ household: family });
+  assert.equal(typeof page.choice.listeners.click, 'function');
+  page.rb.emit('view', { name: 'plan' });
+  assert.equal(page.shop.destroyed, false, 'the plan view itself keeps them');
+  page.rb.emit('view', { name: 'home' });
+  assert.equal(page.week.destroyed, true);
+  assert.equal(page.shop.destroyed, true);
+  assert.equal(page.choice.listeners.click, undefined, 'the choice listener is removed');
+
+  // Rendering the route again starts from scratch: the earlier parts are destroyed, not reused.
+  const again = planPage({ household: family });
+  withHousehold(family, () => again.rb.routes.get('plan').render(again.root, '', again.rb));
+  assert.equal(again.made.shop.length, 2);
+  assert.equal(again.made.shop[0].destroyed, true);
+  assert.equal(again.made.shop[1].destroyed, false);
+});
+
 test('household and budget: a route of their own', () => {
   const rb = fakeRb();
   installHousehold(rb);

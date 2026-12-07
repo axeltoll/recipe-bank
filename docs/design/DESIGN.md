@@ -187,7 +187,7 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 - **Buttons** `.btn`: 44 px min height everywhere (no small variant on touch). Variants: `-primary` (one per view; hover is `--accent-strong`), `-quiet`, `-danger`, `-lg` (56 px). A toggle button carries `aria-pressed` and is drawn in `--accent-soft` when on. `.icon-btn` is 44 × 44 with an `aria-label`.
 - **A label that phones drop** `.label-wide`: inside a button next to an icon. It is always in the accessible name; it is drawn from tablet up. Used for Add video, Copy list and Add to week.
 - **Chips** `.chip`: toggle buttons with `aria-pressed`, 44 px tall on coarse pointers and phones, 36 px with a fine pointer from desktop. 8 px apart. The feature filters' chips are drawn the same.
-- **Segmented** `.segmented`: the Has all / Has any switch. The exclude ("Without") filter gets its own group right under the ingredient chips (see MOUNT-POINTS).
+- **Segmented** `.segmented`: the Has all / Has any switch, and on the Plan page (with a household profile) Creator's amounts / For your household above the shopping list (`.plan-amounts`, which print hides). The exclude ("Without") filter gets its own group right under the ingredient chips (see MOUNT-POINTS).
 - **Card** `.card`: an `article` whose title link is stretched over the whole card (the link's name is the title only, and its own box is 44 px tall). The last row holds the counts and a slot for one feature action, an icon button above the stretched link.
 - **Badge** `.badge`: text label plus a dot. Cards show a badge only when it matters (Partial); the recipe page always states the status.
 - **Panel** `.panel`: surface, `--line` edge, `--r-lg`, `--shadow-1`. Feature modules draw their sections the same way.
@@ -249,7 +249,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Print
 
-`@media print` prints a recipe as a clean sheet on 16 mm margins: title, creator, the video URL as text, the four facts, ingredients in two columns with empty boxes (ticks are not printed), numbered steps with their timestamps as text, nutrition, gaps and notes. The shell, player, buttons, timers, tags and feature mounts are hidden, and the palette is forced to black on white whatever the theme. The week-plan page prints as the shopping list alone.
+`@media print` prints a recipe as a clean sheet on 16 mm margins: title, creator, the video URL as text, the four facts, ingredients in two columns with empty boxes (ticks are not printed), numbered steps with their timestamps as text, nutrition, gaps and notes. The shell, player, buttons, timers, tags and feature mounts are hidden, and the palette is forced to black on white whatever the theme. The week-plan page prints as the shopping list alone, in the amounts chosen on screen.
 
 ## Offline (behind a switch)
 

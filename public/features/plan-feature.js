@@ -1,16 +1,33 @@
 // Week plan and the combined shopping list (week-plan.mjs, shopping-list.mjs).
-//   #/plan                 the week on one side, the shopping list for it on the other
+//   #/plan                 the week on one side, the shopping list for it on the other; with a household profile,
+//                          a choice above the list between the creator's amounts and the amounts to buy (PURCHASE.md)
 //   card-actions slot      "Add to week" on every recipe card
 //   recipe-actions slot    "Add to week" on the recipe page
 // Both modules keep their own storage and follow each other through the rb:plan-change event.
-import { mount as mountWeek, addRecipeToWeek, readPlan } from './week-plan.mjs';
-import { mount as mountShop } from './shopping-list.mjs';
+import { mount as realMountWeek, addRecipeToWeek, readPlan } from './week-plan.mjs';
+import { mount as realMountShop } from './shopping-list.mjs';
 import { householdTarget } from './household-target.js';
 
 const ROUTE = 'plan';
+// Which amounts the shopping list shows when a household is set up: 'creator' (the default) or 'household'.
+const AMOUNTS_KEY = 'rb:plan-amounts';
 
-export function install(rb) {
+// The modules are only replaced by the tests (there is no DOM in node:test).
+export function install(rb, { mountWeek = realMountWeek, mountShop = realMountShop } = {}) {
   let parts = [];
+  // A convenience: a store that fails (or holds something else) means the creator's amounts, and a lost write is fine.
+  const storedHousehold = () => {
+    try {
+      return rb.store.get(AMOUNTS_KEY, 'creator') === 'household';
+    } catch {
+      return false;
+    }
+  };
+  const storeChoice = (household) => {
+    try {
+      rb.store.set(AMOUNTS_KEY, household ? 'household' : 'creator');
+    } catch { /* storage unavailable */ }
+  };
   const unmount = () => {
     for (const p of parts) p.destroy();
     parts = [];
@@ -37,26 +54,51 @@ export function install(rb) {
     render(root) {
       unmount();
       const target = householdTarget();
+      let household = Boolean(target) && storedHousehold();
       root.innerHTML = `
         <div class="feature-page">
           <header class="feature-head">
             <h1>This week</h1>
             <p>Plan recipes for the days of the week; the shopping list merges their ingredients by key and keeps
-              every amount in the creator's own words.</p>
+              every amount in the creator's own words${target ? ', or works out how much to buy for your household' : ''}.</p>
             ${target
               ? `<p class="feature-note">Your household: ${rb.esc(target.description)}, about ${rb.esc(target.servings.toFixed(1))}
                   adult-equivalent servings per meal. <a href="#/household">Change</a></p>`
-              : '<p class="feature-note">Tip: set up your <a href="#/household">household</a> to see how many servings a meal needs.</p>'}
+              : '<p class="feature-note">Tip: set up your <a href="#/household">household</a> to see how many servings a meal needs and how much to buy.</p>'}
           </header>
           <div class="feature-cols">
             <div data-part="week"></div>
-            <div data-part="shop"></div>
+            <div data-part="shop">
+              ${target
+                ? `<div class="segmented plan-amounts" role="group" aria-label="Amounts in the shopping list" data-amounts-choice>
+                    <button type="button" data-amounts="creator" aria-pressed="${!household}">Creator's amounts</button>
+                    <button type="button" data-amounts="household" aria-pressed="${household}">For your household</button>
+                  </div>`
+                : ''}
+              <div data-part="list"></div>
+            </div>
           </div>
         </div>`;
       const recipes = rb.recipes();
       // One at a time, so a part that fails to mount still leaves the ones before it to unmount().
       parts.push(mountWeek(root.querySelector('[data-part="week"]'), { recipes }));
-      parts.push(mountShop(root.querySelector('[data-part="shop"]'), { recipes }));
+      const shop = mountShop(root.querySelector('[data-part="list"]'), { recipes, household });
+      parts.push(shop);
+
+      // The two-way choice: the module's purchase option on or off, remembered for the next visit.
+      const choice = root.querySelector('[data-amounts-choice]');
+      if (!choice) return;
+      const onChoice = (e) => {
+        const btn = e.target.closest?.('[data-amounts]');
+        const next = btn?.dataset.amounts === 'household';
+        if (!btn || next === household) return;
+        household = next;
+        for (const b of choice.querySelectorAll('[data-amounts]')) b.setAttribute('aria-pressed', String(b === btn));
+        storeChoice(household);
+        shop.update({ household });
+      };
+      choice.addEventListener('click', onChoice);
+      parts.push({ destroy: () => choice.removeEventListener('click', onChoice) });
     },
   });
 
