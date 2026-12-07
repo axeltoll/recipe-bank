@@ -27,17 +27,17 @@ measures beside an "each" (#82). Every amount in `recipes/` scales to the same t
 
 Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
 fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
-output; `npm run validate` and `npm run migrate` report a recipe file the validator cannot read and go on with the
-rest; capture takes the newest video download. On the website (#91, #92, live with the next website deploy):
+output; `npm run validate` and `npm run migrate` report a recipe file with a field the validator cannot print (an object where text belongs) and go on with the
+rest; capture takes the newest video download. On the website (#91 to #93, live with the next website deploy):
 clicking the open showcase recipe again keeps the ticked ingredients; a deselected extra ingredient chip leaves the
 short list; the copy message lands on the recipe still open; the reading-progress line follows a growing page; the 3D
 mark's switch always names the other shape, hover lifts the tiles under the pointer, the mark settles when it pauses,
-and it stays sharp after a resize. #93, a follow-up for the progress line, is in review.
+and it stays sharp after a resize.
 
 ## Next
 
 1. Redeploy the website from `main` when the owner wants it, so it lists the household amounts as shipped, gets the
-   website fixes (#91, #92) and the dashboard copy gets #82: first the dashboard copy (`npm run deploy`), then the website (`npm run site:stage` and the
+   website fixes (#91 to #93) and the dashboard copy gets #82: first the dashboard copy (`npm run deploy`), then the website (`npm run site:stage` and the
    upload of `dist-site/`; steps in [site/README.md](../site/README.md#what-a-deploy-needs)).
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
