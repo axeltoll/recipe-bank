@@ -55,7 +55,7 @@ test('the reading progress is redrawn when the page grows without a scroll or re
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
   globalThis.ResizeObserver = class {
     constructor(callback) { this.callback = callback; this.targets = []; watchers.push(this); }
-    observe(target) { this.targets.push(target); }
+    observe(target, options = {}) { this.targets.push(target); this.options = options; }
     unobserve() {}
     disconnect() {}
   };
@@ -73,6 +73,8 @@ test('the reading progress is redrawn when the page grows without a scroll or re
   document.documentElement.scrollHeight = 9000;
   const watch = watchers.find((w) => w.targets.includes(document.body) || w.targets.includes(document.documentElement));
   assert.ok(watch, 'a ResizeObserver watches the page');
+  // The sticky bar's room is padding on the body: only the border box (or the root element) sees it change.
+  assert.ok(watch.targets[0] === document.documentElement || watch.options.box === 'border-box', 'padding changes are seen');
   watch.callback([{ target: watch.targets[0] }]);
   frames.splice(0).forEach((fn) => fn());
   assert.equal(ratio(), Number((2100 / 8200).toFixed(4)));
