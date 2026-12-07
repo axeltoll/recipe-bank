@@ -3,16 +3,19 @@
 // "Remove", turns "Add video" into a copy-a-request message (there is no server to queue to), makes the recipe editor
 // offer "Download JSON" instead of saving, and turns pack import off. Nothing in dist/ tries to write.
 // public/features/ is copied with the rest of public/, so the feature modules work the same in the static copy.
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadQueue, loadRecipes, dataPaths } from '../server.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { isMain } from './is-main.mjs';
+import { replaceDir } from './replace-dir.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
 /**
- * Build the static site into `outDir`. Throws (without touching `outDir`) when a recipe file is invalid.
+ * Build the static site into `outDir`. Throws (without touching `outDir`) when a recipe file is invalid or any
+ * later step fails: the copy is built next to `outDir` and replaces it only once complete. `publicDir` is the
+ * dashboard folder to copy (public/; tests pass another).
  * Returns { recipes, queue } counts.
  *
  * The data is this repository's, never RECIPE_BANK_DIR's: `npm run deploy` publishes dist/, and a shell
@@ -33,7 +36,7 @@ export function markStatic(html) {
   return html.replace(HTML_TAG, (_, attrs) => `<html${attrs} data-static="1">`);
 }
 
-export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT, recipesDir, queueFile } = {}) {
+export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT, recipesDir, queueFile, publicDir = join(ROOT, 'public') } = {}) {
   const data = dataPaths(dataDir);
   recipesDir ??= data.recipesDir;
   queueFile ??= data.queueFile;
@@ -44,24 +47,26 @@ export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT,
   const done = new Set(recipes.map((r) => videoKey(r.video)));
   const queue = (await loadQueue(queueFile)).map((q) => (done.has(videoKey(q.video)) ? { ...q, status: 'done' } : q));
 
-  await rm(outDir, { recursive: true, force: true });
-  await cp(join(ROOT, 'public'), outDir, { recursive: true });
-  await cp(join(ROOT, 'lib'), join(outDir, 'lib'), { recursive: true });
-  await mkdir(join(outDir, 'api'), { recursive: true });
-  await writeFile(join(outDir, 'api', 'recipes.json'), JSON.stringify({ recipes, invalid: [] }));
-  await writeFile(join(outDir, 'api', 'queue.json'), JSON.stringify({ queue }));
+  // Built into a temporary folder and swapped in only when complete: a failed build leaves the previous dist/ as it was.
+  await replaceDir(outDir, async (dir) => {
+    await cp(publicDir, dir, { recursive: true });
+    await cp(join(ROOT, 'lib'), join(dir, 'lib'), { recursive: true });
+    await mkdir(join(dir, 'api'), { recursive: true });
+    await writeFile(join(dir, 'api', 'recipes.json'), JSON.stringify({ recipes, invalid: [] }));
+    await writeFile(join(dir, 'api', 'queue.json'), JSON.stringify({ queue }));
 
-  const index = join(outDir, 'index.html');
-  await writeFile(index, markStatic(await readFile(index, 'utf8')));
-  await writeFile(join(outDir, '_headers'), [
-    '/lib/*',
-    '  Content-Type: text/javascript; charset=utf-8',
-    '/features/*.mjs',
-    '  Content-Type: text/javascript; charset=utf-8',
-    '/api/*',
-    '  Cache-Control: no-cache',
-    '',
-  ].join('\n'));
+    const index = join(dir, 'index.html');
+    await writeFile(index, markStatic(await readFile(index, 'utf8')));
+    await writeFile(join(dir, '_headers'), [
+      '/lib/*',
+      '  Content-Type: text/javascript; charset=utf-8',
+      '/features/*.mjs',
+      '  Content-Type: text/javascript; charset=utf-8',
+      '/api/*',
+      '  Cache-Control: no-cache',
+      '',
+    ].join('\n'));
+  });
   return { recipes: recipes.length, queue: queue.length };
 }
 
