@@ -28,45 +28,147 @@ export default [
       {
         "name": "Chicken",
         "ingredients": [
-          { "item": "Skin-on chicken", "key": "chicken", "amount": null, "basis": "unstated", "note": "The cut isn't named" },
-          { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated", "note": "Salt ahead and rest 15 min" }
+          {
+            "item": "Skin-on chicken",
+            "key": "chicken",
+            "amount": null,
+            "basis": "unstated",
+            "note": "The cut isn't named"
+          },
+          {
+            "item": "Salt",
+            "key": "salt",
+            "amount": null,
+            "basis": "unstated",
+            "note": "Salt ahead and rest 15 min"
+          }
         ],
         "steps": [
-          { "text": "Salt the chicken, let it rest for 15 minutes, then pat it dry.", "t": 12 },
-          { "text": "Put the chicken skin side down in a cold, empty pan. No oil.", "t": 3 },
-          { "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.", "t": 16 },
-          { "text": "Let the fat render out. If the skin is still stuck to the pan, it isn't ready: leave it alone until it releases.", "t": 28 },
-          { "text": "Flip and cook the other side, then take the chicken out to rest.", "t": 38 }
+          {
+            "text": "Salt the chicken, let it rest for 15 minutes, then pat it dry.",
+            "t": 12
+          },
+          {
+            "text": "Put the chicken skin side down in a cold, empty pan. No oil.",
+            "t": 3
+          },
+          {
+            "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.",
+            "t": 16
+          },
+          {
+            "text": "Let the fat render out. If the skin is still stuck to the pan, it isn't ready: leave it alone until it releases.",
+            "t": 28
+          },
+          {
+            "text": "Flip and cook the other side, then take the chicken out to rest.",
+            "t": 38
+          }
         ]
       },
       {
         "name": "Pan sauce",
         "ingredients": [
-          { "item": "Shallots", "key": "shallot", "amount": null, "basis": "unstated", "note": null },
-          { "item": "Garlic", "key": "garlic", "amount": null, "basis": "unstated", "note": null },
-          { "item": "Dry white wine", "key": "white wine", "amount": "enough to cover the bottom of the pan", "basis": "spoken", "note": null },
-          { "item": "Chicken stock", "key": "chicken stock", "amount": "about 1 cup", "basis": "spoken", "note": null },
-          { "item": "Lemon", "key": "lemon", "amount": "a squeeze", "basis": "spoken", "note": null },
-          { "item": "Cold butter", "key": "butter", "amount": null, "basis": "unstated", "note": "It must be cold" },
-          { "item": "Parsley", "key": "parsley", "amount": null, "basis": "unstated", "note": null }
+          {
+            "item": "Shallots",
+            "key": "shallot",
+            "amount": null,
+            "basis": "unstated",
+            "note": null
+          },
+          {
+            "item": "Garlic",
+            "key": "garlic",
+            "amount": null,
+            "basis": "unstated",
+            "note": null
+          },
+          {
+            "item": "Dry white wine",
+            "key": "white wine",
+            "amount": "enough to cover the bottom of the pan",
+            "basis": "spoken",
+            "note": null
+          },
+          {
+            "item": "Chicken stock",
+            "key": "chicken stock",
+            "amount": "about 1 cup",
+            "basis": "spoken",
+            "note": null
+          },
+          {
+            "item": "Lemon",
+            "key": "lemon",
+            "amount": "a squeeze",
+            "basis": "spoken",
+            "note": null
+          },
+          {
+            "item": "Cold butter",
+            "key": "butter",
+            "amount": null,
+            "basis": "unstated",
+            "note": "It must be cold"
+          },
+          {
+            "item": "Parsley",
+            "key": "parsley",
+            "amount": null,
+            "basis": "unstated",
+            "note": null
+          }
         ],
         "steps": [
-          { "text": "Keep the browned bits (the fond) in the pan. Add the shallots, then the garlic, and stir briefly.", "t": 46 },
-          { "text": "Deglaze with dry white wine, just enough to cover the bottom of the pan.", "t": 58 },
-          { "text": "Add about 1 cup of chicken stock. Keep stirring while it reduces.", "t": 68 },
-          { "text": "Once it has reduced, add a squeeze of lemon.", "t": 76 },
-          { "text": "Turn the heat to low and stir in cold butter.", "t": 80 },
-          { "text": "Finish with parsley.", "t": 86 }
+          {
+            "text": "Keep the browned bits (the fond) in the pan. Add the shallots, then the garlic, and stir briefly.",
+            "t": 46
+          },
+          {
+            "text": "Deglaze with dry white wine, just enough to cover the bottom of the pan.",
+            "t": 58
+          },
+          {
+            "text": "Add about 1 cup of chicken stock. Keep stirring while it reduces.",
+            "t": 68
+          },
+          {
+            "text": "Once it has reduced, add a squeeze of lemon.",
+            "t": 76
+          },
+          {
+            "text": "Turn the heat to low and stir in cold butter.",
+            "t": 80
+          },
+          {
+            "text": "Finish with parsley.",
+            "t": 86
+          }
         ]
       },
       {
         "name": "To serve",
         "ingredients": [
-          { "item": "Asparagus", "key": "asparagus", "amount": null, "basis": "unstated", "note": null },
-          { "item": "Potatoes", "key": "potato", "amount": null, "basis": "unstated", "note": null }
+          {
+            "item": "Asparagus",
+            "key": "asparagus",
+            "amount": null,
+            "basis": "unstated",
+            "note": null
+          },
+          {
+            "item": "Potatoes",
+            "key": "potato",
+            "amount": null,
+            "basis": "unstated",
+            "note": null
+          }
         ],
         "steps": [
-          { "text": "Plate the chicken with asparagus and potatoes and spoon the pan sauce over.", "t": 92 }
+          {
+            "text": "Plate the chicken with asparagus and potatoes and spoon the pan sauce over.",
+            "t": 92
+          }
         ]
       }
     ],
@@ -104,25 +206,106 @@ export default [
       {
         "name": "Nuggets",
         "ingredients": [
-          { "item": "Chicken breast, diced", "key": "chicken", "amount": "680 g", "basis": "description", "note": null },
-          { "item": "Egg", "key": "egg", "amount": "1 large", "basis": "description", "note": null },
-          { "item": "Garlic cloves", "key": "garlic", "amount": "2", "basis": "description", "note": null },
-          { "item": "Onion powder", "key": "onion powder", "amount": "1 tsp", "basis": "description", "note": "He ran out and used a little fresh onion in the video" },
-          { "item": "Garlic powder", "key": "garlic powder", "amount": "1 tsp", "basis": "description", "note": null },
-          { "item": "Paprika", "key": "paprika", "amount": "1 tsp", "basis": "description", "note": null },
-          { "item": "Salt", "key": "salt", "amount": "1 tsp", "basis": "description", "note": null },
-          { "item": "Black pepper", "key": "black pepper", "amount": "½ tsp", "basis": "description", "note": null },
-          { "item": "Cornflakes, crushed", "key": "cornflakes", "amount": "60 g", "basis": "description", "note": null },
-          { "item": "Cooking spray", "key": "cooking spray", "amount": "a light spray", "basis": "spoken", "note": null }
+          {
+            "item": "Chicken breast, diced",
+            "key": "chicken",
+            "amount": "680 g",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Egg",
+            "key": "egg",
+            "amount": "1 large",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Garlic cloves",
+            "key": "garlic",
+            "amount": "2",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Onion powder",
+            "key": "onion powder",
+            "amount": "1 tsp",
+            "basis": "description",
+            "note": "He ran out and used a little fresh onion in the video"
+          },
+          {
+            "item": "Garlic powder",
+            "key": "garlic powder",
+            "amount": "1 tsp",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Paprika",
+            "key": "paprika",
+            "amount": "1 tsp",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Salt",
+            "key": "salt",
+            "amount": "1 tsp",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Black pepper",
+            "key": "black pepper",
+            "amount": "½ tsp",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Cornflakes, crushed",
+            "key": "cornflakes",
+            "amount": "60 g",
+            "basis": "description",
+            "note": null
+          },
+          {
+            "item": "Cooking spray",
+            "key": "cooking spray",
+            "amount": "a light spray",
+            "basis": "spoken",
+            "note": null
+          }
         ],
         "steps": [
-          { "text": "Put the diced chicken breast in a blender or food processor with the egg, garlic cloves, onion powder, garlic powder, paprika, salt and black pepper.", "t": 0 },
-          { "text": "Blend into a thick mixture. Stop once it's combined; don't blitz it to a paste.", "t": 47 },
-          { "text": "Crush the cornflakes into crumbs in a separate bowl.", "t": 53 },
-          { "text": "Shape the mixture into small nuggets and press each one into the cornflakes until fully coated.", "t": 50 },
-          { "text": "Give them a light spray of cooking spray.", "t": 55 },
-          { "text": "Air fry at 200 °C (400 °F) for 10–12 minutes, flipping halfway, until golden, crispy and cooked through.", "t": 57 },
-          { "text": "Serve with your favourite dipping sauce. He uses ketchup.", "t": 72 }
+          {
+            "text": "Put the diced chicken breast in a blender or food processor with the egg, garlic cloves, onion powder, garlic powder, paprika, salt and black pepper.",
+            "t": 0
+          },
+          {
+            "text": "Blend into a thick mixture. Stop once it's combined; don't blitz it to a paste.",
+            "t": 47
+          },
+          {
+            "text": "Crush the cornflakes into crumbs in a separate bowl.",
+            "t": 53
+          },
+          {
+            "text": "Shape the mixture into small nuggets and press each one into the cornflakes until fully coated.",
+            "t": 50
+          },
+          {
+            "text": "Give them a light spray of cooking spray.",
+            "t": 55
+          },
+          {
+            "text": "Air fry at 200 °C (400 °F) for 10–12 minutes, flipping halfway, until golden, crispy and cooked through.",
+            "t": 57
+          },
+          {
+            "text": "Serve with your favourite dipping sauce. He uses ketchup.",
+            "t": 72
+          }
         ]
       }
     ],
@@ -165,27 +348,93 @@ export default [
       {
         "name": "Banana milk",
         "ingredients": [
-          { "item": "Semi-ripe bananas", "key": "banana", "amount": "4", "basis": "spoken", "note": "The creator's were riper than ideal" },
-          { "item": "Ground cinnamon", "key": "cinnamon", "amount": "a whole bunch", "basis": "spoken", "note": "Plus a little more at the end" },
-          { "item": "Evaporated milk", "key": "evaporated milk", "amount": "1 can", "basis": "spoken", "note": null },
-          { "item": "Sweetened condensed milk", "key": "sweetened condensed milk", "amount": "1 can", "basis": "spoken", "note": "Scrape the whole can out" },
-          { "item": "Vanilla extract", "key": "vanilla", "amount": "1 tsp", "basis": "spoken", "note": null },
-          { "item": "Salt", "key": "salt", "amount": "a little", "basis": "spoken", "note": "“Optional, but not really”" },
-          { "item": "Water", "key": "water", "amount": "2 cups", "basis": "spoken", "note": "The audio is unclear at this point; the analysis reads it as water" }
+          {
+            "item": "Semi-ripe bananas",
+            "key": "banana",
+            "amount": "4",
+            "basis": "spoken",
+            "note": "The creator's were riper than ideal"
+          },
+          {
+            "item": "Ground cinnamon",
+            "key": "cinnamon",
+            "amount": "a whole bunch",
+            "basis": "spoken",
+            "note": "Plus a little more at the end"
+          },
+          {
+            "item": "Evaporated milk",
+            "key": "evaporated milk",
+            "amount": "1 can",
+            "basis": "spoken",
+            "note": null
+          },
+          {
+            "item": "Sweetened condensed milk",
+            "key": "sweetened condensed milk",
+            "amount": "1 can",
+            "basis": "spoken",
+            "note": "Scrape the whole can out"
+          },
+          {
+            "item": "Vanilla extract",
+            "key": "vanilla",
+            "amount": "1 tsp",
+            "basis": "spoken",
+            "note": null
+          },
+          {
+            "item": "Salt",
+            "key": "salt",
+            "amount": "a little",
+            "basis": "spoken",
+            "note": "“Optional, but not really”"
+          },
+          {
+            "item": "Water",
+            "key": "water",
+            "amount": "2 cups",
+            "basis": "spoken",
+            "note": "The audio is unclear at this point; the analysis reads it as water"
+          }
         ],
         "steps": [
-          { "text": "Put 4 semi-ripe bananas in the blender.", "t": 5 },
-          { "text": "Add a generous amount of cinnamon.", "t": 11 },
-          { "text": "Add 1 can of evaporated milk and 1 whole can of sweetened condensed milk.", "t": 14 },
-          { "text": "Add 1 tsp vanilla extract and a little salt.", "t": 26 },
-          { "text": "Add 2 cups of water and blend until smooth.", "t": 37 },
-          { "text": "Pour, dust with a little more cinnamon and top with a few banana slices.", "t": 45 }
+          {
+            "text": "Put 4 semi-ripe bananas in the blender.",
+            "t": 5
+          },
+          {
+            "text": "Add a generous amount of cinnamon.",
+            "t": 11
+          },
+          {
+            "text": "Add 1 can of evaporated milk and 1 whole can of sweetened condensed milk.",
+            "t": 14
+          },
+          {
+            "text": "Add 1 tsp vanilla extract and a little salt.",
+            "t": 26
+          },
+          {
+            "text": "Add 2 cups of water and blend until smooth.",
+            "t": 37
+          },
+          {
+            "text": "Pour, dust with a little more cinnamon and top with a few banana slices.",
+            "t": 45
+          }
         ]
       },
       {
         "name": "To serve",
         "ingredients": [
-          { "item": "Banana slices (“medallions”)", "key": "banana", "amount": "a couple", "basis": "spoken", "note": null }
+          {
+            "item": "Banana slices (“medallions”)",
+            "key": "banana",
+            "amount": "a couple",
+            "basis": "spoken",
+            "note": null
+          }
         ],
         "steps": []
       }
