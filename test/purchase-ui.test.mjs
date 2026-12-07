@@ -203,6 +203,11 @@ test('switching the purchase option off and on again reads the household and pan
     mem.setItem('recipe-bank:household', JSON.stringify(oneAdult));
     shop.update({ household: true });
     assert.equal(shop.getPurchase().servings, 2.6);
+
+    // Turned on together with persist: false, the pantry in memory is kept, not replaced by the default.
+    shop.update({ household: false });
+    shop.update({ household: true, persist: false });
+    assert.deepEqual(shop.getPantry(), ['chicken']);
     shop.destroy();
   });
 });
