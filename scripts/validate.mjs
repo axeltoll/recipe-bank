@@ -54,13 +54,21 @@ for (const f of files) {
     fail(f, `invalid JSON (${e.message})`);
     continue;
   }
-  const errs = validateRecipe(r, f.slice(0, -5));
+  let errs;
+  try {
+    errs = validateRecipe(r, f.slice(0, -5));
+  } catch (e) {
+    // A shape the validator cannot walk fails this file only; the other files and the report still come out.
+    fail(f, `malformed recipe (${e.message})`);
+    continue;
+  }
   for (const e of errs) fail(f, e);
   // The schema repeats the contract's rules, so only report it once the contract passes.
   if (!errs.length) for (const e of formatSchemaErrors(validateSchema(schema, r))) fail(f, `schema: ${e}`);
   if (!r || typeof r !== 'object') continue;
   // A recipe without a usable video has no key; two of them are not "the same video".
-  const key = videoKey(r.video);
+  let key = '';
+  try { key = videoKey(r.video); } catch { /* an unusable video is reported above */ }
   if (key) {
     if (seen.has(key)) fail(f, `same video as ${seen.get(key)}`);
     seen.set(key, f);
