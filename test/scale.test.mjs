@@ -781,3 +781,16 @@ test('a bracketed other unit of a scaled size scales with it; a pack size behind
     ['2 14-ounce (400g) cans', 0.5, '1 14-ounce (400g) can'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// #42, last notes: a container word that ends the amount after a total or each bracket agrees with the count, also
+// when it could be a food ("block", "tin"). Kept on purpose: the text alone can't tell "1 pack (500g total) tin" (a tin)
+// from a food called "tin", and a container word that ends the amount is far more often a container named again
+// ("2 cans (400g each) tins"). A container word followed by more of the food ("tin foil", "block chocolate") stays.
+test('a container word that ends the amount after a total agrees with the count, even if it could be a food', () => {
+  for (const [text, factor, want] of [
+    ['1 pack (500g total) tin', 2, '2 packs (1000g total) tins'],
+    ['1 bag (500g total) block', 2, '2 bags (1000g total) blocks'],
+    ['2 bags (1000g total) blocks', 0.5, '1 bag (500g total) block'],
+    ['1 pack (500g total) tin foil', 2, '2 packs (1000g total) tin foil'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
