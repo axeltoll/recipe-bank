@@ -141,3 +141,22 @@ test('the one-time demo still shows the recipe and goes back to the video', asyn
   assert.deepEqual(states, [true, false], 'it runs once');
   assert.ok(drawnShape() < 0.01);
 });
+
+// ---------- hover ----------
+
+test('hover lifts the tile under the pointer while the mark is turned by the scroll', async (t) => {
+  const { api, run } = await mount(t);
+  api.toggle(); // the recipe, so every tile is at rest on a grid cell
+  api.setProgress(0.5); // the scroll turn is largest half-way
+  run(80);
+  assert.ok(three.last.group.rotation.y > 0.4, `the mark is turned (${three.last.group.rotation.y.toFixed(2)} rad)`);
+
+  // A tile near the right edge, where the turn moves it furthest out of the world's z = 0 plane.
+  const target = tiles.reduce((best, tile) => (tile.bx - Math.abs(tile.by) / 8 > best.bx - Math.abs(best.by) / 8 ? tile : best));
+  pointAt(target.bx, target.by);
+  run(20);
+  const lift = lifts();
+  const top = lift.indexOf(Math.max(...lift));
+  assert.ok(lift[top] > 1, 'the hover lifts tiles');
+  assert.deepEqual([tiles[top].bx, tiles[top].by], [target.bx, target.by], 'the tile under the pointer lifts most');
+});

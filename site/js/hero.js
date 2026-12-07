@@ -109,7 +109,10 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
   const pointer = { active: false, x: 0, y: 0, nx: 0, ny: 0 };
   const ndc = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  // The tiles lie on the group's own z = 0 plane; the group tilts and turns, so the pointer is cast onto that
+  // plane moved into world space, not onto the world's z = 0.
+  const tilePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const plane = new THREE.Plane();
   const hit = new THREE.Vector3();
   let progress = 0; // scroll progress from the page, 0..1
   let base = 0; // 0 = video, 1 = recipe: the shape when the page is not scrolled
@@ -247,6 +250,7 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
     pointer.ny = ndc.y;
     raycaster.setFromCamera(ndc, camera);
     group.updateMatrixWorld();
+    plane.copy(tilePlane).applyMatrix4(group.matrixWorld);
     if (raycaster.ray.intersectPlane(plane, hit)) {
       group.worldToLocal(hit);
       pointer.x = hit.x;
