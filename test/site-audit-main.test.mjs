@@ -49,3 +49,31 @@ test('installSiteDom puts the globals it replaced back', () => {
   restore();
   for (const k of keys) assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, k), before[k], k);
 });
+
+test('the reading progress is redrawn when the page grows without a scroll or resize', async (t) => {
+  const watchers = [];
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
+  globalThis.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; this.targets = []; watchers.push(this); }
+    observe(target) { this.targets.push(target); }
+    unobserve() {}
+    disconnect() {}
+  };
+  t.after(() => { if (saved) Object.defineProperty(globalThis, 'ResizeObserver', saved); else delete globalThis.ResizeObserver; });
+  const { els, document } = await loadMain(t, ['scroll-progress']);
+  const frames = [];
+  globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+  const ratio = () => Number(/scaleX\(([^)]*)\)/.exec(els['scroll-progress'].style.transform)[1]);
+  globalThis.scrollY = 2100;
+  globalThis.fire('scroll');
+  frames.splice(0).forEach((fn) => fn());
+  assert.equal(ratio(), 0.5);
+
+  // Images and fonts load, the sticky bar adds its padding: the page is twice as tall, nobody scrolled.
+  document.documentElement.scrollHeight = 9000;
+  const watch = watchers.find((w) => w.targets.includes(document.body) || w.targets.includes(document.documentElement));
+  assert.ok(watch, 'a ResizeObserver watches the page');
+  watch.callback([{ target: watch.targets[0] }]);
+  frames.splice(0).forEach((fn) => fn());
+  assert.equal(ratio(), Number((2100 / 8200).toFixed(4)));
+});

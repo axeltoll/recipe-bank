@@ -61,7 +61,14 @@ export function initShowcase() {
     if (chip) {
       const k = chip.dataset.key;
       if (state.keys.has(k)) state.keys.delete(k); else state.keys.add(k);
-      chip.setAttribute('aria-pressed', String(state.keys.has(k)));
+      // Redraw the row: an overflow chip shown only because it was selected leaves it once deselected. The
+      // pressed button is replaced, so focus moves to its new copy, or to Show all when it left the row.
+      const hadFocus = document.activeElement === chip;
+      drawChips();
+      if (hadFocus) {
+        const again = [...chips.querySelectorAll('[data-key]')].find((b) => b.dataset.key === k);
+        (again ?? el('demo-more') ?? search).focus();
+      }
       return drawList();
     }
     if (target.closest('[data-more]')) {
@@ -84,9 +91,12 @@ export function initShowcase() {
     }
     const card = target.closest('[data-recipe]');
     if (card) {
-      state.activeId = card.dataset.recipe;
-      list.querySelectorAll('[data-recipe]').forEach((b) => b.setAttribute('aria-pressed', String(b === card)));
-      drawDetail();
+      // The recipe already open is not redrawn: that would clear the ingredients the visitor ticked.
+      if (card.dataset.recipe !== state.activeId) {
+        state.activeId = card.dataset.recipe;
+        list.querySelectorAll('[data-recipe]').forEach((b) => b.setAttribute('aria-pressed', String(b === card)));
+        drawDetail();
+      }
       // Below the desktop breakpoint (1280 px) the recipe sits under the list, so bring it into view.
       if (!matchMedia('(min-width: 1280px)').matches) {
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,17 +105,21 @@ export function initShowcase() {
       return;
     }
     if (target.closest('[data-copy-list]')) {
-      const status = detail.querySelector('[data-copy-status]');
       const open = active();
       if (!open) return;
       const text = shoppingList(open);
+      let message;
       try {
         await navigator.clipboard.writeText(text);
-        if (status) status.textContent = 'Shopping list copied.';
+        message = 'Shopping list copied.';
       } catch {
         // Clipboard access can be blocked (insecure origin, permissions). Show the list instead.
-        if (status) status.textContent = `Copying is blocked here. The list: ${text.replace(/\n+/g, ' ; ')}`;
+        message = `Copying is blocked here. The list: ${text.replace(/\n+/g, ' ; ')}`;
       }
+      // Another recipe may have opened while the clipboard answered: this word is about a list no longer shown.
+      if (state.activeId !== open.id) return;
+      const status = detail.querySelector('[data-copy-status]');
+      if (status) status.textContent = message;
     }
   });
 
