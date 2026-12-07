@@ -1,12 +1,13 @@
 # Purchase amounts for your household
 
-How much chicken, rice or cheese to buy for the week, for the people in the household profile. It builds on the week plan and combined shopping list (`lib/plan.mjs`), serving scaling (`lib/scale.mjs`) and the household profile (`lib/household.mjs`). Like those, it is not wired into `public/app.js` yet.
+How much chicken, rice or cheese to buy for the week, for the people in the household profile. It builds on the week plan and combined shopping list (`lib/plan.mjs`), serving scaling (`lib/scale.mjs`) and the household profile (`lib/household.mjs`). In the dashboard it is on the Plan page (`#/plan`): once a household profile is saved, a **Creator's amounts / For your household** switch above the shopping list turns it on and off (`public/features/plan-feature.js`, stored as a convenience under `rb:plan-amounts`). Without a household the page shows the plain list and its tip says that setting one up gives the amounts to buy.
 
 | Part | File |
 |---|---|
 | Logic, pure | `lib/purchase.mjs`: `purchaseList`, `purchaseListText`, `householdLine`, `parseMeasure`, `unitKey`, `normalizePantry`, `planCostEstimate`, `DEFAULT_PANTRY`, `FLAGS` |
 | UI | the purchase option of `public/features/shopping-list.mjs` (`mount(el, { household: true })`) |
-| Tests | `test/purchase.test.mjs`, `test/purchase-ui.test.mjs` |
+| On the Plan page | `public/features/plan-feature.js` (the switch above the list; `update({ household })`) |
+| Tests | `test/purchase.test.mjs`, `test/purchase-ui.test.mjs`, the `#/plan` tests in `test/feature-installers.test.mjs` |
 | Prices groundwork | `lib/prices.mjs`, `test/prices.test.mjs`, [docs/PRICES.md](../../docs/PRICES.md) |
 
 ## In the dashboard

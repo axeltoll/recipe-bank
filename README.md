@@ -17,6 +17,7 @@ Me, first: I save a lot of cooking videos and could never find the one I wanted,
 - **Cook mode.** One step at a time in large type, laid out for a phone in one hand: ingredients, the video and Back / Next sit at the bottom, the screen is kept awake where the browser allows it (with a switch to turn that off), and a step that states a duration gets a kitchen timer.
 - **Serving scaling.** Scale plain numbers and units (fractions, ranges, decimals); amounts given in words stay as they are, and every scaled amount is marked. With a household profile, one button scales a recipe to your household.
 - **Week plan and one shopping list.** Add recipes to the days of the week and get one list, merged by ingredient and grouped by aisle. Each recipe's amount stays in the creator's words; nothing is added up or guessed. You can still copy a single recipe's list, or print it.
+- **Amounts for your household.** With a household profile set up, a switch above the shopping list on the Plan page shows how much to buy for everyone at the table: amounts are scaled and added up where the units match, and amounts the creator only gave in words stay as words and are flagged. What is already in the pantry (salt, pepper and oil unless you change it) is left out.
 - **Household and food budget.** An anonymous, device-local household profile (age groups, portion size, cooking days, editable portion estimates) and a weekly or monthly food budget with recorded shops and spend per meal and per person. Currencies are kept apart, never converted.
 - **Honest amounts.** Amounts are the creator's own words ("1 can", "about 1 cup"). When a video doesn't say, the recipe says "amount not given" instead of guessing, and recipes with a withheld method are marked *partial* with the gaps listed.
 - **Add and edit recipes.** A form writes a valid `recipes/<id>.json` through the recipe contract, with live checks, from scratch or from a queued video. The static copy offers the file as a download instead.
@@ -117,7 +118,7 @@ Use the coding agent you already have to turn a supported video link into a cred
 
 ## Plans
 
-See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md). Next up: purchase amounts for your household (the logic and the shopping-list option are built, see [`public/features/PURCHASE.md`](public/features/PURCHASE.md), but the dashboard does not show them yet), queueing from the static site, and prices from nearby shops ([`docs/PRICES.md`](docs/PRICES.md)).
+See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md). Next up: queueing from the static site, and prices from nearby shops ([`docs/PRICES.md`](docs/PRICES.md)).
 
 ## License
 

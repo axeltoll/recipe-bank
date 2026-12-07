@@ -154,10 +154,10 @@
     },
     {
       "id": "household-amounts",
-      "status": "planned",
+      "status": "shipped",
       "title": "Amounts for your household",
-      "text": "Turn a week plan into purchase amounts for everyone at the table. Amounts a creator only gave in words stay as words and are flagged.",
-      "source": "ROADMAP.md (Household planning and budget)"
+      "text": "With a household profile set up, the Plan page turns the shopping list for the week into the amounts to buy for everyone at the table. Amounts a creator only gave in words stay as words and are flagged, and one switch goes back to the amounts the creators gave.",
+      "source": "ROADMAP.md (Household planning and budget), lib/purchase.mjs, public/features/shopping-list.mjs, plan-feature.js"
     },
     {
       "id": "local-prices",

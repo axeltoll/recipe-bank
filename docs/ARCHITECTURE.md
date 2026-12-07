@@ -49,7 +49,7 @@ schema/         recipe.schema.json      agent/  Recipe Agent      site/  project
 | `#/` | recipe grid, search, filters, queue | `ui/home.js` |
 | `#/r/<id>` | recipe: video, ingredients (scalable), steps with timestamps, nutrition | `ui/recipe.js` |
 | `#/q/<queueId>` | a queued video and where it is in the analysis | `ui/queue.js` |
-| `#/plan` | week plan and the shopping list for it | `features/plan-feature.js` |
+| `#/plan` | week plan and the shopping list for it; with a household profile, a switch to the amounts to buy | `features/plan-feature.js` |
 | `#/household` | household profile and food budget | `features/household-feature.js` |
 | `#/packs` | share and import recipe packs; `#pack=…` links land here | `features/packs-feature.js` |
 | `#/new`, `#/new/<queueId>`, `#/edit/<id>` | the recipe editor | `features/editor-feature.js` |

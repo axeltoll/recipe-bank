@@ -56,7 +56,8 @@ test('the write gate is described as writeRefusal checks it', async () => {
 
 test('README lists household purchase amounts under "What it does" only once the dashboard shows them', async () => {
   const plan = await read('public/features/plan-feature.js');
-  const shown = /household:\s*true/.test(plan);
+  // The Plan page hands the shopping list a household option (fixed `true`, or the reader's choice).
+  const shown = /household:\s*true|mountShop\([^\n]*\{[^}\n]*\bhousehold\b/.test(plan);
   const readme = await read('README.md');
   const whatItDoes = /## What it does\n([\s\S]*?)\n## /.exec(readme)[1];
   assert.equal(/Amounts for your household|how much to buy/.test(whatItDoes), shown,

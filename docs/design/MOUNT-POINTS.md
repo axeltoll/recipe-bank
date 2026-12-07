@@ -197,7 +197,7 @@ self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `HOUSEHOLD.md`, 
 |---|---|---|
 | `filters-feature.js` | `filters.mjs` | `filter-exclude`, `filter-tags`, `filter-nutrition`; `addFilter('without' / 'tags' / 'nutrition', …)` over `/lib/filter.mjs`. Recipes that don't state a macro never pass an active nutrition filter, and the panel says how many state them. State in `rb:filters-extra`. |
 | `scale-feature.js` | `scale.mjs` | `recipe-scaling` plus the `.ing-amt` hooks, on `rb:view` for `name === 'recipe'`; a "Scale to your household" button when a household profile is saved |
-| `plan-feature.js` | `week-plan.mjs`, `shopping-list.mjs` | `addRoute('plan', …)` (week plan beside the combined shopping list), `card-actions` and `recipe-actions` ("Add to week") |
+| `plan-feature.js` | `week-plan.mjs`, `shopping-list.mjs` | `addRoute('plan', …)` (week plan beside the combined shopping list; with a household profile, a Creator's amounts / For your household switch that turns on the list's purchase option, stored in `rb:plan-amounts`), `card-actions` and `recipe-actions` ("Add to week") |
 | `household-feature.js` | `household.mjs`, `budget.mjs` | `addRoute('household', …)` |
 | `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack |
 | `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.reload()` after a save |
