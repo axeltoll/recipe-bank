@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readdir, readFile, rm, utimes, lutimes, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -24,6 +24,8 @@ test('plans metadata and original-language captions before conditional audio, tr
   assert.equal(after(captions.args, '--sub-langs'), CAPTION_LANGS, 'chosen once the language is known');
   for (const command of [metadata, captions, audio, download]) {
     assert.ok(command.args.includes('--ignore-config'));
+    // The newest download is picked by modification time, so yt-dlp must not back-date it from Last-Modified.
+    assert.ok(command.args.includes('--no-mtime'), command.id);
     assert.deepEqual(command.args.slice(-2), ['--', video.url]);
     // The folder goes through -P; the -o template is a bare file name, so a "%" in the folder is never a field.
     assert.equal(after(command.args, '-P'), '/captures/example');
@@ -196,6 +198,48 @@ test('frame extraction finds an MPEG-TS download, not the step log or a part fil
   assert.equal(report.results.find((r) => r.id === 'frames').status, 'ok');
   const frames = calls.find((c) => c.command === 'ffmpeg');
   assert.equal(after(frames.args, '-i'), path.join(captureDir, 'video.ts'));
+});
+
+test('frame extraction takes the newest download when a re-run left an older container behind', async (t) => {
+  const dir = await fixture(t);
+  const outside = path.join(dir, 'outside.mkv');
+  await writeFile(outside, 'not a capture');
+  // Both ways round, so the stale file is the one listed first in one of the two runs whatever readdir's order.
+  for (const [older, newer] of [['video.mp4', 'video.webm'], ['video.webm', 'video.mp4']]) {
+    const captureDir = path.join(dir, `capture-${path.extname(newer).slice(1)}`);
+    await mkdir(captureDir);
+    await writeFile(path.join(captureDir, older), 'stale');
+    await writeFile(path.join(captureDir, newer), 'fresh');
+    await utimes(path.join(captureDir, older), new Date('2026-01-01T00:00:00Z'), new Date('2026-01-01T00:00:00Z'));
+    await utimes(path.join(captureDir, newer), new Date('2026-06-01T00:00:00Z'), new Date('2026-06-01T00:00:00Z'));
+    // A link out of the capture folder is never handed to ffmpeg, however new it looks.
+    await symlink(outside, path.join(captureDir, 'video.mkv'));
+    await lutimes(path.join(captureDir, 'video.mkv'), new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+    const calls = [];
+    const report = await runCapturePlan(planFor({ captureDir, tools: { ...tools, tesseract: null } }), {
+      run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+      repoRoots: [path.join(dir, 'repository')],
+    });
+    assert.equal(report.results.find((r) => r.id === 'frames').status, 'ok');
+    assert.equal(after(calls.find((c) => c.command === 'ffmpeg').args, '-i'), path.join(captureDir, newer));
+  }
+});
+
+test('frame extraction picks by name when two downloads share a modification time', async (t) => {
+  const dir = await fixture(t);
+  const captureDir = path.join(dir, 'capture');
+  await mkdir(captureDir);
+  const when = new Date('2026-06-01T00:00:00Z');
+  for (const name of ['video.webm', 'video.mp4', 'video.mkv']) {
+    await writeFile(path.join(captureDir, name), 'fake');
+    await utimes(path.join(captureDir, name), when, when);
+  }
+  const calls = [];
+  await runCapturePlan(planFor({ captureDir, tools: { ...tools, tesseract: null } }), {
+    run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+    repoRoots: [path.join(dir, 'repository')],
+  });
+  assert.equal(after(calls.find((c) => c.command === 'ffmpeg').args, '-i'), path.join(captureDir, 'video.mkv'));
 });
 
 // Shaped like a real yt-dlp (2026.08) info JSON of a YouTube video with uploaded captions and no `language`
