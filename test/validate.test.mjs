@@ -68,3 +68,23 @@ test('queue entries need an id, and no two may share one', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('a field the validator cannot print fails that file only; the rest and the --json report still come out', async () => {
+  const good = makeRecipe('good-one', 1);
+  const dir = await tempBank([good]);
+  // `{"toString": 1}` throws as soon as it is put in a message or a regular expression.
+  await writeFile(join(dir, 'recipes', 'bad-one.json'), JSON.stringify({ ...makeRecipe('bad-one', 2), id: { toString: 1 }, video: { platform: { toString: 1 }, id: { toString: 1 } } }));
+  await writeFile(join(dir, 'data', 'queue.json'), JSON.stringify([{ id: 'q1', video: good.video, status: 'queued' }]));
+  try {
+    const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 1, r.stderr);
+    const report = JSON.parse(r.stdout);
+    assert.equal(report.recipes, 2);
+    const by = (file) => report.problems.filter((p) => p.where === file).map((p) => p.message);
+    assert.ok(by('bad-one.json').some((m) => m.startsWith('id ')), JSON.stringify(report.problems));
+    assert.deepEqual(by('good-one.json'), []);
+    assert.match(report.warnings[0]?.message ?? '', /already analyzed as good-one\.json/, 'the queue scan still ran');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

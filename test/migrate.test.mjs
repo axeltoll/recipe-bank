@@ -126,3 +126,19 @@ test('an empty RECIPE_BANK_DIR migrates this repository, not the current folder'
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+test('scripts/migrate.mjs: a file the validator cannot print fails alone; later files still migrate', async () => {
+  const good = makeRecipe('z-recipe', 2);
+  const dir = await tempBank([good]);
+  // Sorted first, so a throw on it would stop the loop before z-recipe.
+  await writeRecipe(dir, { ...makeRecipe('a-recipe', 1), id: { toString: 1 } }, 'a-recipe.json');
+  try {
+    const out = await runScript('migrate.mjs', ['--stamp', '--write'], { RECIPE_BANK_DIR: dir });
+    assert.equal(out.code, 1, out.stdout + out.stderr);
+    assert.match(out.stderr, /a-recipe\.json: the migrated recipe would be invalid: id must be a kebab-case slug/);
+    assert.match(out.stdout, /1 file\(s\) updated/);
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'recipes', 'z-recipe.json'), 'utf8')), { schema: SCHEMA_VERSION, ...good });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

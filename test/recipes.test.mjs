@@ -53,3 +53,39 @@ test('recipe video validation accepts the new platforms and only explicit HTTPS 
   for (const { label } of PLATFORMS) assert.ok(message.includes(label), label);
   assert.ok(validateRecipe({ ...bad, video: { ...bad.video, url: 'https://facebook.com/reel/abc' } }).length);
 });
+
+// A recipe file is untrusted JSON: an object where a string belongs (`{"toString": 1}` cannot even be printed)
+// must come back as a problem, never as a throw. Every field of a real recipe is replaced in turn.
+test('validateRecipe and videoKey return instead of throwing on any value in any field', async () => {
+  const { videoKey } = await import('../lib/video.mjs');
+  const dir = resolve(import.meta.dirname, '..', 'recipes');
+  const base = JSON.parse(await readFile(join(dir, 'gochujang-chicken-thighs.json'), 'utf8'));
+  const values = ['{"toString":1}', '{"toString":1,"valueOf":1}', '[{"toString":1}]', 'null', '5', '[]', '{}'];
+  const paths = [];
+  const walk = (value, path) => {
+    if (path.length) paths.push(path);
+    if (value && typeof value === 'object') for (const key of Object.keys(value)) walk(value[key], [...path, key]);
+  };
+  walk(base, []);
+  const thrown = [];
+  for (const path of paths) for (const text of values) {
+    const r = structuredClone(base);
+    let at = r;
+    for (const key of path.slice(0, -1)) at = at[key];
+    at[path.at(-1)] = JSON.parse(text);
+    for (const [name, call] of [['validateRecipe', () => validateRecipe(r, base.id)], ['videoKey', () => videoKey(r.video)]]) {
+      try {
+        const out = call();
+        if (name === 'validateRecipe' && !Array.isArray(out)) thrown.push(`${name} ${path.join('.')} = ${text}: no list`);
+      } catch (e) {
+        thrown.push(`${name} ${path.join('.')} = ${text}: ${e.message}`);
+      }
+    }
+  }
+  assert.deepEqual(thrown, []);
+  // The problem is still named.
+  assert.ok(validateRecipe({ ...base, id: { toString: 1 } }, base.id).some((m) => m.startsWith('id ')));
+  assert.ok(validateRecipe({ ...base, uploaded: { toString: 1 } }).includes('uploaded must be YYYY-MM-DD'));
+  // Strings keep their key exactly.
+  assert.equal(videoKey(base.video), `${base.video.platform}:${base.video.id}`);
+});

@@ -45,7 +45,13 @@ for (const f of files) {
     continue;
   }
   if (!result.changes.length) continue;
-  const errs = validateRecipe(result.recipe, f.slice(0, -5));
+  let errs;
+  try {
+    errs = validateRecipe(result.recipe, f.slice(0, -5));
+  } catch (e) {
+    // Fail this file and go on, so one bad file never leaves the bank half migrated.
+    errs = [`malformed recipe (${e.message})`];
+  }
   if (errs.length) {
     fail(f, `the migrated recipe would be invalid: ${errs.join('; ')}`);
     continue;
