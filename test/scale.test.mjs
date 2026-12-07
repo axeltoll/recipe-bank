@@ -745,3 +745,17 @@ test('a count word followed by a full stop still agrees', () => {
     ['1 can.', 2, '2 cans.'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// #42, last notes: "each" in one part of a bracket keeps only that part. The other parts scale as they would without
+// it: a total scales, and so does a measure beside a total, wherever the each part sits.
+test('a measure in a bracket with each and a total scales; only the part with each stays', () => {
+  for (const [text, factor, want] of [
+    ['2 (2 cups, 400g each, 800g total) cans', 0.5, '1 (1 cup, 400g each, 400g total) can'],
+    ['2 (400g each, 2 cups, 800g total) cans', 0.5, '1 (400g each, 1 cup, 400g total) can'],
+    ['2 (400g each, 800g total, 2 cups) cans', 0.5, '1 (400g each, 400g total, 1 cup) can'],
+    ['2 cans (2 cups; 400g each; 800g total)', 0.5, '1 can (1 cup; 400g each; 400g total)'],
+    // With no total, the bracket straight after the count is still the size of each can, as "2 (2 cups, 400g) cans" is.
+    ['2 (2 cups, 400g each) cans', 0.5, '1 (2 cups, 400g each) can'],
+    ['2 (400g each, 2 cups) cans', 0.5, '1 (400g each, 2 cups) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
