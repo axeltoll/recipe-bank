@@ -160,3 +160,20 @@ test('hover lifts the tile under the pointer while the mark is turned by the scr
   assert.ok(lift[top] > 1, 'the hover lifts tiles');
   assert.deepEqual([tiles[top].bx, tiles[top].by], [target.bx, target.by], 'the tile under the pointer lifts most');
 });
+
+test('when the loop pauses, the pointer is let go, so the mark comes back untilted and flat', async (t) => {
+  const { api, run, view, paused } = await mount(t);
+  api.toggle();
+  run(80);
+  pointAt(0, 0);
+  run(20);
+  assert.ok(Math.max(...lifts()) > 1, 'the hover lifts tiles');
+
+  view.callback([{ isIntersecting: false }]); // scrolled out of view
+  assert.ok(paused(), 'the loop stops');
+  view.callback([{ isIntersecting: true }]); // back, without a pointer move
+  run(40);
+  assert.ok(Math.max(...lifts()) < 0.05, `no tile stays lifted (${Math.max(...lifts()).toFixed(2)})`);
+  const tilt = three.last.group.rotation.x;
+  assert.ok(Math.abs(tilt - -0.08) < 0.03, `the tilt returns to rest (${tilt.toFixed(3)})`);
+});

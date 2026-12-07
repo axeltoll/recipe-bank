@@ -230,6 +230,8 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
       running = false;
       cancelAnimationFrame(rafId);
       rafId = 0;
+      // Pointer moves are ignored while paused, so the mark would come back tilted with tiles lifted.
+      onPointerOut();
     }
   }
 
