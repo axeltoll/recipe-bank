@@ -181,6 +181,32 @@ test('with { household: true }, mount follows the household, edits the pantry an
   });
 });
 
+test('switching the purchase option off and on again reads the household and pantry saved meanwhile', async () => {
+  await withFakeDom(() => {
+    const mem = memory();
+    mem.setItem('recipe-bank:household', JSON.stringify(family));
+    const el = fakeElement();
+    const shop = ui.mount(el, { recipes: [alpha, beta], plan: week, storage: mem, css: false, household: true });
+    assert.equal(shop.getPurchase().servings, 2.6);
+
+    shop.update({ household: false });
+    // Saved in another tab while the creator's amounts were shown: the storage events were not followed.
+    mem.setItem('recipe-bank:household', JSON.stringify(oneAdult));
+    mem.setItem('rb:pantry', JSON.stringify(['chicken']));
+    shop.update({ household: true });
+    assert.equal(shop.getPurchase().servings, 1);
+    assert.match(el.innerHTML, /For 1 adult \(1 serving per meal\)/);
+    assert.deepEqual(shop.getPantry(), ['chicken']);
+
+    // A profile passed in is still kept across the switch.
+    shop.update({ household: false, profile: family });
+    mem.setItem('recipe-bank:household', JSON.stringify(oneAdult));
+    shop.update({ household: true });
+    assert.equal(shop.getPurchase().servings, 2.6);
+    shop.destroy();
+  });
+});
+
 test('a fixed profile is not replaced by household events, and persist: false keeps the pantry in memory', async () => {
   await withFakeDom((doc) => {
     const mem = memory();
