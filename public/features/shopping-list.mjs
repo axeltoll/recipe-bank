@@ -365,6 +365,12 @@ export function mount(el, options = {}) {
     getPantry: () => (loadPurchaseState(), [...pantry]), // purchase option
     setPantry, // purchase option
     update(next = {}) {
+      // purchase option: storage events are only followed while it is on, so turning it on again reads the stored
+      // household and pantry afresh (a profile or pantry passed in is kept).
+      if (next.household && !opts.household) {
+        if (followHousehold) profile = null;
+        if (!opts.pantry && opts.persist) pantry = null;
+      }
       opts = { ...opts, ...next };
       if (next.recipes) recipes = next.recipes;
       if (next.plan) plan = normalizePlan(next.plan);
