@@ -24,6 +24,8 @@ test('plans metadata and original-language captions before conditional audio, tr
   assert.equal(after(captions.args, '--sub-langs'), CAPTION_LANGS, 'chosen once the language is known');
   for (const command of [metadata, captions, audio, download]) {
     assert.ok(command.args.includes('--ignore-config'));
+    // The newest download is picked by modification time, so yt-dlp must not back-date it from Last-Modified.
+    assert.ok(command.args.includes('--no-mtime'), command.id);
     assert.deepEqual(command.args.slice(-2), ['--', video.url]);
     // The folder goes through -P; the -o template is a bare file name, so a "%" in the folder is never a field.
     assert.equal(after(command.args, '-P'), '/captures/example');

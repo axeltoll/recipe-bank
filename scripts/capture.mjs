@@ -200,7 +200,7 @@ export function buildCapturePlan({ video, captureDir, tools = {}, modelPath = nu
   const commands = [];
   const warnings = [];
   const add = (id, tool, args, when = 'always') => commands.push({ id, command: tools[tool], args, when, timeout: timeouts[id] ?? 0 });
-  const common = ['--ignore-config', '--no-playlist', '--no-progress', '--no-overwrites', '-P', captureDir];
+  const common = ['--ignore-config', '--no-playlist', '--no-progress', '--no-overwrites', '--no-mtime', '-P', captureDir];
   if (tools['yt-dlp']) {
     add('metadata', 'yt-dlp', [...common, '--skip-download', '--write-info-json', '--write-description',
       '-o', 'source.%(ext)s', '--', video.url]);
