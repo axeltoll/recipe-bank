@@ -759,3 +759,25 @@ test('a measure in a bracket with each and a total scales; only the part with ea
     ['2 (400g each, 2 cups) cans', 0.5, '1 (400g each, 2 cups) can'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// #42, last notes: a bracket right after a size that scaled gives that size in another unit, so it scales with it, and
+// the container word after it stays as written (a size is not a count). A pack size behind a count still stays, and so
+// does its bracketed other unit.
+test('a bracketed other unit of a scaled size scales with it; a pack size behind a count stays', () => {
+  for (const [text, factor, want] of [
+    ['1 lb (450g) can', 2, '2 lb (900g) can'],
+    ['1 kg (2 lb) bag', 2, '2 kg (4 lb) bag'],
+    ['400g (14 oz) can', 2, '800g (28 oz) can'],
+    ['14-ounce (400g) can', 2, '28-ounce (800g) can'],
+    ['2 lb (900g) cans', 0.5, '1 lb (450g) cans'],
+    // "each" still makes it the size of one container: 1 kg of 500 g bags.
+    ['1 kg (500g each) bags', 2, '2 kg (500g each) bags'],
+    ['1 (400g) can', 2, '2 (400g) cans'],
+    ['1 can (400g)', 2, '2 cans (400g)'],
+    ['1 large (28 oz) can', 2, '2 large (28 oz) cans'],
+    ['2 x 14-ounce (400g) cans', 2, '4 x 14-ounce (400g) cans'],
+    ['2 x 400g (14 oz) cans', 0.5, '1 x 400g (14 oz) can'],
+    ['1 400g (14 oz) can', 2, '2 400g (14 oz) cans'],
+    ['2 14-ounce (400g) cans', 0.5, '1 14-ounce (400g) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
