@@ -106,5 +106,9 @@ test('a stage that succeeds replaces the previous one and leaves no temporary or
 
 test('dist-site/ is the stage and is git-ignored', async () => {
   assert.equal(STAGE, join(ROOT, 'dist-site'));
-  assert.match(await readFile(join(ROOT, '.gitignore'), 'utf8'), /^dist-site\/$/m);
+  const ignore = await readFile(join(ROOT, '.gitignore'), 'utf8');
+  assert.match(ignore, /^dist-site\/$/m);
+  // The unfinished copy a build or stage stopped by force leaves behind (scripts/replace-dir.mjs) holds the queue too.
+  assert.match(ignore, /^dist\.tmp-\*\/$/m);
+  assert.match(ignore, /^dist-site\.tmp-\*\/$/m);
 });
