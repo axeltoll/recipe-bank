@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module';
 import { buildTiles } from '../site/js/hero-shapes.js';
 import { smoothstep } from '../site/js/stage-math.js';
 import { installSiteDom } from './helpers/site-dom.mjs';
-import { morphTarget, mountHero, THREE_URL } from '../site/js/hero.js';
+import { morphTarget, mountHero, pixelRatio, THREE_URL } from '../site/js/hero.js';
 
 const stubUrl = new URL('./helpers/three-stub.mjs', import.meta.url).href;
 registerHooks({
@@ -176,4 +176,29 @@ test('when the loop pauses, the pointer is let go, so the mark comes back untilt
   assert.ok(Math.max(...lifts()) < 0.05, `no tile stays lifted (${Math.max(...lifts()).toFixed(2)})`);
   const tilt = three.last.group.rotation.x;
   assert.ok(Math.abs(tilt - -0.08) < 0.03, `the tilt returns to rest (${tilt.toFixed(3)})`);
+});
+
+// ---------- pixel ratio ----------
+
+test('pixelRatio caps the device pixel ratio at 1.5 on touch and narrow screens, 1.75 elsewhere', () => {
+  assert.equal(pixelRatio(3, false, 1280), 1.75);
+  assert.equal(pixelRatio(3, true, 1280), 1.5);
+  assert.equal(pixelRatio(3, false, 767), 1.5);
+  assert.equal(pixelRatio(3, false, 768), 1.75);
+  assert.equal(pixelRatio(1, false, 1280), 1);
+  assert.equal(pixelRatio(undefined, false, 1280), 1);
+});
+
+test('a resize sets the pixel ratio again when the cap or the screen changed', async (t) => {
+  const { resize } = await mount(t, { dpr: 2, width: 700 });
+  const { ratios } = three.last.renderer;
+  assert.deepEqual(ratios, [1.5]);
+  globalThis.innerWidth = 1280; // the window widened past 768
+  resize();
+  assert.deepEqual(ratios, [1.5, 1.75]);
+  resize();
+  assert.deepEqual(ratios, [1.5, 1.75], 'unchanged: not set again');
+  globalThis.devicePixelRatio = 1; // moved to a less dense screen
+  resize();
+  assert.deepEqual(ratios, [1.5, 1.75, 1]);
 });

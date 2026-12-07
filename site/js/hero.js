@@ -40,6 +40,11 @@ export function morphTarget(base, progress, userSet) {
   return userSet ? base : Math.max(base, smoothstep(progress));
 }
 
+/** The renderer's device pixel ratio: capped at 1.5 on touch and narrow (under 768 px) screens, 1.75 elsewhere. */
+export function pixelRatio(dpr, coarse, width) {
+  return Math.min(dpr || 1, coarse || width < 768 ? 1.5 : 1.75);
+}
+
 /** three.js r163+ needs WebGL 2. Probe it on a throwaway canvas before constructing a renderer. */
 export function webgl2Available() {
   try {
@@ -65,8 +70,10 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
-  const touchy = matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchy ? 1.5 : 1.75));
+  // Measured again on every resize: a wider window or a denser screen changes the cap.
+  const ratio = () => pixelRatio(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches, window.innerWidth);
+  let dpr = ratio();
+  renderer.setPixelRatio(dpr);
   const canvas = renderer.domElement;
   canvas.className = 'stage-canvas';
   container.appendChild(canvas);
@@ -200,6 +207,8 @@ export async function mountHero(container, { theme = 'light', fit = 0.86, onStat
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (!w || !h) return;
+    const next = ratio();
+    if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); }
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const tan = Math.tan((camera.fov * Math.PI) / 360);
