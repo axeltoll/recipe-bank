@@ -6,8 +6,8 @@ a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md)
 ## Now
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
-demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2, so everything
-below is live. A headless browser saw the 3D mark go live with the real three.js download at 1280
+demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2: the household amounts, #82 and the 7 Dec
+audit fixes below are live. A headless browser saw the 3D mark go live with the real three.js download at 1280
 and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at both widths. That browser
 draws 3D in software; a look on a real graphics card is still open.
 
