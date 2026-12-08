@@ -16,7 +16,8 @@ have (accounts, favourites, photo uploads, importing a recipe from a link); thos
   native app).
 - **Already in place:** a toast (`#toast`, `role="status"`) and other live regions; motion tokens `--dur-1` 120 ms,
   `--dur-2` 200 ms, `--dur-3` 320 ms and `--ease`; buttons press to 0.98; a global `prefers-reduced-motion` rule;
-  44 px targets; the "Pending" state (disabled, `aria-busy`, changed label); one-level Undo for removals inside the
+  44 px targets; the "Pending" state (disabled, `aria-busy`, changed label; Add to queue does all three, editor Save
+  only disables the button and shows "Saving…" in its status line, pack Import has no `aria-busy`); one-level Undo for removals inside the
   recipe editor; `role="switch"` on the offline and keep-screen-on switches; vibration when a kitchen timer ends.
 - **No double writes today:** Add to queue, editor Save and pack Import each lock the button before the request, and
   the server refuses or deduplicates a repeat (409 for a queued video, an identical recipe POST is a retry, pack
@@ -26,7 +27,7 @@ have (accounts, favourites, photo uploads, importing a recipe from a link); thos
 
 | Screen | Control | What it does | Gap |
 |---|---|---|---|
-| Header, Add dialog | Add to queue (`public/ui/add.js`) | POST `/api/queue`; resolves a short link (up to 3 s), then looks up the title (up to 5 s) | Only "Adding…" for up to ~8 s; no success mark on the button; Cancel re-enables while the request still runs |
+| Header, Add dialog | Add to queue (`public/ui/add.js`) | POST `/api/queue`; resolves a short link (up to 3 s), then looks up the title (up to 5 s) | Only "Adding…" for up to ~8 s; no success mark on the button. Cancel deliberately abandons the attempt (the request runs on, but a late answer no longer closes a dialog opened since) |
 | Home, queue page | Remove (queue entry) (`ui/core.js` `removeQueued`) | DELETE `/api/queue/<id>`: the note and time added are lost | No confirm, no undo, no success message |
 | Plan | Clear week, Remove (meal), Untick all, pantry Reset and ✕ (`week-plan.mjs`, `shopping-list.mjs`) | Local changes | No undo; one tap loses the week |
 | Recipe page | Untick all (`ui/recipe.js`) | Local | No undo |
@@ -35,7 +36,7 @@ have (accounts, favourites, photo uploads, importing a recipe from a link); thos
 | Recipe, home, queue, Add dialog | Copy list, Copy request (`ui/core.js` `copy`) | Clipboard | Success is a toast away from the button; failure opens `window.prompt` |
 | Plan | Copy list (`shopping-list.mjs`) | Clipboard | Label changes to "Copied" for 2 s but nothing is announced |
 | Packs, editor, website docs and showcase | Copy link, Copy JSON, Copy | Clipboard | Each reports differently; the website's "Copied." never clears |
-| Recipe page | Scaler "Fewer" at 1 serving (`scale.mjs`) | — | Native `disabled`, no reason; the control is redrawn on each press, so focus is lost |
+| Recipe page | Scaler "Fewer" at 1 serving (`scale.mjs`) | — | Native `disabled`, no reason. Separately, the whole control is redrawn on each press (`public/features/scale.mjs`), so the pressed button loses focus |
 | Home | Clear all (filters) (`ui/home.js`) | — | Native `disabled` when nothing is filtered, no reason |
 | Editor | ▶ play from step (`recipe-editor.mjs`) | — | Native `disabled` without a valid time, no reason |
 | Packs | Import 0 recipes (`packs.mjs`) | — | Native `disabled`, only the label explains |
@@ -50,9 +51,9 @@ irreversible high-cost action (nothing is paid, published or deployed from the a
 | # | Pattern | Priority | Where | Risk or doubt removed |
 |---|---|---|---|---|
 | 7 | Says "Copied" | **P1** | Every copy action in the app (recipe Copy list, Copy request, Plan Copy list, packs Copy link, editor Copy JSON) and on the website (docs Copy, showcase Copy shopping list) | One behaviour everywhere: the button itself turns to "✓ Copied" for 1.2 s at a fixed width, one polite announcement, and on a blocked clipboard a selected text box beside the button instead of `window.prompt` |
-| 8 | Says why it's gray | **P1** | Scaler "Fewer" at 1 ("Already at 1 serving"), home Clear all ("No filters are on"), editor ▶ ("Add a time like 1:23 to this step"), packs Import with none chosen ("Tick at least one recipe") | `aria-disabled` + `aria-describedby` instead of native `disabled`: the button stays focusable, and a tap shows the reason. Fixes the scaler's lost focus too |
+| 8 | Says why it's gray | **P1** | Scaler "Fewer" at 1 ("Already at 1 serving"), home Clear all ("No filters are on"), editor ▶ ("Add a time like 1:23 to this step"), packs Import with none chosen ("Tick at least one recipe") | `aria-disabled` + `aria-describedby` instead of native `disabled`: the button stays focusable, and a tap shows the reason. The scaler also needs to put focus back on the new Fewer or More button after its redraw; `aria-disabled` alone does not do that |
 | 12 | Undo instead of "Are you sure?" | **P1** | Queue Remove; Plan Clear week, meal Remove, Untick all, pantry Reset and ✕; recipe Untick all; household shop Remove and Import shops; editor Remove nutrition (into the existing editor Undo) | One tap no longer loses a week plan or a queued video. A toast with **Undo** for 6 s (paused while hovered or focused; Ctrl+Z / ⌘Z while it shows) |
-| 1 | Spinner, then check | **P2** | Add to queue, editor Save, packs Import | Keeps today's lock and "Adding…"; adds a short ✓ on success before the dialog closes or the page moves, and `aria-busy` on Import. No idempotency key: the server already refuses repeats |
+| 1 | Spinner, then check | **P2** | Add to queue, editor Save, packs Import | Keeps today's lock and "Adding…"; adds a short ✓ on success before the dialog closes or the page moves. Save and Import follow the full Pending rule (`aria-busy` and a changed label on the button). Cancel keeps abandoning the attempt as today. No idempotency key: the server already refuses repeats |
 | 13 | Real progress (staged, not a percentage) | **P2** | Add to queue: "Checking the link…", then "Looking up the title…", with seconds elapsed; the offline switch: "Saving N of M files" if the service worker can count them, else a staged label | The 8-second wait says what it is doing. No fake percentage anywhere |
 | 10 | Bouncy switch | **P2** | Offline switch, cook mode Keep screen on, the Add dialog's "It's a web page" box (made a real `role="switch"`) | A pending state while the offline copy is saved or removed; a short slide (`--dur-2`); full-row 44 px target (already) |
 | 4 | Shake on error | **P3** | Add dialog on an unsupported link; editor Save with problems left | Draws the eye to the error that is already shown inline; off under reduced motion |
