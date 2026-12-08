@@ -1,19 +1,19 @@
 # Status
 
-Updated 2026-12-07. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-08. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
 
-Recipe Bank is live. The website is at https://recipe-bank-site.pages.dev, deployed on 6 Dec from `main` at 542f36d.
-The read-only dashboard copy, which the website's Live demo button opens, is at https://recipe-bank.pages.dev; it was
-redeployed on 7 Dec from 3b220af. A headless browser saw the 3D mark go live with the real three.js download at 1280
-and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at both widths. That browser
-draws 3D in software; a look on a real graphics card is still open.
+Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
+demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2: the household
+amounts, #82 and the 7 Dec audit fixes below are live. A headless browser saw the 3D mark go live with the real
+three.js download at 1280 and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at
+both widths. That browser draws 3D in software; a look on a real graphics card is still open.
 
 New on 7 Dec: **amounts for your household** (#83, #85). With a household profile set up, a switch above the shopping
-list on the Plan page shows how much to buy for everyone at the table, next to the creators' own amounts. It is live
-in the dashboard copy. The website still lists it as planned until the website is redeployed.
+list on the Plan page shows how much to buy for everyone at the table, next to the creators' own amounts. The website
+lists it as shipped.
 
 Rounds 1 and 2 are merged (#3 to #55, the Live demo link #48 included), and so are the follow-up pull requests: review
 notes, code-audit fixes, status updates and the household amounts (#60 to #85). On `main`, `npm test` runs 1050 tests:
@@ -21,14 +21,15 @@ notes, code-audit fixes, status updates and the household amounts (#60 to #85). 
 `npm run validate`, `npm run build`, the browser smoke test and the website check pass. The website check visits 120
 pages and widths with no findings.
 
-Merged after 3b220af and live with the next deploy: serving scaling for pack sizes with a bracket after them and
+Also live since the 7 Dec deploy: serving scaling for pack sizes with a bracket after them and
 measures beside an "each" (#82). Every amount in `recipes/` scales to the same text as before the scaling changes of
 #74, #79 and #82.
 
 Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
 fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
-output; `npm run validate` and `npm run migrate` report a recipe file with a field the validator cannot print (an object where text belongs) and go on with the
-rest; capture takes the newest video download. On the website (#91 to #93, live with the next website deploy):
+output; `npm run validate` and `npm run migrate` report a recipe file with a field the validator cannot print (an
+object where text belongs) and go on with the rest; capture takes the newest video download. On the website (#91 to
+#93):
 clicking the open showcase recipe again keeps the ticked ingredients; a deselected extra ingredient chip leaves the
 short list; the copy message lands on the recipe still open; the reading-progress line follows a growing page; the 3D
 mark's switch always names the other shape, hover lifts the tiles under the pointer, the mark settles when it pauses,
@@ -36,17 +37,17 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the website from `main` when the owner wants it, so it lists the household amounts as shipped, gets the
-   website fixes (#91 to #93) and the dashboard copy gets #82: first the dashboard copy (`npm run deploy`), then the website (`npm run site:stage` and the
-   upload of `dist-site/`; steps in [site/README.md](../site/README.md#what-a-deploy-needs)).
-2. Open the live site once on a real graphics card.
-3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
+1. Open the live site once on a real graphics card.
+2. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
    notched-phone inset (#20) and the hero toggle (#24). Roadmap items still planned: local prices, queueing from the
    static copy, and a community list for self-hosters.
 
 ## Decided
 
+- **7 Dec: the website and the dashboard copy are redeployed** from 658f6b2 (the owner's OK): household amounts listed
+  as shipped, #82 and the 7 Dec audit fixes live. A later deploy follows the same steps
+  ([site/README.md](../site/README.md#what-a-deploy-needs)).
 - **7 Dec: two second-opinion code audits are fixed.** Each finding was checked against `main` first; the pull
   requests list the ones already fixed or wrong, with the reason.
 - **7 Dec: scaling reviews block only on real input.** A wrong amount for a recipe in `recipes/`, a case in the
