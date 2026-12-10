@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
 import { parseVideoUrl } from '../lib/video.mjs';
-import { makeRecipe, tempBank } from './helpers/bank.mjs';
+import { exportPack, serializePack } from '../lib/pack.mjs';
+import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
 
 async function call(handle, method, path, body) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
@@ -56,4 +57,18 @@ test('RECIPE_BANK_HOSTS takes an IPv6 address written as HOST takes it', () => {
     assert.equal(hostRefusal({ host: '[fd7a:115c:a1e0::9]:4780' }, { hosts })?.status, 403, 'another address stays refused');
   }
   assert.deepEqual(allowedHosts({ HOST: 'fd7a:115c:a1e0:0:0:0:0:1' }), ['[fd7a:115c:a1e0::1]'], 'HOST in the long form too');
+});
+
+test('packs import --write: a recipe whose id is too long for a file name is reported, the others are still created', async (t) => {
+  const long = 'a'.repeat(300);
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'pack.json');
+  await writeFile(file, serializePack(exportPack([makeRecipe(long, 1), makeRecipe('beta', 2)], { title: 'Two' })));
+  const { code, stdout, stderr } = await runScript('pack.mjs', ['import', file, '--write'], { RECIPE_BANK_DIR: dir });
+  assert.equal(code, 1, 'fewer files than planned');
+  assert.deepEqual(await readdir(join(dir, 'recipes')), ['beta.json']);
+  assert.match(stdout, /✓ recipes\/beta\.json/);
+  assert.match(stderr, /too long for a file name/);
+  assert.doesNotMatch(stderr, /\n\s+at /, 'no stack trace');
 });
