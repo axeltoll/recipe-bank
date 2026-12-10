@@ -98,7 +98,7 @@
         { "item": "Lemon juice", "key": "lemon", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Put all the salad ingredients listed on screen in a large bowl.", "t": 77 },
+        { "text": "Put all the salad ingredients in a large bowl.", "t": 77 },
         { "text": "Give it a good mix, then store in the fridge to keep fresh and crisp for the week.", "t": 79 }
       ]
     },
