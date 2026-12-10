@@ -279,6 +279,49 @@ test('without a language, the uploaded captions are asked for and count as usabl
   }
 });
 
+// A live replay lists its chat under `subtitles` too, keyed "live_chat" (one JSON entry, not a caption format).
+const liveChat = [{ ext: 'json', url: 'https://www.youtube.com/watch?v=testvideo01', video_id: 'testvideo01', protocol: 'youtube_live_chat_replay' }];
+
+test('without a language, every uploaded caption language is asked for, and only those (#21)', async (t) => {
+  const several = { live_chat: liveChat, en: timedtext('en', 'English'), de: timedtext('de', 'German'), 'pt-BR': timedtext('pt-BR', 'Portuguese (Brazil)') };
+  assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage(several)), ['en', 'de', 'pt-BR'], 'live_chat is not a language');
+  assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({})), [], 'no uploaded captions');
+  assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({ live_chat: liveChat })), [], 'only the live chat');
+  assert.deepEqual(uploadedCaptionLanguages({ automatic_captions: { en: timedtext('en', 'English') } }), [], 'no subtitles key');
+
+  for (const [info, langs, usable] of [
+    [infoWithoutLanguage(several), 'en,de,pt-BR,.*-orig', 'source.de.vtt'],
+    [infoWithoutLanguage({}), '.*-orig', 'source.en-orig.vtt'],
+    [infoWithoutLanguage({ live_chat: liveChat }), '.*-orig', 'source.en-orig.vtt'],
+    [{ ...infoWithoutLanguage(several), language: 'de' }, 'de,de-.*', 'source.de.vtt'],
+  ]) {
+    const dir = await fixture(t);
+    const captureDir = path.join(dir, 'capture');
+    await mkdir(captureDir);
+    await writeFile(path.join(captureDir, 'source.info.json'), JSON.stringify(info));
+    await writeFile(path.join(captureDir, usable), 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd two eggs.');
+    const calls = [];
+    const report = await runCapturePlan(planFor({ captureDir }), {
+      run(command, args) { calls.push({ command, args }); return { status: 0 }; },
+      repoRoots: [path.join(dir, 'repository')],
+    });
+    assert.equal(after(calls[1].args, '--sub-langs'), langs, langs);
+    assert.equal(report.results.find((r) => r.id === 'audio').status, 'skipped', `${usable} is usable`);
+  }
+
+  // An automatic translation of a video with uploaded captions is still no source.
+  const dir = await fixture(t);
+  const captureDir = path.join(dir, 'capture');
+  await mkdir(captureDir);
+  await writeFile(path.join(captureDir, 'source.info.json'), JSON.stringify(infoWithoutLanguage(several)));
+  await writeFile(path.join(captureDir, 'source.af.vtt'), 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nAdd two eggs.');
+  const report = await runCapturePlan(planFor({ captureDir }), {
+    run() { return { status: 0 }; },
+    repoRoots: [path.join(dir, 'repository')],
+  });
+  assert.equal(report.results.find((r) => r.id === 'audio').status, 'ok', 'source.af.vtt is a translation');
+});
+
 test('a machine translation does not stand in for the original captions', async (t) => {
   const dir = await fixture(t);
   const captureDir = path.join(dir, 'capture');
