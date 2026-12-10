@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyMessage, matches } from '../site/js/showcase-core.js';
 import { makeRecipe } from './helpers/bank.mjs';
+import { installClock } from './helpers/site-dom.mjs';
 
 test('the empty-list message offers Has any only when more than one ingredient is picked', () => {
   for (const keys of [new Set(['egg']), ['egg']]) {
@@ -42,6 +43,9 @@ class FakeElement {
     }
     this.id = attrs.id ?? '';
     this.children = [];
+    this.parent = null;
+    this.style = {};
+    this.childNodes = [];
     this.connected = true;
     this.textContent = '';
     this.hidden = true;
@@ -60,8 +64,14 @@ class FakeElement {
     this.children = [...html.matchAll(/<(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>/g)]
       .map(([, , attrs]) => Object.fromEntries([...attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, k, v]) => [k, v ?? ''])))
       .filter((a) => a.id || a.type === 'checkbox' || Object.keys(a).some((k) => k.startsWith('data-')))
-      .map((a) => new FakeElement(a));
+      .map((a) => Object.assign(new FakeElement(a), { parent: this }));
   }
+  // What copy.js adds: the text box after the button, and the live region in the body.
+  append(...nodes) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
+  after(node) { node.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, node); }
+  remove() { this.parent.children = this.parent.children.filter((c) => c !== this); this.connected = false; }
+  replaceChildren(...nodes) { this.childNodes = nodes; this._html = ''; }
+  select() { this.selected = true; }
   matches(sel) {
     if (sel.startsWith('#')) return this.id === sel.slice(1);
     const name = /^\[([\w-]+)\]$/.exec(sel)?.[1];
@@ -85,10 +95,13 @@ async function loadShowcase(t, { desktop = false } = {}) {
   t.after(() => {
     for (const [k, d] of saved) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
   });
+  const body = new FakeElement();
   const document = {
     activeElement: null,
+    body,
+    createElement: () => new FakeElement(),
     // demo-more lives inside the chip row and is replaced with it.
-    getElementById: (id) => els[id] ?? els['demo-chips'].children.find((c) => c.id === id) ?? null,
+    getElementById: (id) => els[id] ?? [...els['demo-chips'].children, ...body.children].find((c) => c.id === id) ?? null,
   };
   const clipboard = { calls: [], writeText(text) { return new Promise((resolve, reject) => clipboard.calls.push({ text, resolve, reject })); } };
   Object.defineProperty(globalThis, 'document', { value: document, configurable: true, writable: true });
@@ -100,8 +113,13 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const click = (target) => els.demo.listeners.click({ target });
   const card = (id) => els['demo-list'].querySelectorAll('[data-recipe]').find((b) => b.dataset.recipe === id);
   const chip = (k) => els['demo-chips'].querySelectorAll('[data-key]').find((b) => b.dataset.key === k);
-  return { els, document, clipboard, click, card, chip };
+  // The button as it is on screen now, the text in the box after it (null without a box), and the last announcement.
+  const copy = () => els['demo-detail'].querySelector('[data-copy-list]');
+  const boxText = () => els['demo-detail'].children.find((c) => c.className === 'copy-box')?.children.at(-1).value ?? null;
+  const said = () => document.getElementById('copy-live')?.textContent ?? '';
+  return { els, document, clipboard, click, card, chip, copy, boxText, said };
 }
+const readsCopied = (button) => /Copied/.test(button.innerHTML);
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -161,24 +179,73 @@ test('deselecting an overflow ingredient takes it out of the collapsed chip row,
 
 test('Copy shopping list does not write its word into a recipe opened while the clipboard answered', async (t) => {
   for (const outcome of ['resolve', 'reject']) {
-    const { els, clipboard, click, card } = await loadShowcase(t);
-    const detail = els['demo-detail'];
-    click(detail.querySelector('[data-copy-list]'));
-    assert.equal(clipboard.calls.length, 1);
-    click(card('banana-milk'));
-    const shown = detail.querySelector('[data-copy-status]');
-    clipboard.calls[0][outcome](new Error('blocked'));
-    await settle();
-    assert.equal(shown.textContent, '', `${outcome}: the newly opened recipe says nothing about another list`);
+    await t.test(outcome, async (st) => {
+      const tick = installClock(st);
+      const { clipboard, click, card, copy, boxText, said } = await loadShowcase(st);
+      click(copy());
+      assert.equal(clipboard.calls.length, 1, 'the copy starts in the click itself');
+      click(card('banana-milk'));
+      clipboard.calls[0][outcome](new Error('blocked'));
+      await settle();
+      tick(100);
+      assert.deepEqual([readsCopied(copy()), boxText(), said()], [false, null, ''], 'the newly opened recipe says nothing about another list');
 
-    // Away and back while the clipboard answers: the pane on screen is a new one, and it gets the word (and,
-    // when copying is blocked, the list itself) instead of the pane it replaced.
-    click(detail.querySelector('[data-copy-list]'));
-    click(card('cold-pan-chicken'));
-    click(card('banana-milk'));
-    clipboard.calls[1][outcome](new Error('blocked'));
-    await settle();
-    assert.match(detail.querySelector('[data-copy-status]').textContent,
-      outcome === 'resolve' ? /^Shopping list copied/ : /^Copying is blocked here\. The list: .*banana/i);
+      // Away and back while the clipboard answers: the pane on screen is a new one, and it gets the word (or,
+      // when copying is blocked, the list itself) instead of the pane it replaced.
+      click(copy());
+      click(card('cold-pan-chicken'));
+      click(card('banana-milk'));
+      clipboard.calls[1][outcome](new Error('blocked'));
+      await settle();
+      tick(100);
+      assert.equal(readsCopied(copy()), outcome === 'resolve');
+      assert.equal(said(), outcome === 'resolve' ? 'Shopping list copied' : '');
+      if (outcome === 'resolve') assert.equal(boxText(), null);
+      else assert.match(boxText(), /banana/i);
+    });
   }
+});
+
+test('opening another recipe or filtering while Copied shows leaves no stale message', async (t) => {
+  const tick = installClock(t);
+  const { els, clipboard, click, card, copy, said } = await loadShowcase(t);
+  const press = async () => { click(copy()); clipboard.calls.at(-1).resolve(); await settle(); tick(100); };
+  await press();
+  assert.ok(readsCopied(copy()));
+  click(card('banana-milk'));
+  assert.ok(!readsCopied(copy()), 'the new recipe has its own button');
+  tick(1200);
+  assert.equal(said(), '');
+
+  // A filter that keeps the recipe keeps its button, which goes back to its label on time.
+  await press();
+  const button = copy();
+  els['demo-search'].value = 'banana';
+  els['demo-search'].listeners.input();
+  assert.equal(copy(), button);
+  assert.ok(readsCopied(button));
+  tick(1200);
+  assert.ok(!readsCopied(button));
+});
+
+test('the box of a blocked copy goes with its recipe: another recipe or a filter never shows an old list', async (t) => {
+  const { els, clipboard, click, card, copy, boxText } = await loadShowcase(t);
+  const block = async () => { click(copy()); clipboard.calls.at(-1).reject(new Error('blocked')); await settle(); };
+  const type = (text) => { els['demo-search'].value = text; els['demo-search'].listeners.input(); };
+  await block();
+  assert.equal(boxText(), clipboard.calls[0].text, 'the whole list, line by line');
+  assert.match(boxText(), /\n/);
+  click(card('cold-pan-chicken'));
+  assert.ok(boxText(), 'pressing the open recipe again keeps it');
+
+  click(card('banana-milk'));
+  assert.equal(boxText(), null);
+  await block();
+  assert.match(boxText(), /banana/i);
+  type('banana');
+  assert.match(boxText(), /banana/i, 'a filter that keeps the recipe keeps its list');
+  type('zzzz-no-recipe-has-this');
+  assert.equal(boxText(), null, 'no recipe, no list');
+  type('');
+  assert.equal(boxText(), null);
 });

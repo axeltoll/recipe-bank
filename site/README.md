@@ -2,7 +2,7 @@
 
 The public site for the project: what Recipe Bank is, a showcase built from the repository's own recipe files, a feature list with a status on every entry, docs pages and a changelog. It is a static folder, separate from the dashboard in `public/`. No build step, no dependencies, served as it is in the repository.
 
-**Status:** ready to publish on Cloudflare Pages at https://recipe-bank-site.pages.dev (the project name `recipe-bank-site` is a working name). The publishing settings are filled in, and `npm run site:check` measures every page in a headless browser at five widths in both themes. Nothing is deployed yet. What the check does not cover still needs a person: see [What to check in a browser](#what-to-check-in-a-browser) and [What a deploy needs](#what-a-deploy-needs).
+**Status:** live on Cloudflare Pages at https://recipe-bank-site.pages.dev (the project name `recipe-bank-site` is a working name). The publishing settings are filled in, and `npm run site:check` measures every page in a headless browser at five widths in both themes. A merge does not deploy: the pages change on the next upload. What the check does not cover still needs a person: see [What to check in a browser](#what-to-check-in-a-browser) and [What a deploy needs](#what-a-deploy-needs).
 
 ## Preview locally
 
@@ -79,7 +79,8 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 | `brand.json` | Name, promise, voice, the layout contract and the facts ledger (every claim on the pages with its source). |
 | `css/site.css` | One stylesheet for every page, on the dashboard's design tokens. |
 | `js/theme.js` | Runs before first paint: marks the page as scripted and sets the theme (stored choice, else the system's). |
-| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, copy and print buttons. Loads the three parts below only on pages that have them. |
+| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
+| `js/copy.js` | Every copy button: the Copy buttons on code blocks and the showcase's Copy shopping list. See [Copy buttons](#copy-buttons). |
 | `js/features-core.js`, `js/features.js` | The feature cards and status notes: pure render functions (tested, shared with the sync script), and the DOM wiring. |
 | `js/showcase-core.js`, `js/showcase.js` | The showcase: pure filter and render functions (tested), and the DOM wiring. |
 | `js/hero-shapes.js`, `js/stage-math.js` | The hero mark's tile geometry and scroll maths (pure, tested). |
@@ -150,6 +151,15 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 - `prefers-reduced-motion`: no smooth scroll, no reveals, no canvas. `prefers-contrast: more`: dividers become real boundaries, tertiary text becomes secondary, shadows and the hero wash go. `forced-colors` and print are handled.
 - Known and left as it is: in the header the theme button and the GitHub button follow the navigation in focus order, but sit before it visually below 1280 px, where the navigation is the second row.
 
+## Copy buttons
+
+Every copy button goes through `copyText()` in `js/copy.js`, so they all behave the same:
+
+- **Copied:** the button itself reads "Copied" with a check mark for 1.2 s and is never narrower than before. A hidden live region says it once ("Copied", "Shopping list copied") and is emptied again. There is no other message.
+- **Blocked or missing clipboard** (an `http` address, a refused permission): the text appears selected in a read-only box under the button, labelled "Copying is blocked here. Copy this text yourself:". Escape closes it and puts focus back on the button.
+- Call `copyText()` straight from the click, with no `await` before it: Safari refuses the clipboard otherwise.
+- A code block's button is `<button … data-copy-from="<id of the code>" hidden>`. The script shows it, so without JavaScript there is no dead button.
+
 ## Rules for editing
 
 1. **Only true things.** A feature is named on the site only through `data/features.json`, with a status and a source. Other claims go into `facts` in `brand.json` with their source. No invented users, numbers, reviews or logos.
@@ -163,7 +173,7 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 
 `npm run site:check` does part of this. It serves `site/` on a local port, opens every page in a headless Chrome at 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in the light and the dark theme (set through `rb-site-theme`), and writes screenshots and `summary.txt` / `summary.json` to `.smoke/site/`. It needs Chrome or Chromium on the machine and skips without one. Nothing leaves the machine: requests to other hosts are answered with empty stand-ins, so three.js is not loaded and the hero keeps its poster. To exercise the live mark, set `SITE_CHECK_THREE` to a local copy of `three.module.js` r170; it is served in place of the CDN file. Fonts are whatever the machine has.
 
-Ticked items are measured by the check; the rest still needs a person. A full run is 120 page visits: the ten pages at five widths in both themes (100), then the home page and getting started again under reduced motion at the same five widths and two themes (20). Open findings: four table cells, listed below.
+Ticked items are measured by the check; the rest still needs a person. A full run is 120 page visits: the ten pages at five widths in both themes (100), then the home page and getting started again under reduced motion at the same five widths and two themes (20). Open findings: none (10 Dec 2026).
 
 **At 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in both themes, on every page**
 
@@ -172,7 +182,7 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 - [ ] The header: at 390 the brand row holds the logo and the theme button, and the nav row scrolls sideways without moving the page. At 768 the GitHub button fits in the brand row. At 1280 everything is on one row with room to spare. The screenshots show it; nothing measures it.
 - [ ] 1280 is a different layout from 768: inline navigation, split hero, three-up cards, the filter column beside the recipe, the docs sidebar. Compare the screenshots.
 - [x] Tap targets: every visible link, button, input and `summary` measures at least 44 x 44 px at 390 and 768. Links inside running text are exempt, and a positioned `::after` hit area counts (the showcase timestamps use one).
-- [x] Text lines stay at or under about 80 characters (an estimate from the average glyph width, 85 tolerated; code blocks exempt). **Open:** four table cells at 1280 only, where the docs table spans the whole text column: in `contributing.html` (100 characters) and `self-hosting.html` (87 to 94). Narrowing a table column is a design call, so it is left as it is.
+- [x] Text lines stay at or under about 80 characters (an estimate from the average glyph width, 85 tolerated; code blocks exempt).
 - [x] No console error and no uncaught exception on any page, in either theme.
 - [ ] The hero headline, the primary button and the top of the mark are visible without scrolling at 390 x 844 and at 1280 x 800. In the screenshots they are; nothing measures it.
 - [ ] The fonts: the system serif for headings looks acceptable on Windows, macOS, Android and Linux.
@@ -191,7 +201,8 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 
 **Everything else**
 
-- [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second, Copy shopping list (and its fallback when the clipboard is blocked).
+- [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second.
+- [ ] Copy on a docs code block and Copy shopping list: "Copied" for a moment without the button getting narrower, also after a quick second press. With the clipboard blocked (open the preview through the machine's network address, or refuse the permission): the text box fits the panel at 390, its text is selected, Escape returns to the button, and opening another recipe takes the box away.
 - [ ] The features: change a status in `data/features.json` without running the sync and reload. The card moves to the other group.
 - [ ] The docs menu below 1280 px: opens, closes with Escape and returns focus, and is a plain sidebar from 1280 px.
 - [ ] Keyboard only: the skip link appears on the first Tab and works; every control shows a focus ring; the order makes sense.
@@ -204,7 +215,7 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 
 ## What a deploy needs
 
-Nothing is deployed yet. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
+The site is live; each new upload follows these steps. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
 
 1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
 2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.

@@ -1,9 +1,9 @@
 // Page behaviour for every page of the site: theme, the docs menu, scroll reveals, the reading progress
-// line, the sticky action on phones and tablets, copy and print buttons. The parts only some pages have
-// (the showcase and the hero on the home page, the feature groups and status notes) are imported on demand,
-// so a docs page does not download them. Each part runs on its own, so one failure cannot take the others
-// down. Without this module every page is still complete: all content is in the HTML, the header navigation
-// needs no script, and nothing is hidden until `js-ready` is set below.
+// line, the sticky action on phones and tablets, the print button. The parts only some pages have (the
+// showcase and the hero on the home page, the feature groups and status notes, the copy buttons) are imported
+// on demand, so a page does not download what it does not use. Each part runs on its own, so one failure
+// cannot take the others down. Without this module every page is still complete: all content is in the HTML,
+// the header navigation needs no script, and nothing is hidden until `js-ready` is set below.
 
 const root = document.documentElement;
 const THEME_KEY = 'rb-site-theme';
@@ -120,29 +120,6 @@ function initSticky() {
   sync();
 }
 
-function initCopy() {
-  for (const button of document.querySelectorAll('[data-copy-from]')) {
-    const source = document.getElementById(button.dataset.copyFrom);
-    const status = button.parentElement?.querySelector('[data-copy-status]');
-    if (!source) continue;
-    button.hidden = false;
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(source.textContent.trim());
-        if (status) status.textContent = 'Copied.';
-      } catch {
-        // Clipboard access blocked: select the text so the visitor can copy it by hand.
-        const range = document.createRange();
-        range.selectNodeContents(source);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        if (status) status.textContent = 'Selected. Copy it with your keyboard.';
-      }
-    });
-  }
-}
-
 function initPrint() {
   for (const button of document.querySelectorAll('[data-print]')) {
     button.hidden = false;
@@ -157,11 +134,12 @@ function initLazy() {
     import(path).then((mod) => mod[name]()).catch((err) => console.error(`Recipe Bank site: ${name} failed`, err));
   };
   load(document.querySelector('[data-features], [data-feature-status]'), './features.js', 'initFeatures');
+  load(document.querySelector('[data-copy-from]'), './copy.js', 'initCopy');
   load(document.getElementById('demo'), './showcase.js', 'initShowcase');
   load(document.getElementById('hero-slot'), './hero-boot.js', 'initHero');
 }
 
-for (const init of [initTheme, initDocsMenu, initReveal, initProgress, initSticky, initCopy, initPrint, initLazy]) {
+for (const init of [initTheme, initDocsMenu, initReveal, initProgress, initSticky, initPrint, initLazy]) {
   try {
     init();
   } catch (err) {

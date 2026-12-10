@@ -21,7 +21,7 @@
     {
       "name": "Beef filling",
       "ingredients": [
-        {"item": "Lean minced beef", "key": "beef", "amount": "907g", "basis": "description", "note": "Spoken '2 lbs extra lean meat, beef' (0:16-0:17) — 2 lb ≈ 907g corroborates the written metric amount."},
+        {"item": "Lean minced beef", "key": "minced beef", "amount": "907g", "basis": "description", "note": "Spoken '2 lbs extra lean meat, beef' (0:16-0:17) — 2 lb ≈ 907g corroborates the written metric amount."},
         {"item": "White onion, diced", "key": "onion", "amount": "1 (about 150g)", "basis": "description", "note": "Spoken 'Chop up a white onion' (0:10); mass only in the written list."},
         {"item": "Bone broth", "key": "bone broth", "amount": "½ cup (about 120ml)", "basis": "description", "note": "Spoken garble 'half cut bone broth' (0:17) [sic — auto-caption]; the written '½ cup (about 120ml)' is the measurement, not the garble."},
         {"item": "Taco Bell taco sauce (or salsa to taste)", "key": "taco sauce", "amount": "1 packet", "basis": "description", "note": "Spoken 'a packet of Taco Bell seasoning' (0:19) + 'taco' (0:21) and garble 'cowpiss' (0:19) [sic]. Description says 'taco sauce', narration says 'seasoning' — kept the written product; packet size/variant unstated."},
@@ -38,7 +38,7 @@
       "ingredients": [
         {"item": "Light sour cream", "key": "sour cream", "amount": "120g", "basis": "description", "note": "DESCRIPTION spec. The narration instead describes 'Half a cup plain Greek yogurt' (0:38-0:39) — a different base; see notes/gaps, unresolved."},
         {"item": "Frank's RedHot", "key": "hot sauce", "amount": "15g (about 1 tbsp)", "basis": "description", "note": "DESCRIPTION spec. Narration says 'Half tspoon hot sauce' (0:41-0:43) [sic] — different amount and unspecified brand; unresolved."},
-        {"item": "Smoked paprika", "key": "paprika", "amount": "½ tsp", "basis": "description", "note": "Spoken 'We got some paprika' (0:43); 'smoked' and the amount only in the written list."},
+        {"item": "Smoked paprika", "key": "smoked paprika", "amount": "½ tsp", "basis": "description", "note": "Spoken 'We got some paprika' (0:43); 'smoked' and the amount only in the written list."},
         {"item": "Garlic powder", "key": "garlic powder", "amount": "½ tsp", "basis": "description", "note": "Spoken 'Garlic powder. Garlic.' (0:43-0:44); amount only in the written list."},
         {"item": "Salt", "key": "salt", "amount": "1 pinch", "basis": "description", "note": "Spoken 'A pinch of salt' (0:44-0:47) — matches."},
         {"item": "Lime juice", "key": "lime", "amount": "1 tsp", "basis": "description", "note": "Spoken 'A splash of lime juice' (0:47); the written '1 tsp' is the measurement."},

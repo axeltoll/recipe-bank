@@ -115,6 +115,12 @@ test('aisleOf: table, word rules, overrides', () => {
   assert.equal(aisleOf('salt', { salt: 'nowhere' }), 'staples');
 });
 
+test('aisleOf: white pepper (one-pan-chicken-dumplings) is a spice, not fruit and veg', () => {
+  // The produce word rule matches "pepper" (bell peppers); the ground spice must not land there.
+  assert.equal(aisleOf('white pepper'), 'spices');
+  assert.equal(aisleOf('red pepper'), 'produce');
+});
+
 test('shoppingList merges by key and keeps every amount in the creator’s words', () => {
   const list = shoppingList([alpha, beta]);
   assert.equal(list.itemCount, 5);

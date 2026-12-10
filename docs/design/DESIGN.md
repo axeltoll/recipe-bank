@@ -9,7 +9,7 @@ The visual and layout contract for the dashboard in `public/`. `public/styles.cs
 3. **Warm and quiet.** Paper, ink and one terracotta accent. Colour marks state and the one primary action, nothing else.
 4. **Three designs, one shell.** Phone, tablet and desktop are each laid out on purpose, inside one header and one page surface.
 5. **One product.** A feature module looks like the dashboard: the same buttons, chips, panels, headings, focus ring, and the same empty, loading and error states.
-6. **No dependencies.** Vanilla ES modules and one stylesheet. The only third-party request is the Google Fonts stylesheet the repo already used; the fallbacks are system fonts. Icons are inline SVG.
+6. **No dependencies.** Vanilla ES modules and one stylesheet. The only third-party requests are the Google Fonts the repo already used (the fallbacks are system fonts), YouTube thumbnails and the platforms' own video embeds. Icons are inline SVG.
 
 ## Tokens
 
@@ -230,7 +230,7 @@ Where they appear:
 
 ## Kitchen timers
 
-A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
+A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
 - The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot.
