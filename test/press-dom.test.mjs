@@ -16,7 +16,8 @@ const ids = new Set();
 /** An element with what press.js uses: attributes, children, focus, events, and innerHTML with one button in it. */
 class El {
   constructor(tag) {
-    Object.assign(this, { tag, attrs: {}, dataset: {}, children: [], parent: null, className: '', style: {}, handlers: {}, text: '' });
+    Object.assign(this, { tag, attrs: {}, dataset: {}, children: [], className: '', style: {}, handlers: {}, text: '' });
+    Object.defineProperty(this, 'parent', { value: null, writable: true }); // not enumerable, as in helpers/tree-dom.mjs
     this.classList = { toggle: (name, want) => { this.shown = want; }, add() {}, remove() {} };
     this.addEventListener = on(this.handlers);
   }

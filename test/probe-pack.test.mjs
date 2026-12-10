@@ -122,9 +122,7 @@ test('prototype keys anywhere are refused and never pollute Object.prototype', (
 test('exportPack refuses a recipe that readPack would refuse',
   () => {
     const r = JSON.parse(JSON.stringify(makeRecipe('probe-proto', 1)).replace('{"id"', '{"__proto__":{"a":1},"id"'));
-    let pack;
-    try { pack = exportPack([r]); } catch { return; } // refusing at export is the fix
-    assert.ok(readPack(serializePack(pack)).entries[0].recipe, 'an exported pack must import');
+    assert.throws(() => exportPack([r]), /"probe-proto" contains a forbidden key "__proto__"/);
   });
 
 test('titles are single-line plain text: control and bidi characters gone, HTML kept as text, length capped', () => {

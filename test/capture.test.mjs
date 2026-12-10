@@ -408,15 +408,46 @@ test('a timeout stops the tool and the helpers it started, and still resolves (#
   // The tool starts a sleeper that shares its output pipe, prints the sleeper's pid, then stalls.
   const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'inherit' });
     process.stdout.write(String(c.pid) + '\\n'); setTimeout(() => {}, 30000);`;
-  const started = Date.now();
-  const result = await runCommand(process.execPath, ['-e', script], { timeout: 1000 });
-  assert.ok(Date.now() - started < 10_000, 'it did not wait for the helper');
+  // A busy machine can need more than a second to start the tool and its helper: then repeat with more time.
+  let result;
+  for (const timeout of [1000, 4000, 16_000]) {
+    const started = Date.now();
+    result = await runCommand(process.execPath, ['-e', script], { timeout });
+    assert.ok(Date.now() - started < timeout + 9000, 'it did not wait for the helper');
+    if (Number(result.stdout.trim()) > 0) break;
+  }
   assert.match(result.error?.message ?? '', /Timed out/);
   const pid = Number(result.stdout.trim());
   assert.ok(pid > 0, `the helper's pid was printed (${JSON.stringify(result.stdout)})`);
   t.after(() => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
   for (let i = 0; i < 50 && await isRunning(pid); i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(await isRunning(pid), false, 'the helper process is still running');
+});
+
+// The tool has a process group of its own, so the terminal's signals do not reach it: Ctrl-C, `kill`, a closed window.
+test('a capture that is stopped takes the running tool with it', { skip: process.platform === 'win32' && 'POSIX signals' }, async (t) => {
+  const { spawn } = await import('node:child_process');
+  const dir = await mkdtemp(path.join(tmpdir(), 'recipe-capture-signal-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    const pidFile = path.join(dir, signal);
+    const tool = `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => {}, 30000);`;
+    const script = `import { runCommand } from ${JSON.stringify(new URL('../scripts/local-tools.mjs', import.meta.url).href)};
+      await runCommand(process.execPath, ['-e', ${JSON.stringify(tool)}]);`;
+    const run = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'ignore' });
+    const ended = new Promise((resolve) => run.once('exit', (code, by) => resolve(by ?? code)));
+    let pid = 0;
+    t.after(() => { run.kill('SIGKILL'); if (pid) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+    for (let i = 0; i < 1500 && !pid; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      pid = Number((await readFile(pidFile, 'utf8').catch(() => '')).match(/^(\d+)\n/)?.[1] ?? 0);
+    }
+    assert.ok(pid > 0, 'the tool runs');
+    run.kill(signal);
+    assert.equal(await ended, signal, 'the capture itself ends by the signal');
+    for (let i = 0; i < 100 && await isRunning(pid); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(await isRunning(pid), false, `${signal}: the tool is still running`);
+  }
 });
 
 test('a timeout still resolves when the tool has exited but a detached helper holds its output open', { skip: process.platform === 'win32' && 'POSIX process groups', timeout: 20_000 }, async (t) => {

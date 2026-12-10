@@ -14,7 +14,7 @@
 // landing slot after the travel; #23).
 //
 // Options: --only <page name | width | light | dark>, --headed.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { measureLayout } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
@@ -143,6 +143,8 @@ try {
       'Every request to a host other than the local server is recorded per visit (remote); any but three.js from its CDN on the home page is a finding.',
     ], visits: [] };
     await mkdir(output, { recursive: true });
+    // A run that stops half way must not leave the summary of the run before it, which may say PASS.
+    for (const name of ['summary.json', 'summary.txt']) await rm(join(output, name), { force: true });
     // Software WebGL, so the hero can start in a headless browser without a GPU.
     await withBrowser(async (page, [origin]) => {
       const visit = async ({ name, width, height, theme, reduced }) => {

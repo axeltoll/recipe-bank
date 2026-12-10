@@ -24,7 +24,11 @@ function matches(el, sel) {
 
 class Element {
   constructor(page, tag, attrs = {}) {
-    Object.assign(this, { page, tag, attrs, nodes: [], parentElement: null, listeners: {}, typed: undefined });
+    Object.assign(this, { tag, attrs, nodes: [], listeners: {}, typed: undefined });
+    // Not enumerable: a failed assert.equal on an element follows every enumerable link, and these two lead to the
+    // whole page again from every element (test/stand-in-dom.test.mjs). Compare elements with assert.ok(a === b, '…').
+    Object.defineProperty(this, 'page', { value: page });
+    Object.defineProperty(this, 'parentElement', { value: null, writable: true });
     this.dataset = new Proxy({}, {
       get: (_, k) => this.attrs[`data-${kebab(String(k))}`],
       set: (_, k, v) => { this.attrs[`data-${kebab(k)}`] = String(v); return true; },

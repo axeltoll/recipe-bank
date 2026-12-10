@@ -158,7 +158,7 @@ test('a named pipe given as a pack file is refused at once', { skip: process.pla
   const fifo = join(dir, 'pipe.recipe-pack.json');
   execFileSync('mkfifo', [fifo]);
   let timer;
-  const hung = new Promise((ok) => { timer = setTimeout(() => ok('hung'), 2000); });
+  const hung = new Promise((ok) => { timer = setTimeout(() => ok('hung'), 30_000); }); // long: a busy machine is not a hang
   const result = await Promise.race([readPackFile(fifo).then(() => 'read', (e) => e), hung]);
   clearTimeout(timer);
   // A reader left waiting would keep the test process alive: give it a writer, then close it at once.

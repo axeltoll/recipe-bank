@@ -54,6 +54,18 @@ export const homeReady = new Function(
   `return (${homeRendered})(document, ${q({ cards: SELECTORS.cards, emptyState: SELECTORS.emptyState })});`,
 );
 
+/**
+ * The feature routes and the selector that says each has rendered. A change of hash answers before the page is drawn
+ * again, so a route never waits for something the route before it also shows.
+ */
+export const featureRoutes = (id) => [
+  ['#/plan', SELECTORS.weekPlan], ['#/plan', SELECTORS.shoppingList],
+  ['#/household', SELECTORS.household], ['#/household', SELECTORS.budget],
+  ['#/packs', SELECTORS.packs], ['#/new', SELECTORS.editor],
+  [`#/edit/${encodeURIComponent(id)}`, SELECTORS.editorFor(id)],
+  [`#/r/${encodeURIComponent(id)}`, SELECTORS.scale],
+];
+
 async function smoke(page, origin, label, recipes, fileCount) {
   await page.setViewport(1280, 800);
   await page.goto(`${origin}/#/`);
@@ -145,6 +157,8 @@ async function smoke(page, origin, label, recipes, fileCount) {
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Home', code: 'Home', modifiers: 2 });
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Home', code: 'Home', modifiers: 2 });
       const count = await page.evaluate(`document.querySelectorAll(${q(SELECTORS.timestamp)}).length`);
+      const timed = recipe.components.flatMap((c) => c.steps).filter((s) => s.t != null).length;
+      assert.equal(count, timed, 'one button per step with a timestamp');
       const seen = new Set();
       for (let i = 0; i < 300 && seen.size < count; i++) {
         await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
@@ -184,13 +198,7 @@ async function smoke(page, origin, label, recipes, fileCount) {
     await page.waitFor(SELECTORS.withoutChips);
     const nav = await page.evaluate(`Array.from(document.querySelectorAll(${q(SELECTORS.nav)}), (a) => a.textContent.trim())`);
     assert.deepEqual(nav, ['Recipes', 'Week plan', 'Household', 'Share'], 'header navigation lists the feature routes');
-    for (const [hash, selector] of [
-      ['#/plan', SELECTORS.weekPlan], ['#/plan', SELECTORS.shoppingList],
-      ['#/household', SELECTORS.household], ['#/household', SELECTORS.budget],
-      ['#/packs', SELECTORS.packs], ['#/new', SELECTORS.editor],
-      [`#/edit/${encodeURIComponent(routeRecipe.id)}`, SELECTORS.editor],
-      [`#/r/${encodeURIComponent(routeRecipe.id)}`, SELECTORS.scale],
-    ]) {
+    for (const [hash, selector] of featureRoutes(routeRecipe.id)) {
       await page.goto(`${origin}/${hash}`);
       await page.waitFor(selector);
     }

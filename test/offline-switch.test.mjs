@@ -17,6 +17,10 @@ globalThis.localStorage = {
 globalThis.window ??= globalThis; // offline.js once read caches through window
 const ORIGIN = 'http://127.0.0.1:4780';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Wait for a result instead of a fixed time: on a busy machine a change can take longer. After 10 s the checks that follow say what is missing. */
+async function until(done) {
+  for (const end = Date.now() + 10_000; !done() && Date.now() < end;) await wait(2);
+}
 
 /** A service worker container whose register() and getRegistrations() take `delays` ms to settle. */
 function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [], listFails = false } = {}) {
@@ -84,7 +88,7 @@ test('two quick changes whose promises settle out of order leave switch, stored 
   await wait(5);
   s.toggle(true);
   s.toggle(false);
-  await wait(120);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false, 'stored flag');
   assert.equal(sw.ours(), 0, 'no worker is left registered behind a switch that is off');
@@ -93,7 +97,7 @@ test('two quick changes whose promises settle out of order leave switch, stored 
   // Off, then on again: the last position wins.
   s.toggle(false);
   s.toggle(true);
-  await wait(120);
+  await until(() => s.note.textContent.startsWith('On.'));
   assert.equal(s.box.checked, true);
   assert.equal(s.flag(), true);
   assert.equal(sw.ours(), 1);
@@ -118,7 +122,7 @@ test('a worker that ends redundant rolls the switch back and says so', async () 
   await wait(5);
   s.toggle(true);
   assert.equal(s.note.textContent, '', 'not reported as on while the worker is still installing');
-  await wait(40);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false);
   assert.equal(sw.ours(), 0);
@@ -347,10 +351,10 @@ test('switched off and on again without a new install, the worker is asked to sa
     globalThis.caches = { keys: async () => ['another-app'] };
     try {
       const s = setup(sw);
-      await wait(10); // the sync on load, with the switch off, unregisters it
+      await until(() => sw.regs.size === 0); // the sync on load, with the switch off, unregisters it
       sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
       s.toggle(true);
-      await wait(40);
+      await until(() => s.note.textContent);
       assert.deepEqual(asked, [{ type: 'fill' }]);
       assert.equal(s.box.checked, answer);
       assert.equal(s.flag(), answer);
@@ -398,10 +402,10 @@ test('a save that failed leaves an empty cache behind: the next switch-on asks a
   const back = () => sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
   try {
     const s = setup(sw);
-    await wait(10);
+    await until(() => sw.regs.size === 0);
     back();
     s.toggle(true);
-    await wait(40);
+    await until(() => s.note.textContent);
     assert.equal(asked, 1);
     assert.equal(s.box.checked, false);
     assert.deepEqual([...kept.keys()], ['recipe-bank-shell-v8'], 'the empty cache is still there');
@@ -409,7 +413,7 @@ test('a save that failed leaves an empty cache behind: the next switch-on asks a
     signal = true;
     back();
     s.toggle(true);
-    await wait(40);
+    await until(() => s.note.textContent.startsWith('On.'));
     assert.equal(asked, 2, 'an empty cache is not a copy');
     assert.equal(s.box.checked, true);
   } finally {

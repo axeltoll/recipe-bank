@@ -22,6 +22,7 @@ export const SELECTORS = {
   packs: '.rb-packs .pk-section',
   editor: '.re-body', editorSave: '.re [data-action="save"]', editorDownload: '.re [data-action="download"]',
   // parameterised
+  editorFor: (id) => `.feature-page:has(.back[href="#/r/${encodeURIComponent(id)}"]) .re-body`, // #/edit/<id>, not #/new
   card: (id) => `#grid .card-link[href="#/r/${encodeURIComponent(id)}"]`,
   chip: (key) => `#chips .chip[data-key=${JSON.stringify(key)}]`,
   timestampAt: (t) => `button.ts[data-t="${t}"]`,

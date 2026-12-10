@@ -17,6 +17,7 @@ import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { isMain } from './scripts/is-main.mjs';
 
 const ROOT = resolve(import.meta.dirname);
 
@@ -574,6 +575,6 @@ export function createApp(options = {}) {
 export const handleRequest = createHandler();
 export const server = createServer(handleRequest);
 
-if (process.argv[1] === import.meta.filename) {
+if (isMain(import.meta.url)) {
   server.listen(PORT, HOST, () => console.log(`Recipe Bank → http://${HOST}:${PORT}`));
 }
