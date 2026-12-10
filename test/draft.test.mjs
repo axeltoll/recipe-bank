@@ -448,3 +448,10 @@ test('a web-page recipe survives the editor and is checked as a web page', async
   typed.video.url = 'https://cooking.example.com/recipes/42';
   assert.ok(checkDraft(typed).some((p) => /video\.url/.test(p)));
 });
+
+test('nutrition: a decimal typed with a comma is a number; "1,250" could be a thousand, so it is reported, not guessed', () => {
+  const draft = emptyDraft();
+  draft.nutrition = { per: 'bar', basis: 'description', calories: '1,250', protein_g: '12,5', fat_g: '8.25' };
+  const { nutrition } = recipeFromDraft(draft);
+  assert.deepEqual([nutrition.protein_g, nutrition.fat_g, nutrition.calories], [12.5, 8.25, '1,250']);
+});
