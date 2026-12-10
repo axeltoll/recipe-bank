@@ -24,7 +24,7 @@ dom.get('view').querySelector = () => null;
 // ---------- what press.js needs from the page ----------
 
 const said = []; // announcements, in order
-const boxes = []; // text boxes on the page now: { value, after, selected, remove() }
+const boxes = []; // text boxes on the page now: { label, text, after, selected, remove() }
 const region = {};
 Object.defineProperty(region, 'textContent', { set(v) { if (v) said.push(v); } });
 document.body.querySelector = () => region;
@@ -34,11 +34,16 @@ document.querySelector = (sel) => {
   if (sel === '#add-dialog .press-copy-box') return boxes[0] ?? null;
   return sel.startsWith('.') ? plainElement : byId(sel);
 };
-document.createElement = () => {
+document.createElement = (tag) => {
   const el = {
-    dataset: {}, className: '', value: '', setAttribute() {}, addEventListener() {}, focus() {},
-    select() { el.selected = true; },
+    tag, dataset: {}, children: [], className: '', setAttribute() {}, addEventListener() {}, focus() {},
+    append(...nodes) { el.children.push(...nodes); },
+    select() { el.isSelected = true; },
     remove() { boxes.splice(boxes.indexOf(el), 1); },
+    // Of the box: the words above the text, the text, and whether it is selected.
+    get label() { return el.children.find((c) => c.tag === 'label')?.textContent; },
+    get text() { return el.children.find((c) => c.tag === 'textarea')?.value; },
+    get selected() { return el.children.some((c) => c.tag === 'textarea' && c.isSelected); },
   };
   return el;
 };
@@ -115,7 +120,8 @@ async function checkCopy({ press, btn, holds, words }) {
     mock.timers.tick(COPIED_MS);
     assert.equal(btn.shown(), 'label', 'a blocked copy never reads "Copied"');
     assert.equal(boxes.length, 1);
-    assert.equal(boxes[0].value, clipboard.writes[1]);
+    assert.equal(boxes[0].text, clipboard.writes[1]);
+    assert.match(boxes[0].label, /blocked here/, 'the box says in words why it is there');
     assert.equal(boxes[0].after, btn);
     assert.equal(boxes[0].selected, true);
     assert.equal(said.length, 1);
