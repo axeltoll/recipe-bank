@@ -1,0 +1,32 @@
+// Finding a recipe the way a person types: accents, commas, a creator's handle; checked on the real bank.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { filterRecipes, matchesSearch } from '../lib/filter.mjs';
+import { makeRecipe } from './helpers/bank.mjs';
+
+const DIR = resolve(import.meta.dirname, '..', 'recipes');
+const RECIPES = readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(DIR, f), 'utf8')));
+const found = (q) => filterRecipes(RECIPES, { q }).map((r) => r.id).sort();
+
+test('search: a letter typed without its accent finds the accented one, however the accent is stored', () => {
+  assert.deepEqual(found('jalapeno-popper'), ['jalapeno-popper-smash-burgers']);
+  assert.deepEqual(found('jalapeño'), found('jalapeño'), 'a decomposed ñ is the same letter');
+  const swedish = makeRecipe('kottbullar', 1, { title: 'Köttbullar med gräddsås' });
+  for (const q of ['köttbullar', 'KÖTTBULLAR', 'kottbullar', 'graddsas']) assert.ok(matchesSearch(swedish, q), q);
+  // An accent that is typed counts: "öl" (beer) is not in "Olive oil".
+  assert.equal(matchesSearch(makeRecipe('oil', 2, { title: 'Olive oil dip' }), 'öl'), false);
+});
+
+test('search: the curly quotes a phone types match the straight ones in a recipe, and the other way round', () => {
+  assert.deepEqual(found('Alf’s'), found("Alf's"));
+  assert.deepEqual(found("Alf's"), ['jalapeno-popper-smash-burgers']);
+  assert.deepEqual(found('"banana water"'), ['banana-milk']);
+});
+
+test('search: commas between words separate them, as in the placeholder "Dish, creator, ingredient…"', () => {
+  assert.deepEqual(found('chicken, garlic'), found('chicken garlic'));
+  assert.deepEqual(found('feta,pasta'), ['feta-chicken-pasta-bake']);
+  assert.equal(found(' , ').length, RECIPES.length, 'commas alone search for nothing');
+});
