@@ -36,18 +36,22 @@ export function renderPicker(recipes, selected, q = '') {
     </label></li>`).join('');
 }
 
-/** The import plan. `include` is a Set of pack positions to import; `canImport` shows the button. */
-export function renderPlan(plan, { include = new Set(), canImport = false, busy = false } = {}) {
-  if (!plan.ok) {
-    return `<div class="pk-plan"><p class="pk-error" role="alert">${esc(plan.errors[0] ?? 'This pack cannot be read.')}</p></div>`;
-  }
-  const c = plan.counts;
-  const summary = [
+/** What a readable pack holds, in one line: "2 new · 1 already in your bank". */
+function planSummary(c) {
+  return [
     c.new && `${c.new} new`,
     c.conflict && `${c.conflict} renamed`,
     c.duplicate && `${c.duplicate} already in your bank`,
     c.invalid && `${c.invalid} can’t be imported`,
   ].filter(Boolean).join(' · ');
+}
+
+/** The import plan. `include` is a Set of pack positions to import; `canImport` shows the button. */
+export function renderPlan(plan, { include = new Set(), canImport = false, busy = false } = {}) {
+  if (!plan.ok) {
+    return `<div class="pk-plan"><p class="pk-error" role="alert">${esc(plan.errors[0] ?? 'This pack cannot be read.')}</p></div>`;
+  }
+  const summary = planSummary(plan.counts);
   const chosen = plan.items.filter((i) => IMPORTABLE.has(i.status) && include.has(i.index)).length;
   const items = plan.items.map((i) => {
     const importable = IMPORTABLE.has(i.status);
@@ -168,7 +172,8 @@ export function mount(element, options = {}) {
         <input type="url" data-el="link" placeholder="…or paste a pack link" aria-label="Pack link to open">
         <button type="submit" class="pk-btn">Open link</button>
       </form>
-      <div data-el="plan" aria-live="polite"></div>
+      <div data-el="plan"></div>
+      <p class="pk-said" data-el="plan-said" role="status"></p>
       <p class="pk-status" data-el="import-status" role="status"></p>
     </section>`;
 
@@ -277,6 +282,10 @@ export function mount(element, options = {}) {
   }
   function renderImport() {
     $('plan').innerHTML = state.plan ? renderPlan(state.plan, { include: state.include, canImport, busy: state.busy }) : '';
+    // Only this line is read out, and only when it changes: each tick draws the whole list again. An unreadable pack
+    // has an alert of its own.
+    const said = state.plan?.ok ? `${state.plan.title}: ${planSummary(state.plan.counts)}` : '';
+    if ($('plan-said').textContent !== said) $('plan-said').textContent = said;
     if (!options.explainDisabled || state.busy) return; // while an import runs the button stays `disabled`
     const btn = element.querySelector('[data-act="import"]');
     if (!btn?.disabled) return;

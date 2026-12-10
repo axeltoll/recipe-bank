@@ -279,6 +279,17 @@
   min-width: 0;
 }
 
+/* For screen readers: the plan above in one line. */
+.rb-packs .pk-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rb-packs .pk-plan-title {
   margin: 0;
   font-size: 1rem;
