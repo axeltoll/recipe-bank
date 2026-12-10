@@ -9,7 +9,7 @@ The visual and layout contract for the dashboard in `public/`. `public/styles.cs
 3. **Warm and quiet.** Paper, ink and one terracotta accent. Colour marks state and the one primary action, nothing else.
 4. **Three designs, one shell.** Phone, tablet and desktop are each laid out on purpose, inside one header and one page surface.
 5. **One product.** A feature module looks like the dashboard: the same buttons, chips, panels, headings, focus ring, and the same empty, loading and error states.
-6. **No dependencies.** Vanilla ES modules and one stylesheet. The only third-party request is the Google Fonts stylesheet the repo already used; the fallbacks are system fonts. Icons are inline SVG.
+6. **No dependencies.** Vanilla ES modules and one stylesheet. The only third-party requests are the Google Fonts the repo already used (the fallbacks are system fonts), YouTube thumbnails and the platforms' own video embeds. Icons are inline SVG.
 
 ## Tokens
 
