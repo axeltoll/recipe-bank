@@ -43,7 +43,7 @@ class FakeElement {
     }
     this.id = attrs.id ?? '';
     this.children = [];
-    this.parent = null;
+    Object.defineProperty(this, 'parent', { value: null, writable: true }); // not enumerable, as in helpers/tree-dom.mjs
     this.style = {};
     this.childNodes = [];
     this.connected = true;
