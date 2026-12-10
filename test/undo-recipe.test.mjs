@@ -78,3 +78,18 @@ test('Untick all: Undo on another recipe leaves that page alone; back on the rec
   tick('0.1', false);
   assert.deepEqual(ticks('alpha').sort(), ['0.0', '0.2'], 'the page on screen knows the ticks that are back');
 });
+
+test('a tick on an ingredient the recipe no longer has is not counted', () => {
+  state.recipes = [recipe('gamma', 3)];
+  draw('gamma');
+  tick('0.0', true);
+  tick('0.2', true);
+  // The recipe is edited: the last ingredient goes.
+  state.recipes = [makeRecipe('gamma', 3, { components: [{ name: 'Main', steps: [], ingredients: ingredients.slice(0, 2) }] })];
+  draw('gamma');
+  assert.equal(dom.get('ing-progress').textContent, '1 of 2 ticked', 'one box is ticked on the page');
+  tick('0.0', false);
+  assert.equal(dom.get('ing-progress').textContent, '');
+  assert.equal(dom.get('ing-reset').hidden, true, 'nothing left to untick');
+  assert.deepEqual(ticks('gamma'), []);
+});
