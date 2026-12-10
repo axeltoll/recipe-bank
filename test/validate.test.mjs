@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { filterRecipes } from '../lib/filter.mjs';
 import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
 
 test('the repository validates, in --json mode too', async () => {
@@ -84,6 +85,26 @@ test('a field the validator cannot print fails that file only; the rest and the 
     assert.ok(by('bad-one.json').some((m) => m.startsWith('id ')), JSON.stringify(report.problems));
     assert.deepEqual(by('good-one.json'), []);
     assert.match(report.warnings[0]?.message ?? '', /already analyzed as good-one\.json/, 'the queue scan still ran');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// The contract allows "chicken " and "quick ", but the filter trims what the reader picked, so the chip of such a key
+// or tag finds no recipe. A warning, not a problem: the file stays valid.
+test('an ingredient key or tag with a space at either end is a warning that names it', async () => {
+  const padded = makeRecipe('padded', 1, { tags: ['quick ', 'air fryer'] });
+  padded.components[0].ingredients[0].key = ' egg';
+  assert.equal(filterRecipes([padded], { keys: [' egg'] }).length, 0, 'the reason for the warning');
+  assert.equal(filterRecipes([padded], { tags: ['quick '] }).length, 0, 'the reason for the warning');
+  const dir = await tempBank([padded, makeRecipe('clean', 2)]);
+  try {
+    const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).warnings, [
+      { where: 'padded.json', message: 'ingredient key " egg" starts or ends with a space, so the ingredient filter never finds it' },
+      { where: 'padded.json', message: 'tag "quick " starts or ends with a space, so the tag filter never finds it' },
+    ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

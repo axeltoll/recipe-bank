@@ -204,3 +204,32 @@ test('completion takes any valid file for the video, and names the broken ones w
   assert.throws(() => markEntry(queue, 'a', 'done', { recipes: [nullComponent] }),
     (err) => !(err instanceof TypeError) && /Invalid: recipes\/gochujang-chicken-thighs\.json \(components\[0\]/.test(err.message));
 });
+
+// A new RECIPE_BANK_DIR has no data/queue.json (or no folders at all) until the dashboard writes one. The server and
+// the validator read that as an empty queue, and agent/QUEUE.md says `next` prints null when nothing is waiting.
+test('a bank with no queue file yet is an empty queue, not a file-system error', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'recipe-queue-test-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const folders of [[], ['data', 'recipes']]) {
+    for (const folder of folders) await mkdir(path.join(root, folder));
+    const output = [];
+    assert.equal(await queueMain(['next'], { root, log: (line) => output.push(line), error: assert.fail }), 0);
+    assert.deepEqual(output, ['null']);
+    for (const status of ['analyzing', 'done']) {
+      const errors = [];
+      assert.equal(await queueMain(['mark', 'a', status], { root, log: assert.fail, error: (m) => errors.push(m) }), 1);
+      assert.deepEqual(errors, ['Queue entry not found: a (this bank has no data/queue.json yet)']);
+    }
+    assert.deepEqual(await readdir(root), folders, 'reading creates nothing');
+  }
+  assert.deepEqual(await readdir(path.join(root, 'data')), [], 'no queue file and no leftover lock');
+});
+
+test('completion in a bank with no recipes folder says a recipe file is needed', async (t) => {
+  const { root, file } = await fixture(t);
+  await rm(path.join(root, 'recipes'), { recursive: true });
+  await writeFile(file, JSON.stringify([entry('a', '2026-11-01', 'analyzing')]));
+  const errors = [];
+  assert.equal(await queueMain(['mark', 'a', 'done'], { root, log: assert.fail, error: (m) => errors.push(m) }), 1);
+  assert.deepEqual(errors, ['Completion requires a matching valid recipe file.']);
+});

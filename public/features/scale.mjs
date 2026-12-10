@@ -35,6 +35,27 @@ export function amountHtml(ing, factor = 1) {
   return `<span class="rbf-amt">${esc(ing.amount)}</span>`;
 }
 
+// Words that say how big each one is, not what it is. parseServes gives the one word after the count ("large" of
+// "1 large batch"), so the label reads on to the noun.
+const SIZE_WORD = /^(?:extra|generous|large|small|big|hearty|medium|good|decent|full|regular|modest|light|smaller|larger|bigger|heaped)$/i;
+
+function unitLabel(serves, unit) {
+  if (!unit) return 'servings';
+  // The text parseServes read: without brackets, and after the count ("Large pot makes 4 large servings").
+  const text = serves.replace(/\([^)]*\)/g, ' ');
+  let label = unit;
+  let rest = text.slice(text.indexOf(unit, text.search(/\p{N}/u)) + unit.length);
+  let word = unit;
+  while (SIZE_WORD.test(word)) {
+    const next = rest.match(/^\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ-]*)/);
+    if (!next || /^(?:or|and)$/i.test(next[1])) break;
+    word = next[1];
+    label += ` ${word}`;
+    rest = rest.slice(next[0].length);
+  }
+  return label;
+}
+
 /** The control and (optionally) the scaled ingredient list as HTML. Pure: used by mount() and the tests. */
 export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT_FACTORS, title = 'Scale amounts' } = {}) {
   const serves = parseServes(recipe.serves);
@@ -51,7 +72,7 @@ export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT
       <span class="rbf-label">Makes</span>
       <button type="button" class="rbf-btn rbf-step" data-step="-1" aria-label="Fewer"${target <= 1 ? ' disabled' : ''}>−</button>
       <output class="rbf-target" data-target aria-live="polite">${esc(formatFraction(target))}</output>
-      <span class="rbf-unit">${esc(serves.unit ?? 'servings')}</span>
+      <span class="rbf-unit">${esc(unitLabel(recipe.serves, serves.unit))}</span>
       <button type="button" class="rbf-btn rbf-step" data-step="1" aria-label="More">+</button>`;
   } else {
     control = `

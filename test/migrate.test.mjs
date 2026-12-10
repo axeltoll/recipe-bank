@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { migrate, schemaVersion, MIGRATIONS } from '../lib/migrate.mjs';
@@ -138,6 +139,17 @@ test('scripts/migrate.mjs: a file the validator cannot print fails alone; later 
     assert.match(out.stderr, /a-recipe\.json: the migrated recipe would be invalid: id must be a kebab-case slug/);
     assert.match(out.stdout, /1 file\(s\) updated/);
     assert.deepEqual(JSON.parse(await readFile(join(dir, 'recipes', 'z-recipe.json'), 'utf8')), { schema: SCHEMA_VERSION, ...good });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('scripts/migrate.mjs: a data folder with no recipes directory is a reported problem, as in validate', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-test-'));
+  try {
+    const out = await runScript('migrate.mjs', [], { RECIPE_BANK_DIR: dir });
+    assert.equal(out.code, 1);
+    assert.equal(out.stderr, '✗ recipes: recipes/ is missing\n1 problem(s).\n');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
