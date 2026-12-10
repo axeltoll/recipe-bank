@@ -85,6 +85,13 @@ test('npm start listens on this machine only and says where', async (t) => {
   assert.equal(await firstLine(t, join(ROOT, 'server.mjs'), env), 'Recipe Bank → http://127.0.0.1:0\n');
 });
 
+test('the dashboard server, started through a symlinked folder, listens', async (t) => {
+  const dir = await scratch(t);
+  await symlink(ROOT, join(dir, 'bank'));
+  const env = { PORT: '0', HOST: undefined, RECIPE_BANK_DIR: dir };
+  assert.match(await firstLine(t, join(dir, 'bank', 'server.mjs'), env), /^Recipe Bank → /);
+});
+
 // The CLI scripts must also run their main block when started through a symlink, not do nothing and exit 0.
 // build-static would write dist/, so its fs `mkdir` (its first write: the temporary folder it builds in) and `rm`
 // are swapped for ones that throw: a started build then exits 1 with that message, and nothing is written.
