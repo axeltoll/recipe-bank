@@ -17,6 +17,45 @@ export const field = (form, name) => form.elements.namedItem(name)?.value ?? '';
 /** A form control's value as a number; NaN when blank. */
 export const numberField = (form, name) => (field(form, name).trim() === '' ? NaN : Number(field(form, name)));
 
+/**
+ * A small decimal from a text field, with a point or a comma ("0.8", "0,8"); NaN when blank or not a number. Fields
+ * where a decimal is normal are `type="text" inputmode="decimal"`: a number field takes its decimal sign from the
+ * browser's language, and may drop the other one, so "0,8" would become 8.
+ */
+export const decimalField = (form, name) => {
+  const typed = field(form, name).trim();
+  return /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(typed) ? Number(typed.replace(',', '.')) : NaN;
+};
+
+/** Say what is wrong at the form control itself, in the browser's own message; allowResubmit takes it off again. */
+export function refuseField(control, message) {
+  const section = control?.closest?.('details');
+  if (section) section.open = true; // the message cannot show in a closed section
+  control?.setCustomValidity?.(message);
+  control?.reportValidity?.();
+}
+
+/** For `input` events: a browser does not submit a form with a refused control, so any change in the form clears it. */
+export const allowResubmit = (event) => {
+  for (const control of event.target.form?.elements ?? []) control.setCustomValidity?.('');
+};
+
+/**
+ * Redraw a page part with `draw`. What the reader has typed stays, except in the form `sent` that was just used, and an
+ * open section stays open, except after a CSV import, which is done with it.
+ */
+export function keepTyped(element, draw, sent) {
+  const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
+  const typed = fields().map((f) => {
+    const initial = f.defaultValue ?? [...(f.options ?? [])].find((o) => o.defaultSelected)?.value;
+    return f.value === initial || (sent && f.form?.dataset.rbForm === sent) ? null : f.value;
+  });
+  const detailsOpen = sent !== 'shops-csv' && element.querySelector('details')?.open;
+  draw();
+  fields().forEach((f, i) => { if (typed[i] !== null) f.value = typed[i]; });
+  if (detailsOpen) element.querySelector('details').open = true;
+}
+
 /** Today's date in the browser's own time zone, as YYYY-MM-DD. */
 export const localToday = () => {
   const d = new Date();

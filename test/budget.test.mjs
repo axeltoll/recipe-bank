@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currencyDigits, toMinor, formatMoney, validateBudget, validateShop, periodOf, summary, isDate, exportShopsCsv, importShopsCsv,
+  currencyDigits, toMinor, readAmount, formatMoney, validateBudget, validateShop, periodOf, summary, isDate, exportShopsCsv, importShopsCsv,
 } from '../lib/budget.mjs';
 import { defaultProfile } from '../lib/household.mjs';
 const budget = { period: 'week', amount: '100.00', currency: 'SEK' };
@@ -140,4 +140,27 @@ test('CSV export keeps notes from being read as spreadsheet formulas, and the im
   assert.match(csv, /"''=already quoted"/);
   assert.match(csv, /"'plain"/);
   assert.deepEqual(importShopsCsv(csv).map((s) => s.note), notes);
+});
+
+test('readAmount: an amount as people type it, never guessing between a thousand and a decimal', () => {
+  const amount = (text, currency = 'SEK', options) => readAmount(text, currency, options).amount;
+  for (const [text, plain, currency] of [
+    ['12.50', '12.50'], ['12,50', '12.50'], ['12,5', '12.5'], [' 1250 ', '1250'], [',5', '.5'], ['0', '0'], ['1250.505', '1250.505'],
+    ['1 250', '1250'], ['1 250,50', '1250.50'], ['1\u00a0250,50', '1250.50'], ['12\u202f345\u202f678.9', '12345678.9'],
+    ['1250', '1250', 'JPY'], ['1 250', '1250', 'JPY'], ['1.250', '1.250', 'KWD'], ['1250.250', '1250.250', 'KWD'], ['0.250', '0.250', 'KWD'],
+  ]) assert.equal(amount(text, currency), plain, `${text} ${currency ?? ''}`);
+  assert.equal(toMinor(amount('1.250', 'KWD'), 'KWD'), 1250);
+  assert.equal(toMinor(amount('1 250', 'JPY'), 'JPY'), 1250);
+
+  // A comma with three digits is refused in every currency, also where three decimals are normal.
+  for (const [text, currency] of [['1,250', 'SEK'], ['1,250', 'JPY'], ['1,250', 'KWD'], ['1.250', 'EUR'], ['1.250', 'JPY'], ['1,250.50', 'EUR'], ['1.250,50', 'EUR'], ['1,250,000', 'EUR']]) {
+    assert.match(readAmount(text, currency).problem, /could be a thousand or a decimal/, `${text} ${currency}`);
+    assert.equal(amount(text, currency), undefined);
+  }
+  assert.match(readAmount('1,250', 'KWD').problem, /like 1250 or 12\.500$/);
+  assert.match(readAmount('1,250', 'JPY').problem, /like 1250$/);
+  assert.equal(amount('1.250', 'EUR', { pointIsDecimal: true }), '1.250');
+  for (const text of ['-5', 'kr 250', '12 50', '1 25', '12,', '1..2', 'Infinity', '0x10']) assert.match(readAmount(text, 'SEK').problem, /is not an amount/, text);
+  assert.equal(readAmount('  ', 'SEK').problem, 'is missing');
+  assert.equal(amount('12,50', 'not a currency'), '12.50');
 });

@@ -149,7 +149,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |
-| `rb.copyButton(btn, text, said?)` | Copy from a click: the button reads "✓ Copied" for 1.2 s and `said` (default "Copied") is announced. A blocked clipboard shows the text selected in a box after the button. Resolves to `true` when copied. |
+| `rb.copyButton(btn, text, said?)` | Copy from a click: the button reads "✓ Copied" for 1.2 s and `said` (default "Copied") is announced. A blocked clipboard shows the text selected in a box after the button, with a Close button. Resolves to `true` when copied. |
 | `rb.explainDisabled(btn, reason)` | Gray a button out with a reason instead of `disabled`: it stays focusable, focus or a tap shows the reason, and its click never reaches a handler. `null` makes it usable again. Call it after every redraw. |
 | `rb.undoToast(label, { undo, commit? })` | Offer Undo for 6 s (longer while hovered or focused; Ctrl+Z / ⌘Z too). `undo()` puts it back; `commit()` does what cannot be taken back, when the time is up, on the next offer, or when the page closes. Returns a function that ends the offer now, with its `commit`. |
 | `rb.esc(value)` | HTML-escape. |
@@ -163,14 +163,14 @@ rb.addFilter(id, {
   test(recipe) {},      // required: true keeps the recipe
   active() {},          // optional: how many conditions are on (number); feeds the count on the Filters button
   describe() {},        // optional: labels for the removable chips under the search, e.g. ['without pork']
-  clear() {},           // optional: reset your state; called by "Clear all" and by a click on one of your chips
+  clear(label) {},      // optional: reset your state ("Clear all", no label) or only the condition of the clicked chip
 });
 ```
 
 - A recipe is shown when the built-in filters and every registered `test` pass.
 - A `test` that throws counts as a pass and is reported in the console, so a bug in a feature never empties the grid.
 - After `clear()` the dashboard redraws the grid itself. Redraw your own controls from the next `rb:grid`.
-- Clicking one of your `describe()` chips calls your `clear()` (the whole filter, not one condition).
+- Clicking one of your `describe()` chips calls `clear(label)` with that chip's label: clear that condition only, as the chip's × says. A filter that ignores the label is cleared whole.
 - Registering the same `id` again replaces the filter.
 
 ### Routes

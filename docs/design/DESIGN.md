@@ -200,7 +200,7 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
   - The change is saved at once, except for a queued video: it leaves the screen at once, and the server is asked to delete it when the time is over, on the next removal, or when the page closes. Until then nothing that reads the queue again shows it. If the delete fails, the video is back with "Could not remove it".
   - After a removal, keyboard focus goes to the next row's control, else to the heading or the add control; after an Undo, to what is back. The recipe editor has its own one-level Undo in its footer instead.
 - **Gray with a reason**: `aria-disabled`, still focusable; focus or a tap shows why in a small bubble beside the button.
-- **Copied**: the pressed button itself reads "✓ Copied" for 1.2 s and never gets narrower.
+- **Copied**: the pressed button itself reads "✓ Copied" for 1.2 s and never gets narrower. When the browser blocks the clipboard, the text appears selected in a labelled box below it (`.press-copy-box`). Its Close button (44 px) or Escape takes the box away and puts focus back on the copy button.
 
 ## States
 
@@ -233,8 +233,8 @@ Where they appear:
 A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
-- The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot.
-- When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one.
+- The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot; a timer of another recipe names that recipe.
+- When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one. The toast names the step, the recipe when another page is on screen, and every timer that ended at that moment.
 - Timers live in memory. They keep running while you move between pages and stop when the page is reloaded.
 
 ## Motion
@@ -259,7 +259,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Offline (behind a switch)
 
-`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Videos and thumbnails are not cached.
+`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Every open tab shows the change. A new version of the app takes over at the next route change, by reloading the page once; while a kitchen timer runs, that waits. Videos and thumbnails are not cached.
 
 ## Browser storage
 

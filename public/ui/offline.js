@@ -1,10 +1,13 @@
 // The offline switch in the footer. Off by default: the service worker (public/sw.js) is registered only while
 // the reader has switched it on, and switching it off unregisters the worker and deletes its caches.
-import { $, store } from './core.js';
+import { $, store, timersRunning } from './core.js';
 
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
+const SHELL_PREFIX = `${CACHE_PREFIX}shell-`;
 const SCRIPT = '/sw.js';
+// The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
+const ON = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
 
 const newest = (reg) => reg.installing ?? reg.waiting ?? reg.active;
 
@@ -36,6 +39,34 @@ function whenInstalled(reg) {
   });
 }
 
+/** True when the app files are saved. The worker saves all of them or none, so `/` stands for the rest. */
+async function shellSaved() {
+  const names = (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX));
+  const found = await Promise.all(names.map((cacheName) => caches.match('/', { cacheName })));
+  return found.some(Boolean);
+}
+
+/**
+ * A worker the browser brought back after a switch-off has nothing saved: its caches are gone, and no install runs.
+ * Have it save everything again. Rejects when it could not; that leaves an empty cache, which counts as nothing saved.
+ */
+async function whenSaved(reg, ms = 60_000) {
+  if (!globalThis.caches || !reg.active) return;
+  if (await shellSaved()) return;
+  await new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const end = (ok) => {
+      clearTimeout(timer);
+      port1.close();
+      if (ok) resolve();
+      else reject(new Error('the service worker could not save the app'));
+    };
+    const timer = setTimeout(end, ms, false);
+    port1.onmessage = (e) => end(e.data === true);
+    reg.active.postMessage({ type: 'fill' }, [port2]);
+  });
+}
+
 const RELOADED = 'rb:sw-reloaded';
 
 /**
@@ -44,10 +75,12 @@ const RELOADED = 'rb:sw-reloaded';
  * the new worker could pair a new module with an old one. Waiting for the reader to move on keeps whatever they are
  * doing (an editor draft still asks through `beforeunload`). A page that had no worker (offline just switched on)
  * keeps running. `session` records the reload time, so a worker that keeps changing cannot reload the page in a loop:
- * a reload within `guardMs` of the last one is put off to a later route change.
+ * a reload within `guardMs` of the last one is put off to a later route change. So is one while `busy()`: kitchen
+ * timers live in memory, and a reload would end them without a word.
  */
 export function reloadOnNewWorker(container, {
   reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,
+  busy = () => false,
 } = {}) {
   // Reading globalThis.sessionStorage can itself throw (storage blocked), so it is read only inside the try blocks.
   const storage = () => session ?? globalThis.sessionStorage;
@@ -59,7 +92,7 @@ export function reloadOnNewWorker(container, {
     controlled = Boolean(container.controller);
   });
   routes.addEventListener?.('hashchange', () => {
-    if (!stale || reloading) return;
+    if (!stale || reloading || busy()) return;
     let last = 0;
     try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway */ }
     if (now() - last < guardMs) return;
@@ -96,12 +129,12 @@ export function setupOffline() {
         const reg = await navigator.serviceWorker.register(SCRIPT);
         try {
           await whenInstalled(reg);
+          await whenSaved(reg);
         } catch (e) {
           await reg.unregister().catch(() => {});
           throw e;
         }
-        // The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
-        if (current()) note.textContent = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
+        if (current()) note.textContent = ON;
       } else {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
@@ -122,13 +155,24 @@ export function setupOffline() {
       if (announce || done) note.textContent = 'Could not change the offline setting.';
     }
   };
+  let pending = 0;
   const apply = (announce) => {
     const call = ++latest;
-    queue = queue.then(() => run(call, announce));
+    pending += 1;
+    queue = queue.then(() => run(call, announce)).finally(() => { pending -= 1; });
     return queue;
   };
 
-  reloadOnNewWorker(navigator.serviceWorker);
+  // Every tab shares the worker and its caches, so show what another tab changed. A change this tab is still working
+  // on has the last word.
+  globalThis.addEventListener?.('storage', (e) => {
+    if (e.key !== KEY || pending) return;
+    done = store.get(KEY, false) === true;
+    box.checked = done;
+    note.textContent = done ? ON : '';
+  });
+
+  reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });
   box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);

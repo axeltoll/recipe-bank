@@ -82,17 +82,22 @@ document.addEventListener('recipe-bank:editor-cancel', (e) => {
 In the dashboard, `editor-feature.js` also guards the other ways out while `isDirty()` is true: closing or reloading the
 tab asks through `beforeunload`, and any route change away from the editor asks "Leave without saving?". The new view
 is already drawn by then, so **Cancel** goes back to the editor's hash and puts the same editor (form, draft and undo)
-back on the page.
+back on the page. After a save it opens the recipe, unless something was typed while the save was under way: then the
+form stays.
 
 ## Data
 
-- **Reads**: `GET /api/recipes` (unless `recipes` is passed) for ids, video keys and ingredient keys. Nothing else is
-  fetched; the embedded video player loads only when the user opens "Watch the video while you write".
+- **Reads**: `GET /api/recipes` (unless `recipes` is passed) for ids, video keys and ingredient keys, and again just
+  before a `PUT`: when the recipe on disk is no longer the one that was opened (saved in another tab, analyzed again),
+  nothing is written, the status line says so, and a second **Save** replaces it. Nothing else is fetched; the
+  embedded video player loads only when the user opens "Watch the video while you write" and stays open while rows
+  are added, moved or removed.
 - **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that
   recipe is already on disk (a retry after a failed queue write: nothing is written, the queue entry is removed);
   `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
   recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The editor shows server problems in its
-  problem list and links to the existing recipe on a 409.
+  problem list and links to the existing recipe on a 409. The form keeps what was typed on every error, and what is
+  typed while a save is under way stays as an unsaved change.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says
   "amount not given" is a problem to fix, as is the vague filler "some".
@@ -101,7 +106,8 @@ back on the page.
   refused while any are left.
 - **Round trip.** Fields the form doesn't show (anything outside the contract) are kept as they are, and a recipe
   saved without changes is identical to the file it came from (as data; the server writes two-space JSON, so a file
-  written in a compact style is re-indented on its first save).
+  written in a compact style is re-indented on its first save). One exception: an empty optional field the JSON Schema
+  refuses (`"note": null`, `"handle": ""`) is left out, because the form can only show it as a blank field.
 - **Ids** are filled in from the title (`slugify`: kebab-case ASCII, `-2`, `-3` … when taken) until the user types
   their own.
 - **Times** are typed as `m:ss`, `h:mm:ss` or seconds and saved as seconds (`t`). The ▶ button beside a time plays the

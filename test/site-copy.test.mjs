@@ -80,7 +80,7 @@ test('a second press keeps Copied up for its full time and does not get stuck on
   assert.equal(button.textContent, 'Copy');
 });
 
-test('a blocked or missing clipboard shows the text selected in a labelled box; Escape goes back to the button', async (t) => {
+test('a blocked or missing clipboard shows the text selected in a labelled box; Escape or Close goes back to the button', async (t) => {
   for (const [name, clipboard] of [['blocked', blocked()], ['missing', undefined]]) {
     await t.test(name, async (st) => {
       const { document, button, head, press, region, box } = await loadPage(st, clipboard);
@@ -88,7 +88,7 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       await press(); // pressed again: still one box
       assert.equal(head.childNodes.length, 2);
       assert.ok(head.childNodes[1] === box(), 'right after the button');
-      const [label, field] = box().childNodes;
+      const [label, field, close] = box().childNodes;
       assert.equal(label.tagName, 'label');
       assert.match(label.textContent, /blocked here.*copy this text yourself/i);
       assert.ok(field.id && label.htmlFor === field.id);
@@ -96,22 +96,54 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       assert.equal(field.value, COMMANDS);
       assert.equal(field.readOnly, true);
       assert.equal(field.selected, true, 'the text is selected');
-      assert.ok(document.activeElement === field, 'focus is in the box');
+      assert.ok(document.activeElement === field, 'focus is on the field');
       assert.equal(button.textContent, 'Copy', 'the button does not say Copied');
       assert.ok(region() === null, 'nothing is announced: the focused box has the label');
 
       const key = (k) => {
         const e = { type: 'keydown', key: k, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-        field.dispatchEvent(e);
+        for (const target of [field, box()]) target.dispatchEvent(e); // it bubbles
         return e;
       };
       key('Control');
       assert.ok(box(), 'only Escape closes it');
       assert.ok(key('Escape').stopped, 'the docs menu does not see this Escape');
       assert.ok(box() === null, 'the box is gone');
-      assert.ok(document.activeElement === button, 'focus is back on the button');
+      assert.ok(document.activeElement === button, 'focus is on the button');
+
+      assert.equal(close.tagName, 'button');
+      assert.equal(close.type, 'button');
+      assert.equal(close.textContent, 'Close');
+      await press();
+      assert.ok(document.activeElement !== button, 'focus is not on the button');
+      box().childNodes[2].fire('click');
+      assert.ok(box() === null, 'a tap closes it too');
+      assert.ok(document.activeElement === button, 'focus is on the button');
     });
   }
+});
+
+test('a blocked copy while the button still reads Copied ends that before the box opens', async (t) => {
+  const clipboard = working();
+  const { button, press, box, tick } = await loadPage(t, clipboard);
+  await press();
+  tick(300);
+  assert.equal(button.textContent, 'Copied');
+  const works = clipboard.writeText;
+  clipboard.writeText = blocked().writeText;
+  const { after } = button;
+  let atOpen = null;
+  button.after = (node) => { atOpen = button.textContent; after.call(button, node); };
+  await press();
+  assert.equal(atOpen, 'Copy');
+  assert.equal(button.style.minWidth, '');
+  assert.ok(box());
+  clipboard.writeText = works;
+  await press();
+  tick(1199);
+  assert.equal(button.textContent, 'Copied', 'the next copy reads it for its full time');
+  tick(1);
+  assert.equal(button.textContent, 'Copy');
 });
 
 test('a copy that works after a blocked one takes the box away', async (t) => {

@@ -157,7 +157,27 @@ test('week plan: moving a meal to another day keeps keyboard focus on its day pi
     // To "any day" (value ""), and back.
     fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? { dataset: { move: 'alpha', from: 'tue' }, value: '' } : null) });
     assert.deepEqual(focused.at(-1), 'move:alpha:');
+    fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? { dataset: { move: 'alpha', from: '' }, value: 'wed' } : null) });
+    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'wed' }]);
+    assert.deepEqual(focused, ['move:alpha:tue', 'move:alpha:', 'move:alpha:wed']);
     week.destroy();
+  });
+});
+
+test('week plan: a move that is not saved puts keyboard focus back on the picker under the old day', async () => {
+  const { mount } = await import('../public/features/week-plan.mjs');
+  await withWindow(() => {
+    for (const day of ['mon', null]) {
+      const { el, focused } = weekRoot();
+      const items = [{ recipe: 'alpha', day }];
+      const full = { getItem: () => JSON.stringify({ version: 1, items }), setItem() { throw new Error('quota'); } };
+      const week = mount(el, { recipes: [makeRecipe('alpha', 1)], storage: full, css: false });
+      const picker = { dataset: { move: 'alpha', from: day ?? '' }, value: 'tue' };
+      fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? picker : null) });
+      assert.deepEqual(week.getPlan().items, items, 'the plan stays as it was');
+      assert.deepEqual(focused, [`move:alpha:${day ?? ''}`]);
+      week.destroy();
+    }
   });
 });
 
@@ -205,6 +225,7 @@ function formRoot() {
     innerHTML: '',
     ownerDocument: { defaultView: { CustomEvent } },
     contains: () => true,
+    querySelectorAll: () => [],
     querySelector(sel) {
       const kind = /^\[data-rb-form="([a-z-]+)"\] button\[type="submit"\]$/.exec(sel)?.[1];
       if (kind) return root.innerHTML.includes(`data-rb-form="${kind}"`) ? { focus: () => focused.push(kind) } : null;

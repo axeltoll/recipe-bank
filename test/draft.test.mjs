@@ -62,6 +62,27 @@ test('round trip keeps unknown fields, nulls and absent optional fields as they 
   assert.deepEqual(recipeFromDraft(draftFromRecipe(r)), r);
 });
 
+test('an empty optional field the schema refuses is left out, so a blank form field is never a problem', () => {
+  const r = {
+    id: 'x', title: 'X', status: 'analyzed', summary: 's', analyzed: '2026-10-12',
+    video: { platform: 'youtube', id: 'mhNQ8y5ud0A', url: 'https://www.youtube.com/shorts/mhNQ8y5ud0A' },
+    creator: { name: 'c', handle: '', url: null }, tags: [],
+    components: [{ name: 'a', ingredients: [{ item: 'Salt', key: 'salt', amount: null, basis: 'unstated', note: null }], steps: [{ text: 'Do it', t: null }] }],
+    nutrition: { per: 'serving', basis: 'spoken', calories: '', protein_g: 4, fat_g: null, note: null },
+    source: { evidence: 'captions', quantity_basis: null },
+  };
+  assert.deepEqual(validateRecipe(r, 'x'), [], 'the server lists this recipe, so it can be opened');
+  const draft = draftFromRecipe(r);
+  assert.deepEqual(checkDraft(draft), []);
+  const saved = recipeFromDraft(draft);
+  assert.deepEqual(validateSchema(schema, saved), []);
+  assert.ok(!('note' in saved.components[0].ingredients[0]));
+  assert.ok(!('handle' in saved.creator));
+  assert.equal(saved.creator.url, null, 'a null the schema takes stays');
+  assert.equal(saved.nutrition.fat_g, null);
+  assert.deepEqual(saved.source, { evidence: 'captions' });
+});
+
 test('serves left blank is written as null, other blank optional fields are left out', () => {
   const r = recipeFromDraft(filledDraft());
   assert.equal(r.serves, null);
@@ -402,7 +423,7 @@ test('draftIndexMap and problemField point recipe problems at draft fields, skip
   assert.equal(problemField('partial recipes must list gaps', d), 'gaps');
   assert.equal(problemField('components[0].name is required', d), 'components.1.name');
   assert.equal(problemField('nutrition.calories must be a number', d), 'nutrition.calories');
-  assert.equal(problemField('components must be a non-empty array', d), null);
+  assert.equal(problemField('components must be a non-empty array', d), 'components');
   assert.equal(problemField('components[5].steps[0].text is required', d), null);
 });
 
@@ -426,4 +447,11 @@ test('a web-page recipe survives the editor and is checked as a web page', async
   const typed = filledDraft();
   typed.video.url = 'https://cooking.example.com/recipes/42';
   assert.ok(checkDraft(typed).some((p) => /video\.url/.test(p)));
+});
+
+test('nutrition: a decimal typed with a comma is a number; "1,250" could be a thousand, so it is reported, not guessed', () => {
+  const draft = emptyDraft();
+  draft.nutrition = { per: 'bar', basis: 'description', calories: '1,250', protein_g: '12,5', fat_g: '8.25' };
+  const { nutrition } = recipeFromDraft(draft);
+  assert.deepEqual([nutrition.protein_g, nutrition.fat_g, nutrition.calories], [12.5, 8.25, '1,250']);
 });

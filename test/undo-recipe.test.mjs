@@ -51,7 +51,10 @@ test('Untick all: Undo brings the ticks back and keeps one made since', () => {
   assert.deepEqual(ticks('alpha'), []);
   tick('0.1', true);
   bar.events.length = 0;
+  let back = 0;
+  dom.get('ing-reset').focus = () => { back += 1; };
   bar.press();
+  assert.equal(back, 1, 'focus is on the button that is back, as after Undo on the shopping list');
   assert.deepEqual(ticks('alpha').sort(), ['0.0', '0.1', '0.2']);
   assert.equal(dom.get('ing-progress').textContent, '3 of 3 ticked');
   assert.equal(dom.get('ing-reset').hidden, false);
@@ -77,4 +80,19 @@ test('Untick all: Undo on another recipe leaves that page alone; back on the rec
   assert.equal(dom.get('ing-progress').textContent, '3 of 3 ticked');
   tick('0.1', false);
   assert.deepEqual(ticks('alpha').sort(), ['0.0', '0.2'], 'the page on screen knows the ticks that are back');
+});
+
+test('a tick on an ingredient the recipe no longer has is not counted', () => {
+  state.recipes = [recipe('gamma', 3)];
+  draw('gamma');
+  tick('0.0', true);
+  tick('0.2', true);
+  // The recipe is edited: the last ingredient goes.
+  state.recipes = [makeRecipe('gamma', 3, { components: [{ name: 'Main', steps: [], ingredients: ingredients.slice(0, 2) }] })];
+  draw('gamma');
+  assert.equal(dom.get('ing-progress').textContent, '1 of 2 ticked', 'one box is ticked on the page');
+  tick('0.0', false);
+  assert.equal(dom.get('ing-progress').textContent, '');
+  assert.equal(dom.get('ing-reset').hidden, true, 'nothing left to untick');
+  assert.deepEqual(ticks('gamma'), []);
 });

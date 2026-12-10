@@ -412,6 +412,16 @@ test('the pantry leaves keys out and says which', () => {
   assert.deepEqual(typed.leftOut, ['garlic', 'onion']);
 });
 
+test('the pantry takes the plural a person types for a singular key, and the other way round', async () => {
+  const recipes = await Promise.all(['cheeseburger-roll-ups', 'ham-mozzarella-cottage-cheese-wrap', 'pesto-chicken-subs', 'sheet-pan-chicken-kebab-wraps']
+    .map(async (id) => JSON.parse(await readFile(new URL(`../recipes/${id}.json`, import.meta.url), 'utf8'))));
+  const week = plan(...recipes.map((r) => r.id));
+  const p = purchaseList(week, recipes, adults(2), { pantry: 'Eggs, onions, tomatoes, pickle, olive oils' });
+  assert.deepEqual(p.leftOut, ['egg', 'olive oil', 'onion', 'pickles', 'tomato']);
+  for (const key of p.leftOut) assert.equal(item(p, key), undefined, key);
+  assert.ok(item(p, 'red onion') && item(p, 'sun-dried tomato'), 'only the same thing, not everything that ends in it');
+});
+
 test('purchaseListText: grouped by aisle, flags spelled out, ticked items and pantry left out', () => {
   const p = purchaseList(plan('alpha'), [alpha], adults(2), { pantry: DEFAULT_PANTRY });
   assert.equal(purchaseListText(p), [

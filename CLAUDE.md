@@ -51,7 +51,7 @@ No dependencies. Node ≥ 22 (built-in `fetch`, `node:test`, `import.meta.dirnam
 | `public/sw.js` | Offline service worker. Off unless the reader turns on the footer switch. |
 | `docs/design/` | `DESIGN.md` (tokens, layout contract, states, cook mode, timers), `AUDIT.md` (round 1), `ROUND2.md` (round 2), `MOUNT-POINTS.md`. Change `public/styles.css` and `DESIGN.md` together. |
 | `docs/ARCHITECTURE.md` | One page: modules, data flow, routes, API. |
-| `scripts/validate.mjs` | CLI validator; exits 1 on any problem. Warns about ingredient keys with no shopping-list aisle, and keys or tags with a space at either end. |
+| `scripts/validate.mjs` | CLI validator; exits 1 on any problem. Warns about ingredient keys with no shopping-list aisle, and keys or tags with whitespace at either end. |
 | `scripts/smoke.mjs`, `scripts/device-check.mjs`, `scripts/browser/` | Browser checks; their selectors are in `scripts/browser/selectors.mjs`. |
 | `site/` | Public website (static home page, docs, changelog). Not the dashboard. `npm run site` previews it on port 4790; `site/README.md` has the rules. Its showcase data (`site/data/showcase.js`) is generated from three recipe files: after editing one of them, run `npm run site:data`, or `npm test` fails. What the site says about a feature comes from `site/data/features.json` (`status`: `shipped`, `next` or `planned`): when a feature merges, change its status there and run `npm run site:sync`, or `npm test` fails. |
 

@@ -3,6 +3,7 @@
 // browser that refuses to list workers (private browsing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 
 installUiResolver();
@@ -290,4 +291,128 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, key), descriptor, `${key} is put back`);
   }
   if (saved.find(([key]) => key === 'sessionStorage')[1]) assert.notEqual(globalThis.sessionStorage, fakeSession, 'the real session storage is back');
+});
+
+test('a new worker waits with the reload while a kitchen timer runs: a reload would lose it', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  let running = true;
+  reloadOnNewWorker(h.sw, { ...h.options, busy: () => running });
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  h.navigate();
+  assert.equal(h.reloads.length, 0, 'to another recipe with the rice still on the stove');
+  running = false;
+  h.navigate();
+  assert.equal(h.reloads.length, 1, 'the first route change after the timer ends');
+});
+
+test('setupOffline asks the kitchen timers before that reload', async () => {
+  const source = await readFile(new URL('../public/ui/offline.js', import.meta.url), 'utf8');
+  assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
+});
+
+test('a change made in another tab shows here too: switch, note, and what a failed change goes back to', async () => {
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  try {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const s = setup(sw, true);
+    await wait(20);
+    assert.match(s.note.textContent, /^On\./);
+
+    stored.set('rb:offline', 'false'); // the other tab switched it off and removed the copy
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, false);
+    assert.equal(s.note.textContent, '', 'no promise that recipes open without a connection');
+
+    stored.set('rb:offline', 'true');
+    heard.storage({ key: 'rb:theme' });
+    assert.equal(s.box.checked, false, 'another setting changes nothing');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, true);
+    assert.match(s.note.textContent, /^On\./);
+  } finally {
+    globalThis.addEventListener = before;
+  }
+});
+
+// Some browsers bring an unregistered worker back when it is registered again while a page it controls is still open:
+// no install runs, and its caches went with the switch-off.
+test('switched off and on again without a new install, the worker is asked to save everything again', async () => {
+  for (const answer of [true, false]) {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const asked = [];
+    const { active } = [...sw.regs][0];
+    active.postMessage = (message, [port]) => { asked.push(message); port.postMessage(answer); port.close(); };
+    globalThis.caches = { keys: async () => ['another-app'] };
+    try {
+      const s = setup(sw);
+      await wait(10); // the sync on load, with the switch off, unregisters it
+      sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
+      s.toggle(true);
+      await wait(40);
+      assert.deepEqual(asked, [{ type: 'fill' }]);
+      assert.equal(s.box.checked, answer);
+      assert.equal(s.flag(), answer);
+      assert.match(s.note.textContent, answer ? /^On\./ : /Could not change/);
+    } finally {
+      delete globalThis.caches;
+    }
+  }
+});
+
+test('a worker that still has its copy is not asked to save it again', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const asked = [];
+  [...sw.regs][0].active.postMessage = (message) => asked.push(message);
+  globalThis.caches = { keys: async () => ['recipe-bank-shell-v8', 'recipe-bank-data-v8'], match: async () => ({}) };
+  try {
+    const s = setup(sw, true);
+    await wait(40);
+    assert.deepEqual(asked, []);
+    assert.equal(s.box.checked, true);
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+test('a save that failed leaves an empty cache behind: the next switch-on asks again, not "On" with nothing saved', async () => {
+  // The browser brings the same worker back each time, as above. Its first fill() fails on the app files, which
+  // leaves the cache it had opened: there, but empty.
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const { active } = [...sw.regs][0];
+  const kept = new Map(); // cache name → the paths in it
+  let signal = false;
+  let asked = 0;
+  active.postMessage = (message, [port]) => {
+    asked += 1;
+    kept.set('recipe-bank-shell-v8', new Set(signal ? ['/'] : []));
+    port.postMessage(signal);
+    port.close();
+  };
+  globalThis.caches = {
+    keys: async () => [...kept.keys()],
+    match: async (path, { cacheName } = {}) => ([...kept].some(([name, paths]) => (!cacheName || name === cacheName) && paths.has(path)) ? {} : undefined),
+    delete: async (name) => kept.delete(name),
+  };
+  const back = () => sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
+  try {
+    const s = setup(sw);
+    await wait(10);
+    back();
+    s.toggle(true);
+    await wait(40);
+    assert.equal(asked, 1);
+    assert.equal(s.box.checked, false);
+    assert.deepEqual([...kept.keys()], ['recipe-bank-shell-v8'], 'the empty cache is still there');
+
+    signal = true;
+    back();
+    s.toggle(true);
+    await wait(40);
+    assert.equal(asked, 2, 'an empty cache is not a copy');
+    assert.equal(s.box.checked, true);
+  } finally {
+    delete globalThis.caches;
+  }
 });

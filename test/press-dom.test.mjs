@@ -35,10 +35,15 @@ class El {
   contains(other) { for (let el = other; el; el = el.parent) if (el === this) return true; return false; }
   closest(sel) {
     if (sel.startsWith('[aria-disabled')) return this.attrs['aria-disabled'] === 'true' && this.dataset.why ? this : null;
+    if (sel.includes('dialog[open]')) {
+      const modal = (el) => (el.tag === 'dialog' && el.open) || (sel.includes('[aria-modal="true"]') && el.attrs['aria-modal'] === 'true');
+      for (let el = this; el; el = el.parent) if (modal(el)) return el;
+      return null;
+    }
     if (sel.startsWith('textarea')) return this.tag === 'textarea' || this.tag === 'input' ? this : null;
     return null;
   }
-  matches() { return false; }
+  matches(sel) { return sel === ':focus-visible' && this === document.activeElement && Boolean(this.byKeyboard); }
   querySelector(sel) {
     if (sel === ':scope > .press-live') return this.children.find((c) => c.className.includes('press-live')) ?? null;
     return this.parts?.[sel] ?? null;
@@ -52,7 +57,11 @@ class El {
   focus() { document.activeElement = this; }
   select() { this.selected = true; }
   getBoundingClientRect() { return { left: 0, top: 100, bottom: 144, width: 80 }; }
-  fire(type, event = {}) { for (const fn of this.handlers[type] ?? []) fn(event); return event; }
+  /** The event reaches this element, then the ones around it until a handler stops it. */
+  fire(type, event = {}) {
+    for (let el = this; el && !event.stopped; el = el.parent) for (const fn of el.handlers[type] ?? []) fn(event);
+    return event;
+  }
 }
 
 globalThis.document = {
@@ -68,6 +77,12 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} }
 const toast = new El('div');
 document.body.append(toast);
 
+/** Let every waiting timer run, then go back to the real clock: clearing one left from before a reset drops another. */
+const endTimers = () => {
+  mock.timers.runAll();
+  mock.timers.reset();
+};
+
 /** An event with what the handlers read; `stopped` and `prevented` say what they did. */
 const event = (target, more = {}) => {
   const e = { target, stopped: false, prevented: false, defaultPrevented: false, ...more };
@@ -79,21 +94,27 @@ const event = (target, more = {}) => {
 const onPage = (type, e) => { for (const fn of listeners.document[type] ?? []) fn(e); return e; };
 const buttonIn = (parent = document.body) => { const btn = new El('button'); parent.append(btn); return btn; };
 
-const { copyButton, explainDisabled, undoToast } = await import('../public/ui/press.js');
+const { announce, copyButton, explainDisabled, undoToast } = await import('../public/ui/press.js');
 
 // ---------- a blocked copy ----------
 
-test('blocked copy: the text is selected in a labelled box; Escape closes only the box and goes back to the button', async () => {
+/** Press a copy button; `box` is what appears after it, with the text in `field` and the Close button in `close`. */
+async function blockedCopy() {
   const btn = buttonIn();
   assert.equal(await copyButton(btn, 'the text'), false);
   const box = btn.parent.children[btn.parent.children.indexOf(btn) + 1];
+  const [field, close] = ['textarea', 'button'].map((tag) => box.children.find((c) => c.tag === tag));
+  return { btn, box, field, close };
+}
+
+test('blocked copy: the text is selected in a labelled box; Escape closes only the box and goes back to the button', async () => {
+  const { btn, box, field } = await blockedCopy();
   assert.equal(box.className, 'press-copy-box');
-  const field = box.children.find((c) => c.tag === 'textarea');
   const label = box.children.find((c) => c.tag === 'label');
   assert.equal(label.htmlFor, field.id);
   assert.equal(field.value, 'the text');
   assert.equal(field.selected, true);
-  assert.ok(document.activeElement === field, 'focus is in the box');
+  assert.ok(document.activeElement === field, 'focus is on the field');
 
   const other = field.fire('keydown', event(field, { key: 'a' }));
   assert.equal(other.prevented, false);
@@ -101,7 +122,25 @@ test('blocked copy: the text is selected in a labelled box; Escape closes only t
   const esc = field.fire('keydown', event(field, { key: 'Escape' }));
   assert.deepEqual([esc.prevented, esc.stopped], [true, true], 'an open dialog around it stays open');
   assert.equal(box.isConnected, false);
-  assert.ok(document.activeElement === btn, 'focus is back on the button');
+  assert.ok(document.activeElement === btn, 'focus is on the btn');
+});
+
+test('blocked copy: the Close button does the same for a tap, and so does Escape while it has focus', async () => {
+  for (const leave of [
+    (close) => close.fire('click', event(close)),
+    (close) => {
+      const esc = close.fire('keydown', event(close, { key: 'Escape' }));
+      assert.deepEqual([esc.prevented, esc.stopped], [true, true]);
+    },
+  ]) {
+    const { btn, box, close } = await blockedCopy();
+    assert.equal(close.textContent, 'Close');
+    assert.equal(close.type, 'button', 'it does not submit the form around it');
+    close.focus();
+    leave(close);
+    assert.equal(box.isConnected, false);
+    assert.ok(document.activeElement === btn, 'focus is on the btn');
+  }
 });
 
 // ---------- gray with a reason ----------
@@ -152,7 +191,114 @@ test('gray: a press is stopped before the app sees it and shows the reason; a us
     const used = onPage('click', event(btn));
     assert.deepEqual([used.prevented, used.stopped], [false, false]);
   } finally {
-    mock.timers.reset();
+    endTimers();
+  }
+});
+
+test('gray: after a mouse click the reason goes by itself or on a scroll; with keyboard focus it stays and moves along', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const bubble = () => document.body.children.find((c) => c.className === 'press-why');
+  const btn = buttonIn();
+  try {
+    explainDisabled(btn, 'No filters are on');
+    btn.focus(); // a click focuses the button, without a focus ring
+    const click = () => onPage('click', event(btn));
+    click();
+    mock.timers.tick(4000);
+    assert.equal(bubble(), undefined);
+    click();
+    onPage('scroll', event(document));
+    assert.equal(bubble(), undefined);
+
+    btn.byKeyboard = true;
+    click();
+    onPage('scroll', event(document));
+    mock.timers.tick(4000);
+    assert.equal(bubble().textContent, 'No filters are on');
+  } finally {
+    explainDisabled(btn, null);
+    document.activeElement = document.body;
+    endTimers();
+  }
+});
+
+test('announce: of two messages right after each other only the last one is said', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const dialog = Object.assign(new El('dialog'), { open: true });
+    document.body.append(dialog);
+    announce('First', dialog);
+    const region = dialog.children[0];
+    const said = [];
+    Object.defineProperty(region, 'textContent', { set(v) { if (v) said.push(v); } });
+    mock.timers.tick(20);
+    announce('Second', dialog);
+    mock.timers.tick(100);
+    assert.deepEqual(said, ['Second']);
+    dialog.remove();
+  } finally {
+    endTimers();
+  }
+});
+
+test('gray: in the phone filter sheet the reason is announced inside it, the bubble stays on the page', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const regionIn = (el) => el.children.find((c) => c.className.includes('press-live'));
+    const bubbleIn = (el) => el.children.find((c) => c.className === 'press-why');
+    const panel = new El('aside');
+    document.body.append(panel);
+    const btn = buttonIn(panel);
+    explainDisabled(btn, 'No filters are on');
+
+    panel.setAttribute('aria-modal', 'true'); // an open sheet: a screen reader may ignore what is outside it
+    onPage('click', event(btn));
+    mock.timers.tick(50);
+    assert.equal(regionIn(panel)?.textContent, 'No filters are on');
+    assert.equal(bubbleIn(panel), undefined, 'while the sheet slides in, a fixed bubble in it would be off by its height');
+    assert.equal(bubbleIn(document.body)?.textContent, 'No filters are on');
+
+    panel.removeAttribute('aria-modal'); // the same panel inline, from tablet up
+    regionIn(panel).textContent = '';
+    onPage('click', event(btn));
+    mock.timers.tick(50);
+    assert.equal(regionIn(panel).textContent, '');
+    assert.equal(regionIn(document.body).textContent, 'No filters are on');
+
+    const dialog = new El('dialog'); // in the top layer, above everything outside it: both go inside
+    dialog.open = true;
+    document.body.append(dialog);
+    const inDialog = buttonIn(dialog);
+    explainDisabled(inDialog, 'Add a link first');
+    onPage('click', event(inDialog));
+    mock.timers.tick(50);
+    assert.equal(regionIn(dialog).textContent, 'Add a link first');
+    assert.equal(bubbleIn(dialog).textContent, 'Add a link first');
+    explainDisabled(inDialog, null);
+  } finally {
+    endTimers();
+  }
+});
+
+test('gray: a new reason while the bubble is open is in the bubble too', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const btn = buttonIn();
+    const other = buttonIn();
+    explainDisabled(btn, 'Already at 1 serving');
+    onPage('click', event(btn));
+    const bubble = document.body.children.find((c) => c.className === 'press-why');
+    Object.assign(bubble, { offsetWidth: 200, offsetHeight: 60 }); // the longer text takes more room
+    explainDisabled(other, 'Another button');
+    assert.equal(bubble.textContent, 'Already at 1 serving');
+    explainDisabled(btn, 'Already below 1 serving');
+    assert.equal(bubble.isConnected, true);
+    assert.equal(bubble.textContent, 'Already below 1 serving');
+    assert.equal(bubble.style.top, '32px', 'placed again: 60 high, 8 above the button at 100');
+    explainDisabled(btn, null);
+    assert.equal(bubble.isConnected, false);
+  } finally {
+    endTimers();
   }
 });
 
@@ -174,7 +320,7 @@ test('undo: the bar shows what went and its button puts it back; nothing is comm
     mock.timers.tick(UNDO_MS * 2);
     assert.deepEqual(log, ['undo Soup']);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -194,7 +340,26 @@ test('undo: Ctrl+Z and ⌘Z work while it shows, but a text field keeps its own 
     key(document.body, { metaKey: true });
     assert.deepEqual(log, ['undo Soup', 'undo Stew']);
   } finally {
-    mock.timers.reset();
+    endTimers();
+  }
+});
+
+test('undo: Ctrl+Z does nothing while a dialog covers the bar', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { querySelector } = document;
+  try {
+    log.length = 0;
+    const press = () => onPage('keydown', event(document.body, { key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }));
+    offer('Soup');
+    document.querySelector = (sel) => (sel === 'dialog[open]' ? new El('dialog') : querySelector(sel));
+    assert.equal(press().prevented, false);
+    assert.deepEqual(log, [], 'nobody can see what it would undo');
+    document.querySelector = querySelector;
+    assert.equal(press().prevented, true);
+    assert.deepEqual(log, ['undo Soup']);
+  } finally {
+    document.querySelector = querySelector;
+    endTimers();
   }
 });
 
@@ -207,7 +372,7 @@ test('undo: leaving the page commits at once', () => {
     mock.timers.tick(UNDO_MS * 2);
     assert.deepEqual(log, ['commit Soup'], 'once');
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -224,6 +389,6 @@ test('undo: the returned function ends its own offer only', () => {
     endStew();
     assert.deepEqual(log, ['commit Soup', 'commit Stew']);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });

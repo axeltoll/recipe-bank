@@ -65,6 +65,8 @@ test('"5 more minutes" and "5–7 extra minutes" are durations (tandoori-butter-
     { seconds: 300, label: '5–7 min' },
   ]);
   assert.deepEqual(durations('Rest 2 further minutes'), [{ seconds: 120, label: '2 min' }]);
+  assert.deepEqual(durations('Cook 5 additional minutes'), [{ seconds: 300, label: '5 min' }]);
+  assert.deepEqual(durations('Grill 2 to 3 additional mins'), [{ seconds: 120, label: '2–3 min' }]);
   assert.deepEqual(durations('Bake 1 hour and 30 more minutes'), [{ seconds: 5400, label: '1 h 30 min' }]);
   assert.deepEqual(durations('Add 2 more tablespoons'), [], 'not a time unit');
 });
@@ -105,4 +107,11 @@ test('every step of every real recipe parses without throwing, and stays within 
     }
   }
   assert.ok(steps > 20, `only ${steps} steps were read`);
+});
+
+test('a very long run of digits (a hostile pack) does not hang the page, and the other durations still count', () => {
+  const start = performance.now();
+  const found = durations(`${'1'.repeat(40_000)} then simmer 10 minutes`);
+  assert.deepEqual(found, [{ seconds: 600, label: '10 min' }]);
+  assert.ok(performance.now() - start < 1000, 'linear, not quadratic');
 });
