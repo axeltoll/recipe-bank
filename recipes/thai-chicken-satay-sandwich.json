@@ -11,13 +11,13 @@
   "tags": ["chicken", "sandwich", "thai", "satay", "peanut", "coconut milk", "red cabbage", "sourdough", "swedish source"],
   "components": [
     {
-      "name": "Chicken satay — method not yet captured",
+      "name": "Chicken satay — method missing",
       "ingredients": [
         { "item": "Boneless chicken thigh fillets", "key": "chicken", "amount": "800g", "basis": "description", "note": "The Swedish recipe says thigh fillet, not breast." },
         { "item": "Coconut milk", "key": "coconut milk", "amount": "1.5dl", "basis": "description" },
         { "item": "Red curry paste", "key": "red curry paste", "amount": "2 tbsp", "basis": "description" },
         { "item": "Garlic cloves", "key": "garlic", "amount": "3", "basis": "description" },
-        { "item": "Brown sugar / farin sugar", "key": "brown sugar", "amount": "1 tbsp", "basis": "description", "note": "The creator offers either one, not both." },
+        { "item": "Brown sugar / farin sugar", "key": "brown sugar", "amount": "1 tbsp", "basis": "description", "note": "Farin is the Swedish name for a soft brown sugar. Use either one, not both." },
         { "item": "Soy sauce", "key": "soy sauce", "amount": "2 tbsp", "basis": "description" },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
         { "item": "Pepper", "key": "black pepper", "amount": null, "basis": "unstated" }
@@ -25,7 +25,7 @@
       "steps": []
     },
     {
-      "name": "Peanut sauce — method not yet captured",
+      "name": "Peanut sauce — method missing",
       "ingredients": [
         { "item": "Peanut butter", "key": "peanut butter", "amount": "200g / 2dl", "basis": "description", "note": "The creator gives both measures; whether they match wasn't checked." },
         { "item": "Honey", "key": "honey", "amount": "2 tbsp", "basis": "description" },
@@ -38,7 +38,7 @@
       "steps": []
     },
     {
-      "name": "Salad — full method not yet captured",
+      "name": "Salad — most of the method missing",
       "ingredients": [
         { "item": "Red cabbage", "key": "red cabbage", "amount": "400g", "basis": "description" },
         { "item": "Red onion", "key": "red onion", "amount": "1", "basis": "description" },
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "name": "Bread — final assembly not yet captured",
+      "name": "Bread — final assembly missing",
       "ingredients": [
         { "item": "Bread, sourdough used by the creator", "key": "bread", "amount": null, "basis": "unstated" }
       ],
