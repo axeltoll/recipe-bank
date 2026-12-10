@@ -35,13 +35,13 @@
         { "text": "Add 1 can of evaporated milk and 1 whole can of sweetened condensed milk.", "t": 14 },
         { "text": "Add 1 tsp vanilla extract and a little salt.", "t": 26 },
         { "text": "Blend.", "t": 35 },
-        { "text": "Add 2 cups of water and blend again. He nearly forgets the water, so it goes in after the first blend.", "t": 37 }
+        { "text": "Add 2 cups of water and blend again. The water goes in only after the first blend.", "t": 37 }
       ]
     },
     {
       "name": "To serve",
       "ingredients": [
-        { "item": "Ice", "key": "ice", "amount": null, "basis": "unstated", "note": "Shown, not mentioned: he half-fills a large container with it" },
+        { "item": "Ice", "key": "ice", "amount": null, "basis": "unstated", "note": "Shown, not mentioned: a large container is half-filled with it" },
         { "item": "Banana slices (“medallions”)", "key": "banana", "amount": "a couple", "basis": "spoken" }
       ],
       "steps": [

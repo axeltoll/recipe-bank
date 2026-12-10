@@ -175,7 +175,7 @@ export default [
     "nutrition": null,
     "gaps": [
       "The chicken cut, weight, cook time and target internal temperature aren't given.",
-      "She seasons the chicken in the pan from a grinder and then a tin of reddish powder, but doesn't say what either one is.",
+      "In the pan the chicken is seasoned from a grinder and then from a tin of reddish powder; the video doesn't say what either one is.",
       "The butter and shallot/garlic amounts aren't given.",
       "How the asparagus and potatoes are cooked isn't shown."
     ]
@@ -421,7 +421,7 @@ export default [
             "t": 35
           },
           {
-            "text": "Add 2 cups of water and blend again. He nearly forgets the water, so it goes in after the first blend.",
+            "text": "Add 2 cups of water and blend again. The water goes in only after the first blend.",
             "t": 37
           }
         ]
@@ -434,7 +434,7 @@ export default [
             "key": "ice",
             "amount": null,
             "basis": "unstated",
-            "note": "Shown, not mentioned: he half-fills a large container with it"
+            "note": "Shown, not mentioned: a large container is half-filled with it"
           },
           {
             "item": "Banana slices (“medallions”)",
