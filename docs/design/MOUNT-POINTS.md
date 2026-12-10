@@ -107,7 +107,7 @@ On the recipe page each amount is rendered as:
 - `data-ci` / `data-ii`: component and ingredient index in the recipe file.
 - `data-amount`: the creator's original words (empty when `data-basis="unstated"`). Never overwrite this attribute; restore from it.
 - To show a scaled value, set the text of `.ing-amt-text` and add `data-scaled="true"` to `.ing-amt`. The stylesheet colours scaled amounts with `--accent-text`; also say in words that amounts are scaled (the `recipe-scaling` mount is the place). Leave amounts that are not plain numbers and units untouched, and never give an unstated amount a number.
-- Each checkbox is `input[data-check="<ci>.<ii>"]`.
+- Each checkbox is `input[data-check="<ci>.<ii>"]`. Like `data-ci` / `data-ii`, that is a place in this version of the recipe: an edit can give it to another ingredient.
 - Cook mode renders the same markup. When it opens it shows the amounts the page shows (scaled ones marked `data-scaled`), and **Copy list** copies those too, so neither falls back to the file's amounts after a scale.
 
 ## 3. Events
@@ -120,7 +120,7 @@ All events are `CustomEvent`s on `document`, named `rb:<name>`. `rb.on(name, fn)
 | `rb:view` | After every route render (first load, navigation, and a re-render of the same route) | `{ name, layout, root }` plus, by view: `recipe` → `{ id, recipe }`; `queue` → `{ id, entry }`; a feature route → `{ param }`. `name` is `home`, `recipe`, `queue`, `missing`, or a feature route's name. `root` is `main#view`. |
 | `rb:grid` | After every redraw of the home grid (each filter or search change) | `{ recipes, total, root }`: the recipes shown, the number in the bank, and `#grid` |
 | `rb:filters` | When the built-in filters change (search text, ingredient chips, Has all / Has any, Clear all) | `{ q, keys, mode }` |
-| `rb:check` | When an ingredient is ticked or unticked, on the page or in cook mode | `{ recipe, key, checked, all }`: `key` is `"<ci>.<ii>"`, `all` the list of ticked keys |
+| `rb:check` | When an ingredient is ticked or unticked, on the page or in cook mode | `{ recipe, key, checked, all }`: `key` is `"<ci>.<ii>"`, `all` the list of ticked keys. They are places in the `recipe` that comes with them: to keep a tick, keep what the ingredient says, not its key |
 | `rb:cook` | When cook mode opens or closes | `{ recipe, open, root }`: `root` is the cook `<dialog>` |
 
 On the home view the order is `rb:grid`, then `rb:view`. A feature that filters should therefore set up its state at install and draw its controls on `rb:view`.

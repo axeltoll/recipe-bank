@@ -1,7 +1,9 @@
 // Recipe page (layout type: detail): video, ingredient checklist, steps with timestamps, nutrition, gaps and notes.
 import { embedUrl } from '/lib/video.mjs';
 import { esc, mmss, formatDate, safeUrl } from '/lib/format.mjs';
-import { ingredientKeys, stepCount, macros, shoppingList, withShownAmounts } from '/lib/catalog.mjs';
+import {
+  ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks,
+} from '/lib/catalog.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
 } from './core.js';
@@ -37,33 +39,29 @@ function gapsCallout(r, level) {
     </div>`;
 }
 
+// The ticked ingredients are a Set of "<ci>.<ii>" keys, good for this version of the recipe only. They are kept with
+// what each row said, so an edited recipe shows no tick on an ingredient nobody ticked (lib/catalog.mjs).
+const readChecked = (r) => readTicks(r, store.get(`rb:checked:${r.id}`, null));
+const saveChecked = (r, checked) => store.set(`rb:checked:${r.id}`, saveTicks(r, checked));
+
+let shown = null; // the last recipe page drawn: { recipe, reset: its Untick all button, setChecked }
+
 /**
- * The ticked ingredients. Only a list of keys is a saved checklist; anything else in storage starts empty. A tick on
- * an ingredient the recipe no longer has (it was edited) is dropped: no box on the page shows it.
+ * Undo "Untick all": tick `ticks` (saveTicks) again, on that recipe's page when it is showing, else in storage alone.
+ * The recipe can have been edited since.
  */
-function readChecked(r) {
-  const saved = store.get(`rb:checked:${r.id}`, []);
-  const checked = new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === 'string') : []);
-  for (const key of checked) {
-    const [ci, ii] = key.split('.');
-    if (!r.components[ci]?.ingredients?.[ii]) checked.delete(key);
-  }
-  return checked;
-}
-
-let shown = null; // the last recipe page drawn: { id, reset: its Untick all button, setChecked }
-
-/** Undo "Untick all": tick `keys` again, on that recipe's page when it is showing, else in storage alone. */
-function tickAgain(r, keys) {
-  if (shown?.id === r.id && $('#ing-reset') === shown.reset) {
-    for (const key of keys) shown.setChecked(key, true);
+function tickAgain(id, ticks) {
+  if (shown?.recipe.id === id && $('#ing-reset') === shown.reset) {
+    for (const key of readTicks(shown.recipe, ticks)) shown.setChecked(key, true);
     shown.reset.focus();
     return;
   }
+  const r = state.recipes.find((x) => x.id === id);
+  if (!r) return;
   const checked = readChecked(r);
-  for (const key of keys) {
+  for (const key of readTicks(r, ticks)) {
     checked.add(key);
-    store.set(`rb:checked:${r.id}`, [...checked]);
+    saveChecked(r, checked);
     emit('check', { recipe: r, key, checked: true, all: [...checked] });
   }
 }
@@ -203,7 +201,7 @@ export function renderRecipe(id) {
   const setChecked = (key, on) => {
     if (on) checked.add(key);
     else checked.delete(key);
-    store.set(`rb:checked:${r.id}`, [...checked]);
+    saveChecked(r, checked);
     for (const box of $$(`[data-check="${key}"]`)) box.checked = on; // here and in an open cook mode
     progress();
     emit('check', { recipe: r, key, checked: on, all: [...checked] });
@@ -214,11 +212,12 @@ export function renderRecipe(id) {
   });
   $('#ing-reset').addEventListener('click', () => {
     const keys = [...checked];
+    const ticks = saveTicks(r, keys);
     for (const key of keys) setChecked(key, false);
     $('#ing-h').closest('.panel').querySelector('input')?.focus();
-    if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r, keys) });
+    if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r.id, ticks) });
   });
-  shown = { id: r.id, reset: $('#ing-reset'), setChecked };
+  shown = { recipe: r, reset: $('#ing-reset'), setChecked };
 
   const playFrom = (t) => {
     const frame = $('#player iframe');

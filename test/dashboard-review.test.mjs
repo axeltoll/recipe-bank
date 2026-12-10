@@ -144,7 +144,8 @@ test('recipe page: a damaged checklist in storage cannot throw, and a view that 
   for (const file of ['recipe.js', 'home.js', 'cook.js', 'queue.js', 'core.js']) {
     assert.doesNotMatch(await read('public', 'ui', file), /new Set\(store\.get\(/, `${file}: a stored value is checked before it is iterated`);
   }
-  assert.match(recipeJs, /const checked = new Set\(Array\.isArray\(saved\) \? saved\.filter\(\(k\) => typeof k === 'string'\) : \[\]\);/);
+  // readTicks() takes any stored value: test/tick-identity.test.mjs opens the page on damaged ones.
+  assert.match(recipeJs, /const readChecked = \(r\) => readTicks\(r, store\.get\(/);
   // Same fallback as a feature route: the hash has changed, so the old view must not stay on screen.
   assert.match(app, /if \(next\.name === 'recipe'\) detail = renderDetail\(next, renderRecipe\);/);
   assert.match(app, /else if \(next\.name === 'queue'\) detail = renderDetail\(next, renderQueued\);/);
