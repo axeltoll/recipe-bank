@@ -92,8 +92,8 @@ test('a field the validator cannot print fails that file only; the rest and the 
 
 // The contract allows "chicken " and "quick ", but the filter trims what the reader picked, so the chip of such a key
 // or tag finds no recipe. A warning, not a problem: the file stays valid.
-test('an ingredient key or tag with a space at either end is a warning that names it', async () => {
-  const padded = makeRecipe('padded', 1, { tags: ['quick ', 'air fryer'] });
+test('an ingredient key or tag with whitespace at either end is a warning that names it', async () => {
+  const padded = makeRecipe('padded', 1, { tags: ['quick ', 'air fryer', 'batch\t'] });
   padded.components[0].ingredients[0].key = ' egg';
   assert.equal(filterRecipes([padded], { keys: [' egg'] }).length, 0, 'the reason for the warning');
   assert.equal(filterRecipes([padded], { tags: ['quick '] }).length, 0, 'the reason for the warning');
@@ -102,8 +102,9 @@ test('an ingredient key or tag with a space at either end is a warning that name
     const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.deepEqual(JSON.parse(r.stdout).warnings, [
-      { where: 'padded.json', message: 'ingredient key " egg" starts or ends with a space, so the ingredient filter never finds it' },
-      { where: 'padded.json', message: 'tag "quick " starts or ends with a space, so the tag filter never finds it' },
+      { where: 'padded.json', message: 'ingredient key " egg" starts or ends with whitespace, so the ingredient filter never finds it' },
+      { where: 'padded.json', message: 'tag "quick " starts or ends with whitespace, so the tag filter never finds it' },
+      { where: 'padded.json', message: 'tag "batch\\t" starts or ends with whitespace, so the tag filter never finds it' },
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
