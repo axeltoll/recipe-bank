@@ -228,11 +228,18 @@ function hostName(value) {
   }
 }
 
-/** Host names a write may be addressed to, besides loopback: RECIPE_BANK_HOSTS and a non-wildcard HOST. */
+/**
+ * Host names a write may be addressed to, besides loopback: RECIPE_BANK_HOSTS and a non-wildcard HOST. Each is
+ * written the way hostName() reads a Host header, so an IPv6 address may be listed bare ("fd7a::1") or in brackets,
+ * in its long or short form.
+ */
 export function allowedHosts(env = process.env) {
-  const names = String(env.RECIPE_BANK_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  const ipv6 = (name) => (/:.*:/.test(name) && !name.startsWith('[') ? `[${name}]` : name);
+  const listed = (name) => hostName(name) ?? name;
+  const names = String(env.RECIPE_BANK_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+    .map((h) => listed(ipv6(h)));
   const bind = String(env.HOST ?? '').trim().toLowerCase();
-  if (bind && !['0.0.0.0', '::', '[::]'].includes(bind)) names.push(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind);
+  if (bind && !['0.0.0.0', '::', '[::]'].includes(bind)) names.push(listed(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind));
   return names;
 }
 

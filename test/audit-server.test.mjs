@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createHandler } from '../server.mjs';
+import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
 import { parseVideoUrl } from '../lib/video.mjs';
 import { makeRecipe, tempBank } from './helpers/bank.mjs';
 
@@ -43,4 +43,17 @@ test('a short link that is a recipe in the bank is a 409 even when it now resolv
   const res = await call(handle, 'POST', '/api/queue', { url: SHORT });
   assert.equal(res.status, 409);
   assert.equal(res.body.recipeId, 'short-link');
+});
+
+test('RECIPE_BANK_HOSTS takes an IPv6 address written as HOST takes it', () => {
+  const json = { 'content-type': 'application/json' };
+  for (const listed of ['fd7a:115c:a1e0::1', 'FD7A:115C:A1E0::1', '[fd7a:115c:a1e0::1]', 'fd7a:115c:a1e0:0:0:0:0:1']) {
+    const hosts = allowedHosts({ RECIPE_BANK_HOSTS: listed });
+    for (const host of ['[fd7a:115c:a1e0::1]:4780', '[fd7a:115c:a1e0::1]']) {
+      assert.equal(hostRefusal({ host }, { hosts, peer: 'fd7a:115c:a1e0::2' }), null, `${listed} → ${host}`);
+      assert.equal(writeRefusal({ ...json, host, origin: `http://${host}` }, { hosts, peer: 'fd7a:115c:a1e0::2' }), null, `${listed} → ${host}`);
+    }
+    assert.equal(hostRefusal({ host: '[fd7a:115c:a1e0::9]:4780' }, { hosts })?.status, 403, 'another address stays refused');
+  }
+  assert.deepEqual(allowedHosts({ HOST: 'fd7a:115c:a1e0:0:0:0:0:1' }), ['[fd7a:115c:a1e0::1]'], 'HOST in the long form too');
 });
