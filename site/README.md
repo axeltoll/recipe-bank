@@ -156,7 +156,7 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 Every copy button goes through `copyText()` in `js/copy.js`, so they all behave the same:
 
 - **Copied:** the button itself reads "Copied" with a check mark for 1.2 s and is never narrower than before. A hidden live region says it once ("Copied", "Shopping list copied") and is emptied again. There is no other message.
-- **Blocked or missing clipboard** (an `http` address, a refused permission): the text appears selected in a read-only box under the button, labelled "Copying is blocked here. Copy this text yourself:". Escape closes it and puts focus back on the button.
+- **Blocked or missing clipboard** (an `http` address, a refused permission): the text appears selected in a read-only box under the button, labelled "Copying is blocked here. Copy this text yourself:". Its Close button or Escape takes it away and puts focus back on the copy button.
 - Call `copyText()` straight from the click, with no `await` before it: Safari refuses the clipboard otherwise.
 - A code block's button is `<button … data-copy-from="<id of the code>" hidden>`. The script shows it, so without JavaScript there is no dead button.
 
@@ -202,7 +202,7 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 **Everything else**
 
 - [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second.
-- [ ] Copy on a docs code block and Copy shopping list: "Copied" for a moment without the button getting narrower, also after a quick second press. With the clipboard blocked (open the preview through the machine's network address, or refuse the permission): the text box fits the panel at 390, its text is selected, Escape returns to the button, and opening another recipe takes the box away.
+- [ ] Copy on a docs code block and Copy shopping list: "Copied" for a moment without the button getting narrower, also after a quick second press. With the clipboard blocked (open the preview through the machine's network address, or refuse the permission): the text box fits the panel at 390, its text is selected, Close and Escape return to the button, and opening another recipe takes the box away.
 - [ ] The features: change a status in `data/features.json` without running the sync and reload. The card moves to the other group.
 - [ ] The docs menu below 1280 px: opens, closes with Escape and returns focus, and is a plain sidebar from 1280 px.
 - [ ] Keyboard only: the skip link appears on the first Tab and works; every control shows a focus ring; the order makes sense.

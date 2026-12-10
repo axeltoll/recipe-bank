@@ -54,6 +54,7 @@ function openBox(btn, text) {
   const box = document.createElement('div');
   const label = document.createElement('label');
   const field = document.createElement('textarea');
+  const close = document.createElement('button');
   box.className = 'press-copy-box';
   field.id = `press-copy-${++boxCount}`;
   label.htmlFor = field.id;
@@ -61,14 +62,20 @@ function openBox(btn, text) {
   field.readOnly = true;
   field.rows = 3;
   field.value = text;
-  field.addEventListener('keydown', (e) => {
+  close.type = 'button';
+  close.textContent = 'Close';
+  const leave = () => {
+    closeBox(btn);
+    btn.focus();
+  };
+  close.addEventListener('click', leave);
+  box.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault(); // Escape closes the box, not the dialog around it
     e.stopPropagation();
-    closeBox(btn);
-    btn.focus();
+    leave();
   });
-  box.append(label, field);
+  box.append(label, field, close);
   btn.after(box);
   boxes.set(btn, box);
   field.focus();
