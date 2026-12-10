@@ -174,3 +174,34 @@ test('week plan: adding a meal keeps keyboard focus in the add form', async () =
     week.destroy();
   });
 });
+
+// ---------- filter panel sections (public/features/filters.mjs) ----------
+
+test('filters: "Clear these" hides itself, so focus moves to the first control of that panel', async () => {
+  const { mount } = await import('../public/features/filters.mjs');
+  const recipes = [makeRecipe('alpha', 1, { tags: ['quick'] })];
+  for (const [sections, filter, first] of [
+    [['without'], { without: ['egg'] }, 'chip'],
+    [['nutrition'], { minProtein: 30 }, 'input'],
+  ]) {
+    const focused = [];
+    const el = Object.assign(new EventTarget(), {
+      innerHTML: '',
+      querySelector(sel) {
+        if (sel === '[data-summary]' || sel === '[data-clear]') return null;
+        if (sel === '.rbf-chip, input') {
+          const at = ['class="rbf-chip"', '<input'].map((s) => el.innerHTML.indexOf(s)).filter((i) => i >= 0);
+          if (!at.length) return null;
+          return { focus: () => focused.push(el.innerHTML.indexOf('class="rbf-chip"') === Math.min(...at) ? 'chip' : 'input') };
+        }
+        return null;
+      },
+    });
+    const panel = mount(el, { recipes, filter, persist: false, css: false, sections });
+    assert.match(el.innerHTML, /data-clear>Clear these/);
+    fire(el, 'click', { closest: (sel) => (sel === '[data-clear]' ? {} : null) });
+    assert.match(el.innerHTML, /data-clear hidden/, 'the button just pressed is gone');
+    assert.deepEqual(focused, [first], `${sections[0]}: focus lands in the same panel, not on the page`);
+    panel.destroy();
+  }
+});

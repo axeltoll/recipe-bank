@@ -149,7 +149,10 @@ export function mount(el, options = {}) {
       // Only what this panel shows: fields of sections that are not mounted here stay as they are.
       const off = extraFilter({});
       filter = { ...filter, ...Object.fromEntries(ownFields(opts.sections).map((k) => [k, off[k]])) };
-      return changed({ rerender: true });
+      changed({ rerender: true });
+      // The redraw replaced this button and hides it (nothing left to clear): keep focus in this panel.
+      el.querySelector('.rbf-chip, input')?.focus();
+      return;
     }
   };
   // Number inputs update the filter without re-rendering, so typing keeps focus.
