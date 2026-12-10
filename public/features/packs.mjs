@@ -272,22 +272,30 @@ export function mount(element, options = {}) {
       setStatus('import-status', 'Couldn’t load your recipes, so duplicates are not checked.', 'error');
     }
     if (destroyed) return;
-    showPlan(read, state.recipes ?? []);
+    showPlan(read, state.recipes ?? [], true);
   }
-  /** Plan `read` against `bank` and draw it. */
-  function showPlan(read, bank) {
+  /** Plan `read` against `bank` and draw it. `opened`: the reader has just opened it. */
+  function showPlan(read, bank, opened = false) {
     state.read = read;
     state.plan = planImport(read, bank);
     state.include = new Set(state.plan.items.filter((i) => IMPORTABLE.has(i.status)).map((i) => i.index));
-    renderImport();
+    renderImport(opened);
     renderShare();
   }
-  function renderImport() {
+  let sayTimer;
+  function renderImport(opened = false) {
     $('plan').innerHTML = state.plan ? renderPlan(state.plan, { include: state.include, canImport, busy: state.busy }) : '';
     // Only this line is read out, and only when it changes: each tick draws the whole list again. An unreadable pack
     // has an alert of its own.
     const said = state.plan?.ok ? `${state.plan.title}: ${planSummary(state.plan.counts)}` : '';
-    if ($('plan-said').textContent !== said) $('plan-said').textContent = said;
+    const line = $('plan-said');
+    clearTimeout(sayTimer);
+    if (line.textContent !== said) line.textContent = said;
+    else if (opened && said) {
+      // Another pack with the same title and counts: a live region speaks when its text changes (ui/press.js announce).
+      line.textContent = '';
+      sayTimer = setTimeout(() => { line.textContent = said; }, 50);
+    }
     if (!options.explainDisabled || state.busy) return; // while an import runs the button stays `disabled`
     const btn = element.querySelector('[data-act="import"]');
     if (!btn?.disabled) return;

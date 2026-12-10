@@ -53,6 +53,16 @@ test('an opened pack is announced in one line, not recipe by recipe, and a tick 
   assert.equal(said.length, before, 'but nothing was written to the live line');
 });
 
+test('each opened pack is announced, also when it has the title and the counts of the one before', async () => {
+  const { node, open } = panel();
+  const said = node('plan-said').texts;
+  for (const id of ['beta', 'gamma']) await open(JSON.stringify(exportPack([makeRecipe(id, id.length)], { title: 'For you' })));
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  // Emptied first, and filled a moment later: a live region only speaks when its text changes.
+  assert.deepEqual(said.filter((text, i) => text !== said[i - 1]), ['For you: 1 new', '', 'For you: 1 new']);
+  assert.match(node('plan').innerHTML, /gamma/i);
+});
+
 test('a file that is no pack is announced by its own alert alone', async () => {
   const { node, open } = panel();
   await open(pack);
