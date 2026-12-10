@@ -73,6 +73,8 @@ export function setupAdd({ rerender, reload }) {
     const video = parse();
     if (STATIC) {
       if (!video) {
+        attempt += 1; // a copy just before no longer closes the dialog
+        endCopied(submit);
         $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
         err.textContent = 'Not a supported video link yet';
         return;
