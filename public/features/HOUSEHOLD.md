@@ -101,7 +101,7 @@ Every colour, spacing and radius is read through a custom property with a fallba
 | `--rb-border` | `--line-strong`, then `#8f8378` | Borders |
 | `--rb-rule` | `--rb-border`, `--line`, then `#e6ddd1` | Separators |
 | `--rb-accent` | `--accent`, then `#c2410c` | Buttons and chart bars |
-| `--rb-accent-strong` | `--rb-accent`, `--accent-strong`, then `#a83a0b` | Pressed and hovered buttons |
+| `--rb-accent-strong` | `--rb-accent`, `--accent-strong`, then `#a83a0b` | Hovered buttons |
 | `--rb-accent-text` | `--rb-accent`, `--accent-text`, then `#9a3412` | Accent-coloured text |
 | `--rb-on-accent` | `--accent-ink`, then `#fff` | Button text |
 | `--rb-focus` | `--focus`, then `#1f1a16` | Visible keyboard focus |
