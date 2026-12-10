@@ -35,28 +35,25 @@
           "key": "chicken",
           "amount": "1 lb",
           "basis": "description",
-          "note": "CONFLICT: the description lists '1lb chicken breast', but the narration says 'ground chicken' and the frames show raw ground/minced chicken in the bowl. Whether the creator ground the breast or used pre-ground chicken is not stated; both surfaces preserved."
+          "note": "The written recipe says chicken breast. The voiceover says ground chicken, and the video shows ground chicken in the bowl. Whether the creator ground the breast or bought it ground isn't said."
         },
         {
           "item": "Soy sauce",
           "key": "soy sauce",
           "amount": "1 tbsp",
-          "basis": "description",
-          "note": "This is the filling's 1 tbsp soy sauce; the dipping sauce separately uses 1/4 cup."
+          "basis": "description"
         },
         {
           "item": "Sesame oil",
           "key": "sesame oil",
           "amount": "2 tsp",
-          "basis": "description",
-          "note": "Filling allocation; the dipping sauce separately uses 2 tsp."
+          "basis": "description"
         },
         {
           "item": "Green onions, chopped",
           "key": "spring onion",
           "amount": null,
-          "basis": "unstated",
-          "note": "Source says 'Green onions chopped' with no quantity; also used as a garnish."
+          "basis": "unstated"
         },
         {
           "item": "Garlic cloves",
@@ -69,7 +66,7 @@
           "key": "chilli oil",
           "amount": "2 tsp",
           "basis": "description",
-          "note": "PLACEMENT CONFLICT: the description lists 2 tsp chili oil among the main ingredients (implying it goes in the filling) but its own method step 6 says 'Garnish with sauce, chili oil...' \u2014 i.e. drizzled on at the end. The narration also puts chili oil in the filling mix, and the video shows it both in the bowl (0:08) and spooned over the cooked dumplings (0:23). How the 2 tsp is divided is not stated."
+          "note": "The video uses it twice: in the filling and spooned over at the end. How to split the 2 tsp isn't said."
         },
         {
           "item": "Grated ginger",
@@ -82,14 +79,14 @@
           "key": "honey",
           "amount": "a little bit",
           "basis": "spoken",
-          "note": "NARRATION-ONLY: 'a little bit of honey' is added to the filling in the video but does NOT appear in the description ingredient list."
+          "note": "Only in the video; the written recipe leaves it out."
         },
         {
           "item": "White pepper",
           "key": "white pepper",
           "amount": null,
           "basis": "unstated",
-          "note": "NARRATION-ONLY: 'some white pepper' is added to the filling in the video but does NOT appear in the description ingredient list. No quantity given."
+          "note": "Only in the video; the written recipe leaves it out."
         }
       ],
       "steps": [
@@ -111,14 +108,14 @@
           "key": "wonton wrapper",
           "amount": null,
           "basis": "unstated",
-          "note": "No count given; enough to cap each filling mound."
+          "note": "One for each mound of filling."
         },
         {
           "item": "Chicken broth",
           "key": "chicken stock",
           "amount": "1/4 cup",
           "basis": "description",
-          "note": "Description says 'chicken broth'; the narration says 'chicken stock'. Wording drift preserved; existing chicken-stock filter key reused."
+          "note": "The voiceover calls it chicken stock."
         }
       ],
       "steps": [
@@ -172,14 +169,14 @@
           "key": "sesame seeds",
           "amount": null,
           "basis": "unstated",
-          "note": "Listed in the description ingredients and as a garnish in step 6; narration does not mention them. No quantity."
+          "note": "Only in the written recipe; the voiceover doesn't mention them."
         },
         {
           "item": "Green onions, chopped (garnish)",
           "key": "spring onion",
           "amount": null,
           "basis": "unstated",
-          "note": "Reserved from the chopped green onions; garnish quantity not separately stated."
+          "note": "From the same chopped green onions as the filling."
         }
       ],
       "steps": [
@@ -191,30 +188,17 @@
     }
   ],
   "notes": [
-    "Source is split: the 30-second narration is the cooking demo; the description carries the measured ingredient list and method. They disagree in several places, and every disagreement is preserved rather than repaired.",
-    "CHICKEN FORM: description says '1lb chicken breast'; narration says 'ground chicken' and the frames confirm raw ground/minced chicken. Recorded as both; the creator never says whether the breast was ground down.",
-    "EXTRA FILLING INGREDIENTS: the narration adds honey and white pepper to the filling; neither appears in the description list. Added as rows named from the narration: honey with the spoken 'a little bit', white pepper ('some') with no amount.",
-    "CHILI OIL PLACEMENT: the description's ingredient list implies 2 tsp chili oil in the filling, but its own step 6 and the garnish use put chili oil on at the end. The frames show both uses, so the oil goes in twice.",
-    "STEAM TIME: description 10\u201315 minutes; narration 15 minutes. Both recorded; do not pick one.",
-    "BROTH vs STOCK wording drift (description 'chicken broth', narration 'chicken stock') preserved; same liquid, one 1/4 cup amount.",
-    "Sesame seeds appear only in the description (ingredients + step 6), not the narration. Green onions are used in both the filling and the garnish.",
-    "Vision read (control-proven) of frames at 5/8/13/21 s confirmed: ground/minced chicken, honey squeezed over garlic/green-onion/chili on the meat, a lifted scoop of mixed filling, and dumplings steaming in a shallow liquid pool; NO readable on-screen text anywhere. tesseract over 11 frames returned only noise.",
-    "Capture-time metrics (3,205,186 views / 98,806 likes / 990 comments) are platform snapshots, not reach or conversion evidence.",
-    "Creator hook is a substitution/pork-free framing ('if you can't eat pork but want one pan easy chicken dumplings') and a pot-pie comparison ('Who needs a pot pie when you've got THIS?'); both are creator claims."
+    "In the video the dumplings steam in a shallow layer of liquid."
   ],
   "gaps": [
-    "Yield/dumpling count is unstated, so wonton-wrapper count and per-pan batch size cannot be derived.",
-    "Chicken form is unresolved: 'chicken breast' (description) vs 'ground chicken' (narration + frames). No instruction to grind is given.",
-    "No measured quantity for honey ('a little bit') and none at all for white pepper ('some').",
-    "Green onion, sesame seed and garnish-green-onion quantities are unstated.",
-    "Chili oil goes in the filling and on top, but how the 2 tsp is split between them is unstated.",
-    "Steam time is 10\u201315 minutes (description) or 15 minutes (narration); the exact target and the doneness cue beyond 'until cooked' are unstated.",
-    "Sear heat/temperature, pan size, oil for searing and the sauce's mixing/heating method are unstated.",
-    "Internal doneness temperature for the chicken is not given.",
-    "No nutrition information is provided on any surface."
+    "How many dumplings this makes isn't given, so there is no count for the wonton wrappers either.",
+    "Amounts for the green onions, sesame seeds and white pepper aren't given. The honey is only \u201ca little bit\u201d.",
+    "The steaming time differs: 10\u201315 minutes in the written recipe, 15 minutes in the voiceover. \u201cUntil cooked\u201d is the only sign of doneness; no inside temperature for the chicken is given.",
+    "The heat for searing, the pan size and whether to oil the pan aren't given.",
+    "No nutrition figures are given."
   ],
   "source": {
-    "evidence": "Public description (measured ingredient list + 6-step method), YouTube transcript-API (17 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 11 sampled frames: tesseract sweep (noise only) plus one control-proven auxiliary-vision read confirming ground chicken, the honey pour, the filling scoop, steaming dumplings and no on-screen text. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
-    "quantity_basis": "Quantities come from the creator's description; the narration supplies two additional filling ingredients (honey, white pepper), only honey with a rough amount ('a little bit'). Where the two sources conflict (chicken form, chili-oil placement, steam time, broth/stock wording), both readings are recorded and none is silently chosen. No amounts, temperatures or times were invented from generic cooking knowledge; vague filler ('some') is treated as unstated."
+    "evidence": "YouTube captions, the video description and sampled frames.",
+    "quantity_basis": "Amounts are from the written recipe in the video description. The honey and white pepper are only in the voiceover. No text shows on screen in the frames checked."
   }
 }
