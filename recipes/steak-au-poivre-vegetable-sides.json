@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-10-27",
   "analyzed": "2026-10-31",
-  "summary": "Grilled filet mignon with a brandy, cream and green-peppercorn sauce, crispy roasted potatoes, honey-thyme carrots, Parmesan cauliflower and steam-charred green beans. Brian demonstrates the full meal workflow, but supplies no serving count or measured ingredient quantities.",
+  "summary": "Grilled filet mignon with a brandy, cream and green-peppercorn sauce, crispy roasted potatoes, honey-thyme carrots, Parmesan cauliflower and steam-charred green beans. Brian shows the whole meal, but gives no number of servings and no measured amounts.",
   "serves": null,
   "tags": ["steak", "beef", "peppercorn sauce", "potato", "carrot", "cauliflower", "green bean", "grill", "oven", "dinner"],
   "components": [
@@ -108,7 +108,7 @@
       ],
       "steps": [
         { "text": "Season the steaks heavily the night before, as Brian says he did. The seasoning ingredients, steak count, weight and thickness are not supplied.", "t": 152 },
-        { "text": "Coat the steaks in a little oil and grill. The video does not state grill temperature, time per side or a target internal temperature; the guests arriving in ten minutes is not a cooking-time instruction.", "t": 150 },
+        { "text": "Coat the steaks in a little oil and grill. The video doesn't give the grill temperature, the time per side or a target internal temperature; Brian mentions guests arriving in ten minutes, but that isn't a cooking time.", "t": 150 },
         { "text": "Let the steaks rest for a few minutes before plating.", "t": 156 }
       ]
     },
