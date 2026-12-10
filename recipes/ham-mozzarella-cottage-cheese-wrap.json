@@ -25,7 +25,7 @@
         { "item": "Eggs", "key": "egg", "amount": "2", "basis": "description" },
         { "item": "Parmesan", "key": "parmesan", "amount": "15g", "basis": "description" },
         { "item": "Italian seasoning", "key": "italian seasoning", "amount": null, "basis": "unstated" },
-        { "item": "Garlic — Louis's recreation addition", "key": "garlic", "amount": null, "basis": "unstated", "note": "Louis adds garlic in the video, without an amount. It isn't in the written recipe, so leave it out to follow that version." }
+        { "item": "Garlic (optional)", "key": "garlic", "amount": null, "basis": "unstated", "note": "Louis adds garlic in the video, without an amount. It isn't in the written recipe, so leave it out to follow that version." }
       ],
       "steps": [
         { "text": "Blend the cottage cheese, eggs, Parmesan and Italian seasoning until smooth. Louis also adds garlic, without an amount; it isn't in the written recipe.", "t": 0 },
