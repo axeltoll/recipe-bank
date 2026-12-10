@@ -30,3 +30,8 @@ test('search: commas between words separate them, as in the placeholder "Dish, c
   assert.deepEqual(found('feta,pasta'), ['feta-chicken-pasta-bake']);
   assert.equal(found(' , ').length, RECIPES.length, 'commas alone search for nothing');
 });
+
+test('search: a creator is found by the handle the recipe page shows', () => {
+  assert.deepEqual(found('@dimsimlim'), ['pad-kra-pao-pork']);
+  assert.deepEqual(found('LouisHowardpt'), found('Louis Howard'));
+});
