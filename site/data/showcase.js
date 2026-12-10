@@ -53,7 +53,7 @@ export default [
             "t": 3
           },
           {
-            "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.",
+            "text": "Turn the heat to medium and wait. Season the top side now; the creator keeps it simple.",
             "t": 16
           },
           {
