@@ -228,6 +228,28 @@ test('gray: in the phone filter sheet the reason is announced inside it, the bub
   }
 });
 
+test('gray: a new reason while the bubble is open is in the bubble too', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const btn = buttonIn();
+    const other = buttonIn();
+    explainDisabled(btn, 'Already at 1 serving');
+    onPage('click', event(btn));
+    const bubble = document.body.children.find((c) => c.className === 'press-why');
+    Object.assign(bubble, { offsetWidth: 200, offsetHeight: 60 }); // the longer text takes more room
+    explainDisabled(other, 'Another button');
+    assert.equal(bubble.textContent, 'Already at 1 serving');
+    explainDisabled(btn, 'Already below 1 serving');
+    assert.equal(bubble.isConnected, true);
+    assert.equal(bubble.textContent, 'Already below 1 serving');
+    assert.equal(bubble.style.top, '32px', 'placed again: 60 high, 8 above the button at 100');
+    explainDisabled(btn, null);
+    assert.equal(bubble.isConnected, false);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 // ---------- Undo ----------
 
 const bar = () => document.body.children.find((c) => c.className.includes('undo-toast'));

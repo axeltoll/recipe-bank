@@ -217,6 +217,10 @@ export function explainDisabled(btn, reason) {
   btn.dataset.why = reason;
   btn.setAttribute('aria-disabled', 'true');
   describe(btn, note.id, true);
+  if (bubbleFor === btn && bubble.textContent !== reason) {
+    bubble.textContent = reason;
+    placeWhy();
+  }
 }
 
 // ---------- Undo ----------
