@@ -60,6 +60,13 @@ test('RECIPE_BANK_HOSTS takes an IPv6 address written as HOST takes it', () => {
   assert.deepEqual(allowedHosts({ HOST: 'fd7a:115c:a1e0:0:0:0:0:1' }), ['[fd7a:115c:a1e0::1]'], 'HOST in the long form too');
 });
 
+test('a wildcard HOST adds no name, however it is written', () => {
+  for (const HOST of ['0.0.0.0', '0', '::', '[::]', '::0', '0:0:0:0:0:0:0:0', '[0:0:0:0:0:0:0:0]']) {
+    assert.deepEqual(allowedHosts({ HOST }), [], HOST);
+  }
+  assert.deepEqual(allowedHosts({ HOST: '::', RECIPE_BANK_HOSTS: 'box.local' }), ['box.local'], 'listed names stay');
+});
+
 test('packs import --write: a recipe whose id is too long for a file name is reported, the others are still created', async (t) => {
   const long = 'a'.repeat(300);
   const dir = await tempBank();
@@ -79,7 +86,7 @@ test('packs import reads a pack file saved with a UTF-8 byte order mark, as the 
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'pack.json');
   const text = serializePack(exportPack([makeRecipe('alpha', 1)], { title: 'One' }));
-  await writeFile(file, `﻿${text}`);
+  await writeFile(file, `\uFEFF${text}`);
   // The dashboard reads the file with Blob.text(), whose UTF-8 decoding drops the mark.
   assert.equal(await new Blob([await readFile(file)]).text(), text);
   assert.equal(await readPackFile(file), text);
