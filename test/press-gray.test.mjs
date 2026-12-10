@@ -83,3 +83,29 @@ test('scaler: without explainDisabled, Fewer is natively disabled at 1', () => {
   mountScale(el, { recipe: makeRecipe('alpha', 1, { serves: '1' }), css: false });
   assert.equal(el.querySelector('[data-step="-1"]').disabled, true);
 });
+
+// ---------- home ----------
+
+test('home: Clear all says no filters are on, and works again as soon as one is', async () => {
+  installUiResolver();
+  const { document, get } = installBrowser(['view', 'grid', 'result-label', 'filter-count', 'filter-done', 'clear', 'active-filters']);
+  document.dispatchEvent = () => true;
+  const { state } = await import('../public/ui/core.js');
+  const { refresh } = await import('../public/ui/home.js');
+  const clear = get('clear');
+  let note = null;
+  clear.after = (el) => { note = el; };
+
+  refresh();
+  assert.equal(clear.disabled, false, 'not natively disabled');
+  assert.equal(clear.getAttribute('aria-disabled'), 'true');
+  assert.equal(note.textContent, 'No filters are on');
+  assert.equal(clear.getAttribute('aria-describedby'), note.id);
+
+  note.remove = () => { note = null; };
+  state.q = 'rice';
+  refresh();
+  assert.equal(clear.getAttribute('aria-disabled'), null);
+  assert.equal(note, null);
+  state.q = '';
+});
