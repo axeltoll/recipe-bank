@@ -210,3 +210,20 @@ test('undo: leaving the page commits at once', () => {
     mock.timers.reset();
   }
 });
+
+test('undo: the returned function ends its own offer only', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    log.length = 0;
+    const endSoup = offer('Soup');
+    const endStew = offer('Stew');
+    assert.deepEqual(log, ['commit Soup'], 'the next removal finished it');
+    endSoup();
+    assert.deepEqual(log, ['commit Soup'], 'the offer open now is not its own');
+    endStew();
+    endStew();
+    assert.deepEqual(log, ['commit Soup', 'commit Stew']);
+  } finally {
+    mock.timers.reset();
+  }
+});
