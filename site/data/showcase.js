@@ -233,7 +233,7 @@ export default [
             "key": "onion powder",
             "amount": "1 tsp",
             "basis": "description",
-            "note": "He ran out and used a little fresh onion in the video"
+            "note": "Louis ran out and used a little fresh onion in the video"
           },
           {
             "item": "Garlic powder",
