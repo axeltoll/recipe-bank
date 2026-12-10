@@ -211,6 +211,10 @@ async function readBody(req, max = QUEUE_BODY_LIMIT) {
 // Requests without Origin, Sec-Fetch-Site or Host from this machine (curl, scripts, tests calling the
 // handler) pass 1 and 2.
 
+// A click inside the dashboard passes all three, so another website must not be able to show the dashboard in a
+// (hidden) frame and place its own buttons under the reader's pointer: only this server's own pages may frame it.
+const FRAME_POLICY = "frame-ancestors 'self'";
+
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
 const LOOPBACK_PEER = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3})$/i;
@@ -530,7 +534,11 @@ export function createHandler({
     if (!file.startsWith(base + sep)) return json(res, 403, { error: 'Forbidden' });
     try {
       const data = await readFile(file);
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.writeHead(200, {
+        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'cache-control': 'no-cache',
+        'content-security-policy': FRAME_POLICY,
+      });
       res.end(data);
     } catch {
       json(res, 404, { error: 'Not found' });
