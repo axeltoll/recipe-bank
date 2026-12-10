@@ -1,6 +1,7 @@
-# Button interactions: proposal
+# Button interactions
 
-Status: **proposal, waiting for the owner's approval.** No app code changes until the placement below is approved.
+Status: **the owner approved P1 on 10 Dec 2026** (Copied, gray with a reason, Undo). P2 and P3 are not
+approved: no code for them until the owner asks.
 
 A review of 14 button interaction patterns (spinner then check, hold to fill, slide to confirm, shake on error, heart
 pop, grows to screen, "Copied", disabled with a reason, plus menu, bouncy switch, frosted glass, undo instead of
@@ -86,6 +87,8 @@ code. It follows the same contract instead (names, timings, accessibility rules)
 the undo time runs out, or at once when the page is hidden (`fetch` with `keepalive`). No API change.
 
 ## 4. Open questions for the owner
+
+P1 is built with the recommended answers to 1 and 2. Question 3 stays open.
 
 1. **Queue Remove:** delay the DELETE until the undo time runs out (recommended, no API change), or add a restore
    endpoint to the server?
