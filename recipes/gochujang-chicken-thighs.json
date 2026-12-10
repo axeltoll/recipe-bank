@@ -56,9 +56,9 @@
         { "item": "Fresh ginger, grated", "key": "ginger", "amount": null, "basis": "unstated" },
         { "item": "Garlic", "key": "garlic", "amount": null, "basis": "unstated" },
         { "item": "Gochujang", "key": "gochujang", "amount": null, "basis": "unstated" },
-        { "item": "Soju (or sake, or white wine)", "key": "soju", "amount": "enough to deglaze", "basis": "spoken" },
+        { "item": "Soju (or sake, or white wine)", "key": "soju", "amount": null, "basis": "unstated" },
         { "item": "Chicken stock or kombu dashi", "key": "chicken stock", "amount": null, "basis": "unstated" },
-        { "item": "Pickle juice from the cucumbers", "key": "cucumber", "amount": "all of it", "basis": "spoken" },
+        { "item": "Pickle juice from the cucumbers", "key": "cucumber", "amount": null, "basis": "unstated" },
         { "item": "Butter", "key": "butter", "amount": null, "basis": "unstated" }
       ],
       "steps": [
@@ -104,7 +104,7 @@
       ],
       "steps": [
         { "text": "Spoon the pan sauce onto the plate and set the gochujang thighs on top.", "t": 110 },
-        { "text": "Add the cucumbers, crushed potatoes and gochujang mayo, then finish with sesame seeds and fresh coriander.", "t": 139 }
+        { "text": "Toss the crushed potatoes in the gochujang mayo, finish them with sesame seeds and fresh coriander, then plate them with the cucumbers.", "t": 139 }
       ]
     }
   ],

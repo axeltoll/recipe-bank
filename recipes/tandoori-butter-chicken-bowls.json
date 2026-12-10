@@ -29,7 +29,7 @@
         { "item": "Paprika", "key": "paprika", "amount": null, "basis": "unstated", "note": "listed in the seasoning mix" },
         { "item": "Minced garlic", "key": "garlic", "amount": null, "basis": "unstated" },
         { "item": "Low-fat yogurt", "key": "yoghurt", "amount": null, "basis": "unstated" },
-        { "item": "Lemon juice", "key": "lemon", "amount": null, "basis": "unstated", "note": "“a squeeze”" },
+        { "item": "Lemon juice", "key": "lemon", "amount": "a squeeze", "basis": "spoken" },
         { "item": "Olive oil", "key": "olive oil", "amount": null, "basis": "unstated" }
       ],
       "steps": [
@@ -122,13 +122,13 @@
     "note": "Number matches the end card shown on screen. The voiceover says “only 600 calories”, 34 kcal below the card and description — the spoken figure is a rounded hook."
   },
   "notes": [
-    "On-screen cards name the ingredients but give almost no amounts: the only quantity in the whole video is 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook (link in bio, advertised at 50% off, 200+ recipes).",
+    "On-screen cards name the ingredients but give almost no amounts: the only measured quantity in the whole video is 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook (link in bio, advertised at 50% off, 200+ recipes).",
     "Voiceover says bake/grill 25 minutes; the card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes grill/broil, which lands on 25–27 minutes.",
     "The salad card also lists pomegranate, honey, sumac and chilli flakes, which the voiceover skips (“all the ingredients listed on screen”).",
     "FeastRecipes runs the same funnel as its pesto chicken subs short: teach the method free, withhold the written quantities, sell the PDF — see the pesto-chicken-subs card for the companion capture."
   ],
   "gaps": [
-    "No amounts for the marinade: seasoning mix (salt, turmeric, tandoori masala, garam masala, paprika), garlic, yogurt, lemon juice or olive oil.",
+    "No amounts for the marinade: seasoning mix (salt, turmeric, tandoori masala, garam masala, paprika), garlic, yogurt or olive oil; the lemon juice is only “a squeeze”.",
     "No amounts for the rice: butter, onion, the rice seasoning, cinnamon sticks, tomato paste or basmati rice.",
     "No amounts for the sauce: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk, cream cheese.",
     "No amounts for the salad or the yogurt topping.",
@@ -136,6 +136,6 @@
     "No storage/reheat instructions beyond “store the salad in the fridge”."
   ],
   "source": {
-    "quantity_basis": "1600 g chicken from the on-screen card (pixels); every other amount is unstated — the cards list ingredient names only. Macros from the end card and the video description. Times from the on-screen cook cards, cross-checked against the voiceover."
+    "quantity_basis": "1600 g chicken from the on-screen card (pixels) and the spoken squeeze of lemon; every other amount is unstated — the cards list ingredient names only. Macros from the end card and the video description. Times from the on-screen cook cards, cross-checked against the voiceover."
   }
 }
