@@ -65,6 +65,8 @@ test('"5 more minutes" and "5–7 extra minutes" are durations (tandoori-butter-
     { seconds: 300, label: '5–7 min' },
   ]);
   assert.deepEqual(durations('Rest 2 further minutes'), [{ seconds: 120, label: '2 min' }]);
+  assert.deepEqual(durations('Cook 5 additional minutes'), [{ seconds: 300, label: '5 min' }]);
+  assert.deepEqual(durations('Grill 2 to 3 additional mins'), [{ seconds: 120, label: '2–3 min' }]);
   assert.deepEqual(durations('Bake 1 hour and 30 more minutes'), [{ seconds: 5400, label: '1 h 30 min' }]);
   assert.deepEqual(durations('Add 2 more tablespoons'), [], 'not a time unit');
 });

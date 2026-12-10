@@ -1,7 +1,8 @@
 // The one behaviour of every copy button on the site: the Copy buttons on code blocks (initCopy, started by
 // main.js) and the showcase's Copy shopping list (showcase.js). On success the button itself reads "Copied" for a
 // moment and a screen reader hears it once. Where the browser blocks the clipboard, the text appears selected in a
-// box after the button. The dashboard's version is public/ui/press.js; the two share no code.
+// box after the button, which Close or Escape takes away. The dashboard's version is public/ui/press.js; the two share
+// no code.
 
 /** How long a button reads "Copied". */
 export const COPIED_MS = 1200;
@@ -24,11 +25,17 @@ function flash(button) {
     button.style.minWidth = `${button.offsetWidth}px`; // never narrower under the pointer
     button.innerHTML = COPIED;
   }
-  shown.timer = setTimeout(() => {
-    flashes.delete(button);
-    button.replaceChildren(...shown.label);
-    button.style.minWidth = '';
-  }, COPIED_MS);
+  shown.timer = setTimeout(() => endFlash(button), COPIED_MS);
+}
+
+/** Back to the button's own label, if it reads "Copied". */
+function endFlash(button) {
+  const shown = flashes.get(button);
+  if (!shown) return;
+  clearTimeout(shown.timer);
+  flashes.delete(button);
+  button.replaceChildren(...shown.label);
+  button.style.minWidth = '';
 }
 
 /** Say `text` once to a screen reader. It leaves the page again, so nobody comes across it later. */
@@ -56,10 +63,12 @@ function closeBox(button) {
 }
 
 function openBox(button, text) {
+  endFlash(button); // "Copied" of the press before
   closeBox(button);
   const box = document.createElement('div');
   const label = document.createElement('label');
   const field = document.createElement('textarea');
+  const close = document.createElement('button');
   box.className = 'copy-box';
   field.id = `copy-box-${++boxCount}`;
   label.htmlFor = field.id;
@@ -67,14 +76,21 @@ function openBox(button, text) {
   field.readOnly = true;
   field.rows = 3;
   field.value = text;
-  field.addEventListener('keydown', (e) => {
+  close.type = 'button';
+  close.className = 'btn btn-small';
+  close.textContent = 'Close';
+  const leave = () => {
+    closeBox(button);
+    button.focus();
+  };
+  close.addEventListener('click', leave);
+  box.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault();
     e.stopPropagation(); // this Escape is for the box, not for an open docs menu
-    closeBox(button);
-    button.focus();
+    leave();
   });
-  box.append(label, field);
+  box.append(label, field, close);
   button.after(box);
   boxes.set(button, box);
   field.focus();

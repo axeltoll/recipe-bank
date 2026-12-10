@@ -27,14 +27,14 @@ const DIR = join(resolve(process.env.RECIPE_BANK_DIR || join(import.meta.dirname
 let changed = 0;
 let problems = 0;
 const fail = (f, msg) => { problems++; console.error(`✗ ${f}: ${msg}`); };
-let files = [];
+let files = null; // null: the folder could not be read
 try {
   files = (await readdir(DIR)).filter((f) => f.endsWith('.json')).sort();
 } catch (e) {
   fail('recipes', e.code === 'ENOENT' ? 'recipes/ is missing' : `recipes/ could not be read (${e.message})`);
 }
 
-for (const f of files) {
+for (const f of files ?? []) {
   let recipe;
   try {
     recipe = JSON.parse(await readFile(join(DIR, f), 'utf8'));
@@ -71,10 +71,12 @@ for (const f of files) {
   }
 }
 
-const summary = `${files.length} recipe(s), contract version ${SCHEMA_VERSION}: `;
-if (!changed) console.log(summary + 'nothing to migrate.');
-else if (write) console.log(summary + `${changed} file(s) updated.`);
-else console.log(summary + `${changed} file(s) would change. Run again with --write to save.`);
+if (files) {
+  const summary = `${files.length} recipe(s), contract version ${SCHEMA_VERSION}: `;
+  if (!changed) console.log(summary + 'nothing to migrate.');
+  else if (write) console.log(summary + `${changed} file(s) updated.`);
+  else console.log(summary + `${changed} file(s) would change. Run again with --write to save.`);
+}
 if (problems) {
   console.error(`${problems} problem(s).`);
   process.exitCode = 1;

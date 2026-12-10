@@ -327,6 +327,7 @@ p { text-wrap: pretty; }
   border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
   font: 400 var(--text-md) / var(--lh-body) var(--font-mono); /* 16 px: no zoom on focus in iOS */
 }
+.copy-box .btn { justify-self: start; }
 .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .cta-note { font-size: var(--text-sm); color: var(--muted); }
 .text-link {

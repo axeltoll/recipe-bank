@@ -8,9 +8,8 @@ import { columnCount, gridMove, recipeHash, queueHash } from '/lib/nav.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, hub, emit, icon, isPhone, onPhoneChange, removeQueued,
 } from './core.js';
-import { copyButton } from './press.js';
+import { copyButton, explainDisabled } from './press.js';
 import { stateBlock } from './states.js';
-import { explainDisabled } from './press.js';
 
 const CHIP_LIMIT = 16;
 const VIEW_KEY = 'rb:view'; // 'list' = the compact list; anything else = cards
@@ -148,7 +147,10 @@ export function renderHome() {
   const grid = $('#grid');
   grid.addEventListener('click', (e) => {
     const action = e.target.closest('[data-action]')?.dataset.action;
-    if (action === 'clear') clearAll();
+    if (action === 'clear') {
+      clearAll();
+      $('.card-link', grid)?.focus(); // the pressed button is gone; not the search field, which opens a phone keyboard
+    }
     if (action === 'add') $('#open-add').click();
   });
   grid.addEventListener('keydown', onGridKey);

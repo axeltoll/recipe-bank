@@ -150,6 +150,7 @@ test('scripts/migrate.mjs: a data folder with no recipes directory is a reported
     const out = await runScript('migrate.mjs', [], { RECIPE_BANK_DIR: dir });
     assert.equal(out.code, 1);
     assert.equal(out.stderr, '✗ recipes: recipes/ is missing\n1 problem(s).\n');
+    assert.equal(out.stdout, '', 'no "nothing to migrate" for recipes it could not read');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

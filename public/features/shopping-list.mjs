@@ -44,10 +44,10 @@ export function renderShoppingList(list, checked = new Set(), { title = 'Shoppin
       <header class="rbf-head">
         <h2>${esc(title)}</h2>
         <p class="rbf-muted" data-progress>${done} of ${list.itemCount} ticked</p>
-        <span class="rbf-actions">
+        <div class="rbf-actions">
           <button type="button" class="rbf-btn" data-copy>Copy list</button>
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
-        </span>
+        </div>
       </header>
       <p class="rbf-for">For ${list.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
       <p class="rbf-note">Amounts are as each creator gave them, listed per recipe and never added up. <i>Amount not given</i> means the video didn't say.</p>
@@ -153,11 +153,11 @@ export function renderPurchaseList(purchase, checked = new Set(), {
       <header class="rbf-head">
         <h2>${esc(title)}</h2>
         <p class="rbf-muted" data-progress>${done} of ${purchase.itemCount} ticked</p>
-        <span class="rbf-actions">
+        <div class="rbf-actions">
           <button type="button" class="rbf-btn" data-copy>Copy list</button>
           <button type="button" class="rbf-btn rbf-btn-quiet" data-print>Print</button>
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
-        </span>
+        </div>
       </header>
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
       <p class="rbf-for">Meals: ${purchase.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
@@ -347,7 +347,7 @@ export function mount(el, options = {}) {
       const at = pantry.indexOf(key);
       changePantry(`Removed from the pantry: ${key}`, pantry.filter((k) => k !== key), key);
       const chips = pantryChips();
-      if (chips.length) chips[Math.min(at, chips.length - 1)].focus();
+      if (chips.length) chips[Math.min(Math.max(at, 0), chips.length - 1)].focus();
       else focusOn('.rbf-pantry-edit summary'); // not the text field: that opens a phone's keyboard
       return;
     }

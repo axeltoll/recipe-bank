@@ -180,6 +180,8 @@ test('shopping list renders merged items, ticks and the empty state', () => {
   assert.doesNotMatch(html, /data-untick hidden/);
   // With nothing ticked the button is there but hidden, so ticking a box can show it without a re-render.
   assert.match(shoppingListUi.renderShoppingList(list), /data-untick hidden>Untick all</);
+  // The box of a blocked copy is a <div> in this row, so the row is no <span>.
+  assert.match(html, /<div class="rbf-actions">/);
   assert.match(shoppingListUi.renderShoppingList(shoppingList([])), /Plan some recipes and their ingredients show up here/);
   const bad = shoppingListUi.renderShoppingList(shoppingList([evil]));
   assert.doesNotMatch(bad, /<img|<svg|<i>Pork|<script/);
@@ -217,12 +219,17 @@ test('the scaler names what the recipe makes, not only the size word in front of
   assert.equal(unit('4 generous servings', 2), 'generous servings');
   assert.equal(unit('Large pot makes 4 large servings'), 'large servings');
   assert.equal(unit('4 extra large burritos'), 'extra large burritos');
+  // The size word is looked up as it is written after the count, capital and all.
+  assert.equal(unit('1 Large batch'), 'Large batch');
+  assert.equal(unit('Very good 4 Large bowls'), 'Large bowls');
+  assert.equal(unit('4 large crêpes'), 'large crêpes');
   // Nothing to add: no size word, or no noun after it.
   assert.equal(unit('10 bowls'), 'bowls');
   assert.equal(unit('8 burritos (description); narration drifts'), 'burritos');
   assert.equal(unit('2 wraps for lunch'), 'wraps');
   assert.equal(unit('4 large, with leftovers'), 'large');
   assert.equal(unit('2 large or 2 small pizzas'), 'large');
+  assert.equal(unit('4 large × 4'), 'large', '× is not a letter');
   assert.equal(unit('4'), 'servings');
 });
 

@@ -248,7 +248,8 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   cursor: pointer;
   transition: transform var(--dur-1) var(--ease), background-color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
 }
-.btn:active { transform: scale(0.98); }
+/* A gray button does not react. :where() adds no weight, so these rules rank as if it were not there. */
+.btn:not(:where(:disabled, [aria-disabled='true'])):active { transform: scale(0.98); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
 .btn-danger { color: var(--danger); }
@@ -257,10 +258,10 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
 .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
 .icon-btn { width: var(--tap); min-width: var(--tap); padding: 0; }
 @media (hover: hover) {
-  .btn:hover { background: var(--surface-2); }
-  .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
-  .btn-quiet:hover { background: var(--surface-2); color: var(--ink); }
-  .btn[aria-pressed='true']:hover { background: var(--accent-soft); }
+  .btn:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--surface-2); }
+  .btn-primary:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .btn-quiet:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--surface-2); color: var(--ink); }
+  .btn[aria-pressed='true']:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--accent-soft); }
 }
 
 .badge {
@@ -923,6 +924,12 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   width: 100%; min-height: var(--tap); padding: var(--s-2) var(--s-3);
   border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
   font: 400 16px/1.4 ui-monospace, monospace; resize: vertical;
+}
+/* Not a .btn: the recipe page's action bar makes those icon-sized on a phone. */
+.press-copy-box button {
+  justify-self: start; min-width: var(--tap); min-height: var(--tap); padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  cursor: pointer;
 }
 
 /* ---------- tablet: 768px ---------- */
