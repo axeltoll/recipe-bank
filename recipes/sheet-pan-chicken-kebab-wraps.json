@@ -23,7 +23,7 @@
       "ingredients": [
         {"item": "Lean chicken mince (5% fat or less)", "key": "chicken", "amount": "1kg", "basis": "description"},
         {"item": "Brown onion, finely diced", "key": "onion", "amount": "1 medium", "basis": "description"},
-        {"item": "Red pepper, finely diced", "key": "red pepper", "amount": "1", "basis": "description"},
+        {"item": "Red pepper, finely diced", "key": "red pepper", "amount": "1", "basis": "description", "note": "The voiceover says bell pepper."},
         {"item": "Garlic cloves, minced", "key": "garlic", "amount": "4 cloves", "basis": "description"},
         {"item": "Fresh coriander, chopped", "key": "coriander", "amount": null, "basis": "unstated", "note": "Louis uses parsley instead in the video, as a personal swap."},
         {"item": "Paprika", "key": "paprika", "amount": "2 tsp", "basis": "description"},
