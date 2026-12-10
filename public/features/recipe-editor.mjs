@@ -355,7 +355,8 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     refresh();
     if (focus) {
       const el = root.querySelector(focus);
-      if (el && !el.disabled) el.focus();
+      // A row that reached the top or the bottom has no more "up" or "down": the other arrow takes the focus.
+      (el?.disabled ? el.parentElement.querySelector('button:not(:disabled)') : el)?.focus();
     }
   }
 
