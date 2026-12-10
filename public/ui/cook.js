@@ -80,7 +80,7 @@ function renderShell() {
     <p class="cook-note" id="cook-wake" role="status"></p>
     <div class="cook-body">
       <aside class="cook-ings" id="cook-ings" aria-label="Ingredients" data-open="false">${groups || '<p class="muted">No ingredients are listed.</p>'}</aside>
-      <section class="cook-stage" aria-label="Current step">
+      <section class="cook-stage" aria-label="Current step" tabindex="0">
         <div aria-live="polite" aria-atomic="true">
           <p class="cook-where" id="cook-where"></p>
           <p class="cook-text" id="cook-text"></p>

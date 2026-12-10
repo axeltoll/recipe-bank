@@ -126,3 +126,13 @@ test('cook mode below desktop: no control under the open ingredient list can be 
   }
   assert.equal(styleAt(styles, stage, 'visibility', 1280), 'visible', 'on a desktop the list is beside the step');
 });
+
+test('cook mode: a long step can be scrolled with the keyboard, and a low window keeps room for it', async () => {
+  const { markup, close } = await cookMarkup();
+  close();
+  assert.equal(styleAt(styles, '.cook-stage', 'overflow-y'), 'auto');
+  assert.match(markup, /<section class="cook-stage" aria-label="[^"]+" tabindex="0">/);
+  assert.match(styleAt(styles, '.cook-stage:focus-visible', 'outline-offset') ?? '', /^-/, 'the bars above and below would cover a ring outside it');
+  // At 400% zoom (1280 × 720) the bar and the foot alone are taller than the window: the dialog scrolls, the step stays.
+  assert.match(styleAt(styles, '.cook-body', 'min-height'), /^[1-9]\d*rem$/);
+});
