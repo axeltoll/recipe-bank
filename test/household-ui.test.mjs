@@ -16,6 +16,7 @@ class Element extends EventTarget {
   ownerDocument = { defaultView: { CustomEvent } };
   contains(target) { return target.inside !== false; }
   querySelector(selector) { return selector === '.rb-budget-summary' ? this.summary : this.status; }
+  querySelectorAll() { return []; }
 }
 const form = (kind, values) => ({ dataset: { rbForm: kind }, elements: { namedItem: (name) => ({ value: String(values[name] ?? '') }) } });
 function submit(root, kind, values) {

@@ -1,4 +1,5 @@
-import { validateBudget, validateShop, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv } from '../../lib/budget.mjs';
+import { validateBudget, validateShop, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
+  undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
@@ -59,7 +60,7 @@ export function renderBudget(budget, shops, { household, today = localToday(), l
       <label>Meals covered (optional)<input name="meals" type="number" min="1" step="1"></label>
       <label>Short note (optional)<input name="note" maxlength="200"></label>
       </div><button type="submit">Add shop</button></fieldset></form>
-    <h3>Recorded shops</h3><ul class="rb-budget-shops">${shops.length ? shops.map((s, index) =>
+    <h3 data-rb-shops tabindex="-1">Recorded shops</h3><ul class="rb-budget-shops">${shops.length ? shops.map((s, index) =>
       `<li><span>${esc(s?.date)} · ${moneyFromShop(s, locale)}${s?.meals === undefined ? '' : ` · ${esc(s.meals)} meals`}${s?.note ? ` · ${esc(s.note)}` : ''}</span> <button type="button" data-rb-remove="${esc(index)}" aria-label="Remove shop ${esc(index + 1)} from ${esc(s?.date)}">Remove</button></li>`).join('') : '<li>No shops recorded yet.</li>'}</ul>
     <details><summary>Export or import shops (CSV)</summary>
       <p>Copy the export as a local backup. Imports append all rows, including duplicates. Check before importing the same file twice.</p>
@@ -76,12 +77,20 @@ function moneyFromShop(s, locale) {
   } catch { return 'Invalid shop'; }
 }
 
+const readBudget = (input) => (validateBudget(input?.budget).length ? defaultBudget() : cleanBudget(input.budget));
+const readShops = (input) => (Array.isArray(input?.shops) ? input.shops.filter((s) => !validateShop(s).length).map(cleanShop) : []);
+const live = new Set(); // the mounted budgets: an undo can come after the one it belongs to has gone
+
+/**
+ * Mount the budget into `element`; options in HOUSEHOLD.md. `undoToast(label, { undo })` is optional: with it, Remove
+ * and Import shops can be undone, also after the budget has left the page.
+ */
 export function mount(element, options = {}) {
   const storage = storageFor(options);
   const stored = readStored(storage, BUDGET_KEY, { budget: defaultBudget(), shops: [] });
   const input = stored.value;
-  let budget = validateBudget(input?.budget).length ? defaultBudget() : cleanBudget(input.budget);
-  let shops = Array.isArray(input?.shops) ? input.shops.filter((s) => !validateShop(s).length).map(cleanShop) : [];
+  let budget = readBudget(input);
+  let shops = readShops(input);
   let household = normalizeProfile(options.household ?? readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
   let available = stored.available;
   const repaired = validateBudget(input?.budget).length || !Array.isArray(input?.shops) || shops.length !== input.shops.length;
@@ -101,6 +110,42 @@ export function mount(element, options = {}) {
     try { report = summary(budget, shops, { household, today: today() }); } catch { /* The rendered error explains overflow. */ }
     emit(element, 'recipe-bank:budget-change', { budget: cleanBudget(budget), shops: shops.map(cleanShop), summary: report });
   };
+  const shopButtons = () => [...element.querySelectorAll('[data-rb-remove]')];
+  /** The Remove button of row `index` (or of the last row), else the heading of the list. */
+  const focusShop = (index) => {
+    const rows = shopButtons();
+    (rows[Math.min(index, rows.length - 1)] ?? element.querySelector('[data-rb-shops]'))?.focus();
+  };
+  const focusCsv = () => element.querySelector('details summary')?.focus();
+  const self = {
+    storage: options.storage,
+    /** Undo: `back` is undoShopRemoval or undoShopImport, filled in; `row` is the shop that is back, null for an import. */
+    undo(back, row) {
+      // The reader may be filling in a form by now: what is typed survives the redraw.
+      const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
+      const typed = fields().map((f) => f.value);
+      const csvOpen = element.querySelector('details')?.open;
+      shops = back(shops); changed();
+      fields().forEach((f, i) => { f.value = typed[i]; });
+      if (csvOpen) element.querySelector('details').open = true;
+      if (row == null) focusCsv(); else focusShop(row);
+    },
+  };
+  const offerUndo = (label, back, row = null) => {
+    const saved = available;
+    options.undoToast?.(label, { undo() {
+      // This budget, or the one the reader came back to; with neither on the page only what is stored changes.
+      const shown = live.has(self) ? self : saved && [...live].find((b) => b.storage === options.storage);
+      if (shown) { shown.undo(back, row); return; }
+      const now = readStored(storage, BUDGET_KEY, null).value;
+      if (!saved || !now) return; // the change was for that visit only: it went with the page
+      const next = { budget: readBudget(now), shops: back(readShops(now)) };
+      if (!writeStored(storage, BUDGET_KEY, next)) return;
+      let report = null;
+      try { report = summary(next.budget, next.shops, { household, today: today() }); } catch { /* as in changed() */ }
+      emit(document, 'recipe-bank:budget-change', { ...next, summary: report });
+    } });
+  };
   const submit = (event) => {
     const kind = event.target.dataset.rbForm;
     if (!['budget', 'shop', 'shops-csv'].includes(kind)) return;
@@ -109,7 +154,11 @@ export function mount(element, options = {}) {
     if (kind === 'shops-csv') {
       try {
         const imported = importShopsCsv(field(form, 'csv'));
+        const start = shops.length;
         shops.push(...imported.map(cleanShop)); changed();
+        focusCsv(); // the redraw closed the section the pressed button is in
+        const count = imported.length;
+        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, count));
       } catch (error) {
         const status = element.querySelector('.rb-feature-status');
         status.textContent = error.message; status.setAttribute('role', 'alert');
@@ -136,7 +185,9 @@ export function mount(element, options = {}) {
     if (!button || !element.contains(button)) return;
     const index = Number(button.dataset.rbRemove);
     if (!Number.isInteger(index) || index < 0 || index >= shops.length) return;
-    shops.splice(index, 1); changed();
+    const [shop] = shops.splice(index, 1); changed();
+    focusShop(index);
+    offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
   };
   const setHousehold = (profile) => {
     household = normalizeProfile(profile);
@@ -150,8 +201,10 @@ export function mount(element, options = {}) {
   const householdChange = (event) => setHousehold(event.detail.profile);
   element.addEventListener('submit', submit); element.addEventListener('click', click);
   options.householdElement?.addEventListener('recipe-bank:household-change', householdChange);
+  live.add(self);
   render();
   return { setHousehold, destroy() {
+    live.delete(self);
     element.removeEventListener('submit', submit); element.removeEventListener('click', click);
     options.householdElement?.removeEventListener('recipe-bank:household-change', householdChange);
     element.innerHTML = '';

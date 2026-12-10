@@ -4,7 +4,9 @@
 import { parseVideoUrl } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
-import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, copy, renderStats } from './core.js';
+import { COPIED_MS } from '/lib/press.mjs';
+import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats, addQueued, finishRemoval } from './core.js';
+import { copyButton } from './press.js';
 
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
@@ -33,6 +35,7 @@ export function setupAdd({ rerender, reload }) {
 
   $('#open-add').addEventListener('click', () => {
     $('#add-form').reset();
+    $('#add-dialog .press-copy-box')?.remove(); // an earlier request, shown because the clipboard was blocked
     hint.textContent = '';
     hint.className = 'field-hint';
     err.textContent = '';
@@ -69,23 +72,30 @@ export function setupAdd({ rerender, reload }) {
     const video = parse();
     if (STATIC) {
       if (!video) { err.textContent = 'Not a supported video link yet'; return; }
-      dlg.close();
-      copy(analysisRequest({ video, note: $('#add-note').value.trim() }), 'Request copied');
+      // The dialog closes once its button has read "Copied". A blocked clipboard shows the request in it instead, so
+      // it stays open then.
+      const token = ++attempt;
+      const copied = await copyButton(submit, analysisRequest({ video, note: $('#add-note').value.trim() }), 'Request copied');
+      if (copied) setTimeout(() => { if (current(token)) dlg.close(); }, COPIED_MS);
       return;
     }
     const token = ++attempt;
     submit.disabled = true;
     submit.setAttribute('aria-busy', 'true');
     submit.textContent = 'Adding…';
+    const payload = { url: url.value, note: $('#add-note').value, ...(web.checked ? { allowWeb: true } : {}) };
     try {
+      // This video, removed a moment ago, is still on the server while Undo is open: finish that first.
+      const removal = finishRemoval(video);
+      if (removal) await removal;
       const res = await fetch('/api/queue', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: url.value, note: $('#add-note').value, ...(web.checked ? { allowWeb: true } : {}) }),
+        body: JSON.stringify(payload),
       });
       const body = await res.json();
       if (res.status === 201 && body.entry) {
-        state.queue.push(body.entry);
+        addQueued(body.entry);
         const live = current(token);
         if (live) dlg.close();
         renderStats();

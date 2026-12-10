@@ -10,8 +10,10 @@
 // Purchase option (see PURCHASE.md): mount(el, { recipes, household: true }) shows how
 // much to buy for the household profile instead, with a pantry of keys that are left out
 // ('rb:pantry', fires 'rb:pantry-change' { pantry }). Without the option nothing changes.
+//
+// With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
 
-import { shoppingListForPlan, shoppingListText, lineAmount, normalizePlan } from '../../lib/plan.mjs';
+import { shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, undoListChange } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
@@ -189,11 +191,16 @@ export function renderPurchaseList(purchase, checked = new Set(), {
     </section>`;
 }
 
+const live = new Set(); // the mounted lists: an undo can come after the one it belongs to has gone
+
 /**
  * Mount the shopping list into `el`.
  * options: recipes (required); plan (fixed plan; default: follow the stored week plan and 'rb:plan-change');
  *          planKey, checkedKey, storage, persist (default true), title, href, css (default true),
- *          copyChecked (default false: ticked items are left out of the copied text).
+ *          copyChecked (default false: ticked items are left out of the copied text);
+ *          undoToast(label, { undo }) (offers Undo after Untick all and the pantry's × and Reset);
+ *          copyButton (optional `(button, text, said) => Promise<copied>`, in the dashboard rb.copyButton: the button
+ *          reports the copy and shows the text when the clipboard is blocked, instead of this module).
  *          Purchase option: household (default false: show purchase amounts for the
  *          household profile); profile (fixed profile; default: the stored one, following
  *          'recipe-bank:household-change'); pantry (initial pantry; default the stored one or DEFAULT_PANTRY);
@@ -272,29 +279,95 @@ export function mount(el, options = {}) {
   const textNow = () => (purchase
     ? purchaseListText(purchase, { checked: opts.copyChecked ? null : checked })
     : shoppingListText(list, { checked: opts.copyChecked ? null : checked }));
+  const pantryChips = () => [...el.querySelectorAll('[data-pantry-remove]')];
+  const focusOn = (sel) => el.querySelector(sel)?.focus();
+
+  // ---- undo: the change goes back into the list as it is then, and what was ticked or added since stays ----
+  const self = {
+    shows: (key, o) => opts.persist && o.persist && opts[key] === o[key] && opts.storage === o.storage,
+    undoTicks(before) {
+      checked = new Set(undoListChange([...checked], before, []));
+      saveChecked();
+      render();
+      focusOn('[data-untick]');
+    },
+    undoPantry(before, after, key) { // purchase option
+      loadPurchaseState();
+      pantryOpen = true;
+      setPantry(undoListChange(pantry, before, after));
+      if (key == null) focusOn('[data-pantry-reset]');
+      else pantryChips().find((b) => b.dataset.pantryRemove === key)?.focus();
+    },
+  };
+  // This list, or the one the reader came back to; with neither on the page only what is stored changes.
+  const shownWith = (key) => (live.has(self) ? self : [...live].find((l) => l.shows(key, opts)));
+  const offerUndoTicks = (before) => opts.undoToast?.('Ticks cleared', {
+    undo() {
+      const shown = shownWith('checkedKey');
+      if (shown) return shown.undoTicks(before);
+      if (!opts.persist) return;
+      const next = undoListChange([...storedChecked()], before, []);
+      if (store.set(opts.checkedKey, next)) emit(document, 'rb:shopping-check', { checked: next });
+    },
+  });
+  // purchase option. `key`: the chip that was removed, null for Reset.
+  const changePantry = (label, next, key = null) => {
+    const before = pantry;
+    pantryOpen = true;
+    setPantry(next);
+    const after = pantry;
+    if (before.length === after.length && before.every((k) => after.includes(k))) return; // nothing to undo
+    opts.undoToast?.(label, {
+      undo() {
+        const shown = shownWith('pantryKey');
+        if (shown) return shown.undoPantry(before, after, key);
+        if (!opts.persist) return;
+        const at = { key: opts.pantryKey, storage: opts.storage };
+        const back = normalizePantry(undoListChange(readPantry(at), before, after));
+        if (writePantry(back, at)) emit(document, PANTRY_EVENT, { pantry: back });
+      },
+    });
+  };
+  // ---- end undo ----
+
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
+      const before = [...checked];
       checked = new Set();
       saveChecked();
-      return render();
+      render();
+      focusOn('input[data-key]'); // the button just pressed is hidden now
+      if (before.length) offerUndoTicks(before);
+      return;
     }
     // ---- purchase option: pantry chips, reset and print ----
     const remove = e.target.closest('[data-pantry-remove]');
     if (remove) {
-      pantryOpen = true;
-      return setPantry(pantry.filter((k) => k !== remove.dataset.pantryRemove));
+      const key = remove.dataset.pantryRemove;
+      const at = pantry.indexOf(key);
+      changePantry(`Removed from the pantry: ${key}`, pantry.filter((k) => k !== key), key);
+      const chips = pantryChips();
+      if (chips.length) chips[Math.min(at, chips.length - 1)].focus();
+      else focusOn('.rbf-pantry-edit summary'); // not the text field: that opens a phone's keyboard
+      return;
     }
     if (e.target.closest('[data-pantry-reset]')) {
-      pantryOpen = true;
-      return setPantry(DEFAULT_PANTRY);
+      changePantry('Pantry reset', DEFAULT_PANTRY);
+      focusOn('[data-pantry-reset]');
+      return;
     }
     if (e.target.closest('[data-print]')) {
       globalThis.print?.();
       return;
     }
     // ---- end purchase option ----
-    if (e.target.closest('[data-copy]')) {
+    const copyBtn = e.target.closest('[data-copy]');
+    if (copyBtn) {
       const text = textNow(); // purchase option
+      if (opts.copyButton) {
+        emit(el, 'rb:shopping-copy', { text, copied: await opts.copyButton(copyBtn, text, 'Shopping list copied') });
+        return;
+      }
       const copied = await copyText(text);
       const fallback = el.querySelector('.rbf-copy-fallback');
       if (!copied && fallback) {
@@ -356,6 +429,7 @@ export function mount(el, options = {}) {
   el.addEventListener('click', onClick);
   document.addEventListener(PLAN_EVENT, onPlan);
   window.addEventListener('storage', onStorage);
+  live.add(self);
   render();
 
   return {
@@ -385,6 +459,7 @@ export function mount(el, options = {}) {
       render();
     },
     destroy() {
+      live.delete(self);
       el.removeEventListener('change', onChange);
       el.removeEventListener('click', onClick);
       el.removeEventListener('submit', onSubmit); // purchase option

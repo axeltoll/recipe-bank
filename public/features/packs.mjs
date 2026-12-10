@@ -97,6 +97,9 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
  *   fetch        fetch implementation, default window.fetch
  *   readHash     open a #pack= link from location.hash on mount and on hashchange; default true
  *   onImported   called with the created ids after a successful import
+ *   explainDisabled  rb.explainDisabled(btn, reason): Import says why it is gray; without it, it is `disabled`
+ *   copyButton   optional (button, text, said) => Promise<copied>, in the dashboard rb.copyButton: the Copy link
+ *                button reports the copy itself, instead of the status line and the link field
  */
 /**
  * The status line after an import: the recipes created, and every recipe the server did not write with its reason
@@ -153,9 +156,10 @@ export function mount(element, options = {}) {
       <ul class="pk-list" data-el="pick" aria-label="Recipes"><li class="pk-empty pk-loading">Loading recipes…</li></ul>
       <div class="pk-actions">
         <button type="button" class="pk-btn pk-primary" data-act="download">Download pack</button>
-        <button type="button" class="pk-btn" data-act="link">Copy link</button>
+        <button type="button" class="pk-btn" data-act="link"${options.copyButton ? ` aria-describedby="${uid}-link"` : ''}>Copy link</button>
         <span class="pk-sub" data-el="count"></span>
       </div>
+      ${options.copyButton ? `<p class="pk-sub" id="${uid}-link">Anyone who opens a copied link can import the recipes in it.</p>` : ''}
       <p class="pk-status" data-el="share-status" role="status"></p>
       <input class="pk-linkout" data-el="link-out" type="text" readonly hidden aria-label="Pack link">
     </section>
@@ -216,9 +220,14 @@ export function mount(element, options = {}) {
     win.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus('share-status', `Downloaded ${a.download} with ${plural(pack.recipes.length, 'recipe')}.`, 'ok');
   }
-  async function copyLink() {
+  async function copyLink(btn) {
     if (destroyed) return;
     const link = packLink(currentPack(), win.location.href);
+    if (options.copyButton) {
+      setStatus('share-status', ''); // an earlier message: the button reports this one
+      await options.copyButton(btn, link, 'Link copied');
+      return;
+    }
     const out = $('link-out');
     if (!out) return;
     out.value = link;
@@ -242,6 +251,7 @@ export function mount(element, options = {}) {
       if (!(e instanceof PackError)) throw e;
       const out = $('link-out');
       if (out) out.hidden = true;
+      element.querySelector('.press-copy-box')?.remove(); // an earlier link, shown by copyButton
       setStatus('share-status', e.code === 'empty' ? 'Pick at least one recipe first.' : e.message, 'error');
     }
   };
@@ -271,6 +281,13 @@ export function mount(element, options = {}) {
   }
   function renderImport() {
     $('plan').innerHTML = state.plan ? renderPlan(state.plan, { include: state.include, canImport, busy: state.busy }) : '';
+    if (!options.explainDisabled || state.busy) return; // while an import runs the button stays `disabled`
+    const btn = element.querySelector('[data-act="import"]');
+    if (!btn?.disabled) return;
+    btn.disabled = false;
+    options.explainDisabled(btn, state.plan.items.some((i) => IMPORTABLE.has(i.status))
+      ? 'Tick at least one recipe'
+      : 'No recipe in this pack can be imported');
   }
   async function openFile(file) {
     if (!file || destroyed) return;
@@ -380,7 +397,7 @@ export function mount(element, options = {}) {
       state.picked.clear();
       renderShare();
     } else if (act === 'download') shareAction(download)();
-    else if (act === 'link') shareAction(copyLink)();
+    else if (act === 'link') shareAction(() => copyLink(btn))();
     else if (act === 'import') doImport();
   });
   on(element, 'submit', (e) => {

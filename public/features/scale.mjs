@@ -56,6 +56,15 @@ function unitLabel(serves, unit) {
   return label;
 }
 
+// Why "Fewer" is gray, in the words of the label: "Already at 1 serving", "Already at 1 large batch". A plural that
+// can't be made singular by dropping its s ("sandwiches", "people") is left out: "Already at 1".
+function fewestReason(serves, { count, unit }, target) {
+  const at = formatFraction(target) === '1' ? 'at' : 'below'; // a household of one small child eats 0.6 servings
+  const label = unitLabel(serves, unit);
+  const one = label.replace(/(?<=[^es])s$/i, '');
+  return `Already ${at} 1${one !== label || count === 1 ? ` ${one}` : ''}`;
+}
+
 /** The control and (optionally) the scaled ingredient list as HTML. Pure: used by mount() and the tests. */
 export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT_FACTORS, title = 'Scale amounts' } = {}) {
   const serves = parseServes(recipe.serves);
@@ -104,7 +113,8 @@ export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT
 /**
  * Mount the scaler into `el`.
  * options: recipe (required), factor (default 1), list (default true: show the scaled ingredients),
- *          factors (choices when serves isn't a plain number), title, css (default true), onChange(factor, scaledRecipe).
+ *          factors (choices when serves isn't a plain number), title, css (default true), onChange(factor, scaledRecipe),
+ *          explainDisabled(btn, reason) (rb.explainDisabled: "Fewer" says why it is gray; without it, it is `disabled`).
  * Returns { getFactor, setFactor, getRecipe, update, destroy }.
  */
 export function mount(el, options = {}) {
@@ -115,6 +125,12 @@ export function mount(el, options = {}) {
 
   const render = () => {
     el.innerHTML = renderScale(recipe, factor, opts);
+    const fewer = opts.explainDisabled && el.querySelector('[data-step="-1"]');
+    if (fewer?.disabled) {
+      const serves = parseServes(recipe.serves);
+      fewer.disabled = false;
+      opts.explainDisabled(fewer, fewestReason(recipe.serves, serves, serves.count * factor));
+    }
   };
   const set = (next) => {
     if (!validFactor(next) || next === factor) return;
@@ -133,7 +149,10 @@ export function mount(el, options = {}) {
       // Step from the target as shown (a household target of 2.6 goes to 3.6 or 1.6), not from a
       // rounded one; the rounding only absorbs float noise.
       const target = Math.max(1, Math.round((serves.count * factor + Number(step.dataset.step)) * 1e6) / 1e6);
-      return set(target / serves.count);
+      set(target / serves.count);
+      // The redraw replaced the pressed button: focus goes to the same one in the new control.
+      el.querySelector(`[data-step="${step.dataset.step}"]`)?.focus();
+      return;
     }
     // Reset first: the section itself carries data-factor, so a factor lookup would find it before the button.
     if (e.target.closest('[data-reset]')) return set(1);

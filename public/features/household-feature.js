@@ -36,7 +36,7 @@ export function install(rb) {
         </div>`;
       const householdElement = root.querySelector('[data-part="household"]');
       parts = [mountHousehold(householdElement)];
-      parts.push(mountBudget(root.querySelector('[data-part="budget"]'), { householdElement }));
+      parts.push(mountBudget(root.querySelector('[data-part="budget"]'), { householdElement, undoToast: rb.undoToast }));
     },
   });
 

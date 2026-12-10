@@ -34,11 +34,13 @@ const week = mount(document.querySelector('#week'), { recipes: state.recipes });
 week.update({ recipes: state.recipes });
 ```
 
-Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `true`); `title` (default `'Week plan'`); `css`; `onChange(plan)`.
+Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `true`); `title` (default `'Week plan'`); `css`; `onChange(plan)`; `undoToast(label, { undo })` (called after **Remove** and **Clear week**, to offer Undo; `rb.undoToast` in the dashboard, no Undo without it).
 
 Controller: `getPlan()`, `setPlan(plan)`, `add(recipeId, day)`, `update({ recipes, plan, … })`, `destroy()`.
 
 Event `rb:plan-change`, `detail: { plan, source }`.
+
+Undo puts the meals back on their day in their old order and keeps what was planned, moved or removed since (`undoPlanChange` in `lib/plan.mjs`). It can come after `destroy()`: then it changes the stored plan and fires `rb:plan-change` on `document`, or it changes the week plan that has been mounted on the same storage meanwhile.
 
 A plan is `{ version: 1, items: [{ recipe: '<recipe id>', day: 'mon' … 'sun' | null }] }`; `null` means "this week, any day". The same recipe can be on several days (cook it twice); the shopping list counts that. Recipes that are no longer in the bank are hidden, not deleted from storage.
 
@@ -60,11 +62,11 @@ const shop = mount(document.querySelector('#shop'), { recipes: state.recipes });
 
 By default it follows the stored week plan and re-renders on every `rb:plan-change` (from this tab) and on `storage` events (from other tabs). Pass `plan` to show a fixed set instead, for example "shopping list for these two recipes": `{ plan: { items: [{ recipe: 'a', day: null }, { recipe: 'b', day: null }] }, persist: false }`.
 
-Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticked items in `'rb:shopping-checked'`); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `css`.
+Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticked items in `'rb:shopping-checked'`); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `copyButton` (optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`, so the Copy list button reports the copy itself and shows the text when the clipboard is blocked); `css`; `undoToast(label, { undo })` (called after **Untick all**, and after the pantry's × and **Reset**, to offer Undo; works like the week plan's, and keeps what was ticked since).
 
 Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`), `getText()`, `update({ recipes, plan })`, `destroy()`.
 
-Events: `rb:shopping-check`, `detail: { checked: [keys] }`; `rb:shopping-copy`, `detail: { text, copied }`. When the clipboard is blocked, the list shows the text in a read-only box to copy by hand.
+Events: `rb:shopping-check`, `detail: { checked: [keys] }`; `rb:shopping-copy`, `detail: { text, copied }`. Without `copyButton`, the list shows the text in a read-only box of its own when the clipboard is blocked.
 
 What it shows: ingredients merged by their `key` and grouped by aisle (fruit and veg, meat and fish, dairy and eggs, bread and wraps, pasta/rice/baking, oils/sauces/tins, spices, drinks, other, and "check the cupboard" for salt, pepper, oil and water). Under each ingredient, on the default list, every recipe's amount stays **in the creator's own words**: amounts are never added up or converted, and an unstated amount reads "amount not given". With `household` set, the list shows purchase amounts; see [PURCHASE.md](PURCHASE.md). The aisle of a new key comes from the table in `lib/plan.mjs` (`AISLE_KEYS`), then from word rules; add new keys to the table.
 
@@ -78,7 +80,9 @@ const scaler = mount(document.querySelector('#scale'), { recipe: r });
 
 If the recipe's `serves` is a single plain number (`"4"`, `"10 bowls"`, `"about 12 nuggets"`) it shows − / + servings; otherwise (`null`, `"2 thighs per person"`, two different numbers) it offers ×½ ×1 ×2 ×3.
 
-Options: `recipe` (required); `factor` (default `1`); `list` (default `true`: render the scaled ingredient list; set `false` to render only the control and use the event to update your own list); `factors` (default `[0.5, 1, 2, 3]`); `title`; `css`; `onChange(factor, scaledRecipe)`.
+Options: `recipe` (required); `factor` (default `1`); `list` (default `true`: render the scaled ingredient list; set `false` to render only the control and use the event to update your own list); `factors` (default `[0.5, 1, 2, 3]`); `title`; `css`; `onChange(factor, scaledRecipe)`; `explainDisabled(btn, reason)` (the dashboard passes `rb.explainDisabled`).
+
+At the lowest amount − is gray. With `explainDisabled` it stays focusable and says why in the words of the label ("Already at 1 serving", "Already at 1 large batch"); without it, it is natively `disabled`. Each press of − or + redraws the control and puts focus on the same button of the new one; `setFactor()` and `update()` never move focus.
 
 Controller: `getFactor()`, `setFactor(f)`, `getRecipe()` (scaled copy), `update({ recipe, factor })` (a new recipe resets to ×1), `destroy()`.
 

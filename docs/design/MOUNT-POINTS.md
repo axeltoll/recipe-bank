@@ -135,7 +135,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.isStatic` | `true` on the static build (no server, the queue is read-only). |
 | `rb.recipes()` | All valid recipes, newest first. Treat as read-only. |
 | `rb.recipe(id)` | One recipe or `undefined`. |
-| `rb.queue()` | Queue entries. |
+| `rb.queue()` | Queue entries, without any the reader just removed (its Undo time may still run). Treat as read-only. |
 | `rb.filters()` | `{ q, keys, mode }`: a copy of the built-in filter state. |
 | `rb.current()` | The current route: `{ name, id? , param? }`. |
 | `rb.mount(name, root?)` | The mount element or `null`. |
@@ -149,6 +149,9 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |
+| `rb.copyButton(btn, text, said?)` | Copy from a click: the button reads "✓ Copied" for 1.2 s and `said` (default "Copied") is announced. A blocked clipboard shows the text selected in a box after the button. Resolves to `true` when copied. |
+| `rb.explainDisabled(btn, reason)` | Gray a button out with a reason instead of `disabled`: it stays focusable, focus or a tap shows the reason, and its click never reaches a handler. `null` makes it usable again. Call it after every redraw. |
+| `rb.undoToast(label, { undo, commit? })` | Offer Undo for 6 s (longer while hovered or focused; Ctrl+Z / ⌘Z too). `undo()` puts it back; `commit()` does what cannot be taken back, when the time is up, on the next offer, or when the page closes. Returns a function that ends the offer now, with its `commit`. |
 | `rb.esc(value)` | HTML-escape. |
 | `rb.icon(name)` | Inline SVG markup (24 px grid, 2 px stroke, `currentColor`, `aria-hidden`). Names: `search`, `filter`, `close`, `plus`, `play`, `back`, `next`, `check`, `sun`, `moon`, `auto`, `copy`, `print`, `pot`, `external`, `alert`, `list`, `grid`, `rows`, `edit`, `week`, `timer`, `stop`. An unknown name gives an empty icon. |
 

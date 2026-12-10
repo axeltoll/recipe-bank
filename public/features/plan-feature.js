@@ -81,8 +81,8 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
         </div>`;
       const recipes = rb.recipes();
       // One at a time, so a part that fails to mount still leaves the ones before it to unmount().
-      parts.push(mountWeek(root.querySelector('[data-part="week"]'), { recipes }));
-      const shop = mountShop(root.querySelector('[data-part="list"]'), { recipes, household });
+      parts.push(mountWeek(root.querySelector('[data-part="week"]'), { recipes, undoToast: rb.undoToast }));
+      const shop = mountShop(root.querySelector('[data-part="list"]'), { recipes, household, copyButton: rb.copyButton, undoToast: rb.undoToast });
       parts.push(shop);
 
       // The two-way choice: the module's purchase option on or off, remembered for the next visit.

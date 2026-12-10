@@ -399,7 +399,7 @@ function choiceButton(value, pressed) {
  * The plan route installed with stand-in modules, rendered into a fake root. Returns the rb, the root's markup,
  * the stand-ins (with what they were mounted with and every update), and click(value) on the amounts choice.
  */
-function planPage({ household = null, stored = {}, store = null } = {}) {
+function planPage({ household = null, stored = {}, store = null, undoToast } = {}) {
   const made = { week: [], shop: [] };
   const part = (list) => (el, options) => {
     const ctl = { el, options, updates: [], destroyed: false, update(next) { ctl.updates.push(next); }, destroy() { ctl.destroyed = true; } };
@@ -408,6 +408,7 @@ function planPage({ household = null, stored = {}, store = null } = {}) {
   };
   const rb = fakeRb({ recipes: [alpha, beta], stored });
   if (store) rb.store = store;
+  rb.undoToast = undoToast;
   installPlan(rb, { mountWeek: part(made.week), mountShop: part(made.shop) });
 
   let choice = null;
@@ -505,6 +506,14 @@ test('#/plan: leaving the page destroys both parts and drops the choice listener
   assert.equal(again.made.shop[1].destroyed, false);
 });
 
+test('the plan, shopping list and budget get the dashboard\'s Undo', async () => {
+  const page = planPage({ undoToast: () => {} });
+  assert.equal(page.week.options.undoToast, page.rb.undoToast);
+  assert.equal(page.shop.options.undoToast, page.rb.undoToast);
+  const household = await readFile(new URL('../public/features/household-feature.js', import.meta.url), 'utf8');
+  assert.match(household, /mountBudget\([^\n]*undoToast: rb\.undoToast/);
+});
+
 test('household and budget: a route of their own', () => {
   const rb = fakeRb();
   installHousehold(rb);
@@ -550,7 +559,7 @@ test('the static build stays read-only: the installers hand rb.isStatic to every
   assert.match(editorModule, /readOnly = STATIC/);
   assert.match(editorModule, /\$\{readOnly \? '' : '<button type="button" class="re-btn re-primary" data-action="save">/);
   // The queue: the add dialog copies a request instead of posting, and Remove is not offered.
-  assert.match(await read('ui/add.js'), /if \(STATIC\) \{[\s\S]*?copy\(analysisRequest[\s\S]*?return;\s*\}/);
+  assert.match(await read('ui/add.js'), /if \(STATIC\) \{[\s\S]*?copyButton\(submit, analysisRequest[\s\S]*?return;\s*\}/);
   for (const view of ['ui/home.js', 'ui/queue.js']) assert.match(await read(view), /&& !STATIC/, view);
 });
 

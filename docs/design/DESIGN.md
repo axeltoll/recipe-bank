@@ -152,7 +152,7 @@ The set is closed. A feature route must name one of the three.
 
 **Compact list.** The toggle in the tools (remembered in `rb:view`) turns the grid into dense rows at every width: a 64 px thumbnail, title, creator and the card's action; from tablet the ingredient and step counts too, in two or more columns of at least 340 px. Tags and macros are left out. A partial recipe says "partial" in the creator line, because the badge does not fit the thumbnail.
 
-The queue ("In the queue") is a section under the grid: rows on a phone, a 2-up grid from tablet, 3-up on wide.
+The queue ("In the queue") is a section under the grid: rows on a phone, a 2-up grid from tablet, 3-up on wide. **Remove** takes a video off at once and offers Undo (Components, Undo toast).
 
 ### `detail` (recipe, queued video)
 
@@ -195,6 +195,12 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 - **Timestamp** `.ts` and **timer** `.timer`: pills in a row under a step. The timestamp is a solid outline with a play icon; the timer is dashed while idle (it shows the duration), `--accent-soft` while running (the time left), `--ok-soft` when done.
 - **Text links in a sentence** (creator, "household", planned recipes): a 44 px box on touch screens; plain inline text with a fine pointer from desktop.
 - **Toast**: bottom centre, above the sticky action bar, `role="status"`.
+- **Undo toast**: the same place, with an Undo button, for 6 s (longer while hovered or focused). A plain toast sits above it. The label says what went ("Week cleared", "Removed from the queue: <title>"); with nothing removed there is no toast. Used by Remove on a queued video (home and its own page), the week plan's Remove and Clear week, Untick all (recipe page, shopping list), the pantry's × and Reset, and the budget's Remove and Import shops.
+  - Undo puts back exactly what went, in its old place, and keeps what changed since. It works on another page too.
+  - The change is saved at once, except for a queued video: it leaves the screen at once, and the server is asked to delete it when the time is over, on the next removal, or when the page closes. Until then nothing that reads the queue again shows it. If the delete fails, the video is back with "Could not remove it".
+  - After a removal, keyboard focus goes to the next row's control, else to the heading or the add control; after an Undo, to what is back. The recipe editor has its own one-level Undo in its footer instead.
+- **Gray with a reason**: `aria-disabled`, still focusable; focus or a tap shows why in a small bubble beside the button.
+- **Copied**: the pressed button itself reads "✓ Copied" for 1.2 s and never gets narrower.
 
 ## States
 

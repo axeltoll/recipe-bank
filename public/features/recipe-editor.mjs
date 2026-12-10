@@ -1,13 +1,16 @@
 // Recipe editor: a self-contained form that writes recipes/<id>.json through the contract in lib/recipe.mjs.
 //
 //   import { mount } from '/features/recipe-editor.mjs';
-//   const editor = mount(element, { recipe, video, readOnly, recipes });
+//   const editor = mount(element, { recipe, video, readOnly, recipes, explainDisabled, copyButton });
 //   editor.destroy();
 //
 // recipe    an existing recipe to edit (PUT /api/recipes/<id>); leave out to create one (POST /api/recipes)
 // video     for a new recipe: a video URL, a parsed video or a queue entry (fills video, title and creator)
 // readOnly  no saving, a "Download JSON" button instead (default: true on the static build)
 // recipes   the bank's recipes, if the host already has them; otherwise the editor fetches /api/recipes
+// explainDisabled  rb.explainDisabled(btn, reason): a step's ▶ says why it is gray; without it, it is `disabled`
+// copyButton  (button, text, said) => Promise<copied>, in the dashboard rb.copyButton: the Copy JSON button then
+//           reports the copy itself, instead of the status line and the JSON preview
 //
 // Emits `recipe-bank:recipe-saved` ({ id, created, recipe, dequeued }) and `recipe-bank:editor-cancel`
 // ({ id, dirty }) on `element`; both bubble. See public/features/EDITOR.md.
@@ -52,7 +55,7 @@ function setPath(obj, path, value) {
 }
 
 /** Mounts the editor into `element`. Returns { destroy(), isDirty(), getRecipe() }. */
-export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {}) {
+export function mount(element, { recipe, video, readOnly = STATIC, recipes, explainDisabled, copyButton } = {}) {
   ensureStyles();
   const uid = `re${Math.random().toString(36).slice(2, 8)}`;
   const aborter = new AbortController();
@@ -334,9 +337,16 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
       </fieldset>`;
   }
 
+  /** Gray out a step's ▶ while the step has no time to play from. */
+  function setPlay(btn, gray) {
+    btn.disabled = gray && !explainDisabled;
+    explainDisabled?.(btn, gray ? 'Add a time like 1:23 to this step' : null);
+  }
+
   function render(focus) {
     if (destroyed) return;
     body.innerHTML = view();
+    if (explainDisabled) body.querySelectorAll('[data-action="play"]:disabled').forEach((btn) => setPlay(btn, true));
     body.querySelector('[data-player]')?.addEventListener('toggle', (e) => {
       if (e.target.open) loadPlayer(playFrom ?? 0, playFrom != null);
       else e.target.querySelector('[data-frame]').innerHTML = '';
@@ -459,7 +469,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
     if (/^components\.\d+\.steps\.\d+\.t$/.test(path)) {
       const t = parseTimestamp(el.value);
       const play = el.closest('.re-time')?.querySelector('[data-action="play"]');
-      if (play) play.disabled = t == null || Number.isNaN(t);
+      if (play) setPlay(play, t == null || Number.isNaN(t));
     }
     if (/^components\.\d+\.name$/.test(path)) {
       const c = Number(path.split('.')[1]);
@@ -560,11 +570,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
         return structural(next >= 0 ? `[data-path="${kind}.${next}"]` : `[data-action="add-${kind}"]`);
       }
       case 'add-nutrition': {
+        if (lastRemoved?.kind === 'nutrition') lastRemoved = null; // the new block took its place
         draft.nutrition = { per: '', basis: 'description', calories: '', protein_g: '', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
         return structural('[data-path="nutrition.per"]');
       }
       case 'remove-nutrition': {
+        lastRemoved = { kind: 'nutrition', value: draft.nutrition, label: 'nutrition' };
         draft.nutrition = null;
+        setStatus('Removed nutrition.');
         return structural('[data-action="add-nutrition"]');
       }
       case 'undo':
@@ -591,7 +604,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
         return;
       }
       case 'copy':
-        return copyJson();
+        return copyJson(btn);
       case 'download':
         return download();
       case 'save':
@@ -618,6 +631,9 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
       if (!list) return refresh();
       list.splice(Math.min(u.i, list.length), 0, u.value);
       focus = `[data-path="components.${u.c}.${u.kind === 'ingredient' ? 'ingredients' : 'steps'}.${u.i}.${u.kind === 'ingredient' ? 'item' : 'text'}"]`;
+    } else if (u.kind === 'nutrition') {
+      draft.nutrition = u.value;
+      focus = '[data-path="nutrition.per"]';
     } else {
       draft[u.kind].splice(Math.min(u.i, draft[u.kind].length), 0, u.value);
       focus = `[data-path="${u.kind}.${u.i}"]`;
@@ -632,9 +648,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
     return formatRecipe(recipeFromDraft(draft)) !== baseline;
   }
 
-  async function copyJson() {
+  async function copyJson(btn) {
+    const json = formatRecipe(recipeFromDraft(draft));
+    if (copyButton) {
+      await copyButton(btn, json, 'JSON copied');
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(formatRecipe(recipeFromDraft(draft)));
+      await navigator.clipboard.writeText(json);
       setStatus('JSON copied.');
     } catch {
       $('.re-preview').open = true;
