@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-10-29",
   "analyzed": "2026-10-30",
-  "summary": "A blended cottage-cheese, egg and Parmesan base baked into a thin wrap, then filled with mozzarella, ham, sun-dried tomatoes and rocket. The description supplies the measurements and 180 °C / 20-minute bake; Louis adds unmeasured garlic in his recreation.",
+  "summary": "Cottage cheese, egg and Parmesan blended and baked into a thin wrap at 180 °C for 20 minutes, then filled with mozzarella, ham, sun-dried tomatoes and rocket. Louis also adds some garlic.",
   "serves": null,
   "tags": ["wrap", "ham", "mozzarella", "cottage cheese", "lunch", "oven"],
   "components": [
@@ -28,9 +28,9 @@
         { "item": "Garlic — Louis's recreation addition", "key": "garlic", "amount": null, "basis": "unstated", "note": "Louis adds garlic in the video, without an amount. It isn't in the written recipe, so leave it out to follow that version." }
       ],
       "steps": [
-        { "text": "Blend the cottage cheese, eggs, Parmesan and Italian seasoning until smooth. Louis also adds garlic in his recreation; this is an unmeasured addition, not part of the written ingredient list.", "t": 0 },
+        { "text": "Blend the cottage cheese, eggs, Parmesan and Italian seasoning until smooth. Louis also adds garlic, without an amount; it isn't in the written recipe.", "t": 0 },
         { "text": "Line a baking tray with baking paper. Pour on the mixture and spread it into a thin rectangle; the tray dimensions are not stated.", "t": 18 },
-        { "text": "Bake at 180 °C for 20 minutes, until set. Temperature and time come from the description; the source does not specify fan versus conventional oven.", "t": 23 }
+        { "text": "Bake at 180 °C for 20 minutes, until set. The temperature and time are from the description, which doesn't say fan or conventional oven.", "t": 23 }
       ]
     },
     {
