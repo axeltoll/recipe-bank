@@ -58,7 +58,7 @@ The helper collects evidence; the coding agent reads it and writes the recipe. I
 | macOS | `$HOME/Library/Application Support/recipe-bank/captures` |
 | Windows | `%LOCALAPPDATA%\recipe-bank\captures` (falls back to the user's `AppData\Local`) |
 
-The portable video key is `platform-id` (for example `youtube-mhNQ8y5ud0A`). Unresolved TikTok short links use a stable URL hash until their canonical ID is known. Use a canonical link when possible to avoid duplicate capture folders.
+The portable video key is `platform-id` (for example `youtube-mhNQ8y5ud0A`). Unresolved short links (TikTok, `fb.watch`, `facebook.com/share`, `pin.it`) use a stable URL hash until their canonical ID is known. Use a canonical link when possible to avoid duplicate capture folders.
 
 The helper reads local Git metadata to reject destinations inside the current repository, its main checkout and linked worktrees, including ignored directories and symlinks into a checkout. It compares folders by identity (device and inode), not by spelling, so another letter case on a case-insensitive macOS or Windows volume is refused too. Dry run starts no subprocesses. `evidence/` stays ignored for compatibility; do not use it as the capture store. A test rejects tracked captions, audio and video, and raster frame images outside `docs/`. Store descriptions, transcripts and metadata outside the repository too; the extension guard cannot identify every kind of captured text.
 
