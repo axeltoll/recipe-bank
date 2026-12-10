@@ -131,3 +131,31 @@ test('a recipe changed elsewhere since it was opened is not overwritten without 
   await tick();
   assert.equal(s.disk.get('alpha').title, 'My second title', 'its own last save is not "elsewhere"');
 });
+
+test('text typed while a save is under way is kept, and is an unsaved change', async (t) => {
+  const s = server(t, []);
+  let release;
+  s.hold = new Promise((resolve) => { release = resolve; });
+  const f = open(t, { recipe: undefined });
+  const r = makeRecipe('alpha', 1);
+  for (const [path, value] of Object.entries({
+    'video.url': r.video.url, title: 'Alpha', summary: 'Short.', 'creator.name': 'A creator',
+    'components.0.name': 'Main', 'components.0.ingredients.0.item': 'Eggs', 'components.0.ingredients.0.key': 'egg',
+  })) f.type(path, value);
+  f.press('save');
+  await tick();
+  f.type('title', 'Alpha with eggs');
+  f.type('summary', 'Short. And one more sentence.');
+  release();
+  await tick();
+  assert.equal(s.disk.get('alpha').summary, 'Short.');
+  assert.equal(f.editor.getRecipe().summary, 'Short. And one more sentence.');
+  assert.equal(f.editor.getRecipe().id, 'alpha', 'the id is the saved file now');
+  assert.equal(f.$('[data-path="summary"]').value, 'Short. And one more sentence.');
+  assert.equal(f.editor.isDirty(), true);
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, ['POST /api/recipes', 'PUT /api/recipes/alpha']);
+  assert.equal(s.disk.get('alpha').title, 'Alpha with eggs');
+  assert.equal(f.editor.isDirty(), false);
+});

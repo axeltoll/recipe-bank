@@ -725,17 +725,22 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
       if (destroyed) return;
       if (res.ok) {
         const saved = j.recipe ?? r;
-        draft = draftFromRecipe(saved);
+        const onFile = draftFromRecipe(saved);
+        // Anything typed while the save was under way is not on disk: it stays in the form as an unsaved change.
+        const typed = formatRecipe(recipeFromDraft(draft)) !== formatRecipe(r);
+        if (typed) Object.assign(draft, { id: onFile.id, original: onFile.original });
+        else draft = onFile;
         editing = true;
         idAuto = false;
         replaces = null;
-        baseline = formatRecipe(recipeFromDraft(draft));
+        baseline = formatRecipe(recipeFromDraft(onFile));
         bank.ids.add(saved.id);
         bank.videos.set(videoKey(saved.video), saved.id);
         lastRemoved = null;
         saving = false;
-        render();
-        setStatus(`Saved recipes/${saved.id}.json.`);
+        const at = typed ? document.activeElement?.dataset?.path : null;
+        render(at && `[data-path="${CSS.escape(at)}"]`);
+        setStatus(`Saved recipes/${saved.id}.json.${typed ? ' What you typed meanwhile is not saved yet.' : ''}`);
         element.dispatchEvent(new CustomEvent('recipe-bank:recipe-saved', {
           bubbles: true, detail: { id: saved.id, created, recipe: saved, dequeued: j.dequeued ?? [] },
         }));
