@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   buildCapturePlan, captureMain, captureKey, formatCommand, hasCaptionText, runCapturePlan,
-  captionLanguages, isOriginalCaption, uploadedCaptionLanguages, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
+  captionLanguages, isOriginalCaption, uploadedCaptionLanguages, MAX_UPLOADED_LANGS, CAPTION_LANGS, STEP_TIMEOUTS, SOURCES,
 } from '../scripts/capture.mjs';
 import { runCommand, findExecutable } from '../scripts/local-tools.mjs';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
@@ -282,11 +282,17 @@ test('without a language, the uploaded captions are asked for and count as usabl
 // A live replay lists its chat under `subtitles` too, keyed "live_chat" (one JSON entry, not a caption format).
 const liveChat = [{ ext: 'json', url: 'https://www.youtube.com/watch?v=testvideo01', video_id: 'testvideo01', protocol: 'youtube_live_chat_replay' }];
 
-test('without a language, every uploaded caption language is asked for, and only those (#21)', async (t) => {
+test('without a language, every uploaded caption language (eight at most) is asked for, and only those (#21)', async (t) => {
   const several = { live_chat: liveChat, en: timedtext('en', 'English'), de: timedtext('de', 'German'), 'pt-BR': timedtext('pt-BR', 'Portuguese (Brazil)') };
   assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage(several)), ['en', 'de', 'pt-BR'], 'live_chat is not a language');
   assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({})), [], 'no uploaded captions');
   assert.deepEqual(uploadedCaptionLanguages(infoWithoutLanguage({ live_chat: liveChat })), [], 'only the live chat');
+  const ten = ['en', 'de', 'fr', 'es', 'it', 'sv', 'da', 'nl', 'pl', 'fi'];
+  assert.equal(MAX_UPLOADED_LANGS, 8);
+  assert.deepEqual(
+    uploadedCaptionLanguages(infoWithoutLanguage({ live_chat: liveChat, ...Object.fromEntries(ten.map((code) => [code, timedtext(code, code)])) })),
+    ten.slice(0, 8), 'the first eight languages; live_chat does not take a place',
+  );
   assert.deepEqual(uploadedCaptionLanguages({ automatic_captions: { en: timedtext('en', 'English') } }), [], 'no subtitles key');
 
   for (const [info, langs, usable] of [

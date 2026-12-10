@@ -47,7 +47,7 @@ function unitLabel(serves, unit) {
   let rest = text.slice(text.indexOf(unit, text.search(/\p{N}/u)) + unit.length);
   let word = unit;
   while (SIZE_WORD.test(word)) {
-    const next = rest.match(/^\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ-]*)/);
+    const next = rest.match(/^\s+(\p{L}[\p{L}-]*)/u);
     if (!next || /^(?:or|and)$/i.test(next[1])) break;
     word = next[1];
     label += ` ${word}`;

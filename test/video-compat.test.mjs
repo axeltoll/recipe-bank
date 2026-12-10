@@ -25,10 +25,22 @@ test('every stored recipe and queue entry keeps its parsed URL and videoKey', as
     assert.equal(videoKey(video), pinned.key, file);
     assert.equal(videoKey(parsed), pinned.key, file);
   }
-  // The queue is whatever the bank holds today, so it is not pinned: each link must still parse to the entry's own key.
-  for (const { id, video } of await readJSON('data/queue.json')) {
-    const parsed = parseVideoUrl(video.url, { allowWeb: video.platform === 'web' });
-    assert.ok(parsed, `queue ${id}: ${video.url} no longer parses`);
-    assert.equal(videoKey(parsed), videoKey(video), `queue ${id}`);
-  }
+  for (const entry of await readJSON('data/queue.json')) checkQueueEntry(entry);
+});
+
+/** The queue is whatever the bank holds today, so it is not pinned: each link must still parse to the entry's own key. */
+function checkQueueEntry({ id, video }) {
+  const parsed = parseVideoUrl(video.url, { allowWeb: video.platform === 'web' });
+  assert.ok(parsed, `queue ${id}: ${video.url} no longer parses`);
+  assert.equal(videoKey(parsed), videoKey(video), `queue ${id}`);
+}
+
+// data/queue.json is often empty, so the check itself is tried on entries of its own.
+test('the queue check passes a normal, a short and a web link, and fails a mismatched id or a link that is none', () => {
+  const entry = (platform, id, url) => ({ id: 'q', video: { platform, id, url } });
+  checkQueueEntry(entry('youtube', 'abcdefghijk', 'https://www.youtube.com/shorts/abcdefghijk'));
+  checkQueueEntry(entry('tiktok', null, 'https://vm.tiktok.com/ZMabc123/'));
+  checkQueueEntry(entry('web', null, 'https://example.com/soup'));
+  assert.throws(() => checkQueueEntry(entry('youtube', 'zzzzzzzzzzz', 'https://www.youtube.com/shorts/abcdefghijk')), /queue q/);
+  assert.throws(() => checkQueueEntry(entry('youtube', 'abcdefghijk', 'https://example.com/soup')), /no longer parses/);
 });

@@ -15,14 +15,23 @@ test('chilli powder is a spice on the shopping list, not a line under the fresh 
   const at = (item) => groups.flatMap((g) => g.items
     .filter((it) => it.lines.some((l) => item.test(l.item)))
     .map((it) => `${g.aisle}: ${it.key}`));
-  assert.deepEqual(at(/^chilli powder/i), ['spices: chilli powder']);
+  assert.deepEqual(at(/^chill?i powder/i), ['spices: chilli powder']);
   assert.deepEqual(at(/^(small )?red chill?ies/i), ['produce: chilli']);
 });
 
 // "Jalapeños, thinly sliced" → "jalapeno"; "Brown sugar / farin sugar" → "brown sugar".
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const singular = (s) => s.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
-const ingredientName = (item) => singular(plain(item).split(/\s*(?:[,(/]|\s—\s)/)[0].trim());
+// One spelling per word, whatever the source writes: "Chili powder" → "chilli powder".
+const houseSpelling = (s) => plain(s)
+  .replace(/\bchil(?:i|li|e)s?\b/g, 'chilli').replace(/\bchil(?:ies|lies)\b/g, 'chilli')
+  .replace(/\byogh?urt\b/g, 'yoghurt');
+const ingredientName = (item) => singular(houseSpelling(item).split(/\s*(?:[,(/]|\s—\s)/)[0].trim());
+
+test('the US and the British spelling of an ingredient are the same name', () => {
+  assert.equal(ingredientName('Chili powder'), ingredientName('Chilli powder, hot'));
+  assert.equal(ingredientName('Red chilies (sliced)'), ingredientName('Red chillies'));
+});
 
 test('an ingredient written the same way has the same key in every recipe', () => {
   const keys = new Map();
@@ -34,10 +43,7 @@ test('an ingredient written the same way has the same key in every recipe', () =
   assert.deepEqual(split, []);
 });
 
-// One spelling per word and one form per key or tag, whatever the source writes.
-const houseSpelling = (s) => plain(s)
-  .replace(/\bchil(?:i|li|e)s?\b/g, 'chilli').replace(/\bchil(?:ies|lies)\b/g, 'chilli')
-  .replace(/\byogh?urt\b/g, 'yoghurt');
+// One form per key or tag.
 const sameButForForm = (words) => Object.values(Object.groupBy(new Set(words), (w) => singular(houseSpelling(w)).replace(/[ -]/g, '')))
   .filter((group) => group.length > 1);
 const allKeys = recipes.flatMap((r) => r.components.flatMap((c) => c.ingredients.map((i) => i.key)));

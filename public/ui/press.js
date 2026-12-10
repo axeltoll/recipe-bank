@@ -6,10 +6,14 @@ const CHECK = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=
 
 // A modal dialog makes the rest of the page inert, so whatever is shown or announced goes inside an open one.
 const layerOf = (el) => el?.closest?.('dialog[open]') ?? document.body;
+// The phone's filter sheet (ui/home.js) is modal without being a <dialog>: a screen reader may ignore what is outside
+// it, so announcements go inside. What is only seen stays on the page, above the sheet: inside, `position: fixed`
+// would be relative to the sheet while that slides in.
+const regionLayerOf = (el) => el?.closest?.('dialog[open], [aria-modal="true"]') ?? document.body;
 
 /** Say `text` once to a screen reader, from a hidden live region near `el`. */
 export function announce(text, el = null) {
-  const layer = layerOf(el);
+  const layer = regionLayerOf(el);
   let region = layer.querySelector(':scope > .press-live');
   if (!region) {
     region = document.createElement('div');
@@ -44,6 +48,11 @@ function flashFor(btn) {
   });
 }
 
+/** Give `btn` its own label back now, when it reads "Copied". Call it before writing another label on the button. */
+export function endCopied(btn) {
+  flashes.get(btn)?.end();
+}
+
 function closeBox(btn) {
   boxes.get(btn)?.remove();
   boxes.delete(btn);
@@ -54,6 +63,7 @@ function openBox(btn, text) {
   const box = document.createElement('div');
   const label = document.createElement('label');
   const field = document.createElement('textarea');
+  const close = document.createElement('button');
   box.className = 'press-copy-box';
   field.id = `press-copy-${++boxCount}`;
   label.htmlFor = field.id;
@@ -61,14 +71,20 @@ function openBox(btn, text) {
   field.readOnly = true;
   field.rows = 3;
   field.value = text;
-  field.addEventListener('keydown', (e) => {
+  close.type = 'button';
+  close.textContent = 'Close';
+  const leave = () => {
+    closeBox(btn);
+    btn.focus();
+  };
+  close.addEventListener('click', leave);
+  box.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault(); // Escape closes the box, not the dialog around it
     e.stopPropagation();
-    closeBox(btn);
-    btn.focus();
+    leave();
   });
-  box.append(label, field);
+  box.append(label, field, close);
   btn.after(box);
   boxes.set(btn, box);
   field.focus();
@@ -83,6 +99,7 @@ function openBox(btn, text) {
 export async function copyButton(btn, text, said = 'Copied') {
   const ok = await writeClipboard(text);
   if (!ok) {
+    endCopied(btn); // from a copy just before
     if (btn.isConnected) openBox(btn, text);
     return false;
   }
@@ -160,6 +177,14 @@ function listenForGray() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideWhy(); });
 }
 
+/** Put `id` in the button's list of descriptions, or take it out; the ones it has of its own stay. */
+function describe(btn, id, add) {
+  const ids = (btn.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((one) => one && one !== id);
+  if (add) ids.push(id);
+  if (ids.length) btn.setAttribute('aria-describedby', ids.join(' '));
+  else btn.removeAttribute('aria-describedby');
+}
+
 /**
  * Gray out `btn` with a `reason`, or make it usable again with `null`. It stays focusable: focus or a tap shows the
  * reason, and its click never reaches the app. Safe to call on every redraw.
@@ -168,16 +193,20 @@ export function explainDisabled(btn, reason) {
   if (!btn) return;
   listenForGray();
   if (!reason) {
-    reasons.get(btn)?.remove();
-    reasons.delete(btn);
+    const old = reasons.get(btn);
+    if (old) {
+      describe(btn, old.id, false);
+      old.remove();
+      reasons.delete(btn);
+    }
     btn.removeAttribute('aria-disabled');
-    btn.removeAttribute('aria-describedby');
     delete btn.dataset.why;
     if (bubbleFor === btn) hideWhy();
     return;
   }
   let note = reasons.get(btn);
   if (!note?.isConnected) {
+    if (note) describe(btn, note.id, false);
     note = document.createElement('span');
     note.hidden = true; // a hidden element still describes the button
     note.id = `press-why-${++reasonId}`;
@@ -187,7 +216,11 @@ export function explainDisabled(btn, reason) {
   note.textContent = reason;
   btn.dataset.why = reason;
   btn.setAttribute('aria-disabled', 'true');
-  btn.setAttribute('aria-describedby', note.id);
+  describe(btn, note.id, true);
+  if (bubbleFor === btn && bubble.textContent !== reason) {
+    bubble.textContent = reason;
+    placeWhy();
+  }
 }
 
 // ---------- Undo ----------
@@ -227,6 +260,7 @@ function setUpUndo() {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     if (!undoQueue.isOpen() || e.target.closest?.(TEXT_FIELD)) return; // a text field has its own undo
+    if (document.querySelector('dialog[open]')) return; // the bar is behind it: nobody sees what would come back
     e.preventDefault();
     undoNow();
   });

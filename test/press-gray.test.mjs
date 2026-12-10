@@ -258,3 +258,11 @@ test('a gray button with a reason looks like a disabled one and has no hover', a
     for (const line of hovers) assert.match(line, /:not\(\[aria-disabled='true'\]\)/, `${file}: ${line}`);
   }
 });
+
+test('the dashboard\'s own buttons: a gray one has no hover and does not shrink when pressed', async () => {
+  const css = (await readFile(new URL('../public/styles.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/[^{};]*\.btn\b[^{};]*:(?:hover|active)\b[^{};]*(?=\{)/g)].flatMap(([selectors]) => selectors.split(/,(?![^(]*\))/));
+  assert.ok(rules.some((r) => r.includes(':active')) && rules.filter((r) => r.includes(':hover')).length >= 3, 'the rules were found');
+  // :where() adds no weight, so these rules win and lose against the others as before.
+  for (const rule of rules) assert.ok(rule.includes(":not(:where(:disabled, [aria-disabled='true'])):"), rule.trim());
+});
