@@ -148,7 +148,7 @@ await withBrowser(async (_page, _origins, startStatic) => {
 });
 
 test('withBrowser removes its process guards when it returns', async () => {
-  const events = ['SIGINT', 'SIGTERM', 'exit'];
+  const events = ['SIGINT', 'SIGTERM', 'SIGHUP', 'exit'];
   const before = events.map((e) => process.listenerCount(e));
   const launcher = async () => ({ page: { localOnly: async () => {} }, close: async () => {} });
   const bank = await tempBank();

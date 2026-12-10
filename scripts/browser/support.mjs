@@ -99,6 +99,7 @@ export async function withBrowser(run, { headed = false, root = null, args = [],
   };
   process.on('SIGINT', onSignal);
   process.on('SIGTERM', onSignal);
+  process.on('SIGHUP', onSignal); // the terminal was closed
   process.on('exit', onExit);
   try {
     if (root) staticSite = staticServer(resolve(root));
@@ -132,6 +133,7 @@ export async function withBrowser(run, { headed = false, root = null, args = [],
   } finally {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
+    process.off('SIGHUP', onSignal);
     process.off('exit', onExit);
   }
   if (failure) throw failure;

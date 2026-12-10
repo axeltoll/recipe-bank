@@ -203,10 +203,9 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Start Chrome with a throw-away profile. Until close() has finished, the browser (with every process it started)
- * and its profile are
- * cleaned up on every way out: close(), a failed start, Ctrl-C or SIGTERM (a second one too), an uncaught
- * exception or unhandled rejection anywhere in the process (exit code 1), and, as a last resort,
- * process.exit() (a synchronous kill and profile removal in the 'exit' event).
+ * and its profile are cleaned up on every way out: close(), a failed start, Ctrl-C, SIGTERM or SIGHUP, which a
+ * closed terminal sends (a second one too), an uncaught exception or unhandled rejection anywhere in the process
+ * (exit code 1), and, as a last resort, process.exit() (a synchronous kill and profile removal in the 'exit' event).
  */
 export async function launch({ headed = false, executable = findChrome(), graceMs = 1500, args = [] } = {}) {
   if (!executable) return null;
@@ -223,7 +222,8 @@ export async function launch({ headed = false, executable = findChrome(), graceM
     try { killTree(child?.pid); } catch { /* already gone */ }
     try { rmSync(profile, { recursive: true, force: true }); } catch { /* best effort */ }
   };
-  const guards = [['SIGINT', onSignal], ['SIGTERM', onSignal], ['uncaughtException', onFatal], ['unhandledRejection', onFatal], ['exit', onExit]];
+  const guards = [['SIGINT', onSignal], ['SIGTERM', onSignal], ['SIGHUP', onSignal],
+    ['uncaughtException', onFatal], ['unhandledRejection', onFatal], ['exit', onExit]];
   for (const [event, fn] of guards) process.on(event, fn);
   // Each step has its own try, so a failing step never skips the next; the first error is rethrown.
   const close = () => closing ??= (async () => {

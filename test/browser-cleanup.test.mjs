@@ -106,7 +106,7 @@ function gone(pid) {
   }
 }
 
-/** A failing run must not leave the fake's child behind. */
+/** A failing run must not leave the fake or its child behind. */
 function reap(pid) {
   try { process.kill(pid, 'SIGKILL'); } catch { /* gone, as it should be */ }
 }
@@ -120,7 +120,7 @@ async function eventually(check, ms = 5000) {
   return true;
 }
 
-const GUARDS = ['SIGINT', 'SIGTERM', 'uncaughtException', 'unhandledRejection', 'exit'];
+const GUARDS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'uncaughtException', 'unhandledRejection', 'exit'];
 
 test('a failed start kills the browser, removes its profile and its process guards', { skip }, async (t) => {
   const fake = await fakeBrowser(t);
@@ -140,7 +140,7 @@ test('a failed start kills the browser, removes its profile and its process guar
 });
 
 // A crash, process.exit() or Ctrl-C in the process that launched the browser: run in a child process.
-async function crashScenario(t, how) {
+async function crashScenario(t, how, signal = 'SIGINT') {
   const fake = await fakeBrowser(t);
   const script = join(fake.dir, 'runner.mjs');
   await writeFile(script, `import { launch } from ${JSON.stringify(pathToFileURL(join(ROOT, 'scripts', 'browser', 'cdp.mjs')).href)};
@@ -164,13 +164,13 @@ const wait = setInterval(async () => {
   });
   let stderr = '';
   child.stderr.on('data', (c) => { stderr += c; });
-  if (how === 'signal') child.stdout.on('data', (c) => { if (String(c).includes('ready')) child.kill('SIGINT'); });
+  if (how === 'signal') child.stdout.on('data', (c) => { if (String(c).includes('ready')) child.kill(signal); });
   const timer = setTimeout(() => child.kill('SIGKILL'), 20_000);
   // 'close', not 'exit': the pipe may still hold the last of stderr when the process exits.
   const code = await new Promise((ok) => child.on('close', (c, s) => ok(c ?? s)));
   clearTimeout(timer);
   const { pid, renderer, profile } = JSON.parse(await readFile(fake.out, 'utf8'));
-  t.after(() => reap(renderer));
+  t.after(() => { reap(renderer); reap(pid); });
   return { code, stderr, pid, renderer, profile };
 }
 
@@ -201,6 +201,14 @@ test('process.exit() still kills the browser and removes the profile', { skip },
 
 test('Ctrl-C kills the browser, removes the profile and exits 130', { skip }, async (t) => {
   const r = await crashScenario(t, 'signal');
+  assert.equal(r.code, 130, r.stderr);
+  assert.equal(existsSync(r.profile), false, 'profile removed');
+  assert.ok(await eventually(() => gone(r.pid)), 'browser killed');
+  assert.ok(await eventually(() => gone(r.renderer)), 'browser child process killed');
+});
+
+test('closing the terminal (SIGHUP) kills the browser, removes the profile and exits 130', { skip }, async (t) => {
+  const r = await crashScenario(t, 'signal', 'SIGHUP');
   assert.equal(r.code, 130, r.stderr);
   assert.equal(existsSync(r.profile), false, 'profile removed');
   assert.ok(await eventually(() => gone(r.pid)), 'browser killed');
