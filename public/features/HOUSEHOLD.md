@@ -70,7 +70,7 @@ The event bubbles from the mounted element after a valid save, even if storage f
 - Shop: `{ date: '2026-11-11', total: '25.50', currency: 'SEK', meals: 2, note: 'pantry' }`. `meals` is optional; if present it is a positive safe integer. `note` is optional, single-line, at most 200 characters. Dates must be real calendar dates in years 0001–9999. Currency must be an uppercase ISO 4217 currency supported by the runtime's `Intl.supportedValuesOf('currency')`; arbitrary three-letter strings are rejected.
 - `toMinor` uses decimal half-up rounding at the currency's minor-unit precision (JPY: 0, SEK: 2, KWD: 3). All sums use safe integer minor units. Overflow throws a visible error instead of losing precision. `formatMoney` uses Intl and preserves minor units even near the safe integer limit.
 - `periodOf(date, period)` returns `{ key, start, end }`, inclusive date boundaries. Weeks start Monday, with ISO week numbers and week-years (January 1 can belong to the previous year); months are calendar months. Dates use UTC arithmetic without daylight-saving shifts. Period boundaries and requested history must stay within years 0001–9999; otherwise an error is thrown rather than returning a truncated expanded-year date.
-- `summary(budget, shops, { household, today, periods = 8 })` returns the current period's `key`, `start`, `end`, `currency`, `amountMinor`, `spendMinor`, `remainingMinor`, `shopCount`, `meals`, `mealSpendMinor`, `perMealMinor`, `perPersonMinor`, `otherCurrencies`, plus `people`, `invalidShops` and `history`. `history` is the last 1–52 periods in chronological order, including the current period and empty periods. `today` defaults to the UTC date in pure logic; the UI supplies the device's local calendar date.
+- `summary(budget, shops, { household, today, periods = 8 })` returns the current period's `key`, `start`, `end`, `currency`, `amountMinor`, `spendMinor`, `remainingMinor`, `shopCount`, `meals`, `mealSpendMinor`, `perMealMinor`, `perPersonMinor`, `otherCurrencies`, plus `people`, `invalidShops` and `history`. `history` is the last 1–52 periods in chronological order, including the current period and empty periods. `today` defaults to the device's local calendar date.
 - Per-meal cost divides only spend from same-currency shops with explicit meal counts by those recorded meals. Other shops are included in spend, but excluded from that denominator and numerator. Per-person cost divides period spend by the current actual head count, **not** adult-equivalent servings. Ratios round to the nearest minor unit, half-up, and return `null` if unavailable. No meal count is inferred from cooking days. Current household/settings apply to historical rows; past profiles or budgets are not reconstructed. All dated shops within a period are counted, even dates later than today in the current period.
 - `otherCurrencies` contains `{ currency, spendMinor, shopCount }` per foreign currency for that period. They are flagged and excluded from budget spend, remaining and ratios. `invalidShops` reports input indexes/problems, without treating bad records as zero. Invalid budgets or options throw. The UI sanitizes persisted data and shows warnings.
 
@@ -90,24 +90,29 @@ Currencies come from the runtime's ISO 4217 list (`Intl.supportedValuesOf`), or 
 
 Every colour, spacing and radius is read through a custom property with a fallback. Both stylesheets scope rules to their own feature class. Set these on a parent or root; there are no global theme changes.
 
-| Property | Fallback | Purpose |
+| Property | Falls back to | Purpose |
 |---|---|---|
-| `--rb-text` | `#202b32` | Main text |
-| `--rb-surface` | `#fff` | Feature surface |
-| `--rb-input` | `#fff` | Form field background |
-| `--rb-border` | `#c7d0d5` | Borders and separators |
-| `--rb-muted` | `#52636e` | Secondary text |
-| `--rb-accent` | `#286449` | Buttons, details link and chart bars |
-| `--rb-on-accent` | `#fff` | Button text |
-| `--rb-focus` | `#2873cc` | Visible keyboard focus |
-| `--rb-danger` | `#a62727` | Errors and excluded-currency warning |
-| `--rb-radius` | `0.75rem` | Feature/fieldset corners |
-| `--rb-control-radius` | `0.375rem` | Input/button corners |
-| `--rb-space-zero` | `0` | Reset spacing |
-| `--rb-space-xs` | `0.25rem` | Label gaps and focus offset |
-| `--rb-space-sm` | `0.5rem` | Small gaps/cell padding |
-| `--rb-space-md` | `1rem` | Form gaps and margins |
-| `--rb-space-lg` | `1.5rem` | Feature padding |
-| `--rb-font` | `system-ui, sans-serif` | Font family |
+| `--rb-text` | `--ink`, then `#1f1a16` | Main text |
+| `--rb-text-2` | `--rb-text`, `--ink-2`, then `#4a423b` | Softer text |
+| `--rb-muted` | `--muted`, then `#655b53` | Secondary text |
+| `--rb-surface` | `--surface`, then `#fff` | Feature surface |
+| `--rb-inset` | `--surface-2`, then `transparent` | Inset panels |
+| `--rb-input` | `--bg`, then `#faf6f0` | Form field background |
+| `--rb-border` | `--line-strong`, then `#8f8378` | Borders |
+| `--rb-rule` | `--rb-border`, `--line`, then `#e6ddd1` | Separators |
+| `--rb-accent` | `--accent`, then `#c2410c` | Buttons and chart bars |
+| `--rb-accent-strong` | `--rb-accent`, `--accent-strong`, then `#a83a0b` | Pressed and hovered buttons |
+| `--rb-accent-text` | `--rb-accent`, `--accent-text`, then `#9a3412` | Accent-coloured text |
+| `--rb-on-accent` | `--accent-ink`, then `#fff` | Button text |
+| `--rb-focus` | `--focus`, then `#1f1a16` | Visible keyboard focus |
+| `--rb-danger` | `--danger`, then `#b3261e` | Errors and excluded-currency warning |
+| `--rb-danger-soft` | `--danger-soft`, then `transparent` | Background of errors |
+| `--rb-radius` | `--r-lg`, then `18px` | Feature corners |
+| `--rb-control-radius` | `--r-md`, then `12px` | Input/button corners |
+| `--rb-space-xs` | `4px` | Smallest gaps |
+| `--rb-space-sm` | `8px` | Small gaps/cell padding |
+| `--rb-space-md` | `16px` | Form gaps and margins |
+| `--rb-space-lg` | `24px` | Feature padding |
+| `--rb-font` | `--font-body`, then `system-ui, sans-serif` | Font family |
 
 Use a dark palette for text, surface, inputs and borders together. The preview includes a light/dark selector; a chart always has a textual table with exact values.
