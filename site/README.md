@@ -79,7 +79,8 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 | `brand.json` | Name, promise, voice, the layout contract and the facts ledger (every claim on the pages with its source). |
 | `css/site.css` | One stylesheet for every page, on the dashboard's design tokens. |
 | `js/theme.js` | Runs before first paint: marks the page as scripted and sets the theme (stored choice, else the system's). |
-| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, copy and print buttons. Loads the three parts below only on pages that have them. |
+| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
+| `js/copy.js` | Every copy button: the Copy buttons on code blocks and the showcase's Copy shopping list. See [Copy buttons](#copy-buttons). |
 | `js/features-core.js`, `js/features.js` | The feature cards and status notes: pure render functions (tested, shared with the sync script), and the DOM wiring. |
 | `js/showcase-core.js`, `js/showcase.js` | The showcase: pure filter and render functions (tested), and the DOM wiring. |
 | `js/hero-shapes.js`, `js/stage-math.js` | The hero mark's tile geometry and scroll maths (pure, tested). |
@@ -150,6 +151,15 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 - `prefers-reduced-motion`: no smooth scroll, no reveals, no canvas. `prefers-contrast: more`: dividers become real boundaries, tertiary text becomes secondary, shadows and the hero wash go. `forced-colors` and print are handled.
 - Known and left as it is: in the header the theme button and the GitHub button follow the navigation in focus order, but sit before it visually below 1280 px, where the navigation is the second row.
 
+## Copy buttons
+
+Every copy button goes through `copyText()` in `js/copy.js`, so they all behave the same:
+
+- **Copied:** the button itself reads "Copied" with a check mark for 1.2 s and is never narrower than before. A hidden live region says it once ("Copied", "Shopping list copied") and is emptied again. There is no other message.
+- **Blocked or missing clipboard** (an `http` address, a refused permission): the text appears selected in a read-only box under the button, labelled "Copying is blocked here. Copy this text yourself:". Escape closes it and puts focus back on the button.
+- Call `copyText()` straight from the click, with no `await` before it: Safari refuses the clipboard otherwise.
+- A code block's button is `<button … data-copy-from="<id of the code>" hidden>`. The script shows it, so without JavaScript there is no dead button.
+
 ## Rules for editing
 
 1. **Only true things.** A feature is named on the site only through `data/features.json`, with a status and a source. Other claims go into `facts` in `brand.json` with their source. No invented users, numbers, reviews or logos.
@@ -191,7 +201,8 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 
 **Everything else**
 
-- [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second, Copy shopping list (and its fallback when the clipboard is blocked).
+- [ ] The showcase: chips, Has all and Has any, search, Clear, opening each recipe, ticking ingredients, a timestamp opening YouTube at that second.
+- [ ] Copy on a docs code block and Copy shopping list: "Copied" for a moment without the button getting narrower, also after a quick second press. With the clipboard blocked (open the preview through the machine's network address, or refuse the permission): the text box fits the panel at 390, its text is selected, Escape returns to the button, and opening another recipe takes the box away.
 - [ ] The features: change a status in `data/features.json` without running the sync and reload. The card moves to the other group.
 - [ ] The docs menu below 1280 px: opens, closes with Escape and returns focus, and is a plain sidebar from 1280 px.
 - [ ] Keyboard only: the skip link appears on the first Tab and works; every control shows a focus ring; the order makes sense.

@@ -2,6 +2,7 @@
 // Every string from the data goes through esc() in showcase-core.js.
 
 import recipes from '../data/showcase.js';
+import { copyText } from './copy.js';
 import {
   CHIP_LIMIT, activeAfterFilter, emptyMessage, filterRecipes, keyCounts, plural, renderCard, renderChips, renderDetail,
   renderEmptyDetail, shoppingList,
@@ -53,7 +54,7 @@ export function initShowcase() {
 
   search.addEventListener('input', () => { state.q = search.value; drawList(); });
 
-  root.addEventListener('click', async (e) => {
+  root.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
 
@@ -107,19 +108,9 @@ export function initShowcase() {
     if (target.closest('[data-copy-list]')) {
       const open = active();
       if (!open) return;
-      const text = shoppingList(open);
-      let message;
-      try {
-        await navigator.clipboard.writeText(text);
-        message = 'Shopping list copied.';
-      } catch {
-        // Clipboard access can be blocked (insecure origin, permissions). Show the list instead.
-        message = `Copying is blocked here. The list: ${text.replace(/\n+/g, ' ; ')}`;
-      }
-      // Another recipe may have opened while the clipboard answered: this word is about a list no longer shown.
-      if (state.activeId !== open.id) return;
-      const status = detail.querySelector('[data-copy-status]');
-      if (status) status.textContent = message;
+      // Another recipe may open while the clipboard answers: the word is about a list no longer shown then.
+      const buttonNow = () => (state.activeId === open.id ? detail.querySelector('[data-copy-list]') : null);
+      copyText(shoppingList(open), buttonNow, 'Shopping list copied');
     }
   });
 
