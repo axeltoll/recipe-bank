@@ -424,6 +424,32 @@ test('a timeout stops the tool and the helpers it started, and still resolves (#
   assert.equal(await isRunning(pid), false, 'the helper process is still running');
 });
 
+// The tool has a process group of its own, so the terminal's signals do not reach it: Ctrl-C, `kill`, a closed window.
+test('a capture that is stopped takes the running tool with it', { skip: process.platform === 'win32' && 'POSIX signals' }, async (t) => {
+  const { spawn } = await import('node:child_process');
+  const dir = await mkdtemp(path.join(tmpdir(), 'recipe-capture-signal-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    const pidFile = path.join(dir, signal);
+    const tool = `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => {}, 30000);`;
+    const script = `import { runCommand } from ${JSON.stringify(new URL('../scripts/local-tools.mjs', import.meta.url).href)};
+      await runCommand(process.execPath, ['-e', ${JSON.stringify(tool)}]);`;
+    const run = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'ignore' });
+    const ended = new Promise((resolve) => run.once('exit', (code, by) => resolve(by ?? code)));
+    let pid = 0;
+    t.after(() => { run.kill('SIGKILL'); if (pid) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+    for (let i = 0; i < 1500 && !pid; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      pid = Number((await readFile(pidFile, 'utf8').catch(() => '')).match(/^(\d+)\n/)?.[1] ?? 0);
+    }
+    assert.ok(pid > 0, 'the tool runs');
+    run.kill(signal);
+    assert.equal(await ended, signal, 'the capture itself ends by the signal');
+    for (let i = 0; i < 100 && await isRunning(pid); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(await isRunning(pid), false, `${signal}: the tool is still running`);
+  }
+});
+
 test('a timeout still resolves when the tool has exited but a detached helper holds its output open', { skip: process.platform === 'win32' && 'POSIX process groups', timeout: 20_000 }, async (t) => {
   // The tool starts a helper in a group of its own (out of reach of the stop), writes the helper's pid to a file and
   // exits at once. The helper keeps the tool's stdout open for 30 s.
