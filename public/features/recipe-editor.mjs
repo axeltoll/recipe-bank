@@ -68,6 +68,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
   let lastRemoved = null;
   let serverProblems = [];
   let saving = false;
+  let replaces = null; // the version on disk the reader was told about and may now replace
   let frame = 0;
   let playFrom = null;
   let destroyed = false;
@@ -682,6 +683,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     setStatus(n ? `Downloaded ${a.download}. It still has ${n} problem${n === 1 ? '' : 's'}: npm run validate will list them.` : `Downloaded ${a.download}.`);
   }
 
+  /** The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. */
+  async function onDisk(id) {
+    const res = await fetch('/api/recipes', { signal: aborter.signal });
+    const j = await res.json().catch(() => ({}));
+    const now = j.recipes?.find((x) => x.id === id);
+    return now ? formatRecipe(recipeFromDraft(draftFromRecipe(now))) : null;
+  }
+
   async function save() {
     if (saving || readOnly) return;
     const list = problems();
@@ -696,6 +705,16 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     refresh();
     setStatus('Saving…');
     try {
+      if (!created) {
+        // A PUT replaces the whole file: another tab's save, or a new analysis, must not disappear silently.
+        const now = await onDisk(draft.original.id);
+        if (destroyed) return;
+        if (now && now !== baseline && now !== formatRecipe(r) && now !== replaces) {
+          replaces = now;
+          setStatus(`This recipe was changed somewhere else since you opened it, so nothing was saved. Save again to replace that version with yours, or <a href="#/r/${encodeURIComponent(draft.original.id)}" target="_blank" rel="noopener">see it in a new tab</a>.`, true);
+          return;
+        }
+      }
       const res = await fetch(created ? '/api/recipes' : `/api/recipes/${encodeURIComponent(draft.original.id)}`, {
         method: created ? 'POST' : 'PUT',
         headers: { 'content-type': 'application/json' },
@@ -709,6 +728,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         draft = draftFromRecipe(saved);
         editing = true;
         idAuto = false;
+        replaces = null;
         baseline = formatRecipe(recipeFromDraft(draft));
         bank.ids.add(saved.id);
         bank.videos.set(videoKey(saved.video), saved.id);

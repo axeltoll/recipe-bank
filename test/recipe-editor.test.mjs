@@ -24,6 +24,7 @@ test('the editor saves only through the recipe API', async () => {
   const urls = [...src.matchAll(/fetch\((.+?), \{/g)].map((m) => m[1].trim());
   assert.deepEqual(urls, [
     "STATIC ? '/api/recipes.json' : '/api/recipes'",
+    "'/api/recipes'", // the version on disk, read before a PUT replaces it
     "created ? '/api/recipes' : `/api/recipes/${encodeURIComponent(draft.original.id)}`",
   ]);
 });

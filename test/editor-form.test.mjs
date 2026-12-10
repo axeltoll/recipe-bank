@@ -87,3 +87,47 @@ test('every problem of an empty new recipe is a button that focuses a field', (t
   f.press('focus', { 'path-target': 'components' });
   assert.equal(page.activeElement.dataset.action, 'add-component', 'with no part left, the button that adds one');
 });
+
+// ---------- saving ----------
+
+/** A stand-in server: `disk` is recipes/ as a Map, `hold` makes a write wait. */
+function server(t, recipes) {
+  const s = { disk: new Map(recipes.map((r) => [r.id, structuredClone(r)])), writes: [], hold: null };
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
+    const reply = (status, data) => ({ ok: status < 300, status, json: async () => structuredClone(data) });
+    if (method === 'GET') return reply(200, { recipes: [...s.disk.values()], invalid: [] });
+    const r = JSON.parse(body);
+    s.writes.push(`${method} ${url}`);
+    await s.hold;
+    s.disk.set(r.id, r);
+    return reply(method === 'POST' ? 201 : 200, { recipe: r, dequeued: [] });
+  };
+  return s;
+}
+
+test('a recipe changed elsewhere since it was opened is not overwritten without asking', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const s = server(t, [mine]);
+  const f = open(t, { recipe: structuredClone(mine) });
+  s.disk.get('alpha').summary = 'Saved in another tab.';
+  f.type('title', 'My title');
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, [], 'nothing is written');
+  assert.equal(s.disk.get('alpha').summary, 'Saved in another tab.');
+  assert.match(f.$('.re-status').textContent, /changed somewhere else since you opened it, so nothing was saved/);
+  assert.equal(f.$('.re-status').querySelector('a').href, '#/r/alpha');
+  assert.equal(f.editor.getRecipe().title, 'My title', 'what was typed stays');
+  assert.equal(f.$('[data-action="save"]').disabled, false);
+
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, ['PUT /api/recipes/alpha'], 'a second press replaces it');
+  assert.equal(s.disk.get('alpha').title, 'My title');
+  f.type('title', 'My second title');
+  f.press('save');
+  await tick();
+  assert.equal(s.disk.get('alpha').title, 'My second title', 'its own last save is not "elsewhere"');
+});
