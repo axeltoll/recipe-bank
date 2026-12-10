@@ -12,6 +12,16 @@ document.dispatchEvent = () => true;
 get('view').querySelectorAll = () => [];
 const { renderHome, teardownHome } = await import('../public/ui/home.js');
 
+test('phone filter sheet: its close button gives the skip link back', () => {
+  renderHome();
+  get('filter-toggle').dispatchEvent({ type: 'click' });
+  assert.equal(get('skip').inert, true);
+  get('filter-close').dispatchEvent({ type: 'click' });
+  assert.equal(get('filters').getAttribute('aria-modal'), null, 'the sheet is closed');
+  assert.equal(get('skip').inert, false);
+  assert.equal(get('topbar').inert, false);
+});
+
 test('phone filter sheet: the skip link is inert while the sheet is open, like the header', () => {
   renderHome();
   get('filter-toggle').dispatchEvent({ type: 'click' });
