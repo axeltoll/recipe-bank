@@ -208,6 +208,24 @@ test('scale renders servings or factors and marks what changed', () => {
   assert.doesNotMatch(scaleUi.renderScale(evil, 2), /<img|<svg|<i>|<b>/);
 });
 
+test('the scaler names what the recipe makes, not only the size word in front of it', async () => {
+  const unit = (serves, factor = 1) => scaleUi.renderScale({ ...alpha, serves }, factor).match(/rbf-unit">([^<]*)</)?.[1];
+  // A real recipe: "1 large batch (as stated; serving count not given)" showed "Makes 1 large".
+  const real = JSON.parse(await readFile(resolve(FEATURES, '../../recipes/parmesan-green-bean-fries.json'), 'utf8'));
+  assert.match(real.serves, /^1 large batch/);
+  assert.equal(unit(real.serves), 'large batch');
+  assert.equal(unit('4 generous servings', 2), 'generous servings');
+  assert.equal(unit('Large pot makes 4 large servings'), 'large servings');
+  assert.equal(unit('4 extra large burritos'), 'extra large burritos');
+  // Nothing to add: no size word, or no noun after it.
+  assert.equal(unit('10 bowls'), 'bowls');
+  assert.equal(unit('8 burritos (description); narration drifts'), 'burritos');
+  assert.equal(unit('2 wraps for lunch'), 'wraps');
+  assert.equal(unit('4 large, with leftovers'), 'large');
+  assert.equal(unit('2 large or 2 small pizzas'), 'large');
+  assert.equal(unit('4'), 'servings');
+});
+
 /** A mount-point stand-in: markup, listeners, and an event whose target answers closest() for `hits`. */
 const fakeEl = () => Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null });
 function fire(el, type, hits = {}) {
