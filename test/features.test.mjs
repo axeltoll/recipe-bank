@@ -217,12 +217,17 @@ test('the scaler names what the recipe makes, not only the size word in front of
   assert.equal(unit('4 generous servings', 2), 'generous servings');
   assert.equal(unit('Large pot makes 4 large servings'), 'large servings');
   assert.equal(unit('4 extra large burritos'), 'extra large burritos');
+  // The size word is looked up as it is written after the count, capital and all.
+  assert.equal(unit('1 Large batch'), 'Large batch');
+  assert.equal(unit('Very good 4 Large bowls'), 'Large bowls');
+  assert.equal(unit('4 large crêpes'), 'large crêpes');
   // Nothing to add: no size word, or no noun after it.
   assert.equal(unit('10 bowls'), 'bowls');
   assert.equal(unit('8 burritos (description); narration drifts'), 'burritos');
   assert.equal(unit('2 wraps for lunch'), 'wraps');
   assert.equal(unit('4 large, with leftovers'), 'large');
   assert.equal(unit('2 large or 2 small pizzas'), 'large');
+  assert.equal(unit('4 large × 4'), 'large', '× is not a letter');
   assert.equal(unit('4'), 'servings');
 });
 

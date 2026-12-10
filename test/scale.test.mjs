@@ -294,12 +294,19 @@ test('scaleIngredient and scaleRecipe mark what changed', () => {
   assert.deepEqual(scaleRecipe(recipe, 1).scale, { factor: 1, scaled: 0, kept: 0, unstated: 1 });
 });
 
+test('servingCount: a count of items is no serving count, whatever letters or × the item is written with', () => {
+  for (const items of ['4 œufs', '4 łyżki', '1 × loaf', '4 large œufs']) assert.equal(servingCount(items), null, items);
+  for (const servings of ['4', '4 servings', '4 × servings', '4 large portions']) assert.equal(servingCount(servings), 4, servings);
+});
+
 test('parseServes only trusts a single plain number', () => {
   assert.deepEqual(parseServes('4'), { count: 4, unit: null });
   assert.deepEqual(parseServes('10 bowls'), { count: 10, unit: 'bowls' });
   assert.deepEqual(parseServes('about 12 nuggets'), { count: 12, unit: 'nuggets' });
   assert.deepEqual(parseServes('2 wraps (the description lists 2 flatbreads)'), { count: 2, unit: 'wraps' });
   assert.deepEqual(parseServes('serves 4'), { count: 4, unit: null });
+  assert.deepEqual(parseServes('4 œufs'), { count: 4, unit: 'œufs' }, 'a letter outside À-ÿ');
+  assert.deepEqual(parseServes('1 × loaf'), { count: 1, unit: 'loaf' }, '× is not a letter');
   assert.equal(parseServes('2 thighs per person'), null);
   assert.equal(parseServes('Approximately 2 large sandwiches or 4 smaller sandwiches'), null);
   assert.equal(parseServes('12 bars in the description; 5 bars in the spoken tutorial (unresolved)'), null);

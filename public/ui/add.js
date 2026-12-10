@@ -6,7 +6,7 @@ import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
 import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats, addQueued, finishRemoval } from './core.js';
-import { copyButton } from './press.js';
+import { copyButton, endCopied } from './press.js';
 
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
@@ -50,6 +50,7 @@ export function setupAdd({ rerender, reload }) {
   const resetSubmit = () => {
     submit.disabled = false;
     submit.removeAttribute('aria-busy');
+    endCopied(submit);
     submit.textContent = idle;
   };
   const abandon = () => {
@@ -71,7 +72,11 @@ export function setupAdd({ rerender, reload }) {
     err.textContent = '';
     const video = parse();
     if (STATIC) {
-      if (!video) { err.textContent = 'Not a supported video link yet'; return; }
+      if (!video) {
+        $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
+        err.textContent = 'Not a supported video link yet';
+        return;
+      }
       // The dialog closes once its button has read "Copied". A blocked clipboard shows the request in it instead, so
       // it stays open then.
       const token = ++attempt;
