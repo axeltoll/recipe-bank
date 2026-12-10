@@ -178,3 +178,9 @@ test('in a 320px window a name keeps a column of its own beside a long amount, c
   const shop = rulesOf(await read('public/features/shopping-list.css'));
   assert.equal(styleAt(shop, '.rbf-purchase .rbf-pantry-edit .rbf-btn', 'white-space'), 'normal', '"Reset to salt, black pepper, cooking oil" wraps');
 });
+
+test('a pack: the link to the recipe you already have is a 44px target on a touch screen', async () => {
+  const packs = rulesOf(await read('public/features/packs.css'));
+  assert.equal(styleAt(packs, '.rb-packs .pk-sub a', 'min-height'), 'var(--pk-tap)');
+  assert.match(styleAt(packs, '.rb-packs .pk-sub a', 'display'), /flex/);
+});

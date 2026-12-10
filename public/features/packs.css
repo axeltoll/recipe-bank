@@ -216,6 +216,22 @@
   overflow-wrap: anywhere;
 }
 
+/* A link in a sentence: a 44px target, inline text with a mouse on a desktop (as in the dashboard). */
+.rb-packs .pk-sub a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pk-tap);
+  min-height: var(--pk-tap);
+}
+
+@media (min-width: 1280px) and (pointer: fine) {
+  .rb-packs .pk-sub a {
+    display: inline;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
 .rb-packs .pk-problems {
   margin: 0;
   max-width: var(--pk-measure);
