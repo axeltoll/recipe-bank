@@ -15,7 +15,7 @@
       "ingredients": [
         { "item": "Lean beef mince (5% fat)", "key": "minced beef", "amount": "400g", "basis": "description", "note": "The written list says lean beef (5%); the video shows mince spread into a sheet." },
         { "item": "Paprika", "key": "paprika", "amount": "1 tsp", "basis": "description" },
-        { "item": "Chilli powder", "key": "chilli", "amount": "1 tsp", "basis": "description", "note": "Chilli powder specifically; existing chilli filter key reused." },
+        { "item": "Chilli powder", "key": "chilli powder", "amount": "1 tsp", "basis": "description" },
         { "item": "Black pepper", "key": "black pepper", "amount": "1 tsp", "basis": "description" },
         { "item": "Dried garlic", "key": "garlic powder", "amount": "1 tsp", "basis": "description", "note": "Source calls this dried garlic, not a specified granule size." },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
