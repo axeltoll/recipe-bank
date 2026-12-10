@@ -215,15 +215,24 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 
 ## What a deploy needs
 
-The site is live; each new upload follows these steps. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
+The site is live. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
+
+### Each upload
 
 1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
 2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.
-3. **Create the project and upload.** In the Cloudflare dashboard: Workers & Pages, Create, Pages, upload assets, project name `recipe-bank-site`, then drop the `dist-site` folder. Or from a machine logged in with Wrangler: `wrangler pages deploy dist-site --project-name=recipe-bank-site --branch=main`. If the project gets another name, its address changes: set `baseUrl` to the new address, run `npm run site:sync` and `npm test`, and stage again.
-4. **Or connect the repository** instead of uploading: build command `npm run site:stage`, build output directory `dist-site`, Node 22 or newer. The script has no dependencies, so the build needs no install step.
-5. **After the first deploy, check the host's behaviour.**
+3. **Upload** to the existing project: in the Cloudflare dashboard, open `recipe-bank-site` and create a new deployment with the `dist-site` folder. Or from a machine logged in with Wrangler: `wrangler pages deploy dist-site --project-name=recipe-bank-site --branch=main`.
+4. **Look at the live address.** Open a page that changed, and run the unticked checks above for the parts that changed.
+
+### First-time setup
+
+Done for this site. Needed again only for another project, address or host.
+
+1. **Create the project.** Check and stage as above. Then in the Cloudflare dashboard: Workers & Pages, Create, Pages, upload assets, project name `recipe-bank-site`, and drop the `dist-site` folder. If the project gets another name, its address changes: set `baseUrl` to the new address, run `npm run site:sync` and `npm test`, and stage again.
+2. **Or connect the repository** instead of uploading: build command `npm run site:stage`, build output directory `dist-site`, Node 22 or newer. The script has no dependencies, so the build needs no install step.
+3. **Check the host's behaviour** once, after the first deploy.
    - Unknown paths: Cloudflare Pages answers with the top-level `404.html` and a 404 status when the upload has one. Open a made-up path and check the status.
    - Content types: `.js` must come back as a JavaScript type and `.json` as `application/json`. Cloudflare's default caching revalidates on every visit, which is right for file names without a version; do not add long cache lifetimes.
    - Addresses without `.html`: Cloudflare Pages serves `page.html` at `/page` and redirects the `.html` address there. `canonical`, `og:url` and `sitemap.xml` therefore use `/page` (`pageUrl` in `scripts/sync-site.mjs`), and the links between the pages keep `.html`, which works on any static server and costs one redirect on Pages. Open `/self-hosting` and `/self-hosting.html` once to confirm.
-6. **Check the links to GitHub.** They assume the default branch is `main` and that `ROADMAP.md`, `LICENSE` and `recipes/` stay where they are.
-7. **Run the unticked checks above against the deployed address**, and share one page link in a chat or social app to see the preview image.
+4. **Check the links to GitHub.** They assume the default branch is `main` and that `ROADMAP.md`, `LICENSE` and `recipes/` stay where they are.
+5. **Run all the unticked checks above against the deployed address**, and share one page link in a chat or social app to see the preview image.
