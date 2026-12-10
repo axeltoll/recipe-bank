@@ -239,7 +239,9 @@ export function allowedHosts(env = process.env) {
   const names = String(env.RECIPE_BANK_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
     .map((h) => listed(ipv6(h)));
   const bind = String(env.HOST ?? '').trim().toLowerCase();
-  if (bind && !['0.0.0.0', '::', '[::]'].includes(bind)) names.push(listed(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind));
+  const bound = bind && listed(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind);
+  // Compared in the short form, so "0:0:0:0:0:0:0:0" counts as the wildcard it is.
+  if (bound && !['0.0.0.0', '[::]'].includes(bound)) names.push(bound);
   return names;
 }
 
