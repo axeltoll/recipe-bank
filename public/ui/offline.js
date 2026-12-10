@@ -4,6 +4,7 @@ import { $, store, timersRunning } from './core.js';
 
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
+const SHELL_PREFIX = `${CACHE_PREFIX}shell-`;
 const SCRIPT = '/sw.js';
 // The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
 const ON = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
@@ -38,13 +39,20 @@ function whenInstalled(reg) {
   });
 }
 
+/** True when the app files are saved. The worker saves all of them or none, so `/` stands for the rest. */
+async function shellSaved() {
+  const names = (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX));
+  const found = await Promise.all(names.map((cacheName) => caches.match('/', { cacheName })));
+  return found.some(Boolean);
+}
+
 /**
  * A worker the browser brought back after a switch-off has nothing saved: its caches are gone, and no install runs.
- * Have it save everything again. Rejects when it could not.
+ * Have it save everything again. Rejects when it could not; that leaves an empty cache, which counts as nothing saved.
  */
 async function whenSaved(reg, ms = 60_000) {
   if (!globalThis.caches || !reg.active) return;
-  if ((await caches.keys()).some((name) => name.startsWith(CACHE_PREFIX))) return;
+  if (await shellSaved()) return;
   await new Promise((resolve, reject) => {
     const { port1, port2 } = new MessageChannel();
     const end = (ok) => {
