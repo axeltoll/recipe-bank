@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { loadRecipes } from '../server.mjs';
 import { ingredientKeys, validateRecipe } from '../lib/recipe.mjs';
 import { validateSchema } from '../lib/json-schema.mjs';
+import { PAGES } from '../scripts/browser/selectors.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const read = (...path) => readFile(join(ROOT, ...path), 'utf8');
@@ -93,4 +94,14 @@ test('the pages say the offline version needs https or localhost, as the dashboa
   assert.match(text(phone), /offline version needs an https address/);
   const start = text(/<h2 id="start">[\s\S]*?(?=<h2 id="data">)/.exec(await page('self-hosting.html'))[0]);
   assert.match(start, /offline version needs an https address/);
+});
+
+test('the device check claims the pages it opens, and the analysis figure the files its steps change', async () => {
+  // scripts/device-check.mjs measures PAGES: no queued video, no edit form and no cook mode among them.
+  assert.doesNotMatch(PAGES.map(([, hash]) => (typeof hash === 'function' ? hash('x') : hash)).join(), /#\/q\/|#\/edit\//);
+  const { features } = JSON.parse(await read('site', 'data', 'features.json'));
+  assert.match(features.find((f) => f.id === 'browser-smoke-test').text, /device-check measures the main pages at five widths/);
+  // Step 6 takes the entry out of data/queue.json, which is in the repository too.
+  const caption = text(/<figcaption>Steps 2 to 4[\s\S]*?<\/figcaption>/.exec(await page('how-analysis-works.html'))[0]);
+  assert.match(caption, /Only the finished recipe \(step 5\) and the cleared queue entry \(step 6\) change the repository\./);
 });

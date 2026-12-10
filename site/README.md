@@ -42,7 +42,7 @@ To flip one: change `status` in `data/features.json`, then run `npm run site:syn
 - To put a status note above some text in a docs page, add `<!-- gen:status:<feature id> -->` and `<!-- /gen:status:<feature id> -->` on two lines and run the sync.
 - Keep `title` and `text` plain: no quotes, ampersands or angle brackets, no em or en dashes. A test checks it.
 
-Two pieces of prose are not driven by the data and need a look when statuses change: the "Being merged" entry in `changelog.html`, and the sentence under a status note that says what the note is about.
+Two pieces of prose are not driven by the data and need a look when statuses change: the line above the features in `index.html` ("Every card is on the main branch today"), and the sentence under a status note that says what the note is about.
 
 ## Publishing settings
 
