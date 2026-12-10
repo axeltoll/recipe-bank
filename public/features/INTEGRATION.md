@@ -16,7 +16,7 @@ Four self-contained UI modules for the dashboard. The dashboard mounts them thro
 | `scale.mjs` | Scale one recipe's amounts by servings or by a factor | `lib/scale.mjs` | `scale.css` | none | `rb:scale-change` |
 | `filters.mjs` | *Without* (exclude ingredients), tags, minimum protein and maximum calories | `lib/filter.mjs` | `filters.css` | `rb:filters-extra` | `rb:filter-change` |
 
-All events are `CustomEvent`s that bubble from the mounted element (so you can listen on the element or on `document`), with the payload in `event.detail`. Every `mount()` also takes an `onChange` callback if you prefer that.
+All events are `CustomEvent`s that bubble from the mounted element (so you can listen on the element or on `document`), with the payload in `event.detail`. `week-plan.mjs`, `scale.mjs` and `filters.mjs` also take an `onChange` callback if you prefer that.
 
 The modules import `lib/` with relative paths (`../../lib/plan.mjs`), which resolve to `/lib/…` both on `npm start` and in the static build (`npm run build` copies `public/features/` and `lib/`).
 
@@ -121,17 +121,20 @@ Set any of these on the mount element or an ancestor. Each falls back to the das
 |---|---|---|
 | `--rbf-fg` | text | `--ink` |
 | `--rbf-muted` | secondary text | `--muted` |
-| `--rbf-line` | borders, dividers | `--line` |
+| `--rbf-line` | borders | `--line-strong` |
+| `--rbf-rule` | dividers | `--rbf-line`, then `--line` |
 | `--rbf-surface` | cards, inputs, buttons | `--surface` |
-| `--rbf-accent` | primary button, selected chips, focus ring | `--accent` |
+| `--rbf-accent` | primary button, selected chips | `--accent` |
+| `--rbf-focus` | focus ring | `--rbf-fg`, then `--focus` |
 | `--rbf-accent-ink` | text on the accent colour | `--accent-ink` |
 | `--rbf-accent-soft` | scaled-amount highlight | `--accent-soft` |
 | `--rbf-warn` | "amount not given" | `--warn` |
-| `--rbf-radius` | corner radius | `--radius` |
-| `--rbf-gap` | spacing unit | `12px` |
+| `--rbf-radius` | panel corners | `--r-lg` |
+| `--rbf-control-radius` | button and input corners | `--r-md` |
+| `--rbf-gap` | spacing unit | `--s-3`, then `12px` |
 | `--rbf-font` | `font` shorthand for the module | inherited |
 
-Class names all start with `rbf-` and are scoped under the module's root class (`.rbf-week`, `.rbf-shop`, `.rbf-scale`, `.rbf-filters`), so they don't collide with the dashboard's styles. Buttons and inputs are at least 44 px tall (chips are 36 px on fine pointers, 44 px on touch).
+Class names all start with `rbf-` and are scoped under the module's root class (`.rbf-week`, `.rbf-shop`, `.rbf-scale`, `.rbf-filters`), so they don't collide with the dashboard's styles. Buttons and inputs are at least 44 px tall (filter chips are 36 px from 1280 px wide with a fine pointer).
 
 ## Example page wiring
 
