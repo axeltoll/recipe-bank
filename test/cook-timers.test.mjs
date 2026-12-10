@@ -103,14 +103,14 @@ test('cook mode: the arrow keys keep working after the control that had focus is
   tap(step.chips()[0]); // start this step's timer: its chip has focus and goes with the step
   press('ArrowRight');
   assert.equal(where(), 'Step 3 of 3');
-  assert.equal(document.activeElement, dom.get('cook-next'), 'focus stays in cook mode');
+  assert.ok(document.activeElement === dom.get('cook-next'), 'focus stays in cook mode');
   document.activeElement = document.body; // a click on the step's text
   press('ArrowLeft');
   assert.equal(where(), 'Step 2 of 3');
   press('ArrowRight');
   tap(tray.chips()[0]); // stop the timer of step 2: it leaves the tray
   assert.equal(tray.chips().length, 0);
-  assert.equal(document.activeElement, dom.get('cook-next'), 'focus moves on from a timer that left the tray');
+  assert.ok(document.activeElement === dom.get('cook-next'), 'focus moves on from a timer that left the tray');
   closeCook();
   press('ArrowLeft');
   assert.equal(where(), 'Step 3 of 3', 'no step changes once cook mode is closed');
