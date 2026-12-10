@@ -19,8 +19,9 @@ Things that make a test fail on purpose, so you notice:
 
 - **A recipe file changed** that the website's showcase is built from (`cold-pan-chicken`,
   `air-fried-chicken-nuggets`, `banana-milk`): run `npm run site:data`.
-- **A recipe file was added or removed:** `test/video-compat.json` pins every recipe's parsed video and
-  deduplication key. Update it on purpose, with the new file's values.
+- **A listed recipe's video link or `data/queue.json` changed:** `test/video-compat.json` pins the parsed video and
+  deduplication key of each recipe it lists, and the queue. Update it on purpose, with the new values. A new recipe
+  needs no entry.
 - **A module was added to `public/` or `lib/` and the dashboard loads it:** add it to `SHELL` in `public/sw.js`
   and bump `VERSION` there.
 - **A feature moved from planned to shipped:** change its `status` in `site/data/features.json` and run
@@ -37,8 +38,7 @@ a person can use the dashboard's editor (`#/new`) instead.
 2. Credit the creator (`creator.name`, and their handle and an `https://` profile link if you have them) and keep
    the original video link.
 3. A new ingredient `key` needs an aisle in `AISLE_KEYS` in `lib/plan.mjs`; `npm run validate` warns otherwise.
-4. Run `npm run validate`, remove the video's entry from `data/queue.json` if it was queued, and update
-   `test/video-compat.json` (see above).
+4. Run `npm run validate`, and remove the video's entry from `data/queue.json` if it was queued.
 
 Never commit captions, transcripts, audio, video or frames: they are the creator's material. They belong in the
 private capture folder outside the repository ([SELF-HOSTING.md](SELF-HOSTING.md)).
