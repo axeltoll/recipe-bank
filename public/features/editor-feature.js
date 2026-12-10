@@ -77,7 +77,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     root.innerHTML = `
       <div class="state">
         ${rb.icon('alert')}
-        <h2>${rb.esc(text)}</h2>
+        <h1>${rb.esc(text)}</h1>
         <div class="state-actions"><a class="btn btn-primary" href="#/">All recipes</a></div>
       </div>`;
   };

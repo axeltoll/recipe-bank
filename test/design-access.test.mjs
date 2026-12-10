@@ -184,3 +184,19 @@ test('a pack: the link to the recipe you already have is a 44px target on a touc
   assert.equal(styleAt(packs, '.rb-packs .pk-sub a', 'min-height'), 'var(--pk-tap)');
   assert.match(styleAt(packs, '.rb-packs .pk-sub a', 'display'), /flex/);
 });
+
+test('a page that could not be drawn, and an editor route with nothing to edit, have an h1 too', async () => {
+  const app = await read('public/app.js');
+  const failed = app.slice(app.indexOf('function renderFailed('), app.indexOf('function renderCustom('));
+  assert.match(failed, /stateBlock\(\{\s*page: true,/);
+  const { install } = await import('../public/features/editor-feature.js');
+  const routes = new Map();
+  install({
+    addRoute: (name, def) => routes.set(name, def), on() {}, queue: () => [], recipe: () => undefined, recipes: () => [], esc: (s) => s, icon: () => '',
+  });
+  for (const [name, param] of [['edit', 'no-such-recipe'], ['new', 'gone-queue-id']]) {
+    const root = { innerHTML: '' };
+    routes.get(name).render(root, param);
+    assert.deepEqual([count(root.innerHTML, 'h1'), count(root.innerHTML, 'h2')], [1, 0], `#/${name}/${param}`);
+  }
+});
