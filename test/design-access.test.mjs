@@ -96,3 +96,12 @@ test('the focus ring of the section links is drawn inside them: the nav row clip
   assert.match(styleAt(styles, '.nav a:focus-visible', 'outline-offset') ?? '', /^-/);
   assert.equal(styleAt(styles, '.nav a:focus-visible', 'box-shadow'), 'none');
 });
+
+test('what Tab brings into view stops above the bars stuck to the bottom of the window', async () => {
+  const editor = rulesOf(await read('public/features/recipe-editor.css'));
+  assert.equal(styleAt(styles, '.recipe-actions', 'position'), 'sticky', 'the recipe page has a bar on a phone');
+  assert.equal(styleAt(editor, '.re-actions', 'position', 768), 'sticky', 'the editor has one from tablet');
+  for (const width of [390, 768, 1280]) {
+    assert.match(styleAt(styles, 'html', 'scroll-padding-bottom', width) ?? '', /^calc\(var\(--tap\) \+ .*safe-area-inset-bottom/);
+  }
+});

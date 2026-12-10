@@ -176,6 +176,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--head-h) + var(--s-4));
+  /* Room for a bar stuck to the bottom (the recipe actions on a phone, the editor's save bar from tablet), so Tab
+     never stops on a control under it. */
+  scroll-padding-bottom: calc(var(--tap) + 2 * var(--s-5) + env(safe-area-inset-bottom, 0px));
 }
 html.sheet-open { overflow: hidden; }
 body {
