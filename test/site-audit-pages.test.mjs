@@ -73,3 +73,13 @@ test('the format pages name the rules npm run validate takes from the JSON Schem
   assert.match(sheet, /handle \(starts with @\)/);
   assert.match(sheet, /nutrition Optional, only as stated; per and basis required/);
 });
+
+test('the self-hosting page says what a visitor without a login can change: recipes too, not only the queue', async () => {
+  const server = await read('server.mjs');
+  assert.match(server, /req\.method === 'PUT' && one/);
+  assert.match(server, /path === '\/api\/packs\/import'/);
+  const start = text(/<h2 id="start">[\s\S]*?(?=<h2 id="data">)/.exec(await page('self-hosting.html'))[0]);
+  const warning = sentences(start).find((s) => s.startsWith('Anyone who can reach it'));
+  assert.match(warning, /save or replace recipes, import packs/);
+  assert.match(warning, /add to the queue and remove from it/);
+});
