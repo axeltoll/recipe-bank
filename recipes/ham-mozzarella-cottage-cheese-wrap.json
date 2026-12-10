@@ -25,7 +25,7 @@
         { "item": "Eggs", "key": "egg", "amount": "2", "basis": "description" },
         { "item": "Parmesan", "key": "parmesan", "amount": "15g", "basis": "description" },
         { "item": "Italian seasoning", "key": "seasoning", "amount": null, "basis": "unstated" },
-        { "item": "Garlic — Louis's recreation addition", "key": "garlic", "amount": null, "basis": "unstated", "note": "Louis adds garlic at 0:11 and notes that the tutorial did not say garlic. It is not in the description's ingredient list, and no quantity is supplied. Omit when following the written recipe exactly." }
+        { "item": "Garlic — Louis's recreation addition", "key": "garlic", "amount": null, "basis": "unstated", "note": "Louis adds garlic in the video, without an amount. It isn't in the written recipe, so leave it out to follow that version." }
       ],
       "steps": [
         { "text": "Blend the cottage cheese, eggs, Parmesan and Italian seasoning until smooth. Louis also adds garlic in his recreation; this is an unmeasured addition, not part of the written ingredient list.", "t": 0 },
@@ -54,21 +54,19 @@
     "protein_g": 37,
     "carbs_g": 8,
     "fat_g": 16,
-    "note": "Creator-reported, not independently calculated or verified. The narration calls this 'one of these wraps', while the description says 'per serving' and directs slicing in half without stating the batch yield. Do not treat these as whole-batch totals or assume each half is a serving. The tutorial separately claims 22g protein for the unfilled wrap."
+    "note": "The creator's figures, not checked. The voiceover says they are for one wrap; the description says “per serving” and cuts the roll in half, without saying how many servings that is. So it isn't clear whether they are for the whole roll or for one half. The tutorial also claims 22g of protein for the unfilled wrap."
   },
   "notes": [
-    "Louis Howard's public description credits @AdamHoadCoaching. The Short alternates tutorial footage with Louis's recreation and reaction; the credited original account was not independently audited.",
-    "The method is publicly available in the description, so this is marked analyzed. Unknown amounts, oven mode and serving definition remain explicit gaps rather than invented instructions.",
-    "The written recipe has eight ingredients. Garlic is a ninth, separately labelled recreation addition; it is not silently inserted into the original recipe.",
-    "The source also promotes Louis's app and a Halloween offer. No app access, sign-up, purchase or independent nutritional/health verification was performed."
+    "A remake: the description credits @AdamHoadCoaching."
   ],
   "gaps": [
-    "No Italian-seasoning or garlic quantity is stated; garlic is absent from the written recipe and appears only in Louis's recreation.",
-    "No explicit serving count or portion size is stated. Slicing in half does not establish the nutrition denominator.",
-    "The source does not specify fan versus conventional oven, baking-tray dimensions or an explicit cooling interval before filling.",
-    "The description does not specify whether the sun-dried tomatoes are drained or packed in oil. Nutrition is creator-reported and unverified."
+    "Amounts for the Italian seasoning and the garlic aren't given.",
+    "The number of servings isn't given.",
+    "Whether the 180 °C is for a fan or a conventional oven, how big the tray is, and whether the base should cool before filling aren't given.",
+    "Whether the sun-dried tomatoes are packed in oil, and whether to drain them, isn't given."
   ],
   "source": {
-    "quantity_basis": "Public description supplies eight ingredients, six measured quantities, a handful of rocket and the 180 °C / 20-minute bake. Italian seasoning and Louis's extra garlic remain null/unstated. Steps are checked against 67 English automatic-caption segments and representative video frames; timestamps point to demonstrated beats, while description-only timing and amounts are labelled."
+    "evidence": "YouTube captions, the video description and sampled frames.",
+    "quantity_basis": "Amounts, the oven temperature and the bake time are from the written recipe in the video description. The garlic is only in the video."
   }
 }
