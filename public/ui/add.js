@@ -7,6 +7,7 @@ import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
 import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats, addQueued, finishRemoval } from './core.js';
 import { copyButton } from './press.js';
+import { renderQueue } from './home.js';
 
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
@@ -45,7 +46,7 @@ export function setupAdd({ rerender, reload }) {
   // Closing (Cancel, Escape, or a finished add) forgets the attempt and re-enables the button, so a
   // response that arrives later cannot close a dialog the reader has opened since or move them.
   // The request itself keeps running: the server may already have queued the video, and a 201 still
-  // updates the queue and redraws the home page.
+  // joins the queue and the queue section of the home page.
   let attempt = 0;
   const resetSubmit = () => {
     submit.disabled = false;
@@ -99,8 +100,10 @@ export function setupAdd({ rerender, reload }) {
         const live = current(token);
         if (live) dlg.close();
         renderStats();
-        if (location.hash === '' || location.hash === '#/') rerender();
-        else if (live) location.hash = '#/';
+        // Cancelled meanwhile: the reader may be typing in the search, so only the queue section is drawn again.
+        if (!live) renderQueue();
+        else if (location.hash === '' || location.hash === '#/') rerender();
+        else location.hash = '#/';
         if (live) toast(`Queued${body.entry.title ? `: ${body.entry.title}` : ''}`);
         return;
       }
