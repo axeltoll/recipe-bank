@@ -35,6 +35,11 @@ class El {
   contains(other) { for (let el = other; el; el = el.parent) if (el === this) return true; return false; }
   closest(sel) {
     if (sel.startsWith('[aria-disabled')) return this.attrs['aria-disabled'] === 'true' && this.dataset.why ? this : null;
+    if (sel.includes('dialog[open]')) {
+      const modal = (el) => (el.tag === 'dialog' && el.open) || (sel.includes('[aria-modal="true"]') && el.attrs['aria-modal'] === 'true');
+      for (let el = this; el; el = el.parent) if (modal(el)) return el;
+      return null;
+    }
     if (sel.startsWith('textarea')) return this.tag === 'textarea' || this.tag === 'input' ? this : null;
     return null;
   }
@@ -179,6 +184,45 @@ test('gray: a press is stopped before the app sees it and shows the reason; a us
     assert.equal(bubble.isConnected, false);
     const used = onPage('click', event(btn));
     assert.deepEqual([used.prevented, used.stopped], [false, false]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('gray: in the phone filter sheet the reason is announced inside it, the bubble stays on the page', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const regionIn = (el) => el.children.find((c) => c.className.includes('press-live'));
+    const bubbleIn = (el) => el.children.find((c) => c.className === 'press-why');
+    const panel = new El('aside');
+    document.body.append(panel);
+    const btn = buttonIn(panel);
+    explainDisabled(btn, 'No filters are on');
+
+    panel.setAttribute('aria-modal', 'true'); // an open sheet: a screen reader may ignore what is outside it
+    onPage('click', event(btn));
+    mock.timers.tick(50);
+    assert.equal(regionIn(panel)?.textContent, 'No filters are on');
+    assert.equal(bubbleIn(panel), undefined, 'while the sheet slides in, a fixed bubble in it would be off by its height');
+    assert.equal(bubbleIn(document.body)?.textContent, 'No filters are on');
+
+    panel.removeAttribute('aria-modal'); // the same panel inline, from tablet up
+    regionIn(panel).textContent = '';
+    onPage('click', event(btn));
+    mock.timers.tick(50);
+    assert.equal(regionIn(panel).textContent, '');
+    assert.equal(regionIn(document.body).textContent, 'No filters are on');
+
+    const dialog = new El('dialog'); // in the top layer, above everything outside it: both go inside
+    dialog.open = true;
+    document.body.append(dialog);
+    const inDialog = buttonIn(dialog);
+    explainDisabled(inDialog, 'Add a link first');
+    onPage('click', event(inDialog));
+    mock.timers.tick(50);
+    assert.equal(regionIn(dialog).textContent, 'Add a link first');
+    assert.equal(bubbleIn(dialog).textContent, 'Add a link first');
+    explainDisabled(inDialog, null);
   } finally {
     mock.timers.reset();
   }

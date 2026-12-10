@@ -6,10 +6,14 @@ const CHECK = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=
 
 // A modal dialog makes the rest of the page inert, so whatever is shown or announced goes inside an open one.
 const layerOf = (el) => el?.closest?.('dialog[open]') ?? document.body;
+// The phone's filter sheet (ui/home.js) is modal without being a <dialog>: a screen reader may ignore what is outside
+// it, so announcements go inside. What is only seen stays on the page, above the sheet: inside, `position: fixed`
+// would be relative to the sheet while that slides in.
+const regionLayerOf = (el) => el?.closest?.('dialog[open], [aria-modal="true"]') ?? document.body;
 
 /** Say `text` once to a screen reader, from a hidden live region near `el`. */
 export function announce(text, el = null) {
-  const layer = layerOf(el);
+  const layer = regionLayerOf(el);
   let region = layer.querySelector(':scope > .press-live');
   if (!region) {
     region = document.createElement('div');

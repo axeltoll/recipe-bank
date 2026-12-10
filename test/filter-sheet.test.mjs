@@ -6,7 +6,9 @@ import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 
 installUiResolver();
 const { document, get } = installBrowser(['view', 'toast', 'stats', 'skip', 'topbar', 'open-add']);
-globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); // a phone
+const resized = [];
+const phone = { matches: true, addEventListener: (type, fn) => resized.push(fn), removeEventListener() {} };
+globalThis.matchMedia = () => phone;
 document.documentElement.classList = { toggle() {} };
 document.dispatchEvent = () => true;
 get('view').querySelectorAll = () => [];
@@ -32,4 +34,27 @@ test('phone filter sheet: the skip link is inert while the sheet is open, like t
   teardownHome();
   assert.equal(get('topbar').inert, false);
   assert.equal(get('skip').inert, false, 'closing the sheet gives the skip link back');
+});
+
+// public/ui/press.js announces inside an open [aria-modal="true"], so the panel must carry it only while it is one.
+test('the filter panel is modal only while it is the open sheet of a phone', () => {
+  renderHome();
+  const modal = () => get('filters').getAttribute('aria-modal');
+  const resize = (matches) => { phone.matches = matches; for (const fn of resized) fn(); };
+  const toggle = () => get('filter-toggle').dispatchEvent({ type: 'click' });
+  assert.equal(modal(), null, 'closed');
+  toggle();
+  assert.equal(modal(), 'true');
+  resize(false);
+  assert.equal(modal(), null, 'the window grew: the same panel is inline');
+  assert.equal(get('skip').inert, false);
+  resize(true);
+  assert.equal(modal(), 'true');
+  toggle();
+  resize(false);
+  toggle();
+  assert.equal(modal(), null, 'opened on a tablet');
+  toggle();
+  resize(true);
+  teardownHome();
 });
