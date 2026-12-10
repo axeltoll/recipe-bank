@@ -560,11 +560,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
         return structural(next >= 0 ? `[data-path="${kind}.${next}"]` : `[data-action="add-${kind}"]`);
       }
       case 'add-nutrition': {
+        if (lastRemoved?.kind === 'nutrition') lastRemoved = null; // the new block took its place
         draft.nutrition = { per: '', basis: 'description', calories: '', protein_g: '', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
         return structural('[data-path="nutrition.per"]');
       }
       case 'remove-nutrition': {
+        lastRemoved = { kind: 'nutrition', value: draft.nutrition, label: 'nutrition' };
         draft.nutrition = null;
+        setStatus('Removed nutrition.');
         return structural('[data-action="add-nutrition"]');
       }
       case 'undo':
@@ -618,6 +621,9 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes } = {
       if (!list) return refresh();
       list.splice(Math.min(u.i, list.length), 0, u.value);
       focus = `[data-path="components.${u.c}.${u.kind === 'ingredient' ? 'ingredients' : 'steps'}.${u.i}.${u.kind === 'ingredient' ? 'item' : 'text'}"]`;
+    } else if (u.kind === 'nutrition') {
+      draft.nutrition = u.value;
+      focus = '[data-path="nutrition.per"]';
     } else {
       draft[u.kind].splice(Math.min(u.i, draft[u.kind].length), 0, u.value);
       focus = `[data-path="${u.kind}.${u.i}"]`;

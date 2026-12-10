@@ -86,3 +86,47 @@ test('a new recipe whose slug is already taken is not dirty before anyone types'
   assert.equal(editor.isDirty(), false);
   editor.destroy();
 });
+
+test('Remove nutrition goes into the editor\'s own Undo; a new nutrition block takes the old one\'s place', async () => {
+  globalThis.document ??= fakeDom();
+  const { mount } = await import('../public/features/recipe-editor.mjs');
+  let root;
+  const nutrition = { per: 'roll', basis: 'spoken', calories: 300, protein_g: 20 };
+  const recipe = {
+    id: 'foo', title: 'Foo', status: 'analyzed', video: { platform: 'youtube', id: 'abcdefghijk', url: 'https://www.youtube.com/shorts/abcdefghijk' },
+    creator: { name: 'A creator' }, analyzed: '2026-12-01', summary: 'Foo.', serves: null, tags: [], nutrition,
+    components: [{ name: 'Main', ingredients: [{ item: 'Eggs', key: 'egg', amount: '2', basis: 'spoken' }], steps: [{ text: 'Mix.' }] }],
+  };
+  const editor = mount({ append: (el) => { root = el; } }, { recipe, recipes: [] });
+  const focused = [];
+  const find = root.querySelector;
+  root.querySelector = (sel) => Object.assign(find(sel), { focus: () => focused.push(sel) });
+  const press = (action, data = {}) => {
+    const e = new Event('click');
+    const button = { dataset: { action, ...data } };
+    Object.defineProperty(e, 'target', { value: { closest: () => button } });
+    root.dispatchEvent(e);
+  };
+  const undo = find('[data-action="undo"]');
+  const status = find('.re-status');
+
+  press('remove-nutrition');
+  assert.equal(editor.getRecipe().nutrition, undefined);
+  assert.equal(undo.hidden, false);
+  assert.equal(undo.textContent, 'Undo: remove nutrition');
+  assert.equal(status.textContent, 'Removed nutrition.');
+  press('undo');
+  assert.deepEqual(editor.getRecipe().nutrition, nutrition);
+  assert.equal(undo.hidden, true);
+  assert.equal(status.textContent, 'Restored nutrition.');
+  assert.deepEqual(focused, ['[data-action="add-nutrition"]', '[data-path="nutrition.per"]']);
+  assert.equal(editor.isDirty(), false);
+
+  press('remove-nutrition');
+  press('add-nutrition');
+  assert.equal(undo.hidden, true, 'undoing now would throw away the new block');
+  press('remove-step', { c: '0', i: '0' });
+  press('add-nutrition');
+  assert.equal(undo.hidden, false, 'another removal can still be undone');
+  editor.destroy();
+});
