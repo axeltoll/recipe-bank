@@ -70,7 +70,7 @@ function renderShell() {
 
   dlg.innerHTML = `
     <div class="cook-bar">
-      <p class="cook-recipe">${esc(recipe.title)}</p>
+      <h2 class="cook-recipe">${esc(recipe.title)}</h2>
       <label class="switch" for="cook-wake-on">
         <input type="checkbox" role="switch" id="cook-wake-on"${wakeWanted && 'wakeLock' in navigator ? ' checked' : ''}>
         <span>Keep screen on</span>

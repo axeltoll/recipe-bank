@@ -136,3 +136,11 @@ test('cook mode: a long step can be scrolled with the keyboard, and a low window
   // At 400% zoom (1280 × 720) the bar and the foot alone are taller than the window: the dialog scrolls, the step stays.
   assert.match(styleAt(styles, '.cook-body', 'min-height'), /^[1-9]\d*rem$/);
 });
+
+test('cook mode says where you are when it opens, and has a heading', async () => {
+  const { markup, close } = await cookMarkup();
+  close();
+  assert.match(html, /<dialog class="cook" id="cook" aria-label="Cook mode" aria-describedby="cook-where cook-text">/);
+  for (const id of ['cook-where', 'cook-text']) assert.ok(markup.includes(`id="${id}"`), id);
+  assert.match(markup, /<h2 class="cook-recipe">/, 'the parts in the ingredient list are h3');
+});

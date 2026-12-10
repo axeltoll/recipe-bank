@@ -176,7 +176,8 @@ The queued-video page uses the same areas with `media`, `head` and one status pa
 
 A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 
-- **Top bar** (pressed once): the recipe title, a **Keep screen on** switch, **Exit**.
+- **On opening**, a screen reader hears "Step 4 of 20" and the step (the dialog's description); later steps come from a live region.
+- **Top bar** (pressed once): the recipe title (an `h2`), a **Keep screen on** switch, **Exit**.
 - **Stage:** the component name and "Step 4 of 20", then the step in `--text-cook`, at most 30ch wide, then a timer for each duration the step states (56 px tall). A step longer than the window scrolls; the stage takes focus, so Up and Down scroll it. It never gets lower than 10rem: in a lower window the whole dialog scrolls.
 - **Foot** (pressed all the time, in thumb reach): progress, timers running for other steps, then a row with **Ingredients** and **Watch step**, then **Back** and **Next** at 56 px, Next twice as wide.
 - **Ingredients:** a checklist that shares its ticks with the recipe page. Below desktop it opens over the stage from the foot button and closes again when the step changes, and the step's controls under it take no focus; from desktop it is a side pane (380 px, 460 px on wide).
