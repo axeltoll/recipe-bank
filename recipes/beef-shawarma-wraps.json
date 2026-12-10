@@ -6,7 +6,7 @@
   "creator": { "name": "Louis Howard", "handle": "@LouisHowardpt", "url": "https://www.youtube.com/@LouisHowardpt" },
   "uploaded": "2026-03-24",
   "analyzed": "2026-10-31",
-  "summary": "Spiced lean beef flattened and rolled in baking paper, roasted with tomatoes and garlic, then wrapped in flatbread with roasted-garlic tzatziki and red onion. The public description supplies measurements; Louis adds sweet-chilli sauce after tasting his recreation.",
+  "summary": "Spiced lean beef spread thin, rolled up in baking paper and roasted with tomatoes and garlic, then wrapped in flatbread with roasted-garlic tzatziki and red onion. Louis adds sweet-chilli sauce after tasting.",
   "serves": "2 wraps (the description lists 2 flatbreads)",
   "tags": ["beef", "shawarma", "wrap", "flatbread", "tzatziki", "garlic", "oven", "fakeaway"],
   "components": [
@@ -25,8 +25,8 @@
       "steps": [
         { "text": "Spread the beef mince into a thin sheet using baking paper, following the demonstrated paper-and-mince preparation. No sheet dimensions or thickness are specified.", "t": 7 },
         { "text": "Season with the paprika, chilli powder, dried garlic, black pepper and salt, then roll the meat sheet up using the baking paper as shown.", "t": 19 },
-        { "text": "Place the rolls on a baking tray with the tomatoes and the garlic intended for the tzatziki, and add oil to the tray. The description lists two whole garlic bulbs but calls them garlic cloves in this method sentence; preparation details are not specified consistently.", "t": 30 },
-        { "text": "Bake for about 40 minutes at 200 degrees, as stated in both narration and description. Neither inspected surface specifies Celsius versus Fahrenheit or fan versus conventional mode; the temperature unit remains a source gap rather than a confirmed setting.", "t": 34 }
+        { "text": "Place the rolls on a baking tray with the tomatoes and the garlic intended for the tzatziki, and add oil to the tray. The description lists two whole garlic bulbs but calls them garlic cloves at this point, and doesn't say clearly how to prepare them.", "t": 30 },
+        { "text": "Bake for about 40 minutes at 200 degrees. The voiceover and the description both say this, but neither says Celsius or Fahrenheit, or fan or conventional oven.", "t": 34 }
       ]
     },
     {
@@ -54,7 +54,7 @@
         { "item": "Sweet-chilli sauce — optional recreation addition", "key": "sweet chilli sauce", "amount": null, "basis": "unstated", "note": "Louis adds this after tasting. It isn't in the written recipe." }
       ],
       "steps": [
-        { "text": "Warm the flatbreads for a couple of minutes, as directed in the description. It does not specify the warming method or temperature; this step is not separately timestamped in the video." },
+        { "text": "Warm the flatbreads for a couple of minutes, as directed in the description. It doesn't say how to warm them or at what temperature." },
         { "text": "Open the cooked beef rolls and load the flatbreads with tzatziki, beef, red onion and tomatoes. The description lists tzatziki, beef and vegetables and says the order is flexible. The tomato quantity is the single 250g amount already listed, not an additional batch.", "t": 70 },
         { "text": "Fold and wrap so the filling stays inside. Louis says the original creator toasted his wrap, but he skips that step; no toasting specification is supplied.", "t": 79 },
         { "text": "Optional recreation variation: add sweet-chilli sauce, as Louis does after tasting. No quantity is given; omit it to follow the written ingredient list exactly.", "t": 97 }
