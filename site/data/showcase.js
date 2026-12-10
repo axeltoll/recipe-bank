@@ -304,7 +304,7 @@ export default [
             "t": 57
           },
           {
-            "text": "Serve with your favourite dipping sauce. He uses ketchup.",
+            "text": "Serve with your favourite dipping sauce. Louis uses ketchup.",
             "t": 72
           }
         ]
