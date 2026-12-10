@@ -236,6 +236,16 @@ test('index.html keeps what the static build, phones and the modules rely on', (
     'the only third-party hosts are the font ones the repo already used');
 });
 
+test('the page does not wait for the font host: on a weak signal it would stay blank until that request ends', () => {
+  const always = html.replace(/<noscript>.*?<\/noscript>/gs, '');
+  const links = [...always.matchAll(/<link\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => /rel="stylesheet"/.test(tag));
+  const remote = links.filter((tag) => /href="https?:/.test(tag));
+  assert.equal(remote.length, 1);
+  for (const tag of remote) assert.match(tag, / media="print" onload="this\.media='all'"/);
+  assert.ok(links.some((tag) => /href="\/styles\.css"/.test(tag) && !/media=/.test(tag)), 'the own stylesheet does block: no unstyled page');
+  assert.match(html, /<noscript><link href="https:\/\/fonts\.googleapis\.com[^>]* rel="stylesheet"><\/noscript>/);
+});
+
 test('every element id the scripts and the stylesheet look up exists in the markup', () => {
   const defined = new Set([...`${html}\n${allJs}`.matchAll(/\bid="([a-z][a-z0-9-]*)"/g)].map((m) => m[1]));
   const fromJs = [...allJs.matchAll(/\$\(\s*['"`]#([a-z][a-z0-9-]*)/g)].map((m) => m[1]);
