@@ -68,6 +68,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
   let lastRemoved = null;
   let serverProblems = [];
   let saving = false;
+  let replaces = null; // the version on disk the reader was told about and may now replace
   let frame = 0;
   let playFrom = null;
   let destroyed = false;
@@ -311,7 +312,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           The filter key is what you'd shop for: lowercase and singular (<code>chicken</code>, not <code>skin-on chicken thighs</code>);
           pick an existing key where one fits. Times are <code>m:ss</code> or seconds into the video.</p>
         ${d.components.map((c, i) => componentView(c, i, d.components.length)).join('')}
-        <button type="button" class="re-btn re-quiet re-add" data-action="add-component">Add a part</button>
+        <button type="button" class="re-btn re-quiet re-add" data-action="add-component" data-focus-for="components">Add a part</button>
       </section>
 
       <section class="re-section" aria-labelledby="${uid}-nut">
@@ -343,19 +344,37 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     explainDisabled?.(btn, gray ? 'Add a time like 1:23 to this step' : null);
   }
 
-  function render(focus) {
-    if (destroyed) return;
+  /** Draws the form. An open player stays where it is: a video taken off the page closes and starts again. */
+  function draw() {
+    const player = body.querySelector('[data-player]');
+    if (player?.open && body.querySelector('[data-path="video.url"]').value === draft.video.url) {
+      const part = player.closest('fieldset');
+      const fresh = document.createElement('template');
+      fresh.innerHTML = view();
+      const parts = [...fresh.content.children];
+      const at = parts.findIndex((el) => el.querySelector('[data-player]'));
+      for (const el of [...body.children]) if (el !== part) el.remove();
+      part.before(...parts.slice(0, at));
+      part.after(...parts.slice(at + 1));
+      return;
+    }
     body.innerHTML = view();
-    if (explainDisabled) body.querySelectorAll('[data-action="play"]:disabled').forEach((btn) => setPlay(btn, true));
     body.querySelector('[data-player]')?.addEventListener('toggle', (e) => {
       if (e.target.open) loadPlayer(playFrom ?? 0, playFrom != null);
       else e.target.querySelector('[data-frame]').innerHTML = '';
       playFrom = null;
     });
+  }
+
+  function render(focus) {
+    if (destroyed) return;
+    draw();
+    if (explainDisabled) body.querySelectorAll('[data-action="play"]:disabled').forEach((btn) => setPlay(btn, true));
     refresh();
     if (focus) {
       const el = root.querySelector(focus);
-      if (el && !el.disabled) el.focus();
+      // A row that reached the top or the bottom has no more "up" or "down": the other arrow takes the focus.
+      (el?.disabled ? el.parentElement.querySelector('button:not(:disabled)') : el)?.focus();
     }
   }
 
@@ -370,18 +389,21 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
   function describe(p, r) {
     const head = p.split(' ')[0];
     const rest = p.slice(head.length + 1);
+    // Blank rows are not in the recipe, so its indexes can differ from the numbers on the form.
+    const at = problemField(p, draft)?.split('.') ?? [];
+    const no = (i, fallback) => Number(at[i] ?? fallback) + 1;
     let m = head.match(/^components\[(\d+)\]\.(ingredients|steps)\[(\d+)\]\.(\w+)$/);
     if (m) {
       const c = r.components?.[Number(m[1])];
       const row = c?.[m[2]]?.[Number(m[3])];
-      const part = c?.name || `Part ${Number(m[1]) + 1}`;
+      const part = c?.name || `Part ${no(1, m[1])}`;
       const what = m[2] === 'ingredients'
-        ? `ingredient ${Number(m[3]) + 1}${row?.item ? ` (${row.item})` : ''}`
-        : `step ${Number(m[3]) + 1}`;
+        ? `ingredient ${no(3, m[3])}${row?.item ? ` (${row.item})` : ''}`
+        : `step ${no(3, m[3])}`;
       return `${part} › ${what}: ${FIELD_NAME[m[4]] ?? m[4]} ${rest}`;
     }
     m = head.match(/^components\[(\d+)\]\.(\w+)$/);
-    if (m) return `Part ${Number(m[1]) + 1}: ${m[2]} ${rest}`;
+    if (m) return `Part ${no(1, m[1])}: ${m[2]} ${rest}`;
     return p;
   }
 
@@ -678,6 +700,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     setStatus(n ? `Downloaded ${a.download}. It still has ${n} problem${n === 1 ? '' : 's'}: npm run validate will list them.` : `Downloaded ${a.download}.`);
   }
 
+  /** The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. */
+  async function onDisk(id) {
+    const res = await fetch('/api/recipes', { signal: aborter.signal });
+    const j = await res.json().catch(() => ({}));
+    const now = j.recipes?.find((x) => x.id === id);
+    return now ? formatRecipe(recipeFromDraft(draftFromRecipe(now))) : null;
+  }
+
   async function save() {
     if (saving || readOnly) return;
     const list = problems();
@@ -692,6 +722,16 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     refresh();
     setStatus('Saving…');
     try {
+      if (!created) {
+        // A PUT replaces the whole file: another tab's save, or a new analysis, must not disappear silently.
+        const now = await onDisk(draft.original.id);
+        if (destroyed) return;
+        if (now && now !== baseline && now !== formatRecipe(r) && now !== replaces) {
+          replaces = now;
+          setStatus(`This recipe was changed somewhere else since you opened it, so nothing was saved. Save again to replace that version with yours, or <a href="#/r/${encodeURIComponent(draft.original.id)}" target="_blank" rel="noopener">see it in a new tab</a>.`, true);
+          return;
+        }
+      }
       const res = await fetch(created ? '/api/recipes' : `/api/recipes/${encodeURIComponent(draft.original.id)}`, {
         method: created ? 'POST' : 'PUT',
         headers: { 'content-type': 'application/json' },
@@ -702,16 +742,22 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
       if (destroyed) return;
       if (res.ok) {
         const saved = j.recipe ?? r;
-        draft = draftFromRecipe(saved);
+        const onFile = draftFromRecipe(saved);
+        // Anything typed while the save was under way is not on disk: it stays in the form as an unsaved change.
+        const typed = formatRecipe(recipeFromDraft(draft)) !== formatRecipe(r);
+        if (typed) Object.assign(draft, { id: onFile.id, original: onFile.original });
+        else draft = onFile;
         editing = true;
         idAuto = false;
-        baseline = formatRecipe(recipeFromDraft(draft));
+        replaces = null;
+        baseline = formatRecipe(recipeFromDraft(onFile));
         bank.ids.add(saved.id);
         bank.videos.set(videoKey(saved.video), saved.id);
         lastRemoved = null;
         saving = false;
-        render();
-        setStatus(`Saved recipes/${saved.id}.json.`);
+        const at = typed ? document.activeElement?.dataset?.path : null;
+        render(at && `[data-path="${CSS.escape(at)}"]`);
+        setStatus(`Saved recipes/${saved.id}.json.${typed ? ' What you typed meanwhile is not saved yet.' : ''}`);
         element.dispatchEvent(new CustomEvent('recipe-bank:recipe-saved', {
           bubbles: true, detail: { id: saved.id, created, recipe: saved, dequeued: j.dequeued ?? [] },
         }));

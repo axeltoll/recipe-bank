@@ -1,0 +1,193 @@
+// The recipe editor driven like a person does: typing, moving and removing rows, saving. The form is the real
+// markup on the small element tree of helpers/tree-dom.mjs; the server is a stand-in.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installTreeDom } from './helpers/tree-dom.mjs';
+import { makeRecipe } from './helpers/bank.mjs';
+
+const page = installTreeDom();
+const { mount } = await import('../public/features/recipe-editor.mjs');
+const tick = (ms = 2) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function open(t, options) {
+  const host = page.createElement('div');
+  page.body.append(host);
+  const editor = mount(host, { recipes: [], ...options });
+  t.after(() => { editor.destroy(); host.remove(); });
+  const $ = (sel) => host.querySelector(sel);
+  return {
+    host, editor, $,
+    press(action, data = {}) {
+      const btn = $(`[data-action="${action}"]${Object.entries(data).map(([k, v]) => `[data-${k}="${v}"]`).join('')}`);
+      assert.ok(btn && !btn.disabled, `${action} can be pressed`);
+      btn.focus();
+      btn.dispatchEvent(new Event('click', { bubbles: true }));
+    },
+    type(path, value) {
+      const el = $(`[data-path="${path}"]`);
+      el.focus();
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    problems: () => host.querySelectorAll('.re-problem').map((el) => ({ tag: el.tag, text: el.textContent, el })),
+  };
+}
+
+const twoSteps = () => {
+  const r = makeRecipe('alpha', 1);
+  r.components[0].steps = [{ text: 'First.' }, { text: 'Second.' }];
+  return r;
+};
+
+// ---------- focus ----------
+
+test('moving a row to the top or the bottom keeps keyboard focus on that row', (t) => {
+  const f = open(t, { recipe: twoSteps() });
+  f.press('move-step', { dir: 1, i: 0 });
+  assert.deepEqual(f.editor.getRecipe().components[0].steps.map((s) => s.text), ['Second.', 'First.']);
+  assert.equal(page.activeElement.attrs['aria-label'], 'Move step 2 up');
+  f.press('move-step', { dir: -1, i: 1 });
+  assert.equal(page.activeElement.attrs['aria-label'], 'Move step 1 down');
+});
+
+// ---------- the problem list ----------
+
+test('a problem names the row by its number in the form, also after blank rows', (t) => {
+  const f = open(t, { recipe: makeRecipe('alpha', 1) });
+  f.type('components.0.ingredients.0.item', '');
+  f.type('components.0.ingredients.0.key', '');
+  f.type('components.0.ingredients.0.amount', '');
+  f.press('add-ingredient', { c: 0 });
+  const row = f.editor.getRecipe().components[0].ingredients.length + 2; // the new row, after the blank first one and the others
+  f.type(`components.0.ingredients.${row - 1}.item`, 'Flour');
+  f.press('add-component');
+  f.press('add-component');
+  f.type('components.2.ingredients.0.item', 'Butter');
+  f.type('components.2.ingredients.0.key', 'butter');
+  f.press('add-step', { c: 0 }); // redraws the list now
+  const texts = f.problems().map((p) => p.text);
+  assert.equal(texts.length, 2, texts.join('\n'));
+  assert.match(texts[0], new RegExp(`^Main › ingredient ${row} \\(Flour\\): filter key must be`));
+  assert.match(texts[1], /^Part 3: name is required/);
+});
+
+test('every problem of an empty new recipe is a button that focuses a field', (t) => {
+  const f = open(t, {});
+  const problems = f.problems();
+  assert.ok(problems.some((p) => p.text.startsWith('components')));
+  for (const p of problems) {
+    assert.equal(p.tag, 'button', p.text);
+    p.el.focus();
+    p.el.dispatchEvent(new Event('click', { bubbles: true }));
+    assert.ok(page.activeElement.dataset.path, p.text);
+  }
+  assert.equal(page.activeElement.dataset.path, 'components.0.name');
+
+  f.press('remove-component', { c: 0 });
+  f.press('focus', { 'path-target': 'components' });
+  assert.equal(page.activeElement.dataset.action, 'add-component', 'with no part left, the button that adds one');
+});
+
+// ---------- saving ----------
+
+/** A stand-in server: `disk` is recipes/ as a Map, `hold` makes a write wait. */
+function server(t, recipes) {
+  const s = { disk: new Map(recipes.map((r) => [r.id, structuredClone(r)])), writes: [], hold: null };
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
+    const reply = (status, data) => ({ ok: status < 300, status, json: async () => structuredClone(data) });
+    if (method === 'GET') return reply(200, { recipes: [...s.disk.values()], invalid: [] });
+    const r = JSON.parse(body);
+    s.writes.push(`${method} ${url}`);
+    await s.hold;
+    s.disk.set(r.id, r);
+    return reply(method === 'POST' ? 201 : 200, { recipe: r, dequeued: [] });
+  };
+  return s;
+}
+
+test('a recipe changed elsewhere since it was opened is not overwritten without asking', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const s = server(t, [mine]);
+  const f = open(t, { recipe: structuredClone(mine) });
+  s.disk.get('alpha').summary = 'Saved in another tab.';
+  f.type('title', 'My title');
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, [], 'nothing is written');
+  assert.equal(s.disk.get('alpha').summary, 'Saved in another tab.');
+  assert.match(f.$('.re-status').textContent, /changed somewhere else since you opened it, so nothing was saved/);
+  assert.equal(f.$('.re-status').querySelector('a').href, '#/r/alpha');
+  assert.equal(f.editor.getRecipe().title, 'My title', 'what was typed stays');
+  assert.equal(f.$('[data-action="save"]').disabled, false);
+
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, ['PUT /api/recipes/alpha'], 'a second press replaces it');
+  assert.equal(s.disk.get('alpha').title, 'My title');
+  f.type('title', 'My second title');
+  f.press('save');
+  await tick();
+  assert.equal(s.disk.get('alpha').title, 'My second title', 'its own last save is not "elsewhere"');
+});
+
+test('text typed while a save is under way is kept, and is an unsaved change', async (t) => {
+  const s = server(t, []);
+  let release;
+  s.hold = new Promise((resolve) => { release = resolve; });
+  const f = open(t, { recipe: undefined });
+  const r = makeRecipe('alpha', 1);
+  for (const [path, value] of Object.entries({
+    'video.url': r.video.url, title: 'Alpha', summary: 'Short.', 'creator.name': 'A creator',
+    'components.0.name': 'Main', 'components.0.ingredients.0.item': 'Eggs', 'components.0.ingredients.0.key': 'egg',
+  })) f.type(path, value);
+  f.press('save');
+  await tick();
+  f.type('title', 'Alpha with eggs');
+  f.type('summary', 'Short. And one more sentence.');
+  release();
+  await tick();
+  assert.equal(s.disk.get('alpha').summary, 'Short.');
+  assert.equal(f.editor.getRecipe().summary, 'Short. And one more sentence.');
+  assert.equal(f.editor.getRecipe().id, 'alpha', 'the id is the saved file now');
+  assert.equal(f.$('[data-path="summary"]').value, 'Short. And one more sentence.');
+  assert.equal(f.editor.isDirty(), true);
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, ['POST /api/recipes', 'PUT /api/recipes/alpha']);
+  assert.equal(s.disk.get('alpha').title, 'Alpha with eggs');
+  assert.equal(f.editor.isDirty(), false);
+});
+
+// ---------- the player ----------
+
+test('the open video player stays while rows are added, moved, removed and restored', (t) => {
+  const f = open(t, { recipe: twoSteps() });
+  const player = f.$('[data-player]');
+  player.open = true;
+  player.dispatchEvent(new Event('toggle'));
+  const video = player.querySelector('iframe');
+  assert.ok(video);
+  const part = player.closest('fieldset');
+  part.remove = () => assert.fail('an iframe that leaves the page loads again');
+  const order = () => f.$('.re-body').children.map((el) => el.tag).join(' ');
+  const before = order();
+
+  f.press('add-step', { c: 0 });
+  assert.equal(page.activeElement.dataset.path, 'components.0.steps.2.text');
+  f.type('components.0.steps.2.text', 'Third.');
+  f.press('move-step', { dir: -1, i: 2 });
+  f.press('remove-step', { i: 0 });
+  f.press('undo');
+  assert.equal(order(), before);
+  assert.equal(f.host.querySelectorAll('[data-player]').length, 1);
+  assert.ok(f.$('iframe') === video, 'the same video is still on the page');
+  assert.deepEqual(f.editor.getRecipe().components[0].steps.map((s) => s.text), ['First.', 'Third.', 'Second.']);
+  assert.equal(f.$('[data-path="components.0.steps.1.text"]').value, 'Third.');
+
+  delete part.remove;
+  player.open = false;
+  f.press('add-step', { c: 0 });
+  assert.ok(f.$('[data-player]') !== player, 'a closed player is drawn anew with the rest');
+});
