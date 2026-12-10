@@ -99,7 +99,7 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const document = {
     activeElement: null,
     body,
-    createElement: () => new FakeElement(),
+    createElement: (tagName) => Object.assign(new FakeElement(), { tagName }),
     // demo-more lives inside the chip row and is replaced with it.
     getElementById: (id) => els[id] ?? [...els['demo-chips'].children, ...body.children].find((c) => c.id === id) ?? null,
   };
