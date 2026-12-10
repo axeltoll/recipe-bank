@@ -320,17 +320,20 @@ export function createHandler({
 
   async function queueRequest(req, res) {
     const body = await readBody(req);
-    const video = await resolveVideo(parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true }));
+    const parsed = parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true });
+    const video = await resolveVideo(parsed);
     if (!video) return json(res, 400, { error: BAD_LINK });
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     const meta = (lookup ? await lookup(video) : null) ?? {};
     return withLock(async () => {
       const { recipes } = await loadRecipes(dirs.recipesDir);
-      const key = videoKey(video);
-      const existing = recipes.find((r) => videoKey(r.video) === key);
+      // A short link that resolves now may be stored unresolved, from a try when its provider did not answer: the
+      // link as pasted counts as well as the video it resolved to.
+      const keys = new Set([videoKey(video), videoKey(parsed)]);
+      const existing = recipes.find((r) => keys.has(videoKey(r.video)));
       if (existing) return json(res, 409, { error: 'Already in the bank.', recipeId: existing.id });
       const queue = await loadQueue(dirs.queueFile);
-      if (queue.some((q) => videoKey(q.video) === key)) return json(res, 409, { error: 'Already waiting for analysis.' });
+      if (queue.some((q) => keys.has(videoKey(q.video)))) return json(res, 409, { error: 'Already waiting for analysis.' });
       const entry = {
         id: randomUUID(),
         video,

@@ -86,7 +86,8 @@ implies (`test/video-compat.test.mjs`). Update the fixture when a pinned link or
 
 On new queue submissions only, the server tries to resolve every short link in
 that table (any link the parser returns with `id: null`, web pages excepted)
-before metadata lookup and deduplication. `lib/video-resolver.mjs` uses HEAD,
+before metadata lookup and deduplication; deduplication checks both the link as pasted and the video it resolved
+to, so a short link stored unresolved on an earlier try is still found. `lib/video-resolver.mjs` uses HEAD,
 manual redirects (at most three, or four requests including the initial URL),
 and a single three-second timeout for the whole chain. Every target must be an
 HTTPS URL without credentials or a non-default port and parse as the same
