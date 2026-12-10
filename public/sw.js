@@ -110,8 +110,11 @@ self.addEventListener('install', (event) => {
     // Best effort: have the data ready for the first offline visit. Only one of each pair exists.
     const data = await caches.open(DATA_CACHE);
     await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
-      const res = await fetch(path);
-      if (res.ok && isJson(res)) await data.put(path, res);
+      const res = await fetch(path).catch(() => null);
+      if (res?.ok && isJson(res)) return data.put(path, res);
+      // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
+      const saved = await caches.match(path);
+      return saved && data.put(path, saved);
     }));
     await self.skipWaiting();
   })());

@@ -256,7 +256,16 @@ function fakeCacheStorage(fetchFn) {
   };
   return {
     store,
-    caches: { open, keys: async () => [...store.keys()], delete: async (name) => store.delete(name) },
+    caches: {
+      open,
+      keys: async () => [...store.keys()],
+      has: async (name) => store.has(name),
+      delete: async (name) => store.delete(name),
+      match: async (req) => {
+        for (const [name, entries] of store) if (entries.has(keyOf(req))) return { ...entries.get(keyOf(req)), from: name };
+        return undefined;
+      },
+    },
   };
 }
 
@@ -284,5 +293,36 @@ test('upgrading from a v4 cache: once the new worker is active, no request is an
     const res = await dispatchFetch(listeners, 'GET', path).responded;
     assert.notEqual(res.from, 'recipe-bank-shell-v4', `${path} came from the v4 cache`);
     assert.equal(res.body, `new ${path}`, `${path} is the copy install fetched`);
+  }
+});
+
+/** Run one of the worker's lifecycle handlers to the end. */
+async function lifecycle(listeners, type) {
+  const waits = [];
+  listeners[type]({ waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+}
+
+test('an update whose signal drops after the app files keeps the recipes the older worker had saved', async () => {
+  const SAVED = { '/api/recipes.json': 'saved recipes', '/api/queue.json': 'saved queue' };
+  for (const dataAnswer of ['no signal', 'server error']) {
+    let offline = false;
+    const network = async (req) => {
+      const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+      if (offline || (path.startsWith('/api/') && dataAnswer === 'no signal')) throw new TypeError('Failed to fetch');
+      const ok = !path.startsWith('/api/');
+      return { ok, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+    };
+    const { store, caches } = fakeCacheStorage(network);
+    const { listeners } = loadWorker({ fetch: network, caches });
+    store.set('recipe-bank-data-v4', new Map(Object.entries(SAVED).map(([path, body]) => [path, { ok: true, body }])));
+
+    await lifecycle(listeners, 'install');
+    await lifecycle(listeners, 'activate');
+    offline = true;
+    assert.ok(!store.has('recipe-bank-data-v4'), 'the old cache is still cleaned up');
+    for (const [path, body] of Object.entries(SAVED)) {
+      assert.equal((await dispatchFetch(listeners, 'GET', path).responded).body, body, `${path}, ${dataAnswer}`);
+    }
   }
 });
