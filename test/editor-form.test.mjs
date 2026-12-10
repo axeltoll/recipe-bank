@@ -49,3 +49,41 @@ test('moving a row to the top or the bottom keeps keyboard focus on that row', (
   f.press('move-step', { dir: -1, i: 1 });
   assert.equal(page.activeElement.attrs['aria-label'], 'Move step 1 down');
 });
+
+// ---------- the problem list ----------
+
+test('a problem names the row by its number in the form, also after blank rows', (t) => {
+  const f = open(t, { recipe: makeRecipe('alpha', 1) });
+  f.type('components.0.ingredients.0.item', '');
+  f.type('components.0.ingredients.0.key', '');
+  f.type('components.0.ingredients.0.amount', '');
+  f.press('add-ingredient', { c: 0 });
+  const row = f.editor.getRecipe().components[0].ingredients.length + 2; // the new row, after the blank first one and the others
+  f.type(`components.0.ingredients.${row - 1}.item`, 'Flour');
+  f.press('add-component');
+  f.press('add-component');
+  f.type('components.2.ingredients.0.item', 'Butter');
+  f.type('components.2.ingredients.0.key', 'butter');
+  f.press('add-step', { c: 0 }); // redraws the list now
+  const texts = f.problems().map((p) => p.text);
+  assert.equal(texts.length, 2, texts.join('\n'));
+  assert.match(texts[0], new RegExp(`^Main › ingredient ${row} \\(Flour\\): filter key must be`));
+  assert.match(texts[1], /^Part 3: name is required/);
+});
+
+test('every problem of an empty new recipe is a button that focuses a field', (t) => {
+  const f = open(t, {});
+  const problems = f.problems();
+  assert.ok(problems.some((p) => p.text.startsWith('components')));
+  for (const p of problems) {
+    assert.equal(p.tag, 'button', p.text);
+    p.el.focus();
+    p.el.dispatchEvent(new Event('click', { bubbles: true }));
+    assert.ok(page.activeElement.dataset.path, p.text);
+  }
+  assert.equal(page.activeElement.dataset.path, 'components.0.name');
+
+  f.press('remove-component', { c: 0 });
+  f.press('focus', { 'path-target': 'components' });
+  assert.equal(page.activeElement.dataset.action, 'add-component', 'with no part left, the button that adds one');
+});

@@ -311,7 +311,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           The filter key is what you'd shop for: lowercase and singular (<code>chicken</code>, not <code>skin-on chicken thighs</code>);
           pick an existing key where one fits. Times are <code>m:ss</code> or seconds into the video.</p>
         ${d.components.map((c, i) => componentView(c, i, d.components.length)).join('')}
-        <button type="button" class="re-btn re-quiet re-add" data-action="add-component">Add a part</button>
+        <button type="button" class="re-btn re-quiet re-add" data-action="add-component" data-focus-for="components">Add a part</button>
       </section>
 
       <section class="re-section" aria-labelledby="${uid}-nut">
@@ -371,18 +371,21 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
   function describe(p, r) {
     const head = p.split(' ')[0];
     const rest = p.slice(head.length + 1);
+    // Blank rows are not in the recipe, so its indexes can differ from the numbers on the form.
+    const at = problemField(p, draft)?.split('.') ?? [];
+    const no = (i, fallback) => Number(at[i] ?? fallback) + 1;
     let m = head.match(/^components\[(\d+)\]\.(ingredients|steps)\[(\d+)\]\.(\w+)$/);
     if (m) {
       const c = r.components?.[Number(m[1])];
       const row = c?.[m[2]]?.[Number(m[3])];
-      const part = c?.name || `Part ${Number(m[1]) + 1}`;
+      const part = c?.name || `Part ${no(1, m[1])}`;
       const what = m[2] === 'ingredients'
-        ? `ingredient ${Number(m[3]) + 1}${row?.item ? ` (${row.item})` : ''}`
-        : `step ${Number(m[3]) + 1}`;
+        ? `ingredient ${no(3, m[3])}${row?.item ? ` (${row.item})` : ''}`
+        : `step ${no(3, m[3])}`;
       return `${part} › ${what}: ${FIELD_NAME[m[4]] ?? m[4]} ${rest}`;
     }
     m = head.match(/^components\[(\d+)\]\.(\w+)$/);
-    if (m) return `Part ${Number(m[1]) + 1}: ${m[2]} ${rest}`;
+    if (m) return `Part ${no(1, m[1])}: ${m[2]} ${rest}`;
     return p;
   }
 

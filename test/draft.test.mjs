@@ -423,7 +423,7 @@ test('draftIndexMap and problemField point recipe problems at draft fields, skip
   assert.equal(problemField('partial recipes must list gaps', d), 'gaps');
   assert.equal(problemField('components[0].name is required', d), 'components.1.name');
   assert.equal(problemField('nutrition.calories must be a number', d), 'nutrition.calories');
-  assert.equal(problemField('components must be a non-empty array', d), null);
+  assert.equal(problemField('components must be a non-empty array', d), 'components');
   assert.equal(problemField('components[5].steps[0].text is required', d), null);
 });
 
