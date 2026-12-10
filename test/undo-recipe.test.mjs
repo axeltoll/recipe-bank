@@ -22,6 +22,7 @@ let focused = 0;
 
 const { state } = await import('../public/ui/core.js');
 const { renderRecipe } = await import('../public/ui/recipe.js');
+const { readTicks } = await import('../lib/catalog.mjs');
 
 function draw(id) {
   for (const sel of ['.recipe-ingredients', '.recipe-steps']) {
@@ -33,7 +34,7 @@ function draw(id) {
 }
 const tick = (key, checked) => panels['.recipe-ingredients'].listeners.change({ target: { dataset: { check: key }, checked } });
 const untickAll = () => dom.get('ing-reset').listeners.click[0]({});
-const ticks = (id) => JSON.parse(stored.get(`rb:checked:${id}`));
+const ticks = (id) => [...readTicks(state.recipes.find((r) => r.id === id), JSON.parse(stored.get(`rb:checked:${id}`)))];
 const checks = () => bar.events.filter((e) => e.type === 'rb:check').map((e) => [e.detail.recipe.id, e.detail.key, e.detail.checked]);
 
 const ingredients = ['chicken', 'rice', 'lime'].map((key) => ({ item: key, key, amount: '1', basis: 'spoken' }));
