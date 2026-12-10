@@ -1,5 +1,5 @@
-// Cook mode (public/ui/cook.js) with a keyboard whose focused control has just gone. Real modules on a small
-// stand-in page.
+// Cook mode (public/ui/cook.js) and the kitchen timers (public/ui/core.js) as a cook meets them: two recipes at once,
+// a phone that slept, and a keyboard whose focused control has just gone. Real modules on a small stand-in page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
@@ -92,6 +92,7 @@ function cooking(r) {
 const tap = (el) => { el.focus(); fire('click', { target: el }); };
 const press = (key) => fire('keydown', { key, target: document.activeElement, preventDefault() {} });
 const where = () => dom.get('cook-where').textContent;
+const clearTimers = () => { for (let n = 0; n < 9 && tray.chips().length; n++) tap(tray.chips()[0]); };
 const clock = (t) => t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
 
 test('cook mode: the arrow keys keep working after the control that had focus is gone, or after a click on the step', (t) => {
@@ -114,3 +115,44 @@ test('cook mode: the arrow keys keep working after the control that had focus is
   press('ArrowLeft');
   assert.equal(where(), 'Step 3 of 3', 'no step changes once cook mode is closed');
 });
+
+test('a timer of another recipe names that recipe, in cook mode and when it ends', (t) => {
+  clock(t);
+  cooking(rice);
+  press('ArrowRight');
+  press('ArrowRight');
+  tap(step.chips()[0]); // rice, step 3: 5 minutes
+  press('ArrowLeft');
+  assert.deepEqual(tray.chips().map((c) => c.text), ['Step 3 · 5:00'], 'its own recipe is on screen: the step says it all');
+
+  cooking(stew);
+  assert.deepEqual(tray.chips().map((c) => c.text), ['Plain rice · Step 3 · 5:00'], 'the stew has a step 3 as well');
+  t.mock.timers.tick(300_000);
+  assert.equal(dom.get('toast').textContent, 'Timer done: 5 min (Plain rice · Step 3)');
+  assert.equal(live.textContent, 'Timer done: 5 min (Plain rice · Step 3)');
+  assert.deepEqual(tray.chips().map((c) => c.text), ['Plain rice · Step 3 · 5 min done']);
+  clearTimers();
+  closeCook();
+});
+
+test('timers that ended while the phone slept are all named when it wakes', (t) => {
+  clock(t);
+  cooking(rice);
+  for (const r of [rice, stew]) {
+    store(r, 2);
+    cooking(r);
+    tap(step.chips()[0]);
+  }
+  t.mock.timers.setTime(Date.now() + 3_600_000); // asleep: no interval ran, and both ends have passed
+  t.mock.timers.tick(500);
+  assert.equal(dom.get('toast').textContent, 'Timer done: 5 min (Plain rice · Step 3), 20 min (Step 3)');
+  for (const c of [...step.chips()]) tap(c);
+  clearTimers();
+  closeCook();
+});
+
+/** The step cook mode was left on. */
+function store(r, index) {
+  const before = localStorage.getItem;
+  localStorage.getItem = (k) => (k === `rb:cook:${r.id}` ? String(index) : before(k));
+}

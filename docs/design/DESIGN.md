@@ -233,8 +233,8 @@ Where they appear:
 A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
-- The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot.
-- When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one.
+- The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot; a timer of another recipe names that recipe.
+- When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one. The toast names the step, the recipe when another page is on screen, and every timer that ended at that moment.
 - Timers live in memory. They keep running while you move between pages and stop when the page is reloaded.
 
 ## Motion

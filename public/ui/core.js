@@ -2,7 +2,7 @@
 import { esc, mmss, plural, durations } from '/lib/format.mjs';
 import { waiting } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
-import { BREAKPOINTS, queueHash } from '/lib/nav.mjs';
+import { BREAKPOINTS, parseRoute, queueHash } from '/lib/nav.mjs';
 import { PLATFORMS, videoKey } from '/lib/video.mjs';
 import { undoToast } from './press.js';
 
@@ -219,6 +219,14 @@ export function timerChips(scope, text, where = '') {
 
 const TIMER_SAY = { idle: 'Start a timer: ', running: 'Stop the timer. Time left: ', done: 'Timer finished. Clear it: ' };
 
+/** The step a timer is for, and its recipe too unless that one is on screen: two can be on the stove at once. */
+function timerPlace(key, where) {
+  const id = key.slice(0, key.indexOf(':'));
+  const route = parseRoute(location.hash);
+  const title = route.name === 'recipe' && route.id === id ? '' : state.recipes.find((r) => r.id === id)?.title;
+  return [title, where].filter(Boolean).join(' · ');
+}
+
 function setText(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
@@ -245,7 +253,8 @@ export function paintTimers(now = Date.now()) {
     const t = timers.get(el.dataset.timer);
     const state = !t ? 'idle' : t.done ? 'done' : 'running';
     const left = t ? Math.max(0, Math.ceil((t.ends - now) / 1000)) : 0;
-    const prefix = el.closest('[data-timer-tray]') && el.dataset.where ? `${el.dataset.where} · ` : '';
+    const place = el.closest('[data-timer-tray]') ? timerPlace(el.dataset.timer, el.dataset.where) : '';
+    const prefix = place ? `${place} · ` : '';
     el.dataset.state = state;
     setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state]);
     setText(el.querySelector('[data-timer-text]'),
@@ -282,8 +291,12 @@ function beep() {
   } catch { /* no sound: the chip, the toast and the vibration still say it */ }
 }
 
-function timerDone(t) {
-  const message = `Timer done: ${t.label}${t.where ? ` (${t.where})` : ''}`;
+/** Say which timers have ended, as [key, timer] pairs: several at once when the phone slept through them. */
+function timersDone(ended) {
+  const message = `Timer done: ${ended.map(([key, t]) => {
+    const place = timerPlace(key, t.where);
+    return `${t.label}${place ? ` (${place})` : ''}`;
+  }).join(', ')}`;
   toast(message);
   // Cook mode is a modal dialog, which covers the toast: it has its own live line.
   for (const live of $$('[data-timer-live]')) live.textContent = message;
@@ -293,12 +306,9 @@ function timerDone(t) {
 
 function tickTimers() {
   const now = Date.now();
-  for (const t of timers.values()) {
-    if (!t.done && now >= t.ends) {
-      t.done = true;
-      timerDone(t);
-    }
-  }
+  const ended = [...timers].filter(([, t]) => !t.done && now >= t.ends);
+  for (const [, t] of ended) t.done = true;
+  if (ended.length) timersDone(ended);
   paintTimers(now);
   const running = [...timers.values()].some((t) => !t.done);
   if (running && timerTick == null) timerTick = setInterval(tickTimers, 500);
