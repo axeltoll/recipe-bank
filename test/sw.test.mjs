@@ -153,7 +153,7 @@ test('network first: the recipes answer is returned and stored in the data cache
   const fresh = { ok: true, clone() { return 'FRESH-COPY'; } };
   const { listeners } = loadWorker({
     fetch: async () => fresh,
-    caches: { open: async (name) => ({ match: async () => undefined, put: async (req, res) => { puts.push([name, res]); } }) },
+    caches: { has: async () => true, open: async (name) => ({ match: async () => undefined, put: async (req, res) => { puts.push([name, res]); } }) },
   });
   const event = dispatchFetch(listeners, 'GET', '/api/recipes');
   assert.equal(await event.responded, fresh);
@@ -179,19 +179,19 @@ test('cache first: a failed refresh does not break a cached answer, and an error
 test('the queue is network first, and offline with nothing cached it is an empty queue rather than an error', async () => {
   const online = loadWorker({
     fetch: async () => ({ ok: true, clone() { return this; }, tag: 'LIVE' }),
-    caches: { open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
   });
   assert.equal((await dispatchFetch(online.listeners, 'GET', '/api/queue').responded).tag, 'LIVE');
 
   const stale = loadWorker({
     fetch: async () => { throw new Error('offline'); },
-    caches: { open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
   });
   assert.equal(await dispatchFetch(stale.listeners, 'GET', '/api/queue').responded, 'STALE');
 
   const empty = loadWorker({
     fetch: async () => { throw new Error('offline'); },
-    caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => undefined, put: async () => {} }) },
   });
   const res = await dispatchFetch(empty.listeners, 'GET', '/api/queue.json').responded;
   assert.deepEqual(await res.json(), { queue: [] });
@@ -208,19 +208,19 @@ test('the manifest is valid and its icons exist', async () => {
 test('recipes are network first: a save or an import shows at once, offline falls back to the cache or an empty list', async () => {
   const online = loadWorker({
     fetch: async () => ({ ok: true, clone() { return this; }, tag: 'LIVE' }),
-    caches: { open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
   });
   assert.equal((await dispatchFetch(online.listeners, 'GET', '/api/recipes').responded).tag, 'LIVE');
 
   const stale = loadWorker({
     fetch: async () => { throw new Error('offline'); },
-    caches: { open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => 'STALE', put: async () => {} }) },
   });
   assert.equal(await dispatchFetch(stale.listeners, 'GET', '/api/recipes.json').responded, 'STALE');
 
   const empty = loadWorker({
     fetch: async () => { throw new Error('offline'); },
-    caches: { open: async () => ({ match: async () => undefined, put: async () => {} }) },
+    caches: { has: async () => true, open: async () => ({ match: async () => undefined, put: async () => {} }) },
   });
   const res = await dispatchFetch(empty.listeners, 'GET', '/api/recipes').responded;
   assert.deepEqual(await res.json(), { recipes: [], invalid: [] });
@@ -230,7 +230,7 @@ test('network first: a cache that refuses to store the answer does not hide it',
   for (const path of ['/api/recipes', '/api/queue']) {
     const { listeners } = loadWorker({
       fetch: async () => ({ ok: true, clone() { return this; }, tag: 'LIVE' }),
-      caches: { open: async () => ({ match: async () => 'STALE', put: async () => { throw new Error('QuotaExceededError'); } }) },
+      caches: { has: async () => true, open: async () => ({ match: async () => 'STALE', put: async () => { throw new Error('QuotaExceededError'); } }) },
     });
     assert.equal((await dispatchFetch(listeners, 'GET', path).responded).tag, 'LIVE', path);
   }
@@ -325,4 +325,17 @@ test('an update whose signal drops after the app files keeps the recipes the old
       assert.equal((await dispatchFetch(listeners, 'GET', path).responded).body, body, `${path}, ${dataAnswer}`);
     }
   }
+});
+
+test('after the offline switch is off, a page the old worker still controls does not save the recipes again', async () => {
+  const network = async () => ({ ok: true, body: 'live', headers: { get: () => 'application/json' }, clone() { return this; } });
+  const { store, caches } = fakeCacheStorage(network);
+  const { listeners } = loadWorker({ fetch: network, caches });
+  await lifecycle(listeners, 'install');
+  assert.ok(store.size > 0);
+  store.clear(); // ui/offline.js deletes the caches; the worker stays in charge of open pages until they close
+  for (const path of ['/api/recipes', '/api/queue']) {
+    assert.equal((await dispatchFetch(listeners, 'GET', path).responded).body, 'live', 'the page still gets its answer');
+  }
+  assert.deepEqual([...store.keys()], []);
 });

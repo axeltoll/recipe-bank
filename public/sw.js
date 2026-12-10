@@ -146,16 +146,18 @@ async function cacheFirst(event, cacheName) {
 const EMPTY = { recipes: '{"recipes":[],"invalid":[]}', queue: '{"queue":[]}' };
 
 async function networkFirst(event, kind) {
-  const cache = await caches.open(DATA_CACHE);
+  // Only install makes this cache. Switching offline use off deletes it while this worker still serves the pages that
+  // are open, so opening it again here would save the recipes once more behind a switch that is off.
+  const cache = (await caches.has(DATA_CACHE)) ? await caches.open(DATA_CACHE) : null;
   let res;
   try {
     res = await fetch(event.request);
   } catch {
-    const cached = await cache.match(event.request, { ignoreSearch: true });
+    const cached = await cache?.match(event.request, { ignoreSearch: true });
     return cached ?? new Response(EMPTY[kind], { headers: { 'content-type': 'application/json; charset=utf-8' } });
   }
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
-  if (res.ok) {
+  if (res.ok && cache) {
     try {
       await cache.put(event.request, res.clone());
     } catch { /* keep the answer; the next visit tries to cache it again */ }
