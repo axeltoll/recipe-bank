@@ -98,3 +98,79 @@ test('packs: ticking a recipe in an opened pack puts focus back on that checkbox
   assert.deepEqual(focused, ['include:1'], 'focus returns to the checkbox the reader pressed');
   panel.destroy();
 });
+
+// ---------- week plan (public/features/week-plan.mjs) ----------
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+};
+
+/** A mount point whose selects and add form can take focus, found from the markup it holds. */
+function weekRoot() {
+  const focused = [];
+  const el = Object.assign(new EventTarget(), {
+    innerHTML: '',
+    querySelectorAll(sel) {
+      if (sel !== '[data-move]') return [];
+      return [...el.innerHTML.matchAll(/<select data-move="([^"]*)" data-from="([^"]*)"/g)].map(([, move, from]) => ({
+        dataset: { move, from },
+        focus: () => focused.push(`move:${move}:${from}`),
+      }));
+    },
+    querySelector(sel) {
+      if (sel === '[data-add] select[name="recipe"]' && el.innerHTML.includes('data-add')) {
+        return { focus: () => focused.push('add:recipe') };
+      }
+      return null;
+    },
+  });
+  return { el, focused };
+}
+
+async function withWindow(fn) {
+  const saved = { document: globalThis.document, window: globalThis.window };
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  try {
+    return await fn();
+  } finally {
+    globalThis.document = saved.document;
+    globalThis.window = saved.window;
+  }
+}
+
+test('week plan: moving a meal to another day keeps keyboard focus on its day picker', async () => {
+  const { mount } = await import('../public/features/week-plan.mjs');
+  await withWindow(() => {
+    const { el, focused } = weekRoot();
+    const storage = memory();
+    storage.setItem('rb:week-plan', JSON.stringify({ version: 1, items: [{ recipe: 'alpha', day: 'mon' }] }));
+    const week = mount(el, { recipes: [makeRecipe('alpha', 1)], storage, css: false });
+
+    // On Windows and Linux an arrow key on a closed <select> changes it and fires change at once.
+    const picker = { dataset: { move: 'alpha', from: 'mon' }, value: 'tue' };
+    fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? picker : null) });
+    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'tue' }]);
+    assert.deepEqual(focused, ['move:alpha:tue'], 'focus is on the redrawn picker, now under Tuesday');
+
+    // To "any day" (value ""), and back.
+    fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? { dataset: { move: 'alpha', from: 'tue' }, value: '' } : null) });
+    assert.deepEqual(focused.at(-1), 'move:alpha:');
+    week.destroy();
+  });
+});
+
+test('week plan: adding a meal keeps keyboard focus in the add form', async () => {
+  const { mount } = await import('../public/features/week-plan.mjs');
+  await withWindow(() => {
+    const { el, focused } = weekRoot();
+    const week = mount(el, { recipes: [makeRecipe('alpha', 1)], storage: memory(), css: false });
+    const form = { elements: { recipe: { value: 'alpha' }, day: { value: 'wed' } } };
+    const submit = fire(el, 'submit', { closest: (sel) => (sel === '[data-add]' ? form : null) });
+    assert.equal(submit.defaultPrevented, true);
+    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'wed' }]);
+    assert.deepEqual(focused, ['add:recipe'], 'focus goes to the recipe picker, ready for the next meal');
+    week.destroy();
+  });
+});
