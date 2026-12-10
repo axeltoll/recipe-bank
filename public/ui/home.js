@@ -138,7 +138,7 @@ export function renderHome() {
       renderChips();
       filtersChanged();
     } else if (b.dataset.clearFilter != null) {
-      hub.clear(b.dataset.clearFilter);
+      hub.clear(b.dataset.clearFilter, b.dataset.clearLabel);
       refresh();
     }
     ($('#active-filters button') ?? $('#search')).focus();
@@ -267,7 +267,7 @@ function renderActive() {
   const core = [...state.keys].map((k) =>
     `<button type="button" class="chip chip-on" data-remove-key="${esc(k)}" aria-label="Remove filter: ${esc(k)}">${esc(k)}${icon('close')}</button>`);
   const extra = hub.describe().map(({ id, label }) =>
-    `<button type="button" class="chip chip-on" data-clear-filter="${esc(id)}" aria-label="Remove filter: ${esc(label)}">${esc(label)}${icon('close')}</button>`);
+    `<button type="button" class="chip chip-on" data-clear-filter="${esc(id)}" data-clear-label="${esc(label)}" aria-label="Remove filter: ${esc(label)}">${esc(label)}${icon('close')}</button>`);
   $('#active-filters').innerHTML = [...core, ...extra].join('');
 }
 

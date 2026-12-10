@@ -10,7 +10,7 @@ const { document, get } = installBrowser(['view', 'toast', 'stats', 'skip', 'top
 document.documentElement.classList = { toggle() {} };
 document.dispatchEvent = () => true;
 get('view').querySelectorAll = () => [];
-const { state } = await import('../public/ui/core.js');
+const { state, hub } = await import('../public/ui/core.js');
 const { renderHome } = await import('../public/ui/home.js');
 
 test('home: Clear filters in the empty result moves focus to the first card', () => {
@@ -31,4 +31,25 @@ test('home: Clear filters in the empty result moves focus to the first card', ()
   grid.dispatchEvent({ type: 'click', target: { closest: (sel) => (sel === '[data-action]' ? clear : null) } });
   assert.equal(state.q, '');
   assert.deepEqual(focused, ['#/r/alpha']);
+});
+
+test('home: the × of one feature filter chip names that condition, so the others of its section stay', () => {
+  const without = new Set(['pork', 'egg']);
+  const off = hub.addFilter('without', {
+    test: () => true,
+    active: () => without.size,
+    describe: () => [...without].map((k) => `without ${k}`),
+    clear: (label) => { for (const k of [...without]) if (label == null || label === `without ${k}`) without.delete(k); },
+  });
+  state.recipes = [makeRecipe('alpha', 1)];
+  renderHome();
+  const row = get('active-filters');
+  const chip = /data-clear-filter="([^"]+)" data-clear-label="(without egg)"/.exec(row.innerHTML);
+  assert.ok(chip, row.innerHTML);
+  const button = { dataset: { clearFilter: chip[1], clearLabel: chip[2] } };
+  document.querySelector = ((query) => (sel) => (sel === '#active-filters button' ? { focus() {} } : query(sel)))(document.querySelector);
+  row.dispatchEvent({ type: 'click', target: { closest: () => button } });
+  assert.deepEqual([...without], ['pork']);
+  assert.match(row.innerHTML, /Remove filter: without pork/);
+  off();
 });
