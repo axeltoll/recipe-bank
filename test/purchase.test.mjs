@@ -484,7 +484,8 @@ test('real recipes: every amount is added, scaled apart or flagged, never garble
   const p = purchaseList(plan('feta-chicken-pasta-bake', 'tandoori-butter-chicken-bowls'), recipes, defaultProfile());
   assert.equal(item(p, 'chicken').amount, '620 g'); // 600 g × 2/4 + 1600 g × 2/10
   assert.equal(item(p, 'tomato').amount, '250 g');
-  assert.deepEqual(item(p, 'tomato').flags, ['unstated']);
+  assert.deepEqual(item(p, 'tomato').flags, []); // the bowls' tinned tomatoes are a line of their own
+  assert.deepEqual(item(p, 'tinned tomato').flags, ['unstated']);
   assert.equal(item(p, 'garlic').amount, '½ a garlic head');
   assert.deepEqual(item(p, 'garlic').flags, ['words', 'unstated']);
 });
