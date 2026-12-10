@@ -177,31 +177,21 @@ test('week plan: adding a meal keeps keyboard focus in the add form', async () =
 
 // ---------- filter panel sections (public/features/filters.mjs) ----------
 
-test('filters: "Clear these" hides itself, so focus moves to the first control of that panel', async () => {
+test('filters: "Clear these" hides itself, so focus moves to its panel, never to a field that opens a phone keyboard', async () => {
   const { mount } = await import('../public/features/filters.mjs');
   const recipes = [makeRecipe('alpha', 1, { tags: ['quick'] })];
-  for (const [sections, filter, first] of [
-    [['without'], { without: ['egg'] }, 'chip'],
-    [['nutrition'], { minProtein: 30 }, 'input'],
-  ]) {
+  for (const [section, filter] of [['without', { without: ['egg'] }], ['tags', { tags: ['quick'] }], ['nutrition', { minProtein: 30 }]]) {
     const focused = [];
     const el = Object.assign(new EventTarget(), {
       innerHTML: '',
-      querySelector(sel) {
-        if (sel === '[data-summary]' || sel === '[data-clear]') return null;
-        if (sel === '.rbf-chip, input') {
-          const at = ['class="rbf-chip"', '<input'].map((s) => el.innerHTML.indexOf(s)).filter((i) => i >= 0);
-          if (!at.length) return null;
-          return { focus: () => focused.push(el.innerHTML.indexOf('class="rbf-chip"') === Math.min(...at) ? 'chip' : 'input') };
-        }
-        return null;
-      },
+      querySelector: (sel) => (sel === '.rbf-filters' ? { focus: () => focused.push(sel) } : null),
     });
-    const panel = mount(el, { recipes, filter, persist: false, css: false, sections });
+    const panel = mount(el, { recipes, filter, persist: false, css: false, sections: [section] });
     assert.match(el.innerHTML, /data-clear>Clear these/);
     fire(el, 'click', { closest: (sel) => (sel === '[data-clear]' ? {} : null) });
     assert.match(el.innerHTML, /data-clear hidden/, 'the button just pressed is gone');
-    assert.deepEqual(focused, [first], `${sections[0]}: focus lands in the same panel, not on the page`);
+    assert.match(el.innerHTML, /<section class="rbf rbf-filters"[^>]* tabindex="-1"/, 'the panel can take focus');
+    assert.deepEqual(focused, ['.rbf-filters'], `${section}: focus stays in the same panel`);
     panel.destroy();
   }
 });
