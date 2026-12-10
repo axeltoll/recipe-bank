@@ -204,13 +204,24 @@ export function mount(element, options = {}) {
       if (container) container.innerHTML = renderBudgetSummary(report, { locale: options.locale });
     } catch { /* Existing summary errors remain visible until budget data changes. */ }
   };
+  // Another tab saved the budget: show it here too, or the next change in this tab would write over it.
+  // While this tab cannot save (`available`), what the reader entered here is kept instead.
+  const otherTab = (event) => {
+    if (event.key !== BUDGET_KEY || !available) return;
+    const now = readStored(storage, BUDGET_KEY, null).value;
+    if (!now) return;
+    budget = readBudget(now); shops = readShops(now); message = '';
+    keepTyped(render);
+  };
   const householdChange = (event) => setHousehold(event.detail.profile);
   element.addEventListener('submit', submit); element.addEventListener('click', click);
   options.householdElement?.addEventListener('recipe-bank:household-change', householdChange);
+  globalThis.addEventListener?.('storage', otherTab);
   live.add(self);
   render();
   return { setHousehold, destroy() {
     live.delete(self);
+    globalThis.removeEventListener?.('storage', otherTab);
     element.removeEventListener('submit', submit); element.removeEventListener('click', click);
     options.householdElement?.removeEventListener('recipe-bank:household-change', householdChange);
     element.innerHTML = '';

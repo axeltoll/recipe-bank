@@ -92,3 +92,32 @@ test('what is typed in one form stays when another one is sent or a shop is remo
   assert.equal(root.control('shop', 'currency').value, 'EUR', 'a field nobody typed in follows the new settings');
   assert.equal(root.control('budget', 'period').value, 'month');
 });
+
+test('a shop added in another tab is not lost when this tab saves next', (t) => {
+  const { open, listeners, stored } = twoTabs(t);
+  const a = open();
+  const b = open();
+  a.root.type('shop', { note: 'half typed' });
+  b.root.send('budget', { amount: '500', period: 'month' });
+  b.root.send('shop', { total: '250' });
+  b.root.send('shop', { total: '30' });
+  assert.match(a.root.innerHTML, /SEK\s*250\.00/, 'the open tab shows it');
+  assert.equal(a.root.control('shop', 'note').value, 'half typed');
+  assert.equal(a.root.control('budget', 'period').value, 'month');
+
+  a.root.send('shop', { total: '12.50' });
+  b.root.remove(1);
+  assert.deepEqual(stored(), {
+    budget: { period: 'month', amount: '500', currency: 'SEK' },
+    shops: [shop('250'), shop('12.50', { note: 'half typed' })],
+  });
+  assert.match(a.root.innerHTML, /SEK\s*12\.50/);
+
+  // Another key, or a value that is not a budget, changes nothing here.
+  const before = a.root.innerHTML;
+  for (const fn of listeners) fn({ key: 'rb:week-plan', newValue: '{}' });
+  assert.equal(a.root.innerHTML, before);
+  a.budget.destroy();
+  b.budget.destroy();
+  assert.equal(listeners.size, 0);
+});
