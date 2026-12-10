@@ -35,8 +35,8 @@ function anchors(md) {
 
 /** The relative links of a Markdown text: inline links and images, and link definitions. */
 const links = (md) => [...withoutFences(md).replace(/`[^`\n]*`/g, '')
-  .matchAll(/\]\(<?([^)\s>]+)>?[^)]*\)|^\[[^\]]+\]: *(\S+)/gm)]
-  .map((m) => m[1] ?? m[2]).filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href));
+  .matchAll(/\]\(<?([^)\s>]+)>?[^)]*\)|^\[[^\]]+\]: *(?:<([^>\n]+)>|(\S+))/gm)]
+  .map((m) => m[1] ?? m[2] ?? m[3]).filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href));
 
 /** Why `href`, seen in `file`, leads nowhere, or null. */
 async function problem(file, href) {
@@ -52,6 +52,10 @@ async function problem(file, href) {
 test('the helpers read links and headings as GitHub does', () => {
   assert.deepEqual([...anchors('# A `b.mjs` & c\n```\n# not a heading\n```\n## Same\n## Same\n')], ['a-bmjs--c', 'same', 'same-1']);
   assert.deepEqual(links('[a](x.md#y) ![i](<p.png>) `[no](z.md)` [w](https://e.example)\n[ref]: r.md\n'), ['x.md#y', 'p.png', 'r.md']);
+  assert.deepEqual(links('[a]: <r.md#b>\n[b]: <two words.md> "Title"\n'), ['r.md#b', 'two words.md']);
+  // A file checked out with Windows line ends reads the same.
+  assert.deepEqual([...anchors('# A\r\n```js\r\n# not a heading\r\n```\r\n## B ##\r\n')], ['a', 'b']);
+  assert.deepEqual(links('~~~\r\n[no](z.md)\r\n~~~\r\n[a](x.md)\r\n[b]: r.md\r\n[c]: <s.md>\r\n'), ['x.md', 'r.md', 's.md']);
 });
 
 test('every relative link and anchor in the Markdown files resolves', async () => {
