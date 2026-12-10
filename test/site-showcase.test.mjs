@@ -43,7 +43,7 @@ test('slimRecipe keeps a fixed shape and leaves out notes, dates and sources', (
 
 test('the site reads ingredient keys the way the recipe contract does', () => {
   for (const r of showcase) assert.deepEqual(recipeKeys(r), ingredientKeys(r), r.id);
-  assert.deepEqual([stepCount(coldPan), stepCount(nuggets), stepCount(banana)], [12, 7, 6]);
+  assert.deepEqual([stepCount(coldPan), stepCount(nuggets), stepCount(banana)], [12, 7, 8]);
 });
 
 test('ingredient filter: Has all, Has any and search', () => {
@@ -61,17 +61,17 @@ test('ingredient filter: Has all, Has any and search', () => {
 
 test('ingredient chips are counted, sorted and collapsed', () => {
   const counts = keyCounts(showcase);
-  assert.equal(counts.length, 24);
+  assert.equal(counts.length, 25);
   assert.deepEqual(counts.slice(0, 3), [['salt', 3], ['chicken', 2], ['garlic', 2]]);
 
   const collapsed = renderChips(counts, ['water'], { showAll: false, limit: 10 });
   assert.equal((collapsed.match(/data-key="/g) ?? []).length, 11, 'ten chips plus the selected one');
   assert.match(collapsed, /data-key="water" aria-pressed="true"/);
   assert.match(collapsed, /data-key="salt" aria-pressed="false"/);
-  assert.match(collapsed, /aria-expanded="false">Show all 24</);
+  assert.match(collapsed, /aria-expanded="false">Show all 25</);
 
   const open = renderChips(counts, new Set(), { showAll: true, limit: 10 });
-  assert.equal((open.match(/data-key="/g) ?? []).length, 24);
+  assert.equal((open.match(/data-key="/g) ?? []).length, 25);
   assert.match(open, /aria-expanded="true">Show fewer</);
 });
 
