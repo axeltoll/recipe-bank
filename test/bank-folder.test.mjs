@@ -32,3 +32,36 @@ test('validate and migrate say in which folder recipes/ is missing', async (t) =
     assert.ok(r.stderr.startsWith(`✗ recipes: recipes/ is missing in ${dir}\n`), r.stderr);
   }
 });
+
+test('packs export --all of an empty bank says the bank is empty, not to pick a recipe', async (t) => {
+  const dir = await bank(t);
+  const r = await runScript('pack.mjs', ['export', '--all'], { RECIPE_BANK_DIR: dir });
+  assert.equal(r.code, 1);
+  assert.equal(r.stderr, `There is no valid recipe to export in ${join(dir, 'recipes')}.\n`);
+});
+
+test('packs export --out to a folder that does not exist is one line', async (t) => {
+  const dir = await bank(t, [makeRecipe('alpha', 1)]);
+  const out = join(dir, 'nowhere', 'my.recipe-pack.json');
+  const r = await runScript('pack.mjs', ['export', 'alpha', '--out', out], { RECIPE_BANK_DIR: dir });
+  assert.equal(r.code, 1);
+  assert.ok(r.stderr.startsWith(`Cannot write ${out}: ENOENT`), r.stderr);
+  assert.doesNotMatch(r.stderr, STACK);
+});
+
+test('packs import --write into a folder it may not write stops at the first file and says so', noWrite, async (t) => {
+  const dir = await bank(t);
+  const file = join(dir, 'pack.json');
+  await writeFile(file, serializePack(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 'Two' })));
+  const unlock = await lockFolder(join(dir, 'recipes'));
+  let r;
+  try {
+    r = await runScript('pack.mjs', ['import', file, '--write'], { RECIPE_BANK_DIR: dir });
+  } finally {
+    await unlock();
+  }
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /^✗ recipes\/alpha\.json could not be written \(EACCES: /);
+  assert.match(r.stderr, /✗ 2 of 2 planned recipe file\(s\) were not created\.\n$/);
+  assert.doesNotMatch(r.stderr, STACK);
+});
