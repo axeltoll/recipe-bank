@@ -134,6 +134,10 @@
   cursor: pointer;
 }
 
+.rb-packs .pk-btn.is-copied {
+  gap: var(--pk-s2);
+}
+
 .rb-packs .pk-primary {
   color: var(--pk-accent-ink);
   background: var(--pk-accent);
