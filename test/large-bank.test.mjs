@@ -30,3 +30,27 @@ test('search: a recipe read again after an edit is searched by its new text', ()
   assert.equal(filterRecipes([after], { q: 'leek' }).length, 0);
   assert.equal(filterRecipes([after], { q: 'fennel' }).length, 1);
 });
+
+test('week plan: drawing the "Add to week" buttons does not look through the bank once per card', async () => {
+  const saved = globalThis.document;
+  globalThis.document = { addEventListener() {} };
+  try {
+    const { install } = await import('../public/features/plan-feature.js');
+    const recipes = [1, 2, 3].map((n) => makeRecipe(`dish-${n}`, n, { title: `Dish & ${n}` }));
+    const slots = [...recipes.map((r) => r.id), 'gone'].map((recipeId) => ({
+      dataset: { recipeId }, html: '', insertAdjacentHTML(_, html) { this.html += html; },
+    }));
+    const handlers = {};
+    let lookups = 0;
+    install({
+      addRoute() {}, on: (name, fn) => { handlers[name] = fn; }, mounts: () => slots, icon: () => '', esc: (s) => String(s).replace('&', '&amp;'),
+      recipes: () => recipes, recipe: (id) => { lookups += 1; return recipes.find((r) => r.id === id); },
+    });
+    handlers.grid({ root: {} });
+    assert.equal(lookups, 0);
+    assert.match(slots[1].html, /data-plan-add="dish-2".*Add to week: Dish &amp; 2</);
+    assert.match(slots[3].html, /data-plan-add="gone".*Add to week</);
+  } finally {
+    globalThis.document = saved;
+  }
+});
