@@ -78,11 +78,13 @@ async function fakeBrowser(t) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   const executable = join(dir, 'fake-chrome');
   await writeFile(executable, `#!${process.execPath}
-const { writeFileSync } = require('node:fs');
+const { renameSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const profile = process.argv.find((a) => a.startsWith('--user-data-dir='))?.slice('--user-data-dir='.length);
 const renderer = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-writeFileSync(process.env.FAKE_CHROME_OUT, JSON.stringify({ pid: process.pid, renderer: renderer.pid, profile }));
+// Renamed into place: the test acts as soon as the file is there, so it must never be there half written.
+writeFileSync(process.env.FAKE_CHROME_OUT + '.part', JSON.stringify({ pid: process.pid, renderer: renderer.pid, profile }));
+renameSync(process.env.FAKE_CHROME_OUT + '.part', process.env.FAKE_CHROME_OUT);
 setTimeout(() => process.stderr.write('DevTools listening on ws://127.0.0.1:9/devtools/browser/fake\\n'), Number(process.env.FAKE_CHROME_DELAY || 0));
 setInterval(() => {}, 1000);
 `);
@@ -164,7 +166,8 @@ const wait = setInterval(async () => {
   child.stderr.on('data', (c) => { stderr += c; });
   if (how === 'signal') child.stdout.on('data', (c) => { if (String(c).includes('ready')) child.kill('SIGINT'); });
   const timer = setTimeout(() => child.kill('SIGKILL'), 20_000);
-  const code = await new Promise((ok) => child.on('exit', (c, s) => ok(c ?? s)));
+  // 'close', not 'exit': the pipe may still hold the last of stderr when the process exits.
+  const code = await new Promise((ok) => child.on('close', (c, s) => ok(c ?? s)));
   clearTimeout(timer);
   const { pid, renderer, profile } = JSON.parse(await readFile(fake.out, 'utf8'));
   t.after(() => reap(renderer));
