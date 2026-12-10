@@ -59,6 +59,6 @@
     "The quantities are only spoken; nothing is shown on screen."
   ],
   "source": {
-    "quantity_basis": "Spoken only. A check of 40 video frames found no on-screen recipe text."
+    "quantity_basis": "Spoken only. No recipe text shows on screen in the frames checked."
   }
 }
