@@ -105,3 +105,18 @@ test('the device check claims the pages it opens, and the analysis figure the fi
   const caption = text(/<figcaption>Steps 2 to 4[\s\S]*?<\/figcaption>/.exec(await page('how-analysis-works.html'))[0]);
   assert.match(caption, /Only the finished recipe \(step 5\) and the cleared queue entry \(step 6\) change the repository\./);
 });
+
+// ---------- the stylesheet, for a keyboard and for high contrast ----------
+
+test('the fixed action bar and scrolling boxes leave the focused element and its ring in view', async () => {
+  const css = await read('site', 'css', 'site.css');
+  // The bar is fixed to the bottom below 1280 px: without room there, Tab puts the next link or question under it.
+  assert.match(css, /\.sticky-cta \{\s*position: fixed;[^}]*bottom: 0;/);
+  assert.match(css, /\nhtml:has\(body\.has-sticky\) \{ scroll-padding-bottom: calc\(var\(--s-8\) \+ env\(safe-area-inset-bottom\)\); \}/);
+  assert.match(css, /@media \(min-width: 1280px\) \{\s*html:has\(body\.has-sticky\) \{ scroll-padding-bottom: 0; \}\s*\.sticky-cta \{ display: none; \}/);
+  // A box that clips also cuts a ring drawn outside the element that fills it, so the ring goes inside.
+  assert.match(css, /\.site-nav \{[^}]*overflow-x: auto;/);
+  assert.match(css, /\.code-card \{[^}]*overflow: hidden;/);
+  assert.match(css, /\n\.site-nav a:focus-visible \{ outline-offset: -2px; \}/);
+  assert.match(css, /\n\.code-card pre:focus-visible \{ outline-offset: -2px; \}/);
+});
