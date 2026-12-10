@@ -2214,3 +2214,26 @@ test('a count word in capitals stays in capitals when it agrees', () => {
     ['1 can', 2, '2 cans'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Issue #86, 5: a size word may be written with a hyphen or a prefix ("x-large", "xx-large", "extra-large", "extra
+// large", "medium-large"). Like "large", it may sit between the count and the word that agrees with it.
+test('a hyphenated or prefixed size word lets the count word agree', () => {
+  for (const [text, factor, want] of [
+    ['1 x-large egg', 2, '2 x-large eggs'],
+    ['2 x-large eggs', 0.5, '1 x-large egg'],
+    ['1 X-Large Egg', 2, '2 X-Large Eggs'],
+    ['2 xx-large eggs', 0.5, '1 xx-large egg'],
+    ['1 extra-large egg', 2, '2 extra-large eggs'],
+    ['1 extra large egg', 2, '2 extra large eggs'],
+    ['2 extra large onions', 0.5, '1 extra large onion'],
+    ['1 medium-large onion', 2, '2 medium-large onions'],
+    ['1 extra-large 400g can', 2, '2 extra-large 400g cans'],
+    ['1 400g extra-large tin', 2, '2 400g extra-large tins'],
+    ['2 x extra-large 800g tins', 0.5, '1 x extra-large 800g tin'],
+    ['1 extra-large (28 oz) can', 2, '2 extra-large (28 oz) cans'],
+    ['1 x-large (28 oz) can', 2, '2 x-large (28 oz) cans'],
+    // Unchanged: a hyphenated word that is not a size word.
+    ['1 large-ish onion', 2, '2 large-ish onion'],
+    ['2 x large eggs', 0.5, '1 x large eggs'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
