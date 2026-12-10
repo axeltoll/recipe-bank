@@ -2134,3 +2134,31 @@ test('an x pack keeps its whole bracket before a container; fl oz before x is on
     ['2 400g (800g total) cans', 0.5, '1 400g (400g total) can'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Issue #86, 1: a total in an "x" pack's bracket is the whole amount, so it scales wherever it sits in the bracket
+// ("2 x 400g (800g total) cans", "2 x 400g (2 cups, 800g total) cans"), as it does after the container and without the
+// "x". The size and the bracket's other parts stay with the pack.
+test('a total that comes first in an x pack\'s bracket scales', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g (800g total) cans', 0.5, '1 x 400g (400g total) can'],
+    ['1 x 400g (400g total) can', 2, '2 x 400g (800g total) cans'],
+    ['2 x 400g (800g total)', 0.5, '1 x 400g (400g total)'],
+    ['1 x 400g (400g total)', 3, '3 x 400g (1200g total)'],
+    ['2 X 400g (800g total) cans', 0.5, '1 X 400g (400g total) can'],
+    ['2 × 400g (800g total) cans', 0.5, '1 × 400g (400g total) can'],
+    ['2 x 400 g (800 g in all) tins', 0.5, '1 x 400 g (400 g in all) tin'],
+    ['2 x 400g/14oz (800g total) cans', 0.5, '1 x 400g/14oz (400g total) can'],
+    ['2 x 14-ounce (28 ounces total) cans', 0.5, '1 x 14-ounce (14 ounces total) can'],
+    ['2 x 12 fl oz (24 fl oz combined) cans', 0.5, '1 x 12 fl oz (12 fl oz combined) can'],
+    ['2 x large 400g (800g total) tins', 0.5, '1 x large 400g (400g total) tin'],
+    ['2 x 400g (about 800g total) cans', 0.5, '1 x 400g (about 400g total) can'],
+    ['2 x 400g (800g total) cans of tomatoes', 0.5, '1 x 400g (400g total) can of tomatoes'],
+    // The bracket's other parts stay with the pack, in either order.
+    ['2 x 400g (800g total, 2 cups) cans', 0.5, '1 x 400g (400g total, 2 cups) can'],
+    ['2 x 400g (2 cups, 800g total) cans', 0.5, '1 x 400g (2 cups, 400g total) can'],
+    ['2 x 400g (800g total; 14 oz) cans', 0.5, '1 x 400g (400g total; 14 oz) can'],
+    // Unchanged: the total after the container, and without the "x".
+    ['2 x 400g cans (800g total)', 0.5, '1 x 400g can (400g total)'],
+    ['2 400g (800g total) cans', 0.5, '1 400g (400g total) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
