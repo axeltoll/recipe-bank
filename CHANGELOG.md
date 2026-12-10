@@ -19,7 +19,8 @@ Fixes from the review of 0.2.0.
   allowed. On every API request, reads included (so a rebinding domain cannot read the collection), it also refuses a
   `Host` that is not a loopback name, not in `RECIPE_BANK_HOSTS` and not the `HOST` it binds to (a wildcard `HOST`,
   `0.0.0.0`, `::` or `[::]`, adds no name), and a loopback or missing `Host` from another machine.
-  oEmbed answers keep only plain text and an `http(s)` author link.
+  oEmbed answers keep only plain text and an `http(s)` author link. Another website can no longer show the dashboard
+  in a frame (`frame-ancestors 'self'`), so a tool that previews pages inside a frame cannot either.
 - **Recipe Agent capture.** Each speech-to-text engine gets its own model flag (`--model_directory` for
   whisper-ctranslate2); captions are fetched in the video's own language only, never every automatic translation;
   the capture-folder guard compares folder identity, not spelling; yt-dlp writes through `-P`; video up to 1080p
@@ -35,6 +36,21 @@ Fixes from the review of 0.2.0.
 - **Budget.** Formatters are made once, the currency list works without `Intl.supportedValuesOf` and refuses
   non-money codes, blank CSV lines are skipped, and "this week" is taken from today's date each time the budget is
   drawn (opening the page, a save, a shop), so an open tab moves on at its next redraw; there is no midnight timer.
+  An amount may be typed with a decimal comma (`12,50`); `1,250` can mean two things and is refused at its field. A
+  shops CSV that a spreadsheet saved with semicolons can be imported, which the strict format did not allow before.
+  Saving one form keeps what is typed in the others, and budget and household follow a save in another tab.
+- **Search and filters.** "jalapeno" finds jalapeño, commas separate words, and a creator is found by handle. The × on
+  a Without, tag or nutrition chip takes out that one condition, not its whole section.
+- **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
+- **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
+  open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may
+  have a decimal comma.
+- **Offline use.** Switching it off also holds for pages that are still open and for other tabs. An update that is cut
+  short keeps the recipes already saved, and a new version waits for a running kitchen timer before it reloads.
+- **Cook mode and timers.** A timer says which recipe it belongs to when that is not the one on screen, and the arrow
+  keys keep working after a control goes away.
+- **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
+  a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
 
 ## 0.2.0 (2026-11-11)

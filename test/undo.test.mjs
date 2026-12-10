@@ -124,8 +124,11 @@ test('undoShopRemoval and undoShopImport: same row, duplicates apart, shops reco
   assert.deepEqual(undoShopRemoval([b], a, 0), [a, b]);
   assert.deepEqual(undoShopRemoval([a, b, shop('1')], shop('1'), 1), [a, shop('1'), b, shop('1')], 'the same shop recorded again stays');
   assert.deepEqual(undoShopRemoval([], a, 3), [a]);
-  assert.deepEqual(undoShopImport([a, a, b, a], 1, 2), [a, a], 'the imported copy goes, the one recorded since stays');
-  assert.deepEqual(undoShopImport([a], 1, 2), [a]);
+  assert.deepEqual(undoShopImport([a, a, b, a], 1, [a, b]), [a, a], 'the imported copy goes, the one recorded since stays');
+  assert.deepEqual(undoShopImport([a], 1, [b]), [a]);
+  const [c, d] = [shop('3'), { ...shop('2'), note: 'Market' }];
+  assert.deepEqual(undoShopImport([a, b, c], 1, [a, b]), [c], 'another tab removed the row before the import');
+  assert.deepEqual(undoShopImport([c, b, d], 1, [a, b]), [c, d], 'another tab removed one of the imported shops');
 });
 
 // ---------- week plan ----------

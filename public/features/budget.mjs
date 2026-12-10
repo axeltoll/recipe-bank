@@ -149,12 +149,12 @@ export function mount(element, options = {}) {
     const form = event.target;
     if (kind === 'shops-csv') {
       try {
-        const imported = importShopsCsv(field(form, 'csv'));
+        const imported = importShopsCsv(field(form, 'csv')).map(cleanShop);
         const start = shops.length;
-        shops.push(...imported.map(cleanShop)); keepTyped(element, changed, kind);
+        shops.push(...imported); keepTyped(element, changed, kind);
         focusCsv(); // the redraw closed the section the pressed button is in
         const count = imported.length;
-        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, count));
+        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, imported));
       } catch (error) {
         const status = element.querySelector('.rb-feature-status');
         status.textContent = error.message; status.setAttribute('role', 'alert');
