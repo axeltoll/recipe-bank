@@ -46,3 +46,7 @@ test('ingredient keys use the house spelling, and no two differ only in form', (
   assert.deepEqual([...new Set(allKeys)].filter((k) => houseSpelling(k) !== k), []);
   assert.deepEqual(sameButForForm(allKeys), []);
 });
+
+test('no two tags differ only in form', () => {
+  assert.deepEqual(sameButForForm(recipes.flatMap((r) => r.tags)), []);
+});
