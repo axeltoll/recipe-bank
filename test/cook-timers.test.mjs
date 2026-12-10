@@ -1,0 +1,116 @@
+// Cook mode (public/ui/cook.js) with a keyboard whose focused control has just gone. Real modules on a small
+// stand-in page.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
+import { makeRecipe } from './helpers/bank.mjs';
+
+installUiResolver();
+const dom = installBrowser(['view', 'toast', 'stats', 'cook']);
+const { document } = dom;
+globalThis.window = globalThis;
+document.body = { contains: () => false, isConnected: true };
+document.activeElement = document.body;
+const heard = {};
+document.addEventListener = (type, fn) => { (heard[type] ??= []).push(fn); };
+document.dispatchEvent = () => {};
+const fire = (type, event) => { for (const fn of heard[type] ?? []) fn(event); };
+
+/** A timer chip drawn from its markup. `box` is the tray or the step it is in. */
+globalThis.Element = class {};
+class Chip extends Element {
+  constructor(html, box) {
+    super();
+    this.box = box;
+    this.dataset = Object.fromEntries([...html.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    this.parts = { '[data-timer-say]': { textContent: '' }, '[data-timer-text]': { textContent: '' } };
+  }
+  get isConnected() { return this.box.chips().includes(this); }
+  closest(sel) { return sel === '[data-timer]' ? this : sel === '[data-timer-tray]' && this.box.tray ? this.box : null; }
+  querySelector(sel) { return this.parts[sel]; }
+  focus() { document.activeElement = this; }
+  get text() { return this.parts['[data-timer-text]'].textContent; }
+}
+/** The chips in an element, drawn again whenever its markup changes. A focused chip that goes takes the focus with it. */
+function chipBox(html, tray = false) {
+  let drawn = null;
+  let chips = [];
+  const box = {
+    tray,
+    dataset: {},
+    closest: () => dom.get('cook'),
+    contains: (el) => box.chips().includes(el),
+    querySelectorAll: (sel) => (sel === '[data-timer]' ? box.chips() : []),
+    chips() {
+      if (drawn !== html()) {
+        drawn = html();
+        if (chips.includes(document.activeElement)) document.activeElement = document.body;
+        chips = drawn.split('<button').slice(1).map((b) => new Chip(b, box));
+      }
+      return chips;
+    },
+  };
+  return box;
+}
+
+let trayHtml = '';
+const tray = chipBox(() => trayHtml, true);
+Object.defineProperty(tray, 'innerHTML', { set(v) { trayHtml = v; tray.chips(); } });
+const step = chipBox(() => dom.get('cook-timers')?.innerHTML ?? '');
+const live = { textContent: '' };
+const open = () => dom.get('cook').open;
+document.querySelectorAll = (sel) => {
+  if (!dom.get('cook').innerHTML) return [];
+  if (sel === '[data-timer-tray]') return [tray];
+  if (sel === '[data-timer]') return [...step.chips(), ...tray.chips()];
+  return sel === '[data-timer-live]' ? [live] : [];
+};
+const cook = dom.get('cook');
+cook.querySelector = () => ({});
+cook.querySelectorAll = (sel) => (sel === '[data-timer]' ? [...step.chips(), ...tray.chips()] : []);
+cook.contains = (el) => [...step.chips(), ...tray.chips(), dom.get('cook-next')].includes(el);
+
+const { state } = await import('../public/ui/core.js');
+const { openCook, closeCook } = await import('../public/ui/cook.js');
+
+const recipe = (id, n, ...texts) => makeRecipe(id, n, {
+  title: id === 'rice' ? 'Plain rice' : 'Beef stew',
+  components: [{ name: 'Main', ingredients: [], steps: texts.map((text) => ({ text })) }],
+});
+const rice = recipe('rice', 1, 'Rinse.', 'Simmer for 10 minutes.', 'Rest for 5 minutes.');
+const stew = recipe('stew', 2, 'Brown the beef.', 'Add the stock.', 'Simmer for 20 minutes.');
+state.recipes = [rice, stew];
+
+function cooking(r) {
+  if (open()) closeCook();
+  location.hash = `#/r/${r.id}`;
+  trayHtml = '';
+  tray.dataset = {};
+  openCook(r);
+  dom.get('cook-next').focus = () => { document.activeElement = dom.get('cook-next'); };
+}
+const tap = (el) => { el.focus(); fire('click', { target: el }); };
+const press = (key) => fire('keydown', { key, target: document.activeElement, preventDefault() {} });
+const where = () => dom.get('cook-where').textContent;
+const clock = (t) => t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+
+test('cook mode: the arrow keys keep working after the control that had focus is gone, or after a click on the step', (t) => {
+  clock(t);
+  cooking(rice);
+  press('ArrowRight');
+  assert.equal(where(), 'Step 2 of 3');
+  tap(step.chips()[0]); // start this step's timer: its chip has focus and goes with the step
+  press('ArrowRight');
+  assert.equal(where(), 'Step 3 of 3');
+  assert.equal(document.activeElement, dom.get('cook-next'), 'focus stays in cook mode');
+  document.activeElement = document.body; // a click on the step's text
+  press('ArrowLeft');
+  assert.equal(where(), 'Step 2 of 3');
+  press('ArrowRight');
+  tap(tray.chips()[0]); // stop the timer of step 2: it leaves the tray
+  assert.equal(tray.chips().length, 0);
+  assert.equal(document.activeElement, dom.get('cook-next'), 'focus moves on from a timer that left the tray');
+  closeCook();
+  press('ArrowLeft');
+  assert.equal(where(), 'Step 3 of 3', 'no step changes once cook mode is closed');
+});

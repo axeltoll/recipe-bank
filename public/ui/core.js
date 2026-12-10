@@ -233,10 +233,13 @@ export function paintTimers(now = Date.now()) {
     const keys = [...timers.keys()].filter((k) => !shown.has(k));
     if (tray.dataset.keys === keys.join('|')) continue;
     tray.dataset.keys = keys.join('|');
+    const focused = tray.contains(document.activeElement) ? document.activeElement.dataset.timer : null;
     tray.innerHTML = keys.map((k) => {
       const t = timers.get(k);
       return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span></button>`;
     }).join('');
+    // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
+    if (focused != null) ($$('[data-timer]', tray).find((el) => el.dataset.timer === focused) ?? $('#cook-next'))?.focus();
   }
   for (const el of $$('[data-timer]')) {
     const t = timers.get(el.dataset.timer);
