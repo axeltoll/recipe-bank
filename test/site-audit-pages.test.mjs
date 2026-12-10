@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadRecipes } from '../server.mjs';
 import { ingredientKeys, validateRecipe } from '../lib/recipe.mjs';
@@ -119,4 +119,10 @@ test('the fixed action bar and scrolling boxes leave the focused element and its
   assert.match(css, /\.code-card \{[^}]*overflow: hidden;/);
   assert.match(css, /\n\.site-nav a:focus-visible \{ outline-offset: -2px; \}/);
   assert.match(css, /\n\.code-card pre:focus-visible \{ outline-offset: -2px; \}/);
+});
+
+test('every code block that scrolls sideways can be scrolled with the keyboard', async () => {
+  for (const name of (await readdir(join(ROOT, 'site'))).filter((f) => f.endsWith('.html'))) {
+    for (const [tag] of (await page(name)).matchAll(/<pre\b[^>]*>/g)) assert.match(tag, /tabindex="0" aria-label="[^"]+"/, `${name}: ${tag}`);
+  }
 });
