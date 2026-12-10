@@ -2,7 +2,7 @@
 
 The public site for the project: what Recipe Bank is, a showcase built from the repository's own recipe files, a feature list with a status on every entry, docs pages and a changelog. It is a static folder, separate from the dashboard in `public/`. No build step, no dependencies, served as it is in the repository.
 
-**Status:** ready to publish on Cloudflare Pages at https://recipe-bank-site.pages.dev (the project name `recipe-bank-site` is a working name). The publishing settings are filled in, and `npm run site:check` measures every page in a headless browser at five widths in both themes. Nothing is deployed yet. What the check does not cover still needs a person: see [What to check in a browser](#what-to-check-in-a-browser) and [What a deploy needs](#what-a-deploy-needs).
+**Status:** live on Cloudflare Pages at https://recipe-bank-site.pages.dev (the project name `recipe-bank-site` is a working name). The publishing settings are filled in, and `npm run site:check` measures every page in a headless browser at five widths in both themes. A merge does not deploy: the pages change on the next upload. What the check does not cover still needs a person: see [What to check in a browser](#what-to-check-in-a-browser) and [What a deploy needs](#what-a-deploy-needs).
 
 ## Preview locally
 
@@ -163,7 +163,7 @@ Same-origin requests: `js/features.js` fetches `data/features.json`.
 
 `npm run site:check` does part of this. It serves `site/` on a local port, opens every page in a headless Chrome at 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in the light and the dark theme (set through `rb-site-theme`), and writes screenshots and `summary.txt` / `summary.json` to `.smoke/site/`. It needs Chrome or Chromium on the machine and skips without one. Nothing leaves the machine: requests to other hosts are answered with empty stand-ins, so three.js is not loaded and the hero keeps its poster. To exercise the live mark, set `SITE_CHECK_THREE` to a local copy of `three.module.js` r170; it is served in place of the CDN file. Fonts are whatever the machine has.
 
-Ticked items are measured by the check; the rest still needs a person. A full run is 120 page visits: the ten pages at five widths in both themes (100), then the home page and getting started again under reduced motion at the same five widths and two themes (20). Open findings: four table cells, listed below.
+Ticked items are measured by the check; the rest still needs a person. A full run is 120 page visits: the ten pages at five widths in both themes (100), then the home page and getting started again under reduced motion at the same five widths and two themes (20). Open findings: none (10 Dec 2026).
 
 **At 390 x 844, 768 x 1024, 1280 x 800, 1920 x 1080 and 2560 x 1440, in both themes, on every page**
 
@@ -172,7 +172,7 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 - [ ] The header: at 390 the brand row holds the logo and the theme button, and the nav row scrolls sideways without moving the page. At 768 the GitHub button fits in the brand row. At 1280 everything is on one row with room to spare. The screenshots show it; nothing measures it.
 - [ ] 1280 is a different layout from 768: inline navigation, split hero, three-up cards, the filter column beside the recipe, the docs sidebar. Compare the screenshots.
 - [x] Tap targets: every visible link, button, input and `summary` measures at least 44 x 44 px at 390 and 768. Links inside running text are exempt, and a positioned `::after` hit area counts (the showcase timestamps use one).
-- [x] Text lines stay at or under about 80 characters (an estimate from the average glyph width, 85 tolerated; code blocks exempt). **Open:** four table cells at 1280 only, where the docs table spans the whole text column: in `contributing.html` (100 characters) and `self-hosting.html` (87 to 94). Narrowing a table column is a design call, so it is left as it is.
+- [x] Text lines stay at or under about 80 characters (an estimate from the average glyph width, 85 tolerated; code blocks exempt).
 - [x] No console error and no uncaught exception on any page, in either theme.
 - [ ] The hero headline, the primary button and the top of the mark are visible without scrolling at 390 x 844 and at 1280 x 800. In the screenshots they are; nothing measures it.
 - [ ] The fonts: the system serif for headings looks acceptable on Windows, macOS, Android and Linux.
@@ -204,7 +204,7 @@ Ticked items are measured by the check; the rest still needs a person. A full ru
 
 ## What a deploy needs
 
-Nothing is deployed yet. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
+The site is live; each new upload follows these steps. The host is Cloudflare Pages, the address https://recipe-bank-site.pages.dev, the project name `recipe-bank-site`. Do not use `npm run deploy` for this: that one uploads the dashboard's export (`dist/`) to a different project.
 
 1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
 2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.

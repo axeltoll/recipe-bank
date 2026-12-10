@@ -115,7 +115,7 @@
             <p>Three recipes are shown on the home page of this website: <code>cold-pan-chicken</code>, <code>air-fried-chicken-nuggets</code> and <code>banana-milk</code>. After editing one of them, run <code>npm run site:data</code>, or <code>npm test</code> fails.</p>
 
             <h2 id="platform">Add a platform</h2>
-            <p>Everything the project knows about a video platform is in one file, <code>lib/video.mjs</code>, which the server, the validator and the browser share. It must stay free of dependencies and of browser-only code.</p>
+            <p>The links, players and thumbnails of every video platform are handled in one file, <code>lib/video.mjs</code>, which the server, the validator and the browser share. It must stay free of dependencies and of browser-only code.</p>
             <div class="table-scroll">
               <table>
                 <thead>
@@ -132,6 +132,7 @@
             <ol>
               <li>Add cases to <code>test/video.test.mjs</code> for every link shape you accept, and for look-alike links you reject.</li>
               <li>Add the platform's row to the <code>PLATFORMS</code> table in <code>lib/video.mjs</code>. The validator's message that names the supported platforms, and the dashboard's platform labels, are built from that table.</li>
+              <li>Add the platform to <code>schema/recipe.schema.json</code>: its id in the list of platforms, and one rule for its links and ids. <code>npm test</code> fails while the schema and the table differ.</li>
               <li>Add the platform's label to the showcase of this website in <code>site/js/showcase-core.js</code>, which keeps its own list.</li>
               <li>If the platform has a public title lookup, the server can use it when a video is queued. A queue entry works without a title.</li>
             </ol>

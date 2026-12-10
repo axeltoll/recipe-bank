@@ -72,8 +72,8 @@ opens such a link by itself.
 
 `applyImport(plan, { include } | { exclude })` turns the plan into `{ files, skipped }`
 (`files[i]` = `{ id, path, contents }`). The caller writes them and must never overwrite:
-the server and the CLI both write with the `wx` flag, which fails if a file appeared
-in the meantime. The server always re-plans against the recipes on disk; it never trusts a
+the server and the CLI both write with `createFileOnce` (`server.mjs`), which fails if a file
+appeared in the meantime. The server always re-plans against the recipes on disk; it never trusts a
 plan from the browser.
 
 ### `POST /api/packs/import`
@@ -131,5 +131,5 @@ A pack is untrusted input from someone else.
 
 ## Error codes
 
-`PackError.code`: `empty`, `too-many`, `invalid-recipe`, `duplicate` (export); `invalid-pack`
-(apply); `too-large-for-link` (link); `bad-link` (base64url decoding).
+`PackError.code`: `empty`, `too-many`, `invalid-recipe`, `duplicate`, `too-large` (export);
+`invalid-pack` (apply); `too-large-for-link` (link); `bad-link` (base64url decoding).

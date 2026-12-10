@@ -25,12 +25,10 @@ test('every stored recipe and queue entry keeps its parsed URL and videoKey', as
     assert.equal(videoKey(video), pinned.key, file);
     assert.equal(videoKey(parsed), pinned.key, file);
   }
-  const queue = await readJSON('data/queue.json');
-  assert.equal(queue.length, expected.queue.length);
-  for (const [i, { video }] of queue.entries()) {
-    const parsed = parseVideoUrl(video.url);
-    assert.deepEqual(parsed, expected.queue[i].parsed, `queue[${i}]`);
-    assert.equal(videoKey(video), expected.queue[i].key, `queue[${i}]`);
-    assert.equal(videoKey(parsed), expected.queue[i].key, `queue[${i}]`);
+  // The queue is whatever the bank holds today, so it is not pinned: each link must still parse to the entry's own key.
+  for (const { id, video } of await readJSON('data/queue.json')) {
+    const parsed = parseVideoUrl(video.url, { allowWeb: video.platform === 'web' });
+    assert.ok(parsed, `queue ${id}: ${video.url} no longer parses`);
+    assert.equal(videoKey(parsed), videoKey(video), `queue ${id}`);
   }
 });

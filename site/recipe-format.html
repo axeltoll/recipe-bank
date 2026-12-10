@@ -154,7 +154,7 @@
                   <tr><td><code>id</code></td><td>Yes</td><td>A kebab-case slug. It must equal the file name without <code>.json</code>.</td></tr>
                   <tr><td><code>title</code></td><td>Yes</td><td>The name of the dish.</td></tr>
                   <tr><td><code>status</code></td><td>Yes</td><td><code>analyzed</code> or <code>partial</code>.</td></tr>
-                  <tr><td><code>video</code></td><td>Yes</td><td><code>platform</code>, <code>id</code> and <code>url</code>. The link must be one the project can parse, and <code>platform</code> and <code>id</code> must agree with it.</td></tr>
+                  <tr><td><code>video</code></td><td>Yes</td><td><code>platform</code>, <code>id</code> and <code>url</code>. The link must be one the project can parse, and <code>platform</code> and <code>id</code> must agree with it. A web page, or a short link that could not be resolved, has no <code>id</code>: leave it out or set it to <code>null</code>.</td></tr>
                   <tr><td><code>creator</code></td><td>Yes</td><td><code>name</code> is required. <code>handle</code> and <code>url</code> credit and link the creator.</td></tr>
                   <tr><td><code>analyzed</code></td><td>Yes</td><td>The date the recipe was written, as <code>YYYY-MM-DD</code>.</td></tr>
                   <tr><td><code>uploaded</code></td><td>No</td><td>The date the video was published, as <code>YYYY-MM-DD</code>. Leave it out when it is not known.</td></tr>

@@ -70,6 +70,8 @@ Anything else renders home. Feature routes are registered with `rb.addRoute` and
 
 403 comes from the Host check on every route (`hostRefusal` for reads, `writeRefusal` for changes). 413 means the body
 is over the route's limit: 10 kB for the queue, 500 kB for a recipe, the pack ceiling for an import.
+Any route that has to read the queue also answers 409 when `data/queue.json` is not a JSON list; a save or an import
+has then already written its recipe files, and sending it again after the file is fixed finishes the queue cleanup.
 
 Writes go through one lock per server and are atomic (temp file, then rename; for packs, a temp file hard-linked into
 place, so an existing recipe is never overwritten). Every
