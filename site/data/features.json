@@ -177,7 +177,7 @@
       "id": "offline",
       "status": "shipped",
       "title": "Installable and offline",
-      "text": "An installable version that keeps the recipes cached for cooking without signal. It is off until you turn it on with the switch in the footer.",
+      "text": "An installable version that keeps the recipes cached for cooking without signal. It is off until you turn it on with the switch in the footer, and browsers allow it only over https or on localhost.",
       "source": "ROADMAP.md (Offline and mobile), public/sw.js, public/manifest.json, public/ui/offline.js"
     },
     {

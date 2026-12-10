@@ -83,3 +83,14 @@ test('the self-hosting page says what a visitor without a login can change: reci
   assert.match(warning, /save or replace recipes, import packs/);
   assert.match(warning, /add to the queue and remove from it/);
 });
+
+test('the pages say the offline version needs https or localhost, as the dashboard does', async () => {
+  // A phone opens a self-hosted dashboard over plain http, where browsers have no service worker.
+  assert.match(await read('public', 'ui', 'offline.js'), /Offline use needs a browser with service workers, on https or localhost\./);
+  const { features } = JSON.parse(await read('site', 'data', 'features.json'));
+  assert.match(features.find((f) => f.id === 'offline').text, /https or on localhost/);
+  const phone = /<summary>Does the dashboard work on a phone\?<\/summary>\s*<p>([\s\S]*?)<\/p>/.exec(await page('index.html'))[1];
+  assert.match(text(phone), /offline version needs an https address/);
+  const start = text(/<h2 id="start">[\s\S]*?(?=<h2 id="data">)/.exec(await page('self-hosting.html'))[0]);
+  assert.match(start, /offline version needs an https address/);
+});

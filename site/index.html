@@ -273,7 +273,7 @@
             <li class="card" data-feature="versioned-contract"><span class="badge badge-shipped">Shipped</span><h4>Versioned recipe contract</h4><p>A schema version for the recipe contract, which a recipe file may state, a migration command that brings files up to date, and a JSON Schema export of the file format.</p></li>
             <li class="card" data-feature="more-platforms"><span class="badge badge-shipped">Shipped</span><h4>More platforms</h4><p>Links from Facebook, Pinterest and X, next to YouTube, TikTok and Instagram, and other HTTPS web pages when you tick the web page box. X posts and web pages are linked, not embedded.</p></li>
             <li class="card" data-feature="household-amounts"><span class="badge badge-shipped">Shipped</span><h4>Amounts for your household</h4><p>With a household profile set up, the Plan page turns the shopping list for the week into the amounts to buy for everyone at the table. Amounts a creator only gave in words stay as words and are flagged, and one switch goes back to the amounts the creators gave.</p></li>
-            <li class="card" data-feature="offline"><span class="badge badge-shipped">Shipped</span><h4>Installable and offline</h4><p>An installable version that keeps the recipes cached for cooking without signal. It is off until you turn it on with the switch in the footer.</p></li>
+            <li class="card" data-feature="offline"><span class="badge badge-shipped">Shipped</span><h4>Installable and offline</h4><p>An installable version that keeps the recipes cached for cooking without signal. It is off until you turn it on with the switch in the footer, and browsers allow it only over https or on localhost.</p></li>
             <li class="card" data-feature="browser-smoke-test"><span class="badge badge-shipped">Shipped</span><h4>Browser smoke test</h4><p>npm run smoke loads the dashboard in a headless browser, live and as the static copy: it filters, opens a recipe and presses the timestamp of a step. npm run device-check measures every page at five widths.</p></li>
           </ul>
           <!-- /gen:features:shipped -->
@@ -423,7 +423,7 @@ npm start</code></pre>
           </details>
           <details>
             <summary>Does the dashboard work on a phone?</summary>
-            <p>Yes. It has its own phone, tablet and desktop layouts, a cook mode with one step at a time in large type, and an installable offline version that you turn on with a switch in the footer.</p>
+            <p>Yes. It has its own phone, tablet and desktop layouts, a cook mode with one step at a time in large type, and an installable offline version that you turn on with a switch in the footer. On a phone the offline version needs an https address, such as a hosted static copy.</p>
           </details>
           <details>
             <summary>What is it built with?</summary>
