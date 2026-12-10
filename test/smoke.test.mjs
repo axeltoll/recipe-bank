@@ -10,8 +10,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checks, smokeBank, recipeFiles, fixtures, featureRoutes, homeRendered, homeReady } from '../scripts/smoke.mjs';
 import { SELECTORS } from '../scripts/browser/selectors.mjs';
-import { withBrowser } from '../scripts/browser/support.mjs';
-import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
+import { assertClean, withBrowser } from '../scripts/browser/support.mjs';
+import { ROOT, makeRecipe, runScript, tempBank } from './helpers/bank.mjs';
 
 test('the smoke test checks RECIPE_BANK_DIR when it is set, else this repository', () => {
   assert.equal(smokeBank({ RECIPE_BANK_DIR: '/data/bank' }).recipesDir, resolve('/data/bank', 'recipes'));
@@ -53,6 +53,24 @@ test('every feature route waits for something the route before it does not show'
 test('the README lists every smoke check --only accepts', async () => {
   const readme = await readFile(join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes(`--only ${checks.join('|')}\``), `README.md: --only ${checks.join('|')}`);
+});
+
+test('without Chrome the browser checks say SKIP, and SMOKE_REQUIRED=1 makes that a failure', async () => {
+  for (const script of ['smoke.mjs', 'device-check.mjs']) {
+    const skipped = await runScript(script, [], { CHROME_PATH: '/no/such/chrome', SMOKE_REQUIRED: '' });
+    assert.equal(skipped.code, 0, script);
+    assert.match(skipped.stdout, /^SKIP: No Chrome or Chromium found/, script);
+    assert.doesNotMatch(skipped.stdout, /PASS/, script);
+    const required = await runScript(script, [], { CHROME_PATH: '/no/such/chrome', SMOKE_REQUIRED: '1' });
+    assert.equal(required.code, 1, script);
+    assert.match(required.stderr, /^FAIL: No Chrome or Chromium found/, script);
+  }
+});
+
+test('a console error or an uncaught exception fails the check; other console messages do not', () => {
+  assert.doesNotThrow(() => assertClean({ console: [{ type: 'log', text: 'hi' }, { type: 'warning', text: 'old' }], exceptions: [] }));
+  assert.throws(() => assertClean({ console: [{ type: 'error', text: 'refused' }], exceptions: [] }), /refused/);
+  assert.throws(() => assertClean({ console: [], exceptions: ['TypeError: x'] }), /TypeError: x/);
 });
 
 test('the smoke test checks its fixtures before it starts the browser', async () => {
