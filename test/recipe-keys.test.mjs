@@ -33,3 +33,16 @@ test('an ingredient written the same way has the same key in every recipe', () =
   const split = [...keys].filter(([, set]) => set.size > 1).map(([name, set]) => `${name}: ${[...set].sort().join(' / ')}`);
   assert.deepEqual(split, []);
 });
+
+// One spelling per word and one form per key or tag, whatever the source writes.
+const houseSpelling = (s) => plain(s)
+  .replace(/\bchil(?:i|li|e)s?\b/g, 'chilli').replace(/\bchil(?:ies|lies)\b/g, 'chilli')
+  .replace(/\byogh?urt\b/g, 'yoghurt');
+const sameButForForm = (words) => Object.values(Object.groupBy(new Set(words), (w) => singular(houseSpelling(w)).replace(/[ -]/g, '')))
+  .filter((group) => group.length > 1);
+const allKeys = recipes.flatMap((r) => r.components.flatMap((c) => c.ingredients.map((i) => i.key)));
+
+test('ingredient keys use the house spelling, and no two differ only in form', () => {
+  assert.deepEqual([...new Set(allKeys)].filter((k) => houseSpelling(k) !== k), []);
+  assert.deepEqual(sameButForForm(allKeys), []);
+});
