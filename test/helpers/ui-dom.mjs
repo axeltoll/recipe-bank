@@ -60,6 +60,7 @@ export function installBrowser(ids) {
         return true;
       },
       focus() {},
+      after() {},
       reset() {},
       showModal() { node.open = true; },
       close() {
@@ -104,6 +105,7 @@ export function installBrowser(ids) {
   };
 
   globalThis.document = document;
+  globalThis.addEventListener ??= () => {}; // window's, which ui/press.js listens on
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   globalThis.location = { hash: '' };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };

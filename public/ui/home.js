@@ -10,6 +10,7 @@ import {
 } from './core.js';
 import { copyButton } from './press.js';
 import { stateBlock } from './states.js';
+import { explainDisabled } from './press.js';
 
 const CHIP_LIMIT = 16;
 const VIEW_KEY = 'rb:view'; // 'list' = the compact list; anything else = cards
@@ -277,7 +278,7 @@ export function refresh() {
   count.textContent = active ? String(active) : '';
   count.hidden = !active;
   $('#filter-done').textContent = `Show ${plural(list.length, 'recipe')}`;
-  $('#clear').disabled = !filtering;
+  explainDisabled($('#clear'), filtering ? null : 'No filters are on');
   renderActive();
 
   if (!total) {

@@ -144,17 +144,18 @@
   border-color: var(--pk-accent);
 }
 
-.rb-packs .pk-btn:disabled {
+.rb-packs .pk-btn:disabled,
+.rb-packs .pk-btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 @media (hover: hover) {
-  .rb-packs .pk-btn:not(:disabled):hover {
+  .rb-packs .pk-btn:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--pk-bg-2);
   }
 
-  .rb-packs .pk-primary:not(:disabled):hover {
+  .rb-packs .pk-primary:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--pk-accent-strong);
     border-color: var(--pk-accent-strong);
   }

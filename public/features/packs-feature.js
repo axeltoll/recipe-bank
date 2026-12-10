@@ -55,6 +55,7 @@ export function install(rb) {
         static: rb.isStatic,
         copyButton: rb.copyButton,
         readHash: false, // this file hands links over (above)
+        explainDisabled: rb.explainDisabled,
         onImported: (ids) => {
           if (!ids.length) return;
           rb.reload().catch(() => rb.toast('Imported, but the list could not be reloaded'));
