@@ -292,6 +292,25 @@ test('undo: Ctrl+Z and ⌘Z work while it shows, but a text field keeps its own 
   }
 });
 
+test('undo: Ctrl+Z does nothing while a dialog covers the bar', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { querySelector } = document;
+  try {
+    log.length = 0;
+    const press = () => onPage('keydown', event(document.body, { key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }));
+    offer('Soup');
+    document.querySelector = (sel) => (sel === 'dialog[open]' ? new El('dialog') : querySelector(sel));
+    assert.equal(press().prevented, false);
+    assert.deepEqual(log, [], 'nobody can see what it would undo');
+    document.querySelector = querySelector;
+    assert.equal(press().prevented, true);
+    assert.deepEqual(log, ['undo Soup']);
+  } finally {
+    document.querySelector = querySelector;
+    mock.timers.reset();
+  }
+});
+
 test('undo: leaving the page commits at once', () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {

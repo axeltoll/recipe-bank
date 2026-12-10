@@ -260,6 +260,7 @@ function setUpUndo() {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     if (!undoQueue.isOpen() || e.target.closest?.(TEXT_FIELD)) return; // a text field has its own undo
+    if (document.querySelector('dialog[open]')) return; // the bar is behind it: nobody sees what would come back
     e.preventDefault();
     undoNow();
   });

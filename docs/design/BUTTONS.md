@@ -89,7 +89,7 @@ code. It follows the same contract instead (names, timings, accessibility rules)
   - `explainDisabled(btn, reason)`: sets `aria-disabled`, not `disabled`, so the button can take focus. Its click is
     stopped before it reaches any handler, and the reason shows in a bubble instead.
   - `undoToast(label, { undo, commit })`: the undo bar is an element of its own (`.undo-toast`), not `#toast`, which
-    moves up while the bar shows. Ctrl+Z / ⌘Z is ignored in a text field, which has its own undo. A page that closes
+    moves up while the bar shows. Ctrl+Z / ⌘Z is ignored in a text field, which has its own undo, and while a dialog covers the bar. A page that closes
     (`pagehide`) finishes the open action.
 - Both files are in `SHELL` in `public/sw.js`, so they are there offline.
 - `site/js/copy.js`: the same copy behaviour for the website, which does not load the dashboard's modules.
