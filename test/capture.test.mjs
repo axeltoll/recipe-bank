@@ -408,9 +408,14 @@ test('a timeout stops the tool and the helpers it started, and still resolves (#
   // The tool starts a sleeper that shares its output pipe, prints the sleeper's pid, then stalls.
   const script = `const c = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'inherit' });
     process.stdout.write(String(c.pid) + '\\n'); setTimeout(() => {}, 30000);`;
-  const started = Date.now();
-  const result = await runCommand(process.execPath, ['-e', script], { timeout: 1000 });
-  assert.ok(Date.now() - started < 10_000, 'it did not wait for the helper');
+  // A busy machine can need more than a second to start the tool and its helper: then repeat with more time.
+  let result;
+  for (const timeout of [1000, 4000, 16_000]) {
+    const started = Date.now();
+    result = await runCommand(process.execPath, ['-e', script], { timeout });
+    assert.ok(Date.now() - started < timeout + 9000, 'it did not wait for the helper');
+    if (Number(result.stdout.trim()) > 0) break;
+  }
   assert.match(result.error?.message ?? '', /Timed out/);
   const pid = Number(result.stdout.trim());
   assert.ok(pid > 0, `the helper's pid was printed (${JSON.stringify(result.stdout)})`);
