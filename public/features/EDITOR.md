@@ -31,10 +31,11 @@ leaving. `getRecipe()` returns the recipe object the form currently describes.
 
 ### From the dashboard
 
-Two entry points cover it. Both are a few lines in `app.js`; nothing in the editor needs to change.
+`editor-feature.js` does the wiring: it registers the routes `#/new`, `#/new/<queueId>` and `#/edit/<id>` with
+`rb.addRoute`, and adds the **New recipe** button to the home tools. A queue entry's page links to `#/new/<queueId>`
+("Write it up yourself") and a recipe page to `#/edit/<id>` ("Edit"). `app.js` needs no change.
 
-**New recipe.** A "New recipe" action (for example next to **Add video**, or on a queue entry's page as "Write it up
-myself") routes to `#/new` or `#/new/<queueId>`:
+On another page with its own hash routes, the same wiring is a few lines:
 
 ```js
 import { mount } from '/features/recipe-editor.mjs';
@@ -52,8 +53,6 @@ function renderEditor({ recipe, video }) {
 //   #/edit/<id>       → renderEditor({ recipe: state.recipes.find((r) => r.id === id) })
 // and call editor?.destroy(); editor = null; before rendering any other view.
 ```
-
-**Edit.** On the recipe page, an "Edit" link to `#/edit/<id>`.
 
 On the static build the same routes work: the form explains that this copy can't save and offers the JSON download.
 
