@@ -70,7 +70,7 @@
         { "item": "Turmeric", "key": "turmeric", "amount": null, "basis": "unstated" },
         { "item": "Chilli powder", "key": "chilli powder", "amount": null, "basis": "unstated" },
         { "item": "Cashew nuts", "key": "cashew", "amount": null, "basis": "unstated" },
-        { "item": "Canned peeled tomatoes", "key": "tomato", "amount": null, "basis": "unstated" },
+        { "item": "Canned peeled tomatoes", "key": "tinned tomato", "amount": null, "basis": "unstated" },
         { "item": "Evaporated milk", "key": "evaporated milk", "amount": null, "basis": "unstated" },
         { "item": "Light cream cheese", "key": "cream cheese", "amount": null, "basis": "unstated" },
         { "item": "Extra butter", "key": "butter", "amount": null, "basis": "unstated" }

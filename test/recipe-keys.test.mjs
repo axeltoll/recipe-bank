@@ -34,6 +34,14 @@ test('an ingredient written the same way has the same key in every recipe', () =
   assert.deepEqual(split, []);
 });
 
+test('nothing that comes in a tin is listed under fruit and veg', () => {
+  const { groups } = shoppingList(recipes);
+  const wrong = groups.filter((g) => g.aisle === 'produce').flatMap((g) => g.items).flatMap((it) => it.lines
+    .filter((l) => /\b(canned|tinned)\b/.test(ingredientName(l.item)))
+    .map((l) => `${l.recipeId}: ${l.item} (${it.key})`));
+  assert.deepEqual(wrong, []);
+});
+
 // One spelling per word and one form per key or tag, whatever the source writes.
 const houseSpelling = (s) => plain(s)
   .replace(/\bchil(?:i|li|e)s?\b/g, 'chilli').replace(/\bchil(?:ies|lies)\b/g, 'chilli')
