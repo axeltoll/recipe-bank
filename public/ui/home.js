@@ -4,6 +4,7 @@ import { esc, plural } from '/lib/format.mjs';
 import {
   filterRecipes, keyCounts, ingredientKeys, stepCount, cardMacros, analysisRequest, queueState, waiting,
 } from '/lib/catalog.mjs';
+import { describeFilter } from '/lib/filter.mjs';
 import { columnCount, gridMove, recipeHash, queueHash } from '/lib/nav.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, hub, emit, icon, isPhone, onPhoneChange, removeQueued,
@@ -138,7 +139,7 @@ export function renderHome() {
       renderChips();
       filtersChanged();
     } else if (b.dataset.clearFilter != null) {
-      hub.clear(b.dataset.clearFilter);
+      hub.clear(b.dataset.clearFilter, b.dataset.clearLabel);
       refresh();
     }
     ($('#active-filters button') ?? $('#search')).focus();
@@ -267,7 +268,7 @@ function renderActive() {
   const core = [...state.keys].map((k) =>
     `<button type="button" class="chip chip-on" data-remove-key="${esc(k)}" aria-label="Remove filter: ${esc(k)}">${esc(k)}${icon('close')}</button>`);
   const extra = hub.describe().map(({ id, label }) =>
-    `<button type="button" class="chip chip-on" data-clear-filter="${esc(id)}" aria-label="Remove filter: ${esc(label)}">${esc(label)}${icon('close')}</button>`);
+    `<button type="button" class="chip chip-on" data-clear-filter="${esc(id)}" data-clear-label="${esc(label)}" aria-label="Remove filter: ${esc(label)}">${esc(label)}${icon('close')}</button>`);
   $('#active-filters').innerHTML = [...core, ...extra].join('');
 }
 
@@ -312,11 +313,11 @@ export function refresh() {
 }
 
 function noMatchText() {
-  const parts = [];
-  if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
-  if (state.keys.size) parts.push(`${state.mode === 'all' ? 'all of' : 'any of'} ${[...state.keys].join(', ')}`);
-  for (const { label } of hub.describe()) parts.push(label);
-  const what = parts.length ? `Nothing in the bank has ${parts.join(' and ')}.` : 'Nothing in the bank fits these filters.';
+  const search = state.q.trim() && `“${state.q.trim()}”`;
+  const filters = [describeFilter({ keys: state.keys, mode: state.mode }), ...hub.describe().map(({ label }) => label)].filter(Boolean);
+  if (search && !filters.length) return `Nothing in the bank has ${search}. Check the spelling, or try fewer words.`;
+  const on = [search, ...filters].filter(Boolean);
+  const what = on.length ? `Nothing in the bank fits all of this: ${on.join(' · ')}.` : 'Nothing in the bank fits these filters.';
   const hint = state.mode === 'all' && state.keys.size > 1 ? ' Try “Has any”, or remove a filter.' : ' Try removing a filter.';
   return what + hint;
 }
@@ -358,9 +359,10 @@ export function onGridKey(e) {
   if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const links = $$('.card-link', e.currentTarget);
   const index = links.indexOf(e.target);
-  // Unrounded: columnCount allows the sub-pixel differences, and rounding 100.5 to 101 would split a row.
-  const tops = links.map((l) => l.closest('.card').getBoundingClientRect().top);
-  const next = gridMove(index, e.key, columnCount(tops), links.length);
+  // Tops on one row can differ: by a fraction of a pixel (so no rounding), and by 2 pixels for the card under the
+  // mouse, which is lifted. Less than half a card apart is the same row.
+  const cards = links.map((l) => l.closest('.card').getBoundingClientRect());
+  const next = gridMove(index, e.key, columnCount(cards.map((c) => c.top), cards[0].height / 2 || 1), links.length);
   e.preventDefault();
   if (next !== index) links[next].focus();
 }

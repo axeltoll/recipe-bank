@@ -137,6 +137,22 @@ test('filters: three rb filters over one stored state; each clears only its own 
   assert.equal(f('tags').active(), 1, 'tags untouched');
 });
 
+test('filters: the × of one chip clears that condition and keeps the others of its section', () => {
+  const rb = fakeRb({ recipes: [alpha, beta], stored: { 'rb:filters-extra': { without: ['pork', 'egg'], tags: ['quick', 'high protein'], minProtein: 40, maxCalories: 600 } } });
+  installFilters(rb);
+  const f = (id) => rb.filters.get(id);
+  f('without').clear('without egg');
+  assert.deepEqual(f('without').describe(), ['without pork']);
+  assert.equal(f('without').test(beta), false, 'pork is still left out');
+  f('tags').clear('tag: quick');
+  assert.deepEqual(f('tags').describe(), ['tag: high protein']);
+  f('nutrition').clear('≥ 40 g protein');
+  assert.deepEqual(f('nutrition').describe(), ['≤ 600 kcal']);
+  assert.deepEqual(rb.stored('rb:filters-extra'), { without: ['pork'], tags: ['high protein'], minProtein: null, maxCalories: 600 });
+  f('nutrition').clear('≤ 600 kcal');
+  assert.equal(f('nutrition').active(), 0);
+});
+
 test('filters: one section per mount point on the home view, and a chip click updates the shared state', () => {
   const slots = { 'filter-exclude': fakeElement(), 'filter-tags': fakeElement(), 'filter-nutrition': fakeElement() };
   const rb = fakeRb({ recipes: [alpha, beta], mount: (name) => slots[name] ?? null });

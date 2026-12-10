@@ -46,6 +46,20 @@ test('the object form reports how many conditions are on, describes them and cle
   assert.equal(hub.activeCount(), 1);
 });
 
+test('clear(id, label) tells the filter which of its conditions to clear', () => {
+  const hub = createHub();
+  const excluded = new Set(['pork', 'nuts']);
+  hub.addFilter('exclude', {
+    test: () => true,
+    describe: () => [...excluded].map((k) => `without ${k}`),
+    clear: (label) => { for (const k of [...excluded]) if (label == null || label === `without ${k}`) excluded.delete(k); },
+  });
+  hub.clear('exclude', 'without pork');
+  assert.deepEqual([...excluded], ['nuts']);
+  hub.clear();
+  assert.equal(excluded.size, 0);
+});
+
 test('a broken feature filter never hides recipes and is reported', () => {
   const warnings = [];
   const hub = createHub({ warn: (...args) => warnings.push(args) });
