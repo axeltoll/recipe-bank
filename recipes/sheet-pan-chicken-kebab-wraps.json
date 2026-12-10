@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-11-09",
   "analyzed": "2026-11-16",
-  "summary": "Lean chicken mince mixed with diced onion, red pepper, garlic and spices, pressed flat on a lined tray, divided into eight kebabs and oven-baked, then wrapped in Lebanese wraps with a fresh tomato-cucumber-red-onion salad and a yoghurt-mayo garlic sauce. Louis Howard's review/recreation of a recipe credited to @panaceapalm; he rates it 10/10.",
+  "summary": "Lean chicken mince mixed with onion, red pepper, garlic and spices, pressed flat on a lined tray, divided into eight kebabs and baked, then served in Lebanese wraps with a tomato, cucumber and red onion salad and a yoghurt-mayo garlic sauce. Louis Howard's remake of a recipe credited to @panaceapalm, rated 10/10.",
   "serves": "4 kebab wraps (description); the demonstrated tray is divided into 8 kebabs, 2 per wrap",
   "tags": ["chicken", "kebab", "wrap", "flatbread", "garlic", "oven", "fakeaway", "high protein"],
   "components": [
@@ -39,9 +39,9 @@
         {"text": "Finely dice the brown onion and red pepper and mince the garlic; squeeze out excess water from the diced vegetables as demonstrated.", "t": 13},
         {"text": "Add the vegetables to the lean chicken mince with the chopped coriander, all the seasonings and the olive oil.", "t": 26},
         {"text": "Mix thoroughly until the mixture changes colour.", "t": 35},
-        {"text": "Spread the mixture onto a lined baking tray (spoken: 'a greased sheet pan'), pressing it into a flat, even layer and adding finger marks as demonstrated.", "t": 45},
+        {"text": "Spread the mixture onto a lined baking tray (the voiceover says a greased sheet pan), pressing it into a flat, even layer and adding finger marks as demonstrated.", "t": 45},
         {"text": "Using a spatula, divide the sheet into eight kebabs.", "t": 52},
-        {"text": "Bake for 20–25 minutes at 190°C, draining any excess juices halfway through, until fully cooked and golden. On-screen card: 'OVEN BAKE' / '190C | 20-25 MINS' (pp bake-014/016).", "t": 54},
+        {"text": "Bake for 20–25 minutes at 190°C, draining any excess juices halfway through, until fully cooked and golden. The video shows the same setting on screen: 190°C for 20–25 minutes.", "t": 54},
         {"text": "Slice the baked chicken sheet into kebab-sized strips.", "t": null}
       ]
     },
@@ -59,7 +59,7 @@
       ],
       "steps": [
         {"text": "Mix the Greek yoghurt, light mayo, garlic powder, dill, salt, pepper and lemon juice in a bowl.", "t": 73},
-        {"text": "Add a splash of water until the sauce reaches a creamy consistency. Louis uses a blender because it is already out ('I'm feeling lazy', 1:21-1:22) — the written method says mix in a bowl.", "t": 78}
+        {"text": "Add a splash of water until the sauce reaches a creamy consistency. Louis uses a blender because it is already out (1:21–1:22); the written method says mix in a bowl.", "t": 78}
       ]
     },
     {
