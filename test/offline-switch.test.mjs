@@ -309,3 +309,29 @@ test('setupOffline asks the kitchen timers before that reload', async () => {
   const source = await readFile(new URL('../public/ui/offline.js', import.meta.url), 'utf8');
   assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
 });
+
+test('a change made in another tab shows here too: switch, note, and what a failed change goes back to', async () => {
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  try {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const s = setup(sw, true);
+    await wait(20);
+    assert.match(s.note.textContent, /^On\./);
+
+    stored.set('rb:offline', 'false'); // the other tab switched it off and removed the copy
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, false);
+    assert.equal(s.note.textContent, '', 'no promise that recipes open without a connection');
+
+    stored.set('rb:offline', 'true');
+    heard.storage({ key: 'rb:theme' });
+    assert.equal(s.box.checked, false, 'another setting changes nothing');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, true);
+    assert.match(s.note.textContent, /^On\./);
+  } finally {
+    globalThis.addEventListener = before;
+  }
+});

@@ -5,6 +5,8 @@ import { $, store, timersRunning } from './core.js';
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
 const SCRIPT = '/sw.js';
+// The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
+const ON = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
 
 const newest = (reg) => reg.installing ?? reg.waiting ?? reg.active;
 
@@ -102,8 +104,7 @@ export function setupOffline() {
           await reg.unregister().catch(() => {});
           throw e;
         }
-        // The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
-        if (current()) note.textContent = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
+        if (current()) note.textContent = ON;
       } else {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
@@ -124,11 +125,22 @@ export function setupOffline() {
       if (announce || done) note.textContent = 'Could not change the offline setting.';
     }
   };
+  let pending = 0;
   const apply = (announce) => {
     const call = ++latest;
-    queue = queue.then(() => run(call, announce));
+    pending += 1;
+    queue = queue.then(() => run(call, announce)).finally(() => { pending -= 1; });
     return queue;
   };
+
+  // Every tab shares the worker and its caches, so show what another tab changed. A change this tab is still working
+  // on has the last word.
+  globalThis.addEventListener?.('storage', (e) => {
+    if (e.key !== KEY || pending) return;
+    done = store.get(KEY, false) === true;
+    box.checked = done;
+    note.textContent = done ? ON : '';
+  });
 
   reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });
   box.checked = done;
