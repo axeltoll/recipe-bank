@@ -31,6 +31,23 @@ test('CSV rejects malformed headers, rows, quoting, fields and limits atomically
   assert.throws(() => exportShopsCsv([{}, shop])); assert.throws(() => exportShopsCsv(null));
 });
 
+test('a CSV that Excel saved in a comma-decimal locale imports: semicolons, BOM, decimal commas, emptied rows', () => {
+  const saved = '\uFEFFdate;total;currency;meals;note\r\n2026-12-28;25,5;SEK;2;"Beans; ""large"" tins, two"\r\n2027-01-03;100;JPY;;\'=1+1\r\n;;;;\r\n';
+  const shops = [
+    { date: '2026-12-28', total: '25.5', currency: 'SEK', meals: 2, note: 'Beans; "large" tins, two' },
+    { date: '2027-01-03', total: '100', currency: 'JPY', note: '=1+1' },
+  ];
+  assert.deepEqual(importShopsCsv(saved), shops);
+  assert.deepEqual(importShopsCsv(saved.replace('date;total;currency;meals;note', '"date";"total";"currency";"meals";"note"')), shops);
+  // A spreadsheet may keep the commas and quote the decimal comma instead.
+  const header = 'date,total,currency,meals,note\n';
+  assert.equal(importShopsCsv(`${header}2026-12-28,"1250,75",SEK,,\n,,,,\n`)[0].total, '1250.75');
+  assert.deepEqual(importShopsCsv(`${header}2026-12-28,1,SEK,,a;b`)[0].note, 'a;b');
+  // Could be 1250 or 1.25: refused, never guessed.
+  for (const total of ['1,250', '1,250.00', '1.250,00']) assert.throws(() => importShopsCsv(`${header}2026-12-28,"${total}",SEK,,\n`), /CSV row 2: total/);
+  assert.throws(() => importShopsCsv('date;total;currency;meals;note\n2026-12-28,1,SEK,,\n'), /CSV row 2: expected five columns/);
+});
+
 test('SVG chart escapes text, handles empty spend, and exposes exact values', () => {
   assert.equal(renderSpendChart([]), '');
   const report = summary({ period: 'month', amount: '10', currency: 'SEK' }, [shop], { today: shop.date });
