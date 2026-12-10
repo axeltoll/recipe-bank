@@ -46,6 +46,12 @@ test('a CSV that Excel saved in a comma-decimal locale imports: semicolons, BOM,
   // Could be 1250 or 1.25: refused, never guessed.
   for (const total of ['1,250', '1,250.00', '1.250,00']) assert.throws(() => importShopsCsv(`${header}2026-12-28,"${total}",SEK,,\n`), /CSV row 2: total/);
   assert.throws(() => importShopsCsv('date;total;currency;meals;note\n2026-12-28,1,SEK,,\n'), /CSV row 2: expected five columns/);
+  // In a semicolon file the decimal sign is a comma, so "1.250" may be a thousand; between commas it is a decimal.
+  const semicolons = (total, currency) => importShopsCsv(`date;total;currency;meals;note\n2026-12-28;${total};${currency};;\n`)[0].total;
+  assert.throws(() => semicolons('1.250', 'EUR'), /CSV row 2: total "1\.250" could be/);
+  assert.equal(semicolons('1\u00a0250,50', 'EUR'), '1250.50');
+  assert.equal(semicolons('1.250', 'KWD'), '1.250');
+  assert.equal(importShopsCsv(`${header}2026-12-28,1.250,EUR,,\n`)[0].total, '1.250');
 });
 
 test('SVG chart escapes text, handles empty spend, and exposes exact values', () => {

@@ -197,3 +197,69 @@ test('without a budget amount the summary says so, instead of calling every shop
   assert.match(set('400'), /<dt>Over budget<\/dt><dd>SEK\s*100\.00/);
   assert.match(set('600'), /<dt>Remaining<\/dt><dd>SEK\s*100\.00/);
 });
+
+test('money and portion factors are text fields with a decimal keyboard; counts stay number fields', () => {
+  const input = (html, name) => new RegExp(`<input name="${name.replaceAll('.', '\\.')}"[^>]*>`).exec(html)[0];
+  const budget = renderBudget({ period: 'week', amount: '1250.50', currency: 'SEK' }, [], { today });
+  const household = renderHousehold(defaultProfile());
+  for (const tag of [input(budget, 'amount'), input(budget, 'total'), input(household, 'factor.age.toddler'), input(household, 'factor.size.light')]) {
+    assert.match(tag, /type="text" inputmode="decimal"/, 'a number field drops or refuses a decimal comma, by the language of the browser');
+    assert.match(tag, /required/);
+  }
+  assert.match(input(budget, 'amount'), /value="1250\.50"/);
+  for (const tag of [input(budget, 'meals'), input(household, 'people.adult'), input(household, 'cookingDays')]) assert.match(tag, /type="number"/);
+});
+
+/** Submit with controls that remember what is said at them; returns the messages by field name. */
+function submitControls(root, kind, values) {
+  const said = {};
+  const controls = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, {
+    value: String(value), setCustomValidity(text) { said[name] = text; }, reportValidity() { said.shown = name; },
+  }]));
+  const elements = Object.assign(Object.values(controls), { namedItem: (name) => controls[name] });
+  const target = { dataset: { rbForm: kind }, elements };
+  const fire = (type, t) => { const e = new Event(type, { cancelable: true }); Object.defineProperty(e, 'target', { value: t }); root.dispatchEvent(e); };
+  fire('submit', target);
+  return { said, edit: (name) => fire('input', Object.assign(controls[name], { form: target })) };
+}
+
+test('budget: an amount typed with a decimal comma or spaces is stored plain; one that could be a thousand is refused at its field', () => {
+  const root = new Element(), storage = memoryStorage();
+  mountBudget(root, { storage, today });
+  const stored = () => JSON.parse(storage.getItem(BUDGET_KEY));
+  submitControls(root, 'budget', { period: 'week', amount: '1 250,50', currency: 'sek' });
+  assert.equal(stored().budget.amount, '1250.50');
+  assert.match(root.innerHTML, /name="amount"[^>]*value="1250\.50"/);
+  submitControls(root, 'shop', { date: today, total: '12,50', currency: 'SEK', meals: '', note: '' });
+  submitControls(root, 'shop', { date: today, total: '1\u202f250', currency: 'JPY', meals: '', note: '' });
+  assert.deepEqual(stored().shops.map((s) => s.total), ['12.50', '1250']);
+
+  const { said, edit } = submitControls(root, 'shop', { date: today, total: '1,250', currency: 'SEK', meals: '', note: '' });
+  assert.equal(stored().shops.length, 2, 'nothing recorded');
+  assert.match(root.status.textContent, /^total "1,250" could be/);
+  assert.equal(said.total, root.status.textContent);
+  assert.equal(said.shown, 'total');
+  edit('currency');
+  assert.equal(said.total, '', 'any change in the form lets it be sent again');
+
+  const settings = submitControls(root, 'budget', { period: 'week', amount: 'free', currency: 'SEK' });
+  assert.match(settings.said.amount, /^amount "free" is not an amount/);
+  const currency = submitControls(root, 'shop', { date: today, total: '5', currency: 'XXX', meals: '', note: '' });
+  assert.equal(currency.said.shown, undefined, 'a problem of another field is not said at the total');
+  assert.match(root.status.textContent, /^currency must/);
+});
+
+test('household: portion factors take a decimal comma; one out of range is refused at its field', () => {
+  const root = new Element(), storage = memoryStorage();
+  mountHousehold(root, { storage });
+  const stored = () => JSON.parse(storage.getItem(HOUSEHOLD_KEY));
+  submitControls(root, 'household', { ...profileFields(), 'factor.age.toddler': '0,25', 'factor.size.hearty': ' 1.3 ' });
+  assert.equal(stored().portionFactors.age.toddler, 0.25);
+  assert.equal(stored().portionFactors.size.hearty, 1.3);
+  for (const bad of ['12', 'much', '1,2,3', ' ']) {
+    const { said } = submitControls(root, 'household', { ...profileFields(), 'factor.age.toddler': bad });
+    assert.equal(said.shown, 'factor.age.toddler', bad);
+    assert.match(root.status.textContent, /^toddlers under 2 must be a number from 0\.1 to 3$/);
+  }
+  assert.equal(stored().portionFactors.age.toddler, 0.25);
+});

@@ -1,7 +1,8 @@
-import { validateBudget, validateShop, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
+import { validateBudget, validateShop, readAmount, withAmountProblem, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday } from './shared.mjs';
+import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
+  refuseField, allowResubmit } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
@@ -49,13 +50,13 @@ export function renderBudget(budget, shops, { household, today = localToday(), l
     ${renderNotice(message, errors)}
     <form data-rb-form="budget"><fieldset><legend>Budget settings</legend><div class="rb-budget-grid">
       <label>Period<select name="period"><option value="week"${selected(budget.period, 'week')}>Week (Monday–Sunday)</option><option value="month"${selected(budget.period, 'month')}>Calendar month</option></select></label>
-      <label>Amount<input name="amount" type="number" min="0" step="any" required value="${esc(budget.amount)}"></label>
+      <label>Amount<input name="amount" type="text" inputmode="decimal" required value="${esc(budget.amount)}"></label>
       <label>Currency (ISO code)<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" required value="${esc(budget.currency)}"></label>
       </div><button type="submit">Save budget</button></fieldset></form>
     <div class="rb-budget-summary">${renderBudgetSummary(report, { locale })}</div>
     <form data-rb-form="shop"><fieldset><legend>Record a shop</legend><div class="rb-budget-grid">
       <label>Date<input name="date" type="date" required value="${esc(today)}"></label>
-      <label>Total<input name="total" type="number" min="0" step="any" required></label>
+      <label>Total<input name="total" type="text" inputmode="decimal" required></label>
       <label>Currency (ISO code)<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" required value="${esc(budget.currency)}"></label>
       <label>Meals covered (optional)<input name="meals" type="number" min="1" step="1"></label>
       <label>Short note (optional)<input name="note" maxlength="200"></label>
@@ -171,15 +172,22 @@ export function mount(element, options = {}) {
       }
       return;
     }
-    const next = kind === 'budget' ? { period: field(form, 'period'), amount: field(form, 'amount'), currency: field(form, 'currency').trim().toUpperCase() } : {
-      date: field(form, 'date'), total: field(form, 'total'), currency: field(form, 'currency').trim().toUpperCase(),
+    const currency = field(form, 'currency').trim().toUpperCase();
+    const money = kind === 'budget' ? 'amount' : 'total'; // the field the amount is typed in
+    const read = readAmount(field(form, money), currency);
+    const amount = read.amount ?? field(form, money);
+    const next = kind === 'budget' ? { period: field(form, 'period'), amount, currency } : {
+      date: field(form, 'date'), total: amount, currency,
       ...(field(form, 'meals') !== '' ? { meals: numberField(form, 'meals') } : {}),
       ...(field(form, 'note') !== '' ? { note: field(form, 'note') } : {}),
     };
-    const errors = kind === 'budget' ? validateBudget(next) : validateShop(next);
+    const errors = withAmountProblem(kind === 'budget' ? validateBudget(next) : validateShop(next), money, read.problem);
     if (errors.length) {
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = errors.join('; '); status.setAttribute('role', 'alert'); return;
+      status.textContent = errors.join('; '); status.setAttribute('role', 'alert');
+      const atAmount = errors.find((e) => e.startsWith(`${money} `));
+      if (atAmount) refuseField(form.elements.namedItem(money), atAmount);
+      return;
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
     keepTyped(changed, kind);
@@ -215,6 +223,7 @@ export function mount(element, options = {}) {
   };
   const householdChange = (event) => setHousehold(event.detail.profile);
   element.addEventListener('submit', submit); element.addEventListener('click', click);
+  element.addEventListener('input', allowResubmit);
   options.householdElement?.addEventListener('recipe-bank:household-change', householdChange);
   globalThis.addEventListener?.('storage', otherTab);
   live.add(self);
@@ -223,6 +232,7 @@ export function mount(element, options = {}) {
     live.delete(self);
     globalThis.removeEventListener?.('storage', otherTab);
     element.removeEventListener('submit', submit); element.removeEventListener('click', click);
+    element.removeEventListener('input', allowResubmit);
     options.householdElement?.removeEventListener('recipe-bank:household-change', householdChange);
     element.innerHTML = '';
   } };

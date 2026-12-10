@@ -1,7 +1,10 @@
 import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, validateProfile, servingsPerMeal, describeProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice } from './shared.mjs';
+import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
+  refuseField, allowResubmit } from './shared.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
+const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
+
 export function renderHousehold(profile, { message = 'Anonymous. Saved only on this device.', errors = [] } = {}) {
   const p = normalizeProfile(profile);
   return `<section class="rb-household" aria-label="Household profile">
@@ -22,8 +25,8 @@ export function renderHousehold(profile, { message = 'Anonymous. Saved only on t
       <details><summary>Adjust portion estimates</summary>
         <p>Rough adult-equivalent estimates, not nutritional targets. Change these for your household’s appetites.</p>
         ${['age', 'size'].map((group) => `<fieldset><legend>${group === 'age' ? 'Age factors' : 'Size multipliers'}</legend><div class="rb-household-grid">
-          ${Object.entries(p.portionFactors[group]).map(([key, value]) => `<label>${esc(group === 'age' ? AGE_GROUPS[key][1] : key)}
-            <input name="factor.${esc(group)}.${esc(key)}" type="number" min="0.1" max="3" step="any" required value="${esc(value)}"></label>`).join('')}
+          ${Object.entries(p.portionFactors[group]).map(([key, value]) => `<label>${esc(factorLabel(group, key))}
+            <input name="factor.${esc(group)}.${esc(key)}" type="text" inputmode="decimal" required value="${esc(value)}"></label>`).join('')}
           </div></fieldset>`).join('')}
       </details>
       <p><strong>${esc(describeProfile(p))}</strong><br>${esc(servingsPerMeal(p).toFixed(1))} adult-equivalent servings per meal (estimate).</p>
@@ -37,7 +40,7 @@ export function profileFromForm(form) {
   p.portionSize = field(form, 'portionSize');
   for (const key of ['vegetarianDays', 'cookingDays']) p[key] = numberField(form, key);
   for (const group of ['age', 'size']) for (const key of Object.keys(p.portionFactors[group])) {
-    p.portionFactors[group][key] = numberField(form, `factor.${group}.${key}`);
+    p.portionFactors[group][key] = decimalField(form, `factor.${group}.${key}`);
   }
   return p;
 }
@@ -57,8 +60,11 @@ export function mount(element, options = {}) {
     const errors = validateProfile(next);
     if (errors.length) {
       // Keep the form values so they can be corrected; render errors without replacing inputs.
+      const said = errors.map((e) => e.replace(/^portionFactors\.(age|size)\.(\w+)/, (_, group, key) => factorLabel(group, key)));
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = errors.join('; '); status.setAttribute('role', 'alert');
+      status.textContent = said.join('; '); status.setAttribute('role', 'alert');
+      const at = errors.findIndex((e) => e.startsWith('portionFactors.'));
+      if (at !== -1) refuseField(event.target.elements.namedItem(errors[at].split(' ')[0].replace('portionFactors', 'factor')), said[at]);
       return;
     }
     profile = normalizeProfile(next);
@@ -69,6 +75,11 @@ export function mount(element, options = {}) {
     emit(element, 'recipe-bank:household-change', { profile: normalizeProfile(profile), servingsPerMeal: servingsPerMeal(profile) });
   };
   element.addEventListener('submit', submit);
+  element.addEventListener('input', allowResubmit);
   render();
-  return { destroy() { element.removeEventListener('submit', submit); element.innerHTML = ''; } };
+  return { destroy() {
+    element.removeEventListener('submit', submit);
+    element.removeEventListener('input', allowResubmit);
+    element.innerHTML = '';
+  } };
 }
