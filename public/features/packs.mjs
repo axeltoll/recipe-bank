@@ -7,6 +7,7 @@ import {
   exportPack, serializePack, packFileName, packLink, packFromLink, hasPackLink, readPack, planImport,
   packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
+import { matchesText } from '../../lib/filter.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
 export { esc };
@@ -23,14 +24,9 @@ const STATUS_LABEL = {
 
 // ---------- pure renderers (exported for tests) ----------
 
-/** The recipe picker list. `selected` is a Set of ids; `q` filters by title, creator and tags. */
+/** The recipe picker list. `selected` is a Set of ids; `q` filters by title, creator and tags, read as the main search reads it. */
 export function renderPicker(recipes, selected, q = '') {
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = recipes.filter((r) => {
-    if (!words.length) return true;
-    const hay = [r.title, r.creator?.name, ...(r.tags ?? [])].join(' ').toLowerCase();
-    return words.every((w) => hay.includes(w));
-  });
+  const shown = recipes.filter((r) => matchesText([r.title, r.creator?.name, r.creator?.handle, ...(r.tags ?? [])].join(' '), q));
   if (!shown.length) return `<li class="pk-empty">${recipes.length ? 'No recipe matches.' : 'No recipes in the bank yet.'}</li>`;
   return shown.map((r) => `
     <li><label class="pk-row">

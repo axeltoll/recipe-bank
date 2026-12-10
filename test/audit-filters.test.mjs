@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filterRecipes, matchesSearch } from '../lib/filter.mjs';
+import { renderPicker } from '../public/features/packs.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
 const DIR = resolve(import.meta.dirname, '..', 'recipes');
@@ -34,4 +35,12 @@ test('search: commas between words separate them, as in the placeholder "Dish, c
 test('search: a creator is found by the handle the recipe page shows', () => {
   assert.deepEqual(found('@dimsimlim'), ['pad-kra-pao-pork']);
   assert.deepEqual(found('LouisHowardpt'), found('Louis Howard'));
+});
+
+test('packs: "Find a recipe…" reads what is typed the way the main search does', () => {
+  const picks = (q) => [...renderPicker(RECIPES, new Set(), q).matchAll(/data-pick="([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(picks('jalapeno'), ['jalapeno-popper-smash-burgers']);
+  assert.deepEqual(picks('feta, pasta'), ['feta-chicken-pasta-bake']);
+  assert.deepEqual(picks('@dimsimlim'), ['pad-kra-pao-pork']);
+  assert.deepEqual(picks('pistachio'), []);
 });
