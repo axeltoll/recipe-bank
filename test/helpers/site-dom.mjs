@@ -1,4 +1,4 @@
-// Just enough of a browser for the website's page scripts (site/js/main.js, site/js/hero-boot.js) in node:test:
+// Just enough of a browser for the website's page scripts (site/js/main.js, copy.js, hero-boot.js) in node:test:
 // elements by id, matchMedia lists that can be switched, IntersectionObserver instances the test drives by
 // hand, and window events. installHeroStub() swaps hero-boot.js's `import('./hero.js')` (three.js from a CDN)
 // for test/helpers/hero-stub.mjs, so the boot path runs without WebGL or a network.
@@ -15,13 +15,24 @@ function events(target) {
   return target;
 }
 
-function element(id) {
+function element(id, tagName = 'div') {
   const classes = new Set();
   const attrs = {};
   return events({
     id,
+    tagName,
     hidden: false,
-    textContent: '',
+    dataset: {},
+    // Children are elements or { textContent }; an innerHTML is kept as one node with its tags taken out.
+    childNodes: [],
+    get textContent() { return this.childNodes.map((n) => n.textContent).join(''); },
+    set textContent(text) { this.childNodes = text === '' ? [] : [{ textContent: String(text) }]; },
+    set innerHTML(html) { this.childNodes = [{ html, textContent: html.replace(/<[^>]*>/g, '') }]; },
+    append(...nodes) { for (const n of nodes) { n.parentNode = this; this.childNodes.push(n); } },
+    replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); },
+    after(node) { node.parentNode = this.parentNode; this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this) + 1, 0, node); },
+    focus() { globalThis.document.activeElement = this; },
+    select() { this.selected = true; },
     style: { removeProperty() {} },
     parentNode: null,
     offsetParent: {},
@@ -37,8 +48,11 @@ function element(id) {
     getAttribute: (k) => attrs[k] ?? null,
     removeAttribute: (k) => { delete attrs[k]; },
     toggleAttribute: (k, force) => { if (force) attrs[k] = ''; else delete attrs[k]; },
-    appendChild(child) { child.parentNode = this; return child; },
-    remove() { this.parentNode = null; },
+    appendChild(child) { this.append(child); return child; },
+    remove() {
+      if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((n) => n !== this);
+      this.parentNode = null;
+    },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 400 }),
   });
 }
@@ -58,12 +72,14 @@ export function installSiteDom(ids) {
     unobserve() {}
     disconnect() {}
   }
+  const body = element('body');
   const document = events({
     readyState: 'complete',
-    body: element('body'),
+    activeElement: null,
+    body,
     documentElement: element('html'),
-    getElementById: (id) => els[id] ?? null,
-    createElement: () => element('div'),
+    getElementById: (id) => els[id] ?? body.childNodes.find((n) => n.id === id) ?? null,
+    createElement: (tag) => element('', tag),
     querySelector: () => null,
     querySelectorAll: () => [],
   });
@@ -129,4 +145,25 @@ export function installHeroStub() {
 export function resetHeroStub() {
   globalThis.__heroStub = { gate: null, webgl: true, fail: false, holdReady: false, mounts: [] };
   return globalThis.__heroStub;
+}
+
+/** Replaces setTimeout and clearTimeout for one test. Returns tick(ms), which runs what is due, in order. */
+export function installClock(t) {
+  const saved = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  t.after(() => Object.assign(globalThis, saved));
+  const timers = new Set();
+  let now = 0;
+  globalThis.setTimeout = (fn, ms = 0) => { const timer = { fn, at: now + ms }; timers.add(timer); return timer; };
+  globalThis.clearTimeout = (timer) => { timers.delete(timer); };
+  return (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const [next] = [...timers].filter((timer) => timer.at <= end).sort((a, b) => a.at - b.at);
+      if (!next) break;
+      timers.delete(next);
+      now = next.at;
+      next.fn();
+    }
+    now = end;
+  };
 }
