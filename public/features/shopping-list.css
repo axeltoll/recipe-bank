@@ -101,6 +101,8 @@
 }
 .rbf-purchase .rbf-pantry-edit { display: grid; gap: calc(var(--_gap) / 2); }
 .rbf-purchase .rbf-pantry-edit summary { display: flex; align-items: center; min-height: var(--_tap); color: var(--_accent-text); font-weight: 600; cursor: pointer; }
+/* "Reset to salt, black pepper, cooking oil" is wider than a phone. */
+.rbf-purchase .rbf-pantry-edit .rbf-btn { white-space: normal; }
 .rbf-purchase .rbf-chips { list-style: none; margin: 0 0 calc(var(--_gap) / 2); padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .rbf-purchase .rbf-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--_tap); padding: 0 12px;

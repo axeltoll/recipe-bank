@@ -167,3 +167,14 @@ test('forced colours: the current section and a pressed filter or factor are mar
     ['public/features/scale.css', '.rbf-scale .rbf-btn[aria-pressed="true"]'],
   ]) assert.ok(await marked(file, selector), `${selector} looks like the others`);
 });
+
+test('in a 320px window a name keeps a column of its own beside a long amount, creator or status', async () => {
+  const packs = rulesOf(await read('public/features/packs.css'));
+  for (const [rules, selector] of [[styles, '.ing'], [packs, '.rb-packs .pk-row']]) {
+    const columns = styleAt(rules, selector, 'grid-template-columns');
+    assert.match(columns, /^\S+ minmax\(6\.5em, 1fr\) auto$/, `${selector}: ${columns}`);
+  }
+  assert.notEqual(styleAt(packs, '.rb-packs .pk-badge', 'white-space'), 'nowrap', '"Already in your bank" wraps');
+  const shop = rulesOf(await read('public/features/shopping-list.css'));
+  assert.equal(styleAt(shop, '.rbf-purchase .rbf-pantry-edit .rbf-btn', 'white-space'), 'normal', '"Reset to salt, black pepper, cooking oil" wraps');
+});

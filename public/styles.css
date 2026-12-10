@@ -617,7 +617,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .ing-list { margin: 0; padding: 0; list-style: none; }
 .ing-list li + li { border-top: 1px solid var(--line); }
 .ing {
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s-3); align-items: start;
+  /* The name keeps 6.5em, so a long amount wraps in a 320px window before the name breaks letter by letter. */
+  display: grid; grid-template-columns: 24px minmax(6.5em, 1fr) auto; gap: var(--s-3); align-items: start;
   min-height: var(--tap); padding: var(--s-3) 0; cursor: pointer;
 }
 .ing input { width: 22px; height: 22px; margin: 1px 0 0; }

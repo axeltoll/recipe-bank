@@ -186,7 +186,7 @@
 
 .rb-packs .pk-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(6.5em, 1fr) auto; /* a long creator or status wraps before the title breaks up */
   align-items: center;
   gap: var(--pk-s3);
   min-height: var(--pk-tap);
@@ -231,7 +231,6 @@
 .rb-packs .pk-badge {
   font-size: var(--text-xs, 0.75rem);
   font-weight: 700;
-  white-space: nowrap;
   padding: var(--pk-s1) var(--pk-s2);
   border-radius: 999px;
   color: var(--pk-muted);

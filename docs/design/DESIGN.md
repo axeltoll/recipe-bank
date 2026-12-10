@@ -89,6 +89,7 @@ Sizes are in `rem`, so the reader's browser font size scales everything. The roo
 - `--font-display`: Fraunces, then Georgia and system serifs. Titles and numbers only.
 - `--font-body`: Inter, then the system UI font.
 - Line height: `--lh-tight` 1.15 (titles), `--lh-snug` 1.35 (cards, labels), `--lh-body` 1.6 (reading).
+- **320 px** (a small phone, or a laptop at 400% zoom): nothing is cut off and no word breaks letter by letter. A name beside a longer text (an ingredient and its amount, a pack row) keeps at least 6.5em, and a long button label wraps.
 - **Measure:** running text is capped with `--measure-text`, which is 60ch (steps, summaries, notes, gaps, every paragraph in a feature module). `ch` is the width of "0", which is wider than an average letter: 60ch holds about 73 characters in Inter and 69 in Segoe UI, inside the 65 to 80 the device check asks for. `--measure: 72ch` is the older outer cap (about 87 characters); it stays defined because a test names it, and no rule uses it. Cap the text block, not its container; extra width goes to columns.
 - Heading order is strict: one `h1` per view, `h2` for sections, `h3` inside them. A page that is only a message (not found, load error) has its title as the `h1`: `stateBlock({ page: true })`.
 
