@@ -23,7 +23,10 @@ const leftover = (text) => LEFTOVERS.map((re) => text.match(re)?.[0]).find(Boole
 function* texts(r) {
   yield ['summary', r.summary];
   for (const [c, comp] of r.components.entries()) {
-    for (const [i, ing] of comp.ingredients.entries()) yield [`components[${c}].ingredients[${i}].note`, ing.note];
+    for (const [i, ing] of comp.ingredients.entries()) {
+      yield [`components[${c}].ingredients[${i}].item`, ing.item];
+      yield [`components[${c}].ingredients[${i}].note`, ing.note];
+    }
     for (const [s, step] of comp.steps.entries()) yield [`components[${c}].steps[${s}].text`, step.text];
   }
   yield ['nutrition.note', r.nutrition?.note];
