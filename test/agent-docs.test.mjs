@@ -78,6 +78,7 @@ test('the documented commands list every ingredient key and find the recipe of a
 test('a new ingredient key is part of the job: the checklist allows the aisle line validate asks for', async () => {
   const doc = await read('agent', 'RECIPE-AGENT.md');
   assert.match(/## Done checklist[\s\S]*/.exec(doc)[0], /`AISLE_KEYS`/);
+  assert.match(await read('site', 'recipe-agent.html'), /<li>The change holds the recipe[^\n]*<code>AISLE_KEYS<\/code>/);
 });
 
 test('the links the documents call picture posts parse as they say', async () => {
