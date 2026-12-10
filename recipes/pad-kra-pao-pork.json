@@ -29,7 +29,7 @@
         { "item": "Oyster sauce", "key": "oyster sauce", "amount": null, "basis": "unstated" },
         { "item": "Fish sauce", "key": "fish sauce", "amount": null, "basis": "unstated" },
         { "item": "Sugar", "key": "sugar", "amount": null, "basis": "unstated" },
-        { "item": "Seasoning powder he calls \"yum-yum\"", "key": "seasoning", "amount": null, "basis": "unstated", "note": "The creator says “a little bit of yum-yum” and holds up a small red sachet. The label can't be read, so whether it is MSG or a branded seasoning isn't clear." },
+        { "item": "Seasoning powder, called \"yum-yum\"", "key": "seasoning", "amount": null, "basis": "unstated", "note": "The creator says “a little bit of yum-yum” and holds up a small red sachet. The label can't be read, so whether it is MSG or a branded seasoning isn't clear." },
         { "item": "Thai basil", "key": "basil", "amount": null, "basis": "unstated" }
       ],
       "steps": [

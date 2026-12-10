@@ -16,7 +16,7 @@
   "analyzed": "2026-10-19",
   "summary": "Meal-prep tandoori chicken baked on a sheet pan, folded into a blended cashew-tomato butter chicken sauce and served over seasoned basmati rice with a Middle Eastern salad. Makes 10 bowls at 634 calories and 47 g protein each; the video gives the method and the timings, but almost no amounts.",
   "serves": "10 bowls",
-  "tags": ["chicken", "high protein", "meal prep", "indian", "rice bowl"],
+  "tags": ["chicken", "high protein", "meal prep", "indian", "rice bowl", "oven"],
   "components": [
     {
       "name": "Marinated chicken",
@@ -70,7 +70,7 @@
         { "item": "Turmeric", "key": "turmeric", "amount": null, "basis": "unstated" },
         { "item": "Chilli powder", "key": "chilli powder", "amount": null, "basis": "unstated" },
         { "item": "Cashew nuts", "key": "cashew", "amount": null, "basis": "unstated" },
-        { "item": "Canned peeled tomatoes", "key": "tomato", "amount": null, "basis": "unstated" },
+        { "item": "Canned peeled tomatoes", "key": "tinned tomato", "amount": null, "basis": "unstated" },
         { "item": "Evaporated milk", "key": "evaporated milk", "amount": null, "basis": "unstated" },
         { "item": "Light cream cheese", "key": "cream cheese", "amount": null, "basis": "unstated" },
         { "item": "Extra butter", "key": "butter", "amount": null, "basis": "unstated" }
@@ -122,7 +122,7 @@
     "note": "The description and the end card on screen agree. The voiceover says “only 600 calories”, 34 kcal less."
   },
   "notes": [
-    "The on-screen cards name the ingredients but give one amount, the 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook.",
+    "The on-screen cards name the ingredients but give one amount, the 1600 g of chicken thighs. The creator also sells a cookbook; whether it has the other amounts wasn't checked.",
     "The voiceover says to bake and grill for 25 minutes. The card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes on grill/broil, which is 25–27 minutes.",
     "Pomegranate, honey, sumac and chilli flakes are only on the salad card; the voiceover skips them."
   ],

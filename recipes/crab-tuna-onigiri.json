@@ -24,8 +24,7 @@
     "nori",
     "japanese",
     "meal prep",
-    "lunch box",
-    "no cook assembly"
+    "lunch"
   ],
   "components": [
     {
@@ -202,6 +201,6 @@
   ],
   "source": {
     "evidence": "YouTube captions, the video description and sampled frames.",
-    "quantity_basis": "All amounts, times and temperatures are from the written recipe in the video description; the voiceover gives none. Steps without a time are only in the written recipe."
+    "quantity_basis": "All amounts, times and temperatures are from the written recipe in the video description; the voiceover gives none. Steps without a video timestamp are only in the written recipe."
   }
 }

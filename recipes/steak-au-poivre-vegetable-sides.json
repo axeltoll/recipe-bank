@@ -29,7 +29,7 @@
       "steps": [
         { "text": "Peel, cube and rinse the potatoes. Add a healthy amount of salt and fresh thyme, then bring to a boil. Brian starts these first because they take the longest.", "t": 6 },
         { "text": "Once fully cooked, drain, add a bit of olive oil and toss so a rough mashed-potato crust forms on the pieces.", "t": 50 },
-        { "text": "Gently transfer to a sheet pan, drizzle with olive oil and put in the oven at 400 °F. This is the method actually used; Brian says he normally uses a preheated pan with more oil but did not have enough olive oil for that version.", "t": 64 },
+        { "text": "Gently transfer to a sheet pan, drizzle with olive oil and put in the oven at 400 °F. This is the method actually used; Brian normally uses a preheated pan with more oil but did not have enough olive oil for that.", "t": 64 },
         { "text": "When a crispy crust has developed, turn the potatoes individually so the other sides crisp as well. No total roasting time is supplied.", "t": 134 }
       ]
     },
@@ -107,7 +107,7 @@
         { "item": "Cooking oil", "key": "cooking oil", "amount": "a little", "basis": "spoken", "note": "The type of oil isn't said." }
       ],
       "steps": [
-        { "text": "Season the steaks heavily the night before, as Brian says he did. The seasoning ingredients, steak count, weight and thickness are not supplied.", "t": 152 },
+        { "text": "Season the steaks heavily the night before, as Brian did. The seasoning ingredients, steak count, weight and thickness are not supplied.", "t": 152 },
         { "text": "Coat the steaks in a little oil and grill. The video doesn't give the grill temperature, the time per side or a target internal temperature; Brian mentions guests arriving in ten minutes, but that isn't a cooking time.", "t": 150 },
         { "text": "Let the steaks rest for a few minutes before plating.", "t": 156 }
       ]

@@ -53,7 +53,7 @@ export default [
             "t": 3
           },
           {
-            "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.",
+            "text": "Turn the heat to medium and wait. Season the top side now; the creator keeps it simple.",
             "t": 16
           },
           {
@@ -304,7 +304,7 @@ export default [
             "t": 57
           },
           {
-            "text": "Serve with your favourite dipping sauce. He uses ketchup.",
+            "text": "Serve with your favourite dipping sauce. Louis uses ketchup.",
             "t": 72
           }
         ]

@@ -8,7 +8,7 @@
   "analyzed": "2026-10-31",
   "summary": "Spiced lean beef spread thin, rolled up in baking paper and roasted with tomatoes and garlic, then wrapped in flatbread with roasted-garlic tzatziki and red onion. Louis adds sweet-chilli sauce after tasting.",
   "serves": "2 wraps (the description lists 2 flatbreads)",
-  "tags": ["beef", "shawarma", "wrap", "flatbread", "tzatziki", "garlic", "oven", "fakeaway"],
+  "tags": ["beef", "minced beef", "shawarma", "wrap", "flatbread", "tzatziki", "garlic", "oven", "fakeaway"],
   "components": [
     {
       "name": "Beef and tray roast",
@@ -34,7 +34,7 @@
       "ingredients": [
         { "item": "Greek yogurt", "key": "greek yoghurt", "amount": "200g", "basis": "description", "note": "The description suggests 0% yogurt as a lower-calorie swap." },
         { "item": "Grated cucumber", "key": "cucumber", "amount": "3 tbsp", "basis": "description" },
-        { "item": "Whole garlic bulbs, roasted", "key": "garlic", "amount": "2 whole garlic bulbs", "basis": "description", "note": "The ingredient list says two whole bulbs, but the written method calls them cloves." },
+        { "item": "Whole garlic bulbs, roasted", "key": "garlic", "amount": "2 whole garlic bulbs", "basis": "description", "note": "The ingredient list says two whole bulbs, but the written method calls them cloves. Louis uses a lot and calls the result very garlicky." },
         { "item": "Mint", "key": "mint", "amount": "1 tsp", "basis": "description", "note": "The voiceover says fresh mint; the written recipe doesn't say fresh or dried." },
         { "item": "Dill", "key": "dill", "amount": "1 tbsp", "basis": "description", "note": "The voiceover says fresh dill." },
         { "item": "Olive oil", "key": "olive oil", "amount": "2 tbsp", "basis": "description" },
@@ -56,7 +56,7 @@
       "steps": [
         { "text": "Warm the flatbreads for a couple of minutes, as directed in the description. It doesn't say how to warm them or at what temperature." },
         { "text": "Open the cooked beef rolls and load the flatbreads with tzatziki, beef, red onion and tomatoes. The description lists tzatziki, beef and vegetables and says the order is flexible. The tomato quantity is the single 250g amount already listed, not an additional batch.", "t": 70 },
-        { "text": "Fold and wrap so the filling stays inside. Louis says the original creator toasted his wrap, but he skips that step; no toasting specification is supplied.", "t": 79 },
+        { "text": "Fold and wrap so the filling stays inside. Louis says the original creator toasted the wrap, but skips that step; no toasting specification is supplied.", "t": 79 },
         { "text": "Optional recreation variation: add sweet-chilli sauce, as Louis does after tasting. No quantity is given; omit it to follow the written ingredient list exactly.", "t": 97 }
       ]
     }
