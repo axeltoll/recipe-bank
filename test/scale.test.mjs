@@ -2162,3 +2162,31 @@ test('a total that comes first in an x pack\'s bracket scales', () => {
     ['2 400g (800g total) cans', 0.5, '1 400g (400g total) can'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Issue #86, 2: the second half of a dual pack size may be a fraction ("400g/14½oz", "400g/14 1/2 oz"), as the first
+// half and a decimal ("400g/14.5oz") may. It is still one pack size behind a count, so it stays.
+test('a dual pack size with a fraction in its second half stays the size of one pack', () => {
+  for (const [text, factor, want] of [
+    ['1 400g/14½oz can', 2, '2 400g/14½oz cans'],
+    ['1 400g/14½ oz can', 2, '2 400g/14½ oz cans'],
+    ['1 400g/14 ½ oz can', 2, '2 400g/14 ½ oz cans'],
+    ['1 400g/14 1/2 oz can', 2, '2 400g/14 1/2 oz cans'],
+    ['1 400 g / 14 1/2 oz can', 2, '2 400 g / 14 1/2 oz cans'],
+    ['2 400g/14½oz cans', 0.5, '1 400g/14½oz can'],
+    ['2 400g/14 1/2 oz tins', 0.5, '1 400g/14 1/2 oz tin'],
+    ['1 400g/14½-ounce can', 2, '2 400g/14½-ounce cans'],
+    ['1 large 400g/14½oz can', 2, '2 large 400g/14½oz cans'],
+    ['1 400g/14½oz (about 2 cups) can', 2, '2 400g/14½oz (about 2 cups) cans'],
+    ['1 1kg/2¼lb bag', 2, '2 1kg/2¼lb bags'],
+    ['1 1kg/2 1/4 lb bag', 2, '2 1kg/2 1/4 lb bags'],
+    // Already a pack size: a decimal second half and a fraction first half.
+    ['1 400g/14.5oz can', 2, '2 400g/14.5oz cans'],
+    ['1 14½ oz/400g can', 2, '2 14½ oz/400g cans'],
+    // In an "x" pack and before an "x" count.
+    ['2 x 400g/14½oz cans', 0.5, '1 x 400g/14½oz can'],
+    ['400g/14½oz x 2', 2, '400g/14½oz x 4'],
+    // With no count, or no container, it is a measure and scales.
+    ['400g/14½oz', 2, '800g/29oz'],
+    ['1 400g/14½oz', 2, '2 800g/29oz'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
