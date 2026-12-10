@@ -38,6 +38,27 @@ function whenInstalled(reg) {
   });
 }
 
+/**
+ * A worker the browser brought back after a switch-off has nothing saved: its caches are gone, and no install runs.
+ * Have it save everything again. Rejects when it could not.
+ */
+async function whenSaved(reg, ms = 60_000) {
+  if (!globalThis.caches || !reg.active) return;
+  if ((await caches.keys()).some((name) => name.startsWith(CACHE_PREFIX))) return;
+  await new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const end = (ok) => {
+      clearTimeout(timer);
+      port1.close();
+      if (ok) resolve();
+      else reject(new Error('the service worker could not save the app'));
+    };
+    const timer = setTimeout(end, ms, false);
+    port1.onmessage = (e) => end(e.data === true);
+    reg.active.postMessage({ type: 'fill' }, [port2]);
+  });
+}
+
 const RELOADED = 'rb:sw-reloaded';
 
 /**
@@ -100,6 +121,7 @@ export function setupOffline() {
         const reg = await navigator.serviceWorker.register(SCRIPT);
         try {
           await whenInstalled(reg);
+          await whenSaved(reg);
         } catch (e) {
           await reg.unregister().catch(() => {});
           throw e;

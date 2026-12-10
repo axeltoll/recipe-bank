@@ -104,22 +104,37 @@ function policy(method, url, origin) {
 
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
 
+/** Save the shell, and the data as far as it can be had. Rejects when the shell is not complete. */
+async function fill() {
+  const shell = await caches.open(SHELL_CACHE);
+  await shell.addAll(SHELL);
+  // Best effort: have the data ready for the first offline visit. Only one of each pair exists.
+  const data = await caches.open(DATA_CACHE);
+  await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
+    const res = await fetch(path).catch(() => null);
+    if (res?.ok && isJson(res)) return data.put(path, res);
+    // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
+    const older = await caches.match(path);
+    return older && data.put(path, older);
+  }));
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const shell = await caches.open(SHELL_CACHE);
-    await shell.addAll(SHELL);
-    // Best effort: have the data ready for the first offline visit. Only one of each pair exists.
-    const data = await caches.open(DATA_CACHE);
-    await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
-      const res = await fetch(path).catch(() => null);
-      if (res?.ok && isJson(res)) return data.put(path, res);
-      // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
-      const saved = await caches.match(path);
-      return saved && data.put(path, saved);
-    }));
-    await self.skipWaiting();
-  })());
+  event.waitUntil(fill().then(() => self.skipWaiting()));
 });
+
+// From ui/offline.js, when offline use is on but nothing is saved: a browser may bring this worker back, without an
+// install, when the switch goes off and on again while a page is open.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'fill') return;
+  event.waitUntil(fill().then(() => true, () => false).then((ok) => event.ports[0]?.postMessage(ok)));
+});
+
+/**
+ * One of this worker's caches, or null. Only fill() makes them. Switching offline use off deletes them while this
+ * worker still serves the pages that are open, so opening one here would save files again behind a switch that is off.
+ */
+const saved = async (name) => ((await caches.has(name)) ? caches.open(name) : null);
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -131,10 +146,10 @@ self.addEventListener('activate', (event) => {
 });
 
 async function cacheFirst(event, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(event.request, { ignoreSearch: true });
+  const cache = await saved(cacheName);
+  const cached = await cache?.match(event.request, { ignoreSearch: true });
   const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok) await cache.put(event.request, res.clone());
+    if (res.ok) await cache?.put(event.request, res.clone());
     return res;
   });
   if (cached) {
@@ -147,9 +162,7 @@ async function cacheFirst(event, cacheName) {
 const EMPTY = { recipes: '{"recipes":[],"invalid":[]}', queue: '{"queue":[]}' };
 
 async function networkFirst(event, kind) {
-  // Only install makes this cache. Switching offline use off deletes it while this worker still serves the pages that
-  // are open, so opening it again here would save the recipes once more behind a switch that is off.
-  const cache = (await caches.has(DATA_CACHE)) ? await caches.open(DATA_CACHE) : null;
+  const cache = await saved(DATA_CACHE);
   let res;
   try {
     res = await fetch(event.request);

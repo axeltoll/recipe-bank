@@ -43,7 +43,7 @@ const fileFor = (urlPath) => {
 
 test('the worker registers install, activate and fetch handlers', () => {
   const { listeners, api } = loadWorker();
-  assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'fetch', 'install']);
+  assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'fetch', 'install', 'message']);
   assert.match(api.VERSION, /^v\d+$/);
 });
 
@@ -137,7 +137,7 @@ test('cache first: a cached file is served at once and refreshed in the backgrou
   const fresh = { ok: true, clone() { return 'FRESH-COPY'; } };
   const { listeners } = loadWorker({
     fetch: async () => fresh,
-    caches: { open: async (name) => ({ match: async () => 'CACHED', put: async (req, res) => { puts.push([name, res]); } }) },
+    caches: { has: async () => true, open: async (name) => ({ match: async () => 'CACHED', put: async (req, res) => { puts.push([name, res]); } }) },
   });
   const event = dispatchFetch(listeners, 'GET', '/styles.css');
   assert.equal(await event.responded, 'CACHED');
@@ -164,12 +164,12 @@ test('network first: the recipes answer is returned and stored in the data cache
 test('cache first: a failed refresh does not break a cached answer, and an error response is not stored', async () => {
   const puts = [];
   const cache = { match: async () => 'CACHED', put: async (...args) => { puts.push(args); } };
-  const offline = loadWorker({ fetch: async () => { throw new Error('offline'); }, caches: { open: async () => cache } });
+  const offline = loadWorker({ fetch: async () => { throw new Error('offline'); }, caches: { has: async () => true, open: async () => cache } });
   const a = dispatchFetch(offline.listeners, 'GET', '/app.js');
   assert.equal(await a.responded, 'CACHED');
   await assert.doesNotReject(a.waiting[0]);
 
-  const failing = loadWorker({ fetch: async () => ({ ok: false, clone() { return this; } }), caches: { open: async () => cache } });
+  const failing = loadWorker({ fetch: async () => ({ ok: false, clone() { return this; } }), caches: { has: async () => true, open: async () => cache } });
   const b = dispatchFetch(failing.listeners, 'GET', '/app.js');
   assert.equal(await b.responded, 'CACHED');
   await b.waiting[0];
@@ -327,15 +327,41 @@ test('an update whose signal drops after the app files keeps the recipes the old
   }
 });
 
-test('after the offline switch is off, a page the old worker still controls does not save the recipes again', async () => {
+test('after the offline switch is off, a page the old worker still controls saves nothing again', async () => {
   const network = async () => ({ ok: true, body: 'live', headers: { get: () => 'application/json' }, clone() { return this; } });
   const { store, caches } = fakeCacheStorage(network);
   const { listeners } = loadWorker({ fetch: network, caches });
   await lifecycle(listeners, 'install');
   assert.ok(store.size > 0);
   store.clear(); // ui/offline.js deletes the caches; the worker stays in charge of open pages until they close
-  for (const path of ['/api/recipes', '/api/queue']) {
-    assert.equal((await dispatchFetch(listeners, 'GET', path).responded).body, 'live', 'the page still gets its answer');
+  for (const path of ['/api/recipes', '/api/queue', '/features/packs-feature.js', '/lib/pack.mjs']) {
+    const event = dispatchFetch(listeners, 'GET', path);
+    assert.equal((await event.responded).body, 'live', 'the page still gets its answer');
+    await Promise.all(event.waiting);
   }
   assert.deepEqual([...store.keys()], []);
+});
+
+test('a page can ask a worker whose caches are gone to save everything again, and hears how it went', async () => {
+  let signal = true;
+  const network = async (req) => {
+    if (!signal) throw new TypeError('Failed to fetch');
+    return { ok: true, body: `live ${req}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { api, listeners } = loadWorker({ fetch: network, caches });
+  const ask = async (data) => {
+    const answers = [];
+    const waits = [];
+    listeners.message({ data, ports: [{ postMessage: (v) => answers.push(v) }], waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+    return answers;
+  };
+  assert.deepEqual(await ask({ type: 'fill' }), [true]);
+  assert.equal(store.get(`recipe-bank-shell-${api.VERSION}`).size, api.SHELL.length);
+  assert.ok(store.get(`recipe-bank-data-${api.VERSION}`).has('/api/recipes'));
+  signal = false;
+  store.clear();
+  assert.deepEqual(await ask({ type: 'fill' }), [false]);
+  assert.deepEqual(await ask('something else'), []);
 });

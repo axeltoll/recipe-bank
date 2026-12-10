@@ -335,3 +335,43 @@ test('a change made in another tab shows here too: switch, note, and what a fail
     globalThis.addEventListener = before;
   }
 });
+
+// Some browsers bring an unregistered worker back when it is registered again while a page it controls is still open:
+// no install runs, and its caches went with the switch-off.
+test('switched off and on again without a new install, the worker is asked to save everything again', async () => {
+  for (const answer of [true, false]) {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const asked = [];
+    const { active } = [...sw.regs][0];
+    active.postMessage = (message, [port]) => { asked.push(message); port.postMessage(answer); port.close(); };
+    globalThis.caches = { keys: async () => ['another-app'] };
+    try {
+      const s = setup(sw);
+      await wait(10); // the sync on load, with the switch off, unregisters it
+      sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
+      s.toggle(true);
+      await wait(40);
+      assert.deepEqual(asked, [{ type: 'fill' }]);
+      assert.equal(s.box.checked, answer);
+      assert.equal(s.flag(), answer);
+      assert.match(s.note.textContent, answer ? /^On\./ : /Could not change/);
+    } finally {
+      delete globalThis.caches;
+    }
+  }
+});
+
+test('a worker that still has its copy is not asked to save it again', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const asked = [];
+  [...sw.regs][0].active.postMessage = (message) => asked.push(message);
+  globalThis.caches = { keys: async () => ['recipe-bank-shell-v8', 'recipe-bank-data-v8'] };
+  try {
+    const s = setup(sw, true);
+    await wait(40);
+    assert.deepEqual(asked, []);
+    assert.equal(s.box.checked, true);
+  } finally {
+    delete globalThis.caches;
+  }
+});
