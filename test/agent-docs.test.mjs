@@ -1,9 +1,11 @@
 // The Recipe Agent documents must agree with the code and with CLAUDE.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { PLATFORMS } from '../lib/video.mjs';
+import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
+import { ingredientKeys } from '../lib/recipe.mjs';
 import { ROOT } from './helpers/bank.mjs';
 
 const read = (...p) => readFile(join(ROOT, ...p), 'utf8');
@@ -42,4 +44,47 @@ test('the speech-to-text docs give each engine its own model flag', async () => 
 test('the queue fields the helper writes are documented', async () => {
   const queue = await read('agent', 'QUEUE.md');
   for (const field of ['failureReason', 'updatedAt']) assert.match(queue, new RegExp(`\`${field}\``), field);
+});
+
+test('the skill file has the frontmatter the Agent Skills format asks for', async () => {
+  const skills = join('agent', 'skills');
+  for (const folder of await readdir(join(ROOT, skills))) {
+    const [, head] = /^---\n([\s\S]*?)\n---\n/.exec(await read(skills, folder, 'SKILL.md')) ?? [];
+    assert.ok(head, `${folder}: frontmatter`);
+    assert.equal(/^name: (.+)$/m.exec(head)?.[1], folder, 'the name is the folder name');
+    const description = /^description: (.+)$/m.exec(head)?.[1] ?? '';
+    assert.ok(description.length > 0 && description.length <= 1024, `${folder}: description`);
+    assert.doesNotMatch(description, /: /, 'a plain YAML value holds no ": "');
+  }
+});
+
+test('the documented commands list every ingredient key and find the recipe of a video', { skip: process.platform === 'win32' }, async () => {
+  const doc = await read('agent', 'RECIPE-AGENT.md');
+  const sh = (command) => execFileSync('sh', ['-c', command], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
+  const files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json'));
+  const recipes = await Promise.all(files.map(async (f) => JSON.parse(await read('recipes', f))));
+
+  const list = /`(grep -oh [^`]+)`/.exec(doc)?.[1];
+  assert.ok(list, 'the key command is documented');
+  const listed = new Set(sh(list).map((line) => JSON.parse(`{${line}}`).key));
+  assert.deepEqual([...listed].sort(), [...new Set(recipes.flatMap(ingredientKeys))].sort());
+
+  const find = /`(grep -l[^`]+)`/.exec(doc)?.[1];
+  assert.ok(find, 'the duplicate check is documented');
+  // Every id, one that starts with "-" included.
+  for (const r of recipes) assert.ok(sh(find.replace('<video id>', r.video.id ?? r.video.url)).includes(`recipes/${r.id}.json`), r.id);
+});
+
+test('a new ingredient key is part of the job: the checklist allows the aisle line validate asks for', async () => {
+  const doc = await read('agent', 'RECIPE-AGENT.md');
+  assert.match(/## Done checklist[\s\S]*/.exec(doc)[0], /`AISLE_KEYS`/);
+});
+
+test('the links the documents call picture posts parse as they say', async () => {
+  const skill = await read('agent', 'skills', 'recipe-video-analysis', 'SKILL.md');
+  assert.match(skill, /TikTok `\/photo\/` links are refused/);
+  assert.equal(parseVideoUrl('https://www.tiktok.com/@cook/photo/7000000000000000001'), null);
+  assert.match(await read('docs', 'PLATFORMS.md'), /an Instagram `\/p\/` link, a pin or a post on X may hold only\npictures/);
+  assert.equal(parseVideoUrl('https://www.instagram.com/p/ABC123/')?.platform, 'instagram');
+  assert.equal(parseVideoUrl('https://x.com/cook/status/1/photo/1')?.platform, 'x');
 });
