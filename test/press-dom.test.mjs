@@ -93,7 +93,7 @@ test('blocked copy: the text is selected in a labelled box; Escape closes only t
   assert.equal(label.htmlFor, field.id);
   assert.equal(field.value, 'the text');
   assert.equal(field.selected, true);
-  assert.equal(document.activeElement, field);
+  assert.ok(document.activeElement === field, 'focus is in the box');
 
   const other = field.fire('keydown', event(field, { key: 'a' }));
   assert.equal(other.prevented, false);
@@ -101,7 +101,7 @@ test('blocked copy: the text is selected in a labelled box; Escape closes only t
   const esc = field.fire('keydown', event(field, { key: 'Escape' }));
   assert.deepEqual([esc.prevented, esc.stopped], [true, true], 'an open dialog around it stays open');
   assert.equal(box.isConnected, false);
-  assert.equal(document.activeElement, btn);
+  assert.ok(document.activeElement === btn, 'focus is back on the button');
 });
 
 // ---------- gray with a reason ----------

@@ -46,7 +46,7 @@ test('Copy reads Copied with a check mark for 1.2 s, is said once, and leaves no
   assert.equal(button.textContent, 'Copied');
   assert.match(button.childNodes[0].html, /<svg[^>]*aria-hidden="true"/);
   assert.equal(button.style.minWidth, '72px', 'never narrower than it was');
-  assert.equal(box(), null);
+  assert.ok(box() === null, 'no text box');
 
   assert.equal(region().getAttribute('role'), 'status');
   const said = [];
@@ -55,7 +55,7 @@ test('Copy reads Copied with a check mark for 1.2 s, is said once, and leaves no
   tick(1199);
   assert.equal(button.textContent, 'Copied');
   tick(1);
-  assert.deepEqual(button.childNodes, label, 'its own label is back');
+  assert.ok(button.childNodes.length === label.length && label.every((n, i) => n === button.childNodes[i]), 'its own label is back');
   assert.equal(button.style.minWidth, '');
   tick(1000);
   assert.deepEqual(said, ['Copied'], 'one announcement');
@@ -87,7 +87,7 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       await press();
       await press(); // pressed again: still one box
       assert.equal(head.childNodes.length, 2);
-      assert.equal(head.childNodes[1], box(), 'right after the button');
+      assert.ok(head.childNodes[1] === box(), 'right after the button');
       const [label, field] = box().childNodes;
       assert.equal(label.tagName, 'label');
       assert.match(label.textContent, /blocked here.*copy this text yourself/i);
@@ -96,9 +96,9 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       assert.equal(field.value, COMMANDS);
       assert.equal(field.readOnly, true);
       assert.equal(field.selected, true, 'the text is selected');
-      assert.equal(document.activeElement, field);
+      assert.ok(document.activeElement === field, 'focus is in the box');
       assert.equal(button.textContent, 'Copy', 'the button does not say Copied');
-      assert.equal(region(), null, 'nothing is announced: the focused box has the label');
+      assert.ok(region() === null, 'nothing is announced: the focused box has the label');
 
       const key = (k) => {
         const e = { type: 'keydown', key: k, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
@@ -108,8 +108,8 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       key('Control');
       assert.ok(box(), 'only Escape closes it');
       assert.ok(key('Escape').stopped, 'the docs menu does not see this Escape');
-      assert.equal(box(), null);
-      assert.equal(document.activeElement, button);
+      assert.ok(box() === null, 'the box is gone');
+      assert.ok(document.activeElement === button, 'focus is back on the button');
     });
   }
 });
@@ -121,7 +121,7 @@ test('a copy that works after a blocked one takes the box away', async (t) => {
   assert.ok(box());
   clipboard.writeText = async () => {};
   await press();
-  assert.equal(box(), null);
+  assert.ok(box() === null, 'no text box');
   assert.equal(button.textContent, 'Copied');
 });
 

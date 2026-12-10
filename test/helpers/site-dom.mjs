@@ -18,7 +18,7 @@ function events(target) {
 function element(id, tagName = 'div') {
   const classes = new Set();
   const attrs = {};
-  return events({
+  const node = events({
     id,
     tagName,
     hidden: false,
@@ -34,7 +34,6 @@ function element(id, tagName = 'div') {
     focus() { globalThis.document.activeElement = this; },
     select() { this.selected = true; },
     style: { removeProperty() {} },
-    parentNode: null,
     offsetParent: {},
     classes,
     attrs,
@@ -55,6 +54,10 @@ function element(id, tagName = 'div') {
     },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 600, height: 400 }),
   });
+  // Not enumerable: a failed assert.equal on an element prints every enumerable link, and with links in both
+  // directions that can fill the memory. An inspect.custom method does not help, assert ignores it. Compare elements
+  // with assert.ok(a === b, '…').
+  return Object.defineProperty(node, 'parentNode', { value: null, writable: true });
 }
 
 /**
