@@ -106,3 +106,10 @@ test('every step of every real recipe parses without throwing, and stays within 
   }
   assert.ok(steps > 20, `only ${steps} steps were read`);
 });
+
+test('a very long run of digits (a hostile pack) does not hang the page, and the other durations still count', () => {
+  const start = performance.now();
+  const found = durations(`${'1'.repeat(40_000)} then simmer 10 minutes`);
+  assert.deepEqual(found, [{ seconds: 600, label: '10 min' }]);
+  assert.ok(performance.now() - start < 1000, 'linear, not quadratic');
+});
