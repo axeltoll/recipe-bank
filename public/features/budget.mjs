@@ -10,6 +10,7 @@ export const defaultBudget = () => ({ period: 'week', amount: '0', currency: 'SE
 const cleanBudget = (b) => ({ period: b.period, amount: b.amount, currency: b.currency });
 const cleanShop = (s) => ({ date: s.date, total: s.total, currency: s.currency,
   ...(s.meals !== undefined ? { meals: s.meals } : {}), ...(s.note !== undefined ? { note: s.note } : {}) });
+const mealCount = (n) => `${esc(n)} ${n === 1 ? 'meal' : 'meals'}`;
 
 /** The table remains the exact-value, non-graphical alternative. */
 export function renderSpendChart(history, { locale = 'en' } = {}) {
@@ -32,7 +33,7 @@ function renderBudgetSummary(report, { locale = 'en' } = {}) {
       <div><dt>${report.amountMinor && report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${report.amountMinor ? money(Math.abs(report.remainingMinor)) : 'No budget set'}</dd></div>
       <div><dt>Per recorded meal</dt><dd>${report.perMealMinor == null ? 'Not enough data' : money(report.perMealMinor)}</dd></div>
       <div><dt>Per person</dt><dd>${report.perPersonMinor == null ? 'Not enough data' : money(report.perPersonMinor)}</dd></div></dl>
-      <p>Per-meal cost uses only shops with a meal count (${esc(report.meals)} meals recorded). Per-person cost uses actual people in the current household.</p>
+      <p>Per-meal cost uses only shops with a meal count (${mealCount(report.meals)} recorded). Per-person cost uses actual people in the current household.</p>
       ${report.otherCurrencies.length ? `<p class="rb-budget-warning" role="status">Other currencies excluded from the budget: ${report.otherCurrencies.map((c) => money(c.spendMinor, c.currency)).join('; ')}.</p>` : ''}
       <h3>Spend over time</h3>
       <div class="rb-budget-scroll" tabindex="0" role="region" aria-label="Spend chart">${renderSpendChart(report.history, { locale })}</div>
@@ -62,7 +63,7 @@ export function renderBudget(budget, shops, { household, today = localToday(), l
       <label>Short note (optional)<input name="note" maxlength="200"></label>
       </div><button type="submit">Add shop</button></fieldset></form>
     <h3 data-rb-shops tabindex="-1">Recorded shops</h3><ul class="rb-budget-shops">${shops.length ? shops.map((s, index) =>
-      `<li><span>${esc(s?.date)} · ${moneyFromShop(s, locale)}${s?.meals === undefined ? '' : ` · ${esc(s.meals)} meals`}${s?.note ? ` · ${esc(s.note)}` : ''}</span> <button type="button" data-rb-remove="${esc(index)}" aria-label="Remove shop ${esc(index + 1)} from ${esc(s?.date)}">Remove</button></li>`).join('') : '<li>No shops recorded yet.</li>'}</ul>
+      `<li><span>${esc(s?.date)} · ${moneyFromShop(s, locale)}${s?.meals === undefined ? '' : ` · ${mealCount(s.meals)}`}${s?.note ? ` · ${esc(s.note)}` : ''}</span> <button type="button" data-rb-remove="${esc(index)}" aria-label="Remove shop ${esc(index + 1)} from ${esc(s?.date)}">Remove</button></li>`).join('') : '<li>No shops recorded yet.</li>'}</ul>
     <details><summary>Export or import shops (CSV)</summary>
       <p>Copy the export as a local backup. Imports append all rows, including duplicates. Check before importing the same file twice.</p>
       <label>CSV export<textarea readonly rows="5" aria-label="Recorded shops CSV export">${esc(exportShopsCsv(shops.filter((s) => !validateShop(s).length)))}</textarea></label>

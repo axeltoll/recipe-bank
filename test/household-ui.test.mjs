@@ -263,3 +263,12 @@ test('household: portion factors take a decimal comma; one out of range is refus
   }
   assert.equal(stored().portionFactors.age.toddler, 0.25);
 });
+
+test('one meal is a meal, in the list of shops and in the summary', () => {
+  const html = (...meals) => renderBudget(defaultBudget(), meals.map((n) => ({ date: today, total: '10', currency: 'SEK', meals: n })), { today });
+  assert.match(html(1), /· 1 meal<\/span>/);
+  assert.match(html(1), /\(1 meal recorded\)/);
+  assert.match(html(1, 2), /· 2 meals<\/span>/);
+  assert.match(html(1, 2), /\(3 meals recorded\)/);
+  assert.match(html(), /\(0 meals recorded\)/);
+});
