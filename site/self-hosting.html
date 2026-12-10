@@ -206,7 +206,7 @@ npm start</code></pre>
                 <tbody>
                   <tr><td>A tool is reported missing</td><td>Run <code>npm run doctor</code> again in the terminal the agent uses. Restart the terminal after changing <code>PATH</code>. Without <code>yt-dlp</code> the capture helper stops; the dashboard still runs.</td></tr>
                   <tr><td>No speech-to-text</td><td>Check the name of the program and the path in <code>RECIPE_BANK_STT_MODEL</code>. Analysis from captions alone is still possible.</td></tr>
-                  <tr><td>No captions, or access denied</td><td>Read the capture report and the tool logs in the capture folder. Record the limit as a gap. Do not guess a recipe from a title.</td></tr>
+                  <tr><td>No captions, or access denied</td><td>Read the capture report and the tool logs in the capture folder. Record the limit in <code>source.evidence</code>. Do not guess a recipe from a title.</td></tr>
                   <tr><td>Text on screen is read badly</td><td>The helper reads English. Look at the frames yourself for other languages or handwriting.</td></tr>
                   <tr><td>The capture folder is refused</td><td>Use an absolute folder outside every checkout of the repository.</td></tr>
                   <tr><td>The queue looks stale</td><td>Stop the dashboard before the queue helper runs, and start it again afterwards.</td></tr>

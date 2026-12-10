@@ -27,7 +27,7 @@ The dashboard shows `summary`, the step texts, every `note`, `notes`, `gaps` and
 - Keep what helps in the kitchen or tells how sure an amount is: where sources differ and what each one says, swaps, storage, what is unclear. Say it once, at the ingredient or in `gaps`. Never make it sound more certain than it is.
 - Leave out how the material was captured: tool and file names, text-recognition output, frame or segment counts, checksums, view counts, promotions, labels in capitals. `test/recipe-notes.test.mjs` fails on the clearest leftovers.
 - Use your own words; quote only a few words where the exact wording matters. Call creators by their name or "the creator", without guessing their gender.
-- `source.evidence` is one sentence on what was checked ("YouTube captions, the video description and sampled frames."). `source.quantity_basis` is one or two sentences on where the amounts come from.
+- `source.evidence` is one or two sentences on what was checked and what could not be ("YouTube captions, the video description and sampled frames."). `source.quantity_basis` is one or two sentences on where the amounts come from.
 
 ## Privacy
 

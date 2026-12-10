@@ -88,3 +88,16 @@ test('the links the documents call picture posts parse as they say', async () =>
   assert.equal(parseVideoUrl('https://www.instagram.com/p/ABC123/')?.platform, 'instagram');
   assert.equal(parseVideoUrl('https://x.com/cook/status/1/photo/1')?.platform, 'x');
 });
+
+test('what could not be accessed goes in source.evidence, never in gaps, in every document that says where', async () => {
+  // gaps are facts about the video (agent/RECIPE-AGENT.md); the reader of a recipe must be able to tell the two apart.
+  assert.match(await read('agent', 'RECIPE-AGENT.md'), /Material you could not access[^.]*: record the limitation in `source\.evidence`/);
+  const skill = await read('agent', 'skills', 'recipe-video-analysis', 'SKILL.md');
+  assert.doesNotMatch(skill, /record gaps if inaccessible/);
+  assert.match(skill, /record in `source\.evidence` what you could not see/);
+  const analysis = await read('site', 'how-analysis-works.html');
+  assert.doesNotMatch(analysis, /what cannot be seen is recorded as a gap/);
+  const denied = /<td>No captions, or access denied<\/td><td>(.*?)<\/td>/.exec(await read('site', 'self-hosting.html'))[1];
+  assert.doesNotMatch(denied, /as a gap/);
+  assert.match(denied, /<code>source\.evidence<\/code>/);
+});
