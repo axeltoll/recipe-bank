@@ -30,6 +30,8 @@ Fixes from the review of 0.2.0.
   an address this machine does not have) instead of a stack trace, print an address that opens on this machine also for
   an IPv6 or wildcard `HOST`, and take an empty `HOST` or `PORT` as not set (an empty `HOST` listened on every
   interface). On a Node.js too old to run them, the server and the scripts name the version they need.
+  A bank folder that is missing, empty or not writable is named by the scripts and the API, and `npm run migrate` ticks
+  a file only once it is written.
 - **Platforms.** Short links (`fb.watch`, `pin.it`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/` and
   `facebook.com/share/r|v/`) are stored over `https` without the share query or a trailing slash, each in the form
   `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts

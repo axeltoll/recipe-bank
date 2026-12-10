@@ -11,7 +11,8 @@ conventions. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the one-page overv
 npm run check   # npm test, npm run validate and npm run build, in that order
 ```
 
-`npm test` includes the JSON Schema cross-check (`test/schema.test.mjs`), the website checks and the dashboard
+The tests need Node.js 22.15 or newer, because they use `module.registerHooks`; the dashboard and the scripts run on
+any Node.js 22. `npm test` includes the JSON Schema cross-check (`test/schema.test.mjs`), the website checks and the dashboard
 wiring checks. If you have Chrome, also run `npm run smoke` and `npm run device-check`. GitHub runs
 nothing by itself on a pull request: `.github/workflows/ci.yml`, which has the smoke test, is started by hand.
 `.editorconfig` has the formatting: two spaces, LF, a final newline.
