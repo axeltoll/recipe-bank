@@ -44,6 +44,11 @@ function flashFor(btn) {
   });
 }
 
+/** Give `btn` its own label back now, when it reads "Copied". Call it before writing another label on the button. */
+export function endCopied(btn) {
+  flashes.get(btn)?.end();
+}
+
 function closeBox(btn) {
   boxes.get(btn)?.remove();
   boxes.delete(btn);
@@ -90,6 +95,7 @@ function openBox(btn, text) {
 export async function copyButton(btn, text, said = 'Copied') {
   const ok = await writeClipboard(text);
   if (!ok) {
+    endCopied(btn); // from a copy just before
     if (btn.isConnected) openBox(btn, text);
     return false;
   }
@@ -167,6 +173,14 @@ function listenForGray() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideWhy(); });
 }
 
+/** Put `id` in the button's list of descriptions, or take it out; the ones it has of its own stay. */
+function describe(btn, id, add) {
+  const ids = (btn.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((one) => one && one !== id);
+  if (add) ids.push(id);
+  if (ids.length) btn.setAttribute('aria-describedby', ids.join(' '));
+  else btn.removeAttribute('aria-describedby');
+}
+
 /**
  * Gray out `btn` with a `reason`, or make it usable again with `null`. It stays focusable: focus or a tap shows the
  * reason, and its click never reaches the app. Safe to call on every redraw.
@@ -175,16 +189,20 @@ export function explainDisabled(btn, reason) {
   if (!btn) return;
   listenForGray();
   if (!reason) {
-    reasons.get(btn)?.remove();
-    reasons.delete(btn);
+    const old = reasons.get(btn);
+    if (old) {
+      describe(btn, old.id, false);
+      old.remove();
+      reasons.delete(btn);
+    }
     btn.removeAttribute('aria-disabled');
-    btn.removeAttribute('aria-describedby');
     delete btn.dataset.why;
     if (bubbleFor === btn) hideWhy();
     return;
   }
   let note = reasons.get(btn);
   if (!note?.isConnected) {
+    if (note) describe(btn, note.id, false);
     note = document.createElement('span');
     note.hidden = true; // a hidden element still describes the button
     note.id = `press-why-${++reasonId}`;
@@ -194,7 +212,7 @@ export function explainDisabled(btn, reason) {
   note.textContent = reason;
   btn.dataset.why = reason;
   btn.setAttribute('aria-disabled', 'true');
-  btn.setAttribute('aria-describedby', note.id);
+  describe(btn, note.id, true);
 }
 
 // ---------- Undo ----------
