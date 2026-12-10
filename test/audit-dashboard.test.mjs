@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mount as mountPacks } from '../public/features/packs.mjs';
+import { exportPack } from '../lib/pack.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -80,5 +81,20 @@ test('packs: ticking a recipe to share keeps the list, so keyboard focus stays o
   fire(element, 'change', { dataset: { pick: 'alpha' }, checked: false });
   assert.equal(writes('pick'), before);
   assert.equal(node('count').textContent, '1 recipe picked');
+  panel.destroy();
+});
+
+test('packs: ticking a recipe in an opened pack puts focus back on that checkbox after the plan redraws', async () => {
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 'Two' }));
+  const { element, panel, node, focused } = packsPanel({ recipes: [] });
+  const file = node('file');
+  file.files = [{ size: pack.length, text: async () => pack }];
+  fire(element, 'change', file);
+  await tick(10);
+  assert.match(node('plan').innerHTML, /Import 2 recipes/);
+
+  fire(element, 'change', { dataset: { include: '1' }, checked: false });
+  assert.match(node('plan').innerHTML, /Import 1 recipe</, 'the Import button counts what is ticked');
+  assert.deepEqual(focused, ['include:1'], 'focus returns to the checkbox the reader pressed');
   panel.destroy();
 });

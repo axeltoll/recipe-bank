@@ -361,7 +361,9 @@ export function mount(element, options = {}) {
     } else if (t.dataset.include != null) {
       const i = Number(t.dataset.include);
       t.checked ? state.include.add(i) : state.include.delete(i);
+      // The Import button counts the ticked recipes, so the plan is redrawn: focus goes back to the new box.
       renderImport();
+      element.querySelector(`[data-include="${i}"]`)?.focus();
     } else if (t === $('file')) {
       const file = t.files?.[0];
       t.value = ''; // so choosing the same file again (fixed on disk, or a retry) fires change again
