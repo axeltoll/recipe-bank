@@ -231,7 +231,7 @@ export function explainDisabled(btn, reason) {
 // ---------- Undo ----------
 let undoBar = null;
 let undoQueue = null;
-const TEXT_FIELD = 'textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
+const TEXT_FIELD = 'textarea, [contenteditable]:not([contenteditable=false]), input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
 
 function undoNow() {
   const cameFrom = undoBar.contains(document.activeElement) ? undoBar.returnTo : null;
