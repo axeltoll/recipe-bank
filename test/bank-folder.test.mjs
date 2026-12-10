@@ -65,3 +65,22 @@ test('packs import --write into a folder it may not write stops at the first fil
   assert.match(r.stderr, /✗ 2 of 2 planned recipe file\(s\) were not created\.\n$/);
   assert.doesNotMatch(r.stderr, STACK);
 });
+
+test('migrate --write in a folder it may not write reports the file, and never ticks it', noWrite, async (t) => {
+  const dir = await bank(t, [makeRecipe('alpha', 1)]);
+  const before = await readFile(join(dir, 'recipes', 'alpha.json'), 'utf8');
+  const unlock = await lockFolder(join(dir, 'recipes'));
+  let r;
+  try {
+    r = await runScript('migrate.mjs', ['--stamp', '--write'], { RECIPE_BANK_DIR: dir });
+  } finally {
+    await unlock();
+  }
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /^✗ alpha\.json: could not be written \(EACCES: /);
+  assert.doesNotMatch(r.stderr, STACK);
+  assert.doesNotMatch(r.stdout, /✓/);
+  assert.match(r.stdout, /0 file\(s\) updated/);
+  assert.equal(await readFile(join(dir, 'recipes', 'alpha.json'), 'utf8'), before);
+  assert.deepEqual(await readdir(join(dir, 'recipes')), ['alpha.json']);
+});
