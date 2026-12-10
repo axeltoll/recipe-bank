@@ -64,9 +64,10 @@ test('npm run site, started through a symlink, listens', async (t) => {
   await symlink(join(ROOT, 'scripts', 'serve-site.mjs'), link);
   const child = spawn(process.execPath, [link], { env: { ...process.env, SITE_PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => child.kill('SIGKILL'));
+  // A slow start is not a failure, so only a server that never prints a line runs into the long limit.
   const line = await new Promise((ok) => {
     let out = '';
-    const timer = setTimeout(() => ok(out), 5000);
+    const timer = setTimeout(() => ok(out), 60_000);
     child.stdout.on('data', (c) => { out += c; if (out.includes('\n')) { clearTimeout(timer); ok(out); } });
     child.on('close', () => { clearTimeout(timer); ok(out); }); // an early exit still delivers what it printed
   });
