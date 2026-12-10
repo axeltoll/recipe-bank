@@ -101,7 +101,8 @@ back on the page.
   refused while any are left.
 - **Round trip.** Fields the form doesn't show (anything outside the contract) are kept as they are, and a recipe
   saved without changes is identical to the file it came from (as data; the server writes two-space JSON, so a file
-  written in a compact style is re-indented on its first save).
+  written in a compact style is re-indented on its first save). One exception: an empty optional field the JSON Schema
+  refuses (`"note": null`, `"handle": ""`) is left out, because the form can only show it as a blank field.
 - **Ids** are filled in from the title (`slugify`: kebab-case ASCII, `-2`, `-3` … when taken) until the user types
   their own.
 - **Times** are typed as `m:ss`, `h:mm:ss` or seconds and saved as seconds (`t`). The ▶ button beside a time plays the
