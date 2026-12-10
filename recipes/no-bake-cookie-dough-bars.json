@@ -21,12 +21,12 @@
     {
       "name": "Cookie-dough base",
       "ingredients": [
-        { "item": "Cottage cheese", "key": "cottage cheese", "amount": "½ cup (about 110 g)", "basis": "spoken", "note": "The tutorial gives ½ cup; Louis describes his amount as about 110 g. The description also gives ½ cup." },
+        { "item": "Cottage cheese", "key": "cottage cheese", "amount": "½ cup (about 110 g)", "basis": "spoken", "note": "The voiceover and the written recipe say ½ cup; Louis describes the amount in the video as about 110 g." },
         { "item": "Peanut butter", "key": "peanut butter", "amount": "4 tbsp", "basis": "spoken" },
         { "item": "Maple syrup", "key": "maple syrup", "amount": "2 tbsp (30 ml)", "basis": "spoken" },
-        { "item": "Vanilla extract — conflicting quantity", "key": "vanilla", "amount": "1 tsp spoken / 1 tbsp in description", "basis": "spoken", "note": "Unresolved source conflict: the automatic caption at 0:18 says '1 tsp of vanilla', while the public written recipe says '1 tbsp vanilla extract'. Neither is silently treated as a correction of the other." },
+        { "item": "Vanilla extract — conflicting quantity", "key": "vanilla", "amount": "1 tsp spoken / 1 tbsp in description", "basis": "spoken" },
         { "item": "Almond flour", "key": "almond flour", "amount": "1½ cups", "basis": "spoken" },
-        { "item": "Dark chocolate chips", "key": "dark chocolate", "amount": "about 50 g", "basis": "description", "note": "The narration only says 'some'; the approximate weight comes from the public description." }
+        { "item": "Dark chocolate chips", "key": "dark chocolate", "amount": "about 50 g", "basis": "description", "note": "The voiceover only says “some”." }
       ],
       "steps": [
         { "text": "Put the cottage cheese, peanut butter, maple syrup and vanilla in a large bowl. Note the unresolved vanilla quantity conflict in the ingredient list.", "t": 7 },
@@ -40,8 +40,8 @@
     {
       "name": "Chocolate topping and finish",
       "ingredients": [
-        { "item": "Whittaker's dark chocolate", "key": "dark chocolate", "amount": "½ block", "basis": "spoken", "note": "The source does not state the block's weight or cocoa percentage." },
-        { "item": "Butter, for melting with the chocolate", "key": "butter", "amount": null, "basis": "unstated", "note": "The description says 'a little butter'; there is no measured quantity." },
+        { "item": "Whittaker's dark chocolate", "key": "dark chocolate", "amount": "½ block", "basis": "spoken", "note": "The weight of the block and the cocoa percentage aren't given." },
+        { "item": "Butter, for melting with the chocolate", "key": "butter", "amount": null, "basis": "unstated", "note": "The written recipe says “a little butter”." },
         { "item": "Sea salt, to sprinkle", "key": "salt", "amount": null, "basis": "unstated" }
       ],
       "steps": [
@@ -59,21 +59,21 @@
     "protein_g": 6,
     "carbs_g": 10,
     "fat_g": 15,
-    "note": "Approximate creator-reported figures, not independently calculated or verified. The written method cuts 12 bars but the spoken tutorial says 5, so these figures must not be applied to a five-bar batch. Vanilla and chocolate-block size are also unresolved."
+    "note": "The creator's approximate figures, not checked. They are for the 12 bars of the written recipe, not for the 5 bars in the voiceover. The vanilla amount and the size of the chocolate block aren't settled either."
   },
   "notes": [
-    "Louis Howard's description credits @nora.dora99; the upload alternates tutorial narration with his recreation and commentary. The credited account has not been independently authenticated.",
-    "The first chill is explicitly 10 minutes in the freezer. The second is explicitly 30 minutes in the fridge. At 1:10 Louis says he accidentally used the freezer for the second chill and that the bars would have been easier to cut otherwise; that mistake is not substituted for the intended method.",
-    "The vanilla and yield conflicts are present in the source materials, not conversions or quantities invented for this entry. The recipe is marked partial because they remain unresolved.",
-    "The source does not establish a fat-loss benefit; Louis explicitly says it is not necessarily an answer to fat-loss goals. No such benefit is inferred from the nutrition label."
+    "A remake: the description credits @nora.dora99.",
+    "Louis put the bars in the freezer by mistake for the second chill, and says they would have been easier to cut otherwise.",
+    "This card is marked partial because the sources don't agree on the vanilla and on the number of bars."
   ],
   "gaps": [
-    "Vanilla quantity conflicts: 1 tsp in the spoken tutorial's automatic captions versus 1 tbsp in the written description.",
-    "Yield conflicts: 5 bars in the spoken tutorial versus 12 bars in the description.",
-    "No block weight or cocoa percentage for the dark chocolate, measured butter or salt quantity, or glass-container dimensions are supplied.",
-    "No storage duration, chilling temperature or melting method/time is specified. Nutrition is approximate and publisher-reported, not tested."
+    "How much vanilla: the automatic captions of the voiceover say 1 tsp, the written recipe says 1 tbsp.",
+    "How many bars: the voiceover says 5, the written recipe says 12.",
+    "Amounts for the butter and the sea salt, and the size of the glass container, aren't given.",
+    "How to melt the chocolate, how cold to chill the bars and how long they keep aren't given."
   ],
   "source": {
-    "quantity_basis": "Public video description plus 64 English automatic-caption segments. The description supplies the approximate 50 g chocolate chips, butter and nutrition; narration supplies wet ingredients, almond flour, half a block of chocolate and timing. Vanilla (1 tsp vs 1 tbsp) and yield (5 vs 12 bars) conflicts are preserved explicitly. Unmeasured butter and sea salt remain null."
+    "evidence": "YouTube captions and the video description.",
+    "quantity_basis": "The voiceover gives the wet ingredients, the almond flour, the chocolate for the topping and the chilling times. The written recipe in the video description gives the chocolate chips, the butter and the nutrition."
   }
 }
