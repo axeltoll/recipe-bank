@@ -90,7 +90,7 @@ Sizes are in `rem`, so the reader's browser font size scales everything. The roo
 - `--font-body`: Inter, then the system UI font.
 - Line height: `--lh-tight` 1.15 (titles), `--lh-snug` 1.35 (cards, labels), `--lh-body` 1.6 (reading).
 - **Measure:** running text is capped with `--measure-text`, which is 60ch (steps, summaries, notes, gaps, every paragraph in a feature module). `ch` is the width of "0", which is wider than an average letter: 60ch holds about 73 characters in Inter and 69 in Segoe UI, inside the 65 to 80 the device check asks for. `--measure: 72ch` is the older outer cap (about 87 characters); it stays defined because a test names it, and no rule uses it. Cap the text block, not its container; extra width goes to columns.
-- Heading order is strict: one `h1` per view, `h2` for sections, `h3` inside them.
+- Heading order is strict: one `h1` per view, `h2` for sections, `h3` inside them. A page that is only a message (not found, load error) has its title as the `h1`: `stateBlock({ page: true })`.
 
 ### Spacing, radius, elevation, motion, layers
 
@@ -218,7 +218,7 @@ Where they appear:
 
 | State | Where | Notes |
 |---|---|---|
-| Load error | fetch failed | Message, **Try again** button; the `npm start` hint only on the local server |
+| Load error | fetch failed | Message (`role="alert"`), **Try again** button, which hands focus to `main`; the `npm start` hint only on the local server |
 | No JavaScript | scripts are off | `index.html` says so in a `noscript` block; the skeletons, the theme button, Add video and the offline switch are hidden, because only a script makes them work |
 | Empty bank | no recipes | Invitation to add the first video |
 | No matches | filters or search exclude everything | Says which filters are on, **Clear filters** button |

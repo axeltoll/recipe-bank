@@ -65,3 +65,26 @@ test('without JavaScript the page says so, instead of a loading skeleton that ne
     assert.ok(hidden.includes(one), `${one} still shows without JavaScript`);
   }
 });
+
+test('a page that is only a message has an h1, like every other page', async () => {
+  const { renderMissing, renderError, stateBlock } = await import('../public/ui/states.js');
+  for (const kind of ['recipe', 'queue']) {
+    renderMissing(kind);
+    assert.deepEqual([count(view.innerHTML, 'h1'), count(view.innerHTML, 'h2')], [1, 0], `unknown ${kind}`);
+  }
+  renderError(() => {});
+  assert.deepEqual([count(view.innerHTML, 'h1'), count(view.innerHTML, 'h2')], [1, 0], 'load error');
+  // In the recipe grid the same block is a section of a page that has its h1.
+  assert.deepEqual([count(stateBlock({ title: 'No recipe matches' }), 'h1'), count(stateBlock({ title: 'x' }), 'h2')], [0, 1]);
+  assert.ok(styleAt(styles, '.state h1', 'font') && styleAt(styles, '.state h1', 'font') === styleAt(styles, '.state h2', 'font'));
+});
+
+test('a load that fails is announced, and Try again does not lose keyboard focus', async () => {
+  const { renderError } = await import('../public/ui/states.js');
+  const did = [];
+  view.focus = () => did.push('focus main');
+  renderError(() => did.push('retry'));
+  assert.match(view.innerHTML, /<div class="state" role="alert">/);
+  dom.get('retry').dispatchEvent({ type: 'click' });
+  assert.deepEqual(did, ['focus main', 'retry'], 'focus moves before the pressed button is taken away');
+});
