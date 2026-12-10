@@ -95,6 +95,7 @@ export function setupAdd({ rerender, reload }) {
       // This video, removed a moment ago, is still on the server while Undo is open: finish that first.
       const removal = finishRemoval(video);
       if (removal) await removal;
+      if (!current(token)) return; // cancelled meanwhile: nothing has been asked of the server yet
       const res = await fetch('/api/queue', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

@@ -244,3 +244,17 @@ test('Add video: another video leaves the removal open; a short link, which can 
   assert.deepEqual(requests.map((r) => r.url).filter((u) => u.endsWith('/j1')), ['/api/queue/j1']);
   t.mock.timers.tick(UNDO_MS);
 });
+
+test('Add video: cancelled while the DELETE of the same video is under way, it is not queued again', async (t) => {
+  const old = entry('k1');
+  const { requests, answer } = start(t, old, entry('k2'));
+  home().remove('k1');
+  dom.get('add-dialog').showModal();
+  dom.get('add-url').value = old.video.url;
+  dom.get('add-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+  assert.deepEqual(requests.map((r) => r.method), ['DELETE']);
+  dom.get('add-dialog').close();
+  await answer(0, 200);
+  assert.deepEqual(requests.map((r) => r.method), ['DELETE'], 'nothing was asked after Cancel');
+  assert.deepEqual(ids(), ['k2']);
+});
