@@ -53,6 +53,7 @@ Fixes from the review of 0.2.0.
   have a decimal comma.
 - **Offline use.** Switching it off also holds for pages that are still open and for other tabs. An update that is cut
   short keeps the recipes already saved, and a new version waits for a running kitchen timer before it reloads.
+  The page no longer waits for the web fonts, which left it blank on a weak signal: it starts in a system font.
 - **Cook mode and timers.** A timer says which recipe it belongs to when that is not the one on screen, and the arrow
   keys keep working after a control goes away. After a recipe is edited, cook mode opens at a step that skips nothing:
   it may show one again, where it could jump over one before. A running timer stays with its own step; when that step
