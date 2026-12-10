@@ -675,7 +675,7 @@ p { text-wrap: pretty; }
 .sticky-cta.is-on { transform: none; visibility: visible; }
 body.has-sticky { padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom)); }
 /* A focused link or question is scrolled to above the bar, not behind it. */
-html:has(body.has-sticky) { scroll-padding-bottom: calc(var(--s-8) + env(safe-area-inset-bottom)); }
+html:has(body.has-sticky) { scroll-padding-bottom: calc(var(--s-8) + var(--s-3) + env(safe-area-inset-bottom)); }
 @media (min-width: 1280px) {
   html:has(body.has-sticky) { scroll-padding-bottom: 0; }
   .sticky-cta { display: none; }

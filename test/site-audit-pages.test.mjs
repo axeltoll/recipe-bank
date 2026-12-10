@@ -110,9 +110,10 @@ test('the device check claims the pages it opens, and the analysis figure the fi
 
 test('the fixed action bar and scrolling boxes leave the focused element and its ring in view', async () => {
   const css = await read('site', 'css', 'site.css');
-  // The bar is fixed to the bottom below 1280 px: without room there, Tab puts the next link or question under it.
+  // The bar (a 48 px button, 8 px above and below, a border: 65 px) is fixed to the bottom below 1280 px: without room
+  // there, Tab puts the next link or question under it. --s-8 is 64 px, so the ring needs --s-3 more.
   assert.match(css, /\.sticky-cta \{\s*position: fixed;[^}]*bottom: 0;/);
-  assert.match(css, /\nhtml:has\(body\.has-sticky\) \{ scroll-padding-bottom: calc\(var\(--s-8\) \+ env\(safe-area-inset-bottom\)\); \}/);
+  assert.match(css, /\nhtml:has\(body\.has-sticky\) \{ scroll-padding-bottom: calc\(var\(--s-8\) \+ var\(--s-3\) \+ env\(safe-area-inset-bottom\)\); \}/);
   assert.match(css, /@media \(min-width: 1280px\) \{\s*html:has\(body\.has-sticky\) \{ scroll-padding-bottom: 0; \}\s*\.sticky-cta \{ display: none; \}/);
   // A box that clips also cuts a ring drawn outside the element that fills it, so the ring goes inside.
   assert.match(css, /\.site-nav \{[^}]*overflow-x: auto;/);
