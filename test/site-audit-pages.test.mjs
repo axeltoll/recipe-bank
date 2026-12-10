@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadRecipes } from '../server.mjs';
-import { ingredientKeys } from '../lib/recipe.mjs';
+import { ingredientKeys, validateRecipe } from '../lib/recipe.mjs';
+import { validateSchema } from '../lib/json-schema.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const read = (...path) => readFile(join(ROOT, ...path), 'utf8');
@@ -43,4 +44,32 @@ test('the tour of a recipe page names the copy button as the dashboard does, and
   assert.ok(tour.includes(`<strong>${label}.</strong>`), `the tour names the button "${label}"`);
   assert.match(recipe, /This link can't be embedded\./);
   assert.match(text(tour), /The original video is embedded from its platform, or linked when it cannot be embedded,/);
+});
+
+test('the format pages name the rules npm run validate takes from the JSON Schema', async () => {
+  // Each change passes validateRecipe and still fails npm run validate, which applies the schema after it.
+  const schema = JSON.parse(await read('schema', 'recipe.schema.json'));
+  const good = JSON.parse(await read('recipes', 'banana-milk.json'));
+  const nutrition = { per: 'glass', basis: 'description', calories: 100 };
+  assert.deepEqual(validateSchema(schema, { ...good, nutrition }), []);
+  for (const change of [
+    { creator: { ...good.creator, handle: 'nameonly' } },
+    { nutrition: { calories: 100 } },
+    { nutrition: { ...nutrition, basis: 'unstated' } },
+    { nutrition: { ...nutrition, calories: '100' } },
+  ]) {
+    const recipe = { ...good, ...change };
+    assert.deepEqual(validateRecipe(recipe, good.id), [], JSON.stringify(change));
+    assert.ok(validateSchema(schema, recipe).length, JSON.stringify(change));
+  }
+  assert.match(validateRecipe({ ...good, creator: { ...good.creator, url: 'example.com' } }, good.id).join(), /creator\.url/);
+
+  const rules = text(/<h2 id="validate">[\s\S]*?(?=<h2 id="queue">)/.exec(await page('recipe-format.html'))[0]);
+  assert.match(rules, /schema\/recipe\.schema\.json/);
+  assert.match(rules, /handle starts with @/);
+  assert.match(rules, /nutrition has a per and a basis other than unstated, with the calories and macros as numbers/);
+  assert.match(rules, /creator\.url is an http or https link when present/);
+  const sheet = text(/<h2 id="cs-top">[\s\S]*?<\/table>/.exec(await page('recipe-format-cheatsheet.html'))[0]);
+  assert.match(sheet, /handle \(starts with @\)/);
+  assert.match(sheet, /nutrition Optional, only as stated; per and basis required/);
 });
