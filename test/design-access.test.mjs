@@ -105,3 +105,24 @@ test('what Tab brings into view stops above the bars stuck to the bottom of the 
     assert.match(styleAt(styles, 'html', 'scroll-padding-bottom', width) ?? '', /^calc\(var\(--tap\) \+ .*safe-area-inset-bottom/);
   }
 });
+
+const steps = [{ text: 'Pat the chicken dry.', t: 17 }, { text: 'Simmer for 10 minutes.', t: 40 }];
+const dish = makeRecipe('dish', 1, { components: [{ name: 'Main', ingredients: [], steps }] });
+async function cookMarkup() {
+  const { openCook, closeCook } = await import('../public/ui/cook.js');
+  const cook = dom.get('cook');
+  Object.assign(cook, { querySelector: () => ({}), querySelectorAll: () => [], contains: () => false });
+  openCook(dish, { canWatch: true });
+  const found = { markup: cook.innerHTML, watch: dom.get('cook-watch') };
+  return { ...found, close: closeCook };
+}
+
+test('cook mode below desktop: no control under the open ingredient list can be reached; the step is still announced', () => {
+  const stage = ".cook-ings[data-open='true'] + .cook-stage";
+  for (const width of [390, 768]) {
+    assert.equal(styleAt(styles, '.cook-ings', 'position', width), 'absolute', 'the list lies over the step');
+    assert.equal(styleAt(styles, stage, 'visibility', width), 'hidden');
+    assert.equal(styleAt(styles, `${stage} > [aria-live]`, 'visibility', width), 'visible');
+  }
+  assert.equal(styleAt(styles, stage, 'visibility', 1280), 'visible', 'on a desktop the list is beside the step');
+});

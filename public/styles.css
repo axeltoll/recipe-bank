@@ -726,6 +726,9 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .cook-timers .timer .icon { width: 20px; height: 20px; }
 .cook-ings { position: absolute; inset: 0; z-index: 1; display: none; padding: var(--s-4) var(--gutter); background: var(--surface); overflow-y: auto; overscroll-behavior: contain; }
 .cook-ings[data-open='true'] { display: block; }
+/* The step lies under the open list: nothing in it takes focus there, but it is still announced. */
+.cook-ings[data-open='true'] + .cook-stage { visibility: hidden; }
+.cook-ings[data-open='true'] + .cook-stage > [aria-live] { visibility: visible; }
 .cook-ings .ing { font-size: var(--text-lg); }
 .cook-group h3 { margin: var(--s-4) 0 var(--s-1); color: var(--muted); font: 700 var(--text-md) / var(--lh-snug) var(--font-body); }
 .cook-group:first-child h3 { margin-top: 0; }
@@ -1039,6 +1042,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   /* Cook mode: ingredients as a side pane. */
   .cook-body { grid-template-columns: 380px minmax(0, 1fr); }
   .cook-ings, .cook-ings[data-open='false'] { position: static; display: block; border-right: 1px solid var(--line); }
+  .cook-ings[data-open='true'] + .cook-stage { visibility: visible; }
   .cook-tools .ing-toggle { display: none; }
   .cook-stage { padding: var(--s-7); }
 }

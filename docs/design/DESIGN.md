@@ -179,7 +179,7 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 - **Top bar** (pressed once): the recipe title, a **Keep screen on** switch, **Exit**.
 - **Stage:** the component name and "Step 4 of 20", then the step in `--text-cook`, at most 30ch wide, then a timer for each duration the step states (56 px tall).
 - **Foot** (pressed all the time, in thumb reach): progress, timers running for other steps, then a row with **Ingredients** and **Watch step**, then **Back** and **Next** at 56 px, Next twice as wide.
-- **Ingredients:** a checklist that shares its ticks with the recipe page. Below desktop it opens over the stage from the foot button and closes again when the step changes; from desktop it is a side pane (380 px, 460 px on wide).
+- **Ingredients:** a checklist that shares its ticks with the recipe page. Below desktop it opens over the stage from the foot button and closes again when the step changes, and the step's controls under it take no focus; from desktop it is a side pane (380 px, 460 px on wide).
 - **Screen:** a wake lock is held while cook mode is open and the switch is on, and taken again when the tab becomes visible. The switch is the state. Where the browser has no Wake Lock API the switch is off and disabled, and a line under the bar says to set a longer screen timeout; a refused lock switches it off and says why. Switching it off releases the lock and is remembered (`rb:wake`).
 - The step is remembered per recipe (`rb:cook:<id>`). Ticks are remembered per recipe (`rb:checked:<id>`) and survive a reload.
 
