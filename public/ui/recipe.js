@@ -2,7 +2,7 @@
 import { embedUrl } from '/lib/video.mjs';
 import { esc, mmss, formatDate, safeUrl } from '/lib/format.mjs';
 import {
-  ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks,
+  ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks, stepNames,
 } from '/lib/catalog.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
@@ -85,7 +85,8 @@ export function renderRecipe(id) {
   // Links from the recipe file are only rendered when they are http(s) (lib/format.mjs safeUrl).
   const videoUrl = safeUrl(r.video.url);
   const creatorUrl = safeUrl(r.creator.url);
-  // Steps are numbered across the parts, as in cook mode, so a timer started here is the same timer there.
+  // Steps are numbered across the parts, as in cook mode; a timer started here is the same timer there.
+  const names = stepNames(r);
   let counted = 0;
   const firstStep = r.components.map((c) => {
     const start = counted;
@@ -170,7 +171,7 @@ export function renderRecipe(id) {
                 <p class="step-text">${esc(s.text)}</p>
                 <div class="step-tools">${s.t == null ? '' : seekable
                   ? `<button type="button" class="ts" data-t="${Number(s.t)}" aria-label="Play from ${mmss(s.t)}">${icon('play')}<span>${mmss(s.t)}</span></button>`
-                  : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${firstStep[ci] + si + 1}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>
+                  : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${names[firstStep[ci] + si]}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>
               </li>`).join('')}
           </ol>` : '')).join('') : '<p class="muted">The video gives no method to follow.</p>'}
       </section>

@@ -238,6 +238,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
 - The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot; a timer of another recipe names that recipe.
+- A timer belongs to what its step says, not to the step's number. When the recipe is edited it stays with its step, also when the step moves. A timer whose step was removed or changed, or now reads the same as another, goes on in the foot of cook mode and rings as usual, under the number its step had.
 - When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one. The toast names the step, the recipe when another page is on screen, and every timer that ended at that moment.
 - Timers live in memory. They keep running while you move between pages and stop when the page is reloaded.
 

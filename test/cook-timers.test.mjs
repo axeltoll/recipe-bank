@@ -16,13 +16,14 @@ document.addEventListener = (type, fn) => { (heard[type] ??= []).push(fn); };
 document.dispatchEvent = () => {};
 const fire = (type, event) => { for (const fn of heard[type] ?? []) fn(event); };
 
+const unescapeHtml = (s) => s.replace(/&(lt|gt|quot|#39|amp);/g, (_, e) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[e]);
 /** A timer chip drawn from its markup. `box` is the tray or the step it is in. */
 globalThis.Element = class {};
 class Chip extends Element {
   constructor(html, box) {
     super();
     this.box = box;
-    this.dataset = Object.fromEntries([...html.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    this.dataset = Object.fromEntries([...html.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], unescapeHtml(m[2])]));
     this.parts = { '[data-timer-say]': { textContent: '' }, '[data-timer-text]': { textContent: '' } };
   }
   get isConnected() { return this.box.chips().includes(this); }
@@ -72,6 +73,7 @@ cook.contains = (el) => [...step.chips(), ...tray.chips(), dom.get('cook-next')]
 
 const { state, timersRunning } = await import('../public/ui/core.js');
 const { openCook, closeCook } = await import('../public/ui/cook.js');
+const { renderRecipe } = await import('../public/ui/recipe.js');
 
 const recipe = (id, n, ...texts) => makeRecipe(id, n, {
   title: id === 'rice' ? 'Plain rice' : 'Beef stew',
@@ -192,6 +194,8 @@ function cookEdited(texts) {
   cooking(r);
   return r;
 }
+const chipStates = () => step.chips().map((c) => c.dataset.state);
+const inTray = () => tray.chips().map((c) => c.text);
 
 test('cook mode resumes after the steps that were done, and an edit never makes it skip one', (t) => {
   const before = globalThis.localStorage;
@@ -227,4 +231,69 @@ test('cook mode resumes after the steps that were done, and an edit never makes 
     cookEdited(STEPS);
     assert.equal(text(), 'Rinse.', `a step number on its own, or a damaged value: ${JSON.stringify(old)}`);
   }
+});
+
+test('a running timer stays with its step when the recipe is edited, under its new number', (t) => {
+  clock(t);
+  t.after(() => { clearTimers(); closeCook(); state.recipes = [rice, stew]; });
+  cookEdited(['Rinse.', 'Simmer for 10 minutes.', 'Rest for 5 minutes.']);
+  press('ArrowRight');
+  tap(step.chips()[0]);
+  cookEdited(['Simmer for 10 minutes.', 'Rest for 5 minutes.']);
+  assert.deepEqual(chipStates(), ['running']);
+  assert.deepEqual(inTray(), []);
+  press('ArrowRight');
+  assert.deepEqual(chipStates(), ['idle'], 'the rest has not begun');
+  assert.deepEqual(inTray(), ['Step 1 · 10:00']);
+  cookEdited(['Rinse.', 'Soak for 10 minutes.', 'Simmer for 10 minutes.']);
+  press('ArrowRight');
+  assert.deepEqual(chipStates(), ['idle'], 'the soak has not begun');
+  assert.deepEqual(inTray(), ['Step 3 · 10:00']);
+});
+
+test('a running timer whose step is gone, changed or no longer clear stays in the tray and rings', (t) => {
+  clock(t);
+  t.after(() => { clearTimers(); closeCook(); state.recipes = [rice, stew]; });
+  const twice = ['Rest for 5 minutes.', 'Fold.', 'Rest for 5 minutes.'];
+  for (const [from, to] of [
+    [['Simmer for 5 minutes.', 'Serve.'], ['Serve.']],
+    [['Simmer for 5 minutes.', 'Serve.'], ['Simmer for 8 minutes.', 'Serve.']],
+    [twice, ['Fold.', 'Rest for 5 minutes.']],
+    [['Rest for 5 minutes.', 'Fold.'], twice],
+    [{ Rice: ['Rest for 5 minutes.'], Sauce: ['Stir.'] }, { Sauce: ['Rest for 5 minutes.', 'Stir.'] }],
+  ]) {
+    cookEdited(from);
+    tap(step.chips()[0]);
+    cookEdited(from);
+    assert.deepEqual(chipStates(), ['running'], 'not edited: on its step');
+    const r = cookEdited(to);
+    for (const s of r.components.flatMap((c) => c.steps)) {
+      assert.deepEqual(chipStates(), /minutes/.test(s.text) ? ['idle'] : [], s.text);
+      assert.deepEqual(inTray(), ['Step 1 · 5:00'], s.text);
+      press('ArrowRight');
+    }
+    t.mock.timers.tick(300_000);
+    assert.equal(dom.get('toast').textContent, 'Timer done: 5 min (Step 1)');
+    assert.deepEqual(inTray(), ['Step 1 · 5 min done']);
+    clearTimers();
+  }
+});
+
+test('two steps that read the same have their own timers, and the recipe page shows the timers of cook mode', (t) => {
+  clock(t);
+  t.after(() => { clearTimers(); closeCook(); state.recipes = [rice, stew]; });
+  const drawn = (html) => [...html.matchAll(/data-timer="([^"]*)"/g)].map((m) => m[1]);
+  cookEdited({ 'Rice & "peas"': ['Rest for 5 minutes.', 'Simmer for 10 minutes, then rest for 2 minutes.'], Sauce: ['Rest for 5 minutes.', 'Rest for 5 minutes.'] });
+  const chips = [];
+  for (let n = 0; n < 4; n++) {
+    chips.push(...drawn(dom.get('cook-timers').innerHTML));
+    press('ArrowRight');
+  }
+  assert.equal(new Set(chips).size, 5, 'each chip is a timer of its own');
+  closeCook();
+  const byId = document.querySelector;
+  document.querySelector = (sel) => (sel.startsWith('.recipe-') ? { addEventListener() {} } : byId(sel));
+  renderRecipe('rice');
+  document.querySelector = byId;
+  assert.deepEqual(drawn(dom.get('view').innerHTML), chips);
 });

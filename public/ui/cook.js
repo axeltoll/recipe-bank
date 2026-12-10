@@ -1,7 +1,7 @@
 // Cook mode: one step at a time in large type, in a full-window <dialog>, laid out for a phone held in one hand.
 // Everything pressed while cooking (ingredients, watch this step, timers, Back, Next) is at the bottom; the top
 // bar holds the two things pressed once: the "Keep screen on" switch and Exit.
-import { flattenSteps, withShownAmounts, saveStep, resumeStep } from '/lib/catalog.mjs';
+import { flattenSteps, withShownAmounts, saveStep, resumeStep, stepNames } from '/lib/catalog.mjs';
 import { clampIndex } from '/lib/nav.mjs';
 import { esc, mmss } from '/lib/format.mjs';
 import { $, $$, store, emit, icon, timerChips, paintTimers } from './core.js';
@@ -110,8 +110,8 @@ function renderStep() {
   $('#cook-where').textContent = `${multi ? `${s.component} · ` : ''}Step ${s.n} of ${s.of}`;
   $('#cook-text').textContent = s.text;
 
-  // The same keys as the recipe page (recipe id, step number across the parts): one timer, shown in both.
-  $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${s.n}`, s.text, `Step ${s.n}`);
+  // The same keys as the recipe page (recipe id, name of the step): one timer, shown in both.
+  $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${stepNames(recipe)[index]}`, s.text, `Step ${s.n}`);
   paintTimers();
 
   const watch = $('#cook-watch');
