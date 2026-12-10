@@ -255,11 +255,14 @@ function setUpUndo() {
 /**
  * Offer Undo for something that was just removed: "Week cleared  [Undo]", for 6 seconds, longer while hovered or
  * focused; Ctrl+Z or ⌘Z works too. `undo` puts it back. `commit` (optional) does the part that cannot be taken back,
- * when the time is up, when the next removal comes, or when the page closes.
+ * when the time is up, when the next removal comes, or when the page closes. Returns a function that ends the offer
+ * now, with its `commit`; it does nothing once the offer is over.
  */
 export function undoToast(label, { undo, commit } = {}) {
   if (!undoQueue) setUpUndo();
   undoBar.returnTo = undoBar.contains(document.activeElement) ? undoBar.returnTo : document.activeElement;
-  undoQueue.offer({ label, undo, commit });
+  const action = { label, undo, commit };
+  undoQueue.offer(action);
   announce(`${label}. Undo is available.`);
+  return () => undoQueue.flush(action);
 }

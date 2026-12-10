@@ -5,7 +5,7 @@ import { parseVideoUrl } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
-import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats } from './core.js';
+import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats, addQueued, finishRemoval } from './core.js';
 import { copyButton, endCopied } from './press.js';
 
 /** What the hint under the link says about a parsed link (or null). */
@@ -88,15 +88,19 @@ export function setupAdd({ rerender, reload }) {
     submit.disabled = true;
     submit.setAttribute('aria-busy', 'true');
     submit.textContent = 'Adding…';
+    const payload = { url: url.value, note: $('#add-note').value, ...(web.checked ? { allowWeb: true } : {}) };
     try {
+      // This video, removed a moment ago, is still on the server while Undo is open: finish that first.
+      const removal = finishRemoval(video);
+      if (removal) await removal;
       const res = await fetch('/api/queue', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: url.value, note: $('#add-note').value, ...(web.checked ? { allowWeb: true } : {}) }),
+        body: JSON.stringify(payload),
       });
       const body = await res.json();
       if (res.status === 201 && body.entry) {
-        state.queue.push(body.entry);
+        addQueued(body.entry);
         const live = current(token);
         if (live) dlg.close();
         renderStats();

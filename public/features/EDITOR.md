@@ -113,5 +113,5 @@ back on the page.
 
 Every control has a label; repeated rows carry their number ("Ingredient 3 amount"). Add, remove and reorder are
 buttons (↑ ↓ ✕), keyboard focus follows the row that moved or the next row after a removal, and **Undo** restores the
-last removed ingredient, step, part, gap or note. All targets are at least 44 px. Every string from data or oEmbed is
+last removed ingredient, step, part, gap, note or nutrition block. All targets are at least 44 px. Every string from data or oEmbed is
 escaped before it reaches the page.

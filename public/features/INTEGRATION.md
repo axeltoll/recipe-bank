@@ -34,11 +34,13 @@ const week = mount(document.querySelector('#week'), { recipes: state.recipes });
 week.update({ recipes: state.recipes });
 ```
 
-Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `true`); `title` (default `'Week plan'`); `css`; `onChange(plan)`.
+Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `true`); `title` (default `'Week plan'`); `css`; `onChange(plan)`; `undoToast(label, { undo })` (called after **Remove** and **Clear week**, to offer Undo; `rb.undoToast` in the dashboard, no Undo without it).
 
 Controller: `getPlan()`, `setPlan(plan)`, `add(recipeId, day)`, `update({ recipes, plan, … })`, `destroy()`.
 
 Event `rb:plan-change`, `detail: { plan, source }`.
+
+Undo puts the meals back on their day in their old order and keeps what was planned, moved or removed since (`undoPlanChange` in `lib/plan.mjs`). It can come after `destroy()`: then it changes the stored plan and fires `rb:plan-change` on `document`, or it changes the week plan that has been mounted on the same storage meanwhile.
 
 A plan is `{ version: 1, items: [{ recipe: '<recipe id>', day: 'mon' … 'sun' | null }] }`; `null` means "this week, any day". The same recipe can be on several days (cook it twice); the shopping list counts that. Recipes that are no longer in the bank are hidden, not deleted from storage.
 
@@ -60,7 +62,7 @@ const shop = mount(document.querySelector('#shop'), { recipes: state.recipes });
 
 By default it follows the stored week plan and re-renders on every `rb:plan-change` (from this tab) and on `storage` events (from other tabs). Pass `plan` to show a fixed set instead, for example "shopping list for these two recipes": `{ plan: { items: [{ recipe: 'a', day: null }, { recipe: 'b', day: null }] }, persist: false }`.
 
-Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticked items in `'rb:shopping-checked'`); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `copyButton` (optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`, so the Copy list button reports the copy itself and shows the text when the clipboard is blocked); `css`.
+Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticked items in `'rb:shopping-checked'`); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `copyButton` (optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`, so the Copy list button reports the copy itself and shows the text when the clipboard is blocked); `css`; `undoToast(label, { undo })` (called after **Untick all**, and after the pantry's × and **Reset**, to offer Undo; works like the week plan's, and keeps what was ticked since).
 
 Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`), `getText()`, `update({ recipes, plan })`, `destroy()`.
 

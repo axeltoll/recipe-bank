@@ -99,6 +99,19 @@ test('undo: flush (page hidden) commits at once; an action without a commit is f
   assert.equal(queue.flush(), true);
 });
 
+test('undo: an action can be finished early, and only that one', () => {
+  const c = clock();
+  const { queue, log } = undoWith(c);
+  const action = (label) => ({ label, undo: () => log.push(`undo ${label}`), commit: () => log.push(`commit ${label}`) });
+  const [a, b] = [action('a'), action('b')];
+  queue.offer(a);
+  assert.equal(queue.flush(a), true);
+  queue.offer(b);
+  assert.equal(queue.flush(a), false, 'a is over: b stays open');
+  assert.equal(queue.undo(), true);
+  assert.deepEqual(log, ['commit a', 'undo b']);
+});
+
 test('flash: shows once, a second press keeps it up for its full time, then it reverts', () => {
   const c = clock();
   const log = [];

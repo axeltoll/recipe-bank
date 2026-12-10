@@ -8,6 +8,7 @@ import {
 import { copyButton } from './press.js';
 import { renderMissing } from './states.js';
 import { openCook } from './cook.js';
+import { undoToast } from './press.js';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',
@@ -37,14 +38,35 @@ function gapsCallout(r, level) {
     </div>`;
 }
 
+/** The ticked ingredients. Only a list of keys is a saved checklist; anything else in storage starts empty. */
+function readChecked(id) {
+  const saved = store.get(`rb:checked:${id}`, []);
+  const checked = new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === 'string') : []);
+  return checked;
+}
+
+let shown = null; // the last recipe page drawn: { id, reset: its Untick all button, setChecked }
+
+/** Undo "Untick all": tick `keys` again, on that recipe's page when it is showing, else in storage alone. */
+function tickAgain(r, keys) {
+  if (shown?.id === r.id && $('#ing-reset') === shown.reset) {
+    for (const key of keys) shown.setChecked(key, true);
+    return;
+  }
+  const checked = readChecked(r.id);
+  for (const key of keys) {
+    checked.add(key);
+    store.set(`rb:checked:${r.id}`, [...checked]);
+    emit('check', { recipe: r, key, checked: true, all: [...checked] });
+  }
+}
+
 export function renderRecipe(id) {
   const r = state.recipes.find((x) => x.id === id);
   if (!r) return renderMissing('recipe');
   document.title = `${r.title} · Recipe Bank`;
 
-  // Only a list of keys is a saved checklist; anything else in storage (an object, a number) starts empty.
-  const saved = store.get(`rb:checked:${r.id}`, []);
-  const checked = new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === 'string') : []);
+  const checked = readChecked(r.id);
   const multi = r.components.length > 1;
   const partial = r.status === 'partial';
   const steps = stepCount(r);
@@ -175,8 +197,7 @@ export function renderRecipe(id) {
     if (on) checked.add(key);
     else checked.delete(key);
     store.set(`rb:checked:${r.id}`, [...checked]);
-    const box = $(`[data-check="${key}"]`, view);
-    if (box) box.checked = on;
+    for (const box of $$(`[data-check="${key}"]`)) box.checked = on; // here and in an open cook mode
     progress();
     emit('check', { recipe: r, key, checked: on, all: [...checked] });
   };
@@ -185,9 +206,12 @@ export function renderRecipe(id) {
     if (e.target.dataset?.check != null) setChecked(e.target.dataset.check, e.target.checked);
   });
   $('#ing-reset').addEventListener('click', () => {
-    for (const key of [...checked]) setChecked(key, false);
+    const keys = [...checked];
+    for (const key of keys) setChecked(key, false);
     $('#ing-h').closest('.panel').querySelector('input')?.focus();
+    if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r, keys) });
   });
+  shown = { id: r.id, reset: $('#ing-reset'), setChecked };
 
   const playFrom = (t) => {
     const frame = $('#player iframe');

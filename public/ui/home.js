@@ -77,7 +77,7 @@ export function renderHome() {
           <div class="grid" id="grid" data-view="${listMode ? 'list' : 'grid'}"></div>
         </section>
         <section class="queue-section" id="queue-section" aria-labelledby="queue-h" hidden>
-          <div class="section-head"><h2 id="queue-h">In the queue</h2><p>Waiting for the research agent</p></div>
+          <div class="section-head"><h2 id="queue-h" tabindex="-1">In the queue</h2><p>Waiting for the research agent</p></div>
           <div class="queue" id="queue"></div>
         </section>
       </div>
@@ -153,7 +153,7 @@ export function renderHome() {
   });
   grid.addEventListener('keydown', onGridKey);
 
-  $('#queue').addEventListener('click', async (e) => {
+  $('#queue').addEventListener('click', (e) => {
     const copyBtn = e.target.closest('[data-copy]');
     if (copyBtn) {
       const x = state.queue.find((q) => q.id === copyBtn.dataset.copy);
@@ -161,7 +161,14 @@ export function renderHome() {
       return;
     }
     const removeBtn = e.target.closest('[data-remove]');
-    if (removeBtn && (await removeQueued(removeBtn.dataset.remove, removeBtn))) renderQueue();
+    if (!removeBtn) return;
+    const row = $$('[data-remove]', $('#queue')).indexOf(removeBtn);
+    if (!removeQueued(removeBtn.dataset.remove, renderQueue)) return;
+    renderQueue();
+    // The pressed button is gone: on to the next Remove, else the heading, else (an empty queue) Add video.
+    const rows = $$('[data-remove]', $('#queue'));
+    const next = rows[Math.min(row, rows.length - 1)] ?? ($('#queue-section').hidden ? $('#open-add') : $('#queue-h'));
+    next.focus({ preventScroll: true });
   });
 
   renderChips();
@@ -356,9 +363,20 @@ export function onGridKey(e) {
   if (next !== index) links[next].focus();
 }
 
-export function renderQueue() {
+/** Where keyboard focus is in the queue section, as a selector that finds the same control after a redraw. */
+function queueFocus() {
+  const el = document.activeElement?.closest?.('#queue button, #queue a');
+  if (!el) return null;
+  const [name, value] = el.dataset.remove != null ? ['data-remove', el.dataset.remove]
+    : el.dataset.copy != null ? ['data-copy', el.dataset.copy] : ['href', el.getAttribute('href')];
+  return `[${name}="${CSS.escape(value)}"]`;
+}
+
+/** Draw the queue section; does nothing when home isn't showing. Focus goes to Remove of `focusId`, or stays put. */
+export function renderQueue(focusId) {
   const section = $('#queue-section');
   if (!section) return;
+  const focus = focusId ? `[data-remove="${CSS.escape(focusId)}"]` : queueFocus();
   const items = waiting(state.queue);
   section.hidden = items.length === 0;
   $('#queue').innerHTML = items.map((x) => {
@@ -381,4 +399,5 @@ export function renderQueue() {
         </div>
       </article>`;
   }).join('');
+  if (focus) $(focus, $('#queue'))?.focus();
 }
