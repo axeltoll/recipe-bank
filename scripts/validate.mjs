@@ -45,7 +45,7 @@ let files = [];
 try {
   files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json')).sort();
 } catch (e) {
-  fail('recipes', e.code === 'ENOENT' ? 'recipes/ is missing' : `recipes/ could not be read (${e.message})`);
+  fail('recipes', e.code === 'ENOENT' ? `recipes/ is missing in ${ROOT}` : `recipes/ could not be read (${e.message})`);
 }
 const seen = new Map();
 for (const f of files) {

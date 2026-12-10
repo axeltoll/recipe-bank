@@ -10,7 +10,7 @@
 
 import './node-version.mjs';
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { migrate } from '../lib/migrate.mjs';
 import { SCHEMA_VERSION, validateRecipe } from '../lib/recipe.mjs';
 
@@ -32,7 +32,7 @@ let files = null; // null: the folder could not be read
 try {
   files = (await readdir(DIR)).filter((f) => f.endsWith('.json')).sort();
 } catch (e) {
-  fail('recipes', e.code === 'ENOENT' ? 'recipes/ is missing' : `recipes/ could not be read (${e.message})`);
+  fail('recipes', e.code === 'ENOENT' ? `recipes/ is missing in ${dirname(DIR)}` : `recipes/ could not be read (${e.message})`);
 }
 
 for (const f of files ?? []) {
