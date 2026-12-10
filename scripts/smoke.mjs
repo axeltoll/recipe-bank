@@ -157,6 +157,8 @@ async function smoke(page, origin, label, recipes, fileCount) {
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Home', code: 'Home', modifiers: 2 });
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Home', code: 'Home', modifiers: 2 });
       const count = await page.evaluate(`document.querySelectorAll(${q(SELECTORS.timestamp)}).length`);
+      const timed = recipe.components.flatMap((c) => c.steps).filter((s) => s.t != null).length;
+      assert.equal(count, timed, 'one button per step with a timestamp');
       const seen = new Set();
       for (let i = 0; i < 300 && seen.size < count; i++) {
         await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
