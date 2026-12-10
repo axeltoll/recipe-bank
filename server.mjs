@@ -18,6 +18,7 @@ import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
 import { isMain } from './scripts/is-main.mjs';
+import { startServer } from './scripts/listen.mjs';
 
 const ROOT = resolve(import.meta.dirname);
 
@@ -27,8 +28,6 @@ export function defaultDataDir(env = process.env) {
 }
 
 const DATA_ROOT = defaultDataDir();
-const PORT = Number(process.env.PORT ?? 4780);
-const HOST = process.env.HOST ?? '127.0.0.1';
 const QUEUE_BODY_LIMIT = 10_000;
 const RECIPE_BODY_LIMIT = 500_000;
 
@@ -576,5 +575,5 @@ export const handleRequest = createHandler();
 export const server = createServer(handleRequest);
 
 if (isMain(import.meta.url)) {
-  server.listen(PORT, HOST, () => console.log(`Recipe Bank → http://${HOST}:${PORT}`));
+  startServer(server, { label: 'Recipe Bank', portVar: 'PORT', port: process.env.PORT, defaultPort: 4780 });
 }

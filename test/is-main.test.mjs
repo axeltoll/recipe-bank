@@ -82,7 +82,7 @@ test('npm start listens on this machine only and says where', async (t) => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts.start, 'node server.mjs');
   const env = { PORT: '0', HOST: undefined, RECIPE_BANK_DIR: await scratch(t) };
-  assert.equal(await firstLine(t, join(ROOT, 'server.mjs'), env), 'Recipe Bank → http://127.0.0.1:0\n');
+  assert.match(await firstLine(t, join(ROOT, 'server.mjs'), env), /^Recipe Bank → http:\/\/127\.0\.0\.1:[1-9]\d*\n$/);
 });
 
 test('the dashboard server, started through a symlinked folder, listens', async (t) => {

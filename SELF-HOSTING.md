@@ -78,6 +78,7 @@ Open [recipes/gochujang-chicken-thighs.json](recipes/gochujang-chicken-thighs.js
 
 ## Troubleshooting
 
+- **Port already in use:** another copy of the dashboard may still run; stop it, or use another port: `PORT=4781 npm start` (in PowerShell `$env:PORT=4781; npm start`). An empty `PORT` or `HOST` counts as not set.
 - **Missing tools:** rerun `npm run doctor` in the same terminal as the agent. Restart the terminal after changing `PATH`. Without `yt-dlp`, the capture helper reports the missing tool and exits; the dashboard still runs.
 - **No speech-to-text:** verify the CLI name and `RECIPE_BANK_STT_MODEL`, its format and local dependencies. Caption-only analysis is still possible. A found engine does not mean a model is installed. The helper refuses a nonexistent model path.
 - **No captions or access denied:** inspect the report and tool logs in the private store. Captions may be unavailable, automatic or in another language. Failed platform access must be recorded as a limitation. Retry only with access you are allowed to use; do not guess a recipe from a title.
