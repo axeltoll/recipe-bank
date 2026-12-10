@@ -52,7 +52,11 @@ class El {
   focus() { document.activeElement = this; }
   select() { this.selected = true; }
   getBoundingClientRect() { return { left: 0, top: 100, bottom: 144, width: 80 }; }
-  fire(type, event = {}) { for (const fn of this.handlers[type] ?? []) fn(event); return event; }
+  /** The event reaches this element, then the ones around it until a handler stops it. */
+  fire(type, event = {}) {
+    for (let el = this; el && !event.stopped; el = el.parent) for (const fn of el.handlers[type] ?? []) fn(event);
+    return event;
+  }
 }
 
 globalThis.document = {
@@ -83,12 +87,18 @@ const { copyButton, explainDisabled, undoToast } = await import('../public/ui/pr
 
 // ---------- a blocked copy ----------
 
-test('blocked copy: the text is selected in a labelled box; Escape closes only the box and goes back to the button', async () => {
+/** Press a copy button; `box` is what appears after it, with the text in `field` and the Close button in `close`. */
+async function blockedCopy() {
   const btn = buttonIn();
   assert.equal(await copyButton(btn, 'the text'), false);
   const box = btn.parent.children[btn.parent.children.indexOf(btn) + 1];
+  const [field, close] = ['textarea', 'button'].map((tag) => box.children.find((c) => c.tag === tag));
+  return { btn, box, field, close };
+}
+
+test('blocked copy: the text is selected in a labelled box; Escape closes only the box and goes back to the button', async () => {
+  const { btn, box, field } = await blockedCopy();
   assert.equal(box.className, 'press-copy-box');
-  const field = box.children.find((c) => c.tag === 'textarea');
   const label = box.children.find((c) => c.tag === 'label');
   assert.equal(label.htmlFor, field.id);
   assert.equal(field.value, 'the text');
@@ -102,6 +112,24 @@ test('blocked copy: the text is selected in a labelled box; Escape closes only t
   assert.deepEqual([esc.prevented, esc.stopped], [true, true], 'an open dialog around it stays open');
   assert.equal(box.isConnected, false);
   assert.equal(document.activeElement, btn);
+});
+
+test('blocked copy: the Close button does the same for a tap, and so does Escape while it has focus', async () => {
+  for (const leave of [
+    (close) => close.fire('click', event(close)),
+    (close) => {
+      const esc = close.fire('keydown', event(close, { key: 'Escape' }));
+      assert.deepEqual([esc.prevented, esc.stopped], [true, true]);
+    },
+  ]) {
+    const { btn, box, close } = await blockedCopy();
+    assert.equal(close.textContent, 'Close');
+    assert.equal(close.type, 'button', 'it does not submit the form around it');
+    close.focus();
+    leave(close);
+    assert.equal(box.isConnected, false);
+    assert.equal(document.activeElement, btn);
+  }
 });
 
 // ---------- gray with a reason ----------
