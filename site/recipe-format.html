@@ -204,7 +204,7 @@
                 <span>Terminal</span>
                 <button type="button" class="btn btn-small btn-ghost" data-copy-from="keys-command" hidden>Copy</button>
               </div>
-              <pre tabindex="0" aria-label="Command that lists the ingredient keys in use"><code id="keys-command">grep -h '"key"' recipes/*.json | sort -u</code></pre>
+              <pre tabindex="0" aria-label="Command that lists the ingredient keys in use"><code id="keys-command">grep -oh '"key": *"[^"]*"' recipes/*.json | sort -u</code></pre>
             </div>
 
             <h2 id="steps">Steps and timestamps</h2>

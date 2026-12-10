@@ -2,8 +2,11 @@
 // depends on. Found by reading every page next to the module that does the work; nothing here runs a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { loadRecipes } from '../server.mjs';
+import { ingredientKeys } from '../lib/recipe.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const read = (...path) => readFile(join(ROOT, ...path), 'utf8');
@@ -23,4 +26,12 @@ test('the home page promises a jump to the moment in the video for YouTube only'
   const claims = sentences(text(/<main[\s\S]*<\/main>/.exec(html)[0])).filter((s) => /jump to|play the video from|plays the embedded video from/.test(s));
   assert.equal(claims.length, 3, 'the hero, how it works and the showcase note speak of it');
   for (const s of claims) assert.match(s, /YouTube/, s);
+});
+
+test('the command on the recipe format page lists the ingredient keys in use, each once', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, async () => {
+  const command = text(/<code id="keys-command">([\s\S]*?)<\/code>/.exec(await page('recipe-format.html'))[1]);
+  const lines = execFileSync('sh', ['-c', command], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
+  const listed = lines.map((line) => /^"key": *"([^"]*)"$/.exec(line)?.[1] ?? line);
+  const { recipes } = await loadRecipes(join(ROOT, 'recipes'));
+  assert.deepEqual(listed.sort(), [...new Set(recipes.flatMap(ingredientKeys))].sort());
 });
