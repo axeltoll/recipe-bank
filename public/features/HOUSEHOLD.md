@@ -21,7 +21,7 @@ Both accept `storage`, a Storage-compatible object for embedding/tests; `storage
 - `recipe-bank:household`: the normalized profile.
 - `recipe-bank:budget`: `{ budget, shops }`, written together when settings or shops change.
 
-Only documented fields are persisted. Changing a currency retains all shops; amounts are never converted. Invalid saved shops are skipped with a visible warning. A budget open in two tabs follows what the other tab saves (the `storage` event), so neither writes over the other's shops; the household form does not follow another tab, and the last save wins. There is no account, backend, or automatic collection of costs. Optional shop notes are short, device-local purchase notes; the household has no names or free-text person fields.
+Only documented fields are persisted. Changing a currency retains all shops; amounts are never converted. Invalid saved shops are skipped with a visible warning. The household and the budget, open in two tabs, follow what the other tab saves (the `storage` event), so neither tab puts old data back: the form shows the saved values, and what is typed but not saved stays. A `profile` or `household` passed in is not replaced. No change event fires for it; the mounted budget counts the new people by itself. There is no account, backend, or automatic collection of costs. Optional shop notes are short, device-local purchase notes; the household has no names or free-text person fields.
 
 ## Household contract and week-plan integration
 

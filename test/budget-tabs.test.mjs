@@ -1,7 +1,8 @@
-// The food budget in two open tabs, and what is typed in its forms when the page redraws around them.
+// The household and the food budget in two open tabs, and what is typed in their forms when a page redraws around them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, BUDGET_KEY } from '../public/features/budget.mjs';
+import { mount as mountHousehold, HOUSEHOLD_KEY } from '../public/features/household.mjs';
 
 const today = '2026-12-10';
 const shop = (total, extra = {}) => ({ date: today, total, currency: 'SEK', ...extra });
@@ -16,7 +17,7 @@ function twoTabs(t) {
   globalThis.addEventListener = (type, fn) => { if (type === 'storage') listeners.add(Object.assign(fn, { tab: mounting })); };
   globalThis.removeEventListener = (type, fn) => listeners.delete(fn);
   t.after(() => Object.assign(globalThis, { addEventListener, removeEventListener }));
-  const open = () => {
+  const open = (household = {}) => {
     const tab = {};
     const storage = {
       getItem: (k) => data.get(k) ?? null,
@@ -28,10 +29,12 @@ function twoTabs(t) {
     mounting = tab;
     tab.root = page();
     tab.budget = mount(tab.root, { storage, today });
+    tab.home = page();
+    tab.household = mountHousehold(tab.home, { storage, ...household });
     tabs.push(tab);
     return tab;
   };
-  return { open, listeners, stored: () => JSON.parse(data.get(BUDGET_KEY)) };
+  return { open, listeners, stored: (key = BUDGET_KEY) => JSON.parse(data.get(key)) };
 }
 
 /** A mount point whose form controls keep a value, a default and their form, from the markup it holds. */
@@ -56,7 +59,8 @@ function page() {
     return controls;
   };
   const el = Object.assign(new EventTarget(), {
-    innerHTML: '', contains: () => true, querySelector: () => null,
+    innerHTML: '', contains: () => true, summary: { innerHTML: '' },
+    querySelector: (sel) => (sel === '.rb-budget-summary' ? el.summary : null),
     querySelectorAll: (sel) => (sel.startsWith('form input') ? read() : []),
   });
   const fire = (type, target) => {
@@ -117,7 +121,26 @@ test('a shop added in another tab is not lost when this tab saves next', (t) => 
   const before = a.root.innerHTML;
   for (const fn of listeners) fn({ key: 'rb:week-plan', newValue: '{}' });
   assert.equal(a.root.innerHTML, before);
-  a.budget.destroy();
-  b.budget.destroy();
+  for (const tab of [a, b]) { tab.budget.destroy(); tab.household.destroy(); }
   assert.equal(listeners.size, 0);
+});
+
+test('the household form follows another tab, keeps what is typed, and the budget counts the new people', (t) => {
+  const { open, stored } = twoTabs(t);
+  const [a, b] = [open(), open()];
+  const fixed = open({ profile: { people: { adult: 4 } } });
+  a.root.send('shop', { total: '30' });
+  a.home.type('household', { 'people.teen': '1', 'factor.age.toddler': '0,3' });
+  b.home.send('household', { 'people.adult': '3', portionSize: 'hearty' });
+  assert.equal(a.home.control('household', 'people.adult').value, '3');
+  assert.equal(a.home.control('household', 'portionSize').value, 'hearty');
+  assert.equal(a.home.control('household', 'people.teen').value, '1', 'typed here, not saved yet');
+  assert.match(a.home.innerHTML, /<strong>3 adults<\/strong>/);
+  assert.match(a.root.summary.innerHTML, /Per person<\/dt><dd>SEK\s*10\.00/);
+  assert.equal(fixed.home.control('household', 'people.adult').value, '4', 'a profile passed in is not replaced');
+
+  a.home.send('household');
+  const { people, portionSize, portionFactors } = stored(HOUSEHOLD_KEY);
+  assert.deepEqual([people.adult, people.teen, portionSize, portionFactors.age.toddler], [3, 1, 'hearty', 0.3]);
+  assert.match(b.home.innerHTML, /<strong>3 adults, 1 teen aged 14-17<\/strong>/);
 });

@@ -1,6 +1,6 @@
 import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, validateProfile, servingsPerMeal, describeProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
-  refuseField, allowResubmit } from './shared.mjs';
+  refuseField, allowResubmit, keepTyped } from './shared.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
@@ -74,10 +74,21 @@ export function mount(element, options = {}) {
     element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();
     emit(element, 'recipe-bank:household-change', { profile: normalizeProfile(profile), servingsPerMeal: servingsPerMeal(profile) });
   };
+  // Another tab saved the household: show it here too, or the next Save in this tab would put the old one back.
+  // Not while this tab cannot save, nor over a profile the page passed in.
+  const otherTab = (event) => {
+    if (event.key !== HOUSEHOLD_KEY || !available || options.profile) return;
+    const now = readStored(storage, HOUSEHOLD_KEY, null).value;
+    if (!now) return;
+    profile = normalizeProfile(now);
+    keepTyped(element, render);
+  };
+  globalThis.addEventListener?.('storage', otherTab);
   element.addEventListener('submit', submit);
   element.addEventListener('input', allowResubmit);
   render();
   return { destroy() {
+    globalThis.removeEventListener?.('storage', otherTab);
     element.removeEventListener('submit', submit);
     element.removeEventListener('input', allowResubmit);
     element.innerHTML = '';

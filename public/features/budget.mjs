@@ -2,7 +2,7 @@ import { validateBudget, validateShop, readAmount, withAmountProblem, summary, f
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
-  refuseField, allowResubmit } from './shared.mjs';
+  refuseField, allowResubmit, keepTyped } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
@@ -112,18 +112,6 @@ export function mount(element, options = {}) {
     try { report = summary(budget, shops, { household, today: today() }); } catch { /* The rendered error explains overflow. */ }
     emit(element, 'recipe-bank:budget-change', { budget: cleanBudget(budget), shops: shops.map(cleanShop), summary: report });
   };
-  /** Redraw with `draw`. What the reader has typed stays, except in the form `sent` that was just used. */
-  const keepTyped = (draw, sent) => {
-    const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
-    const typed = fields().map((f) => {
-      const initial = f.defaultValue ?? [...(f.options ?? [])].find((o) => o.defaultSelected)?.value;
-      return f.value === initial || (sent && f.form?.dataset.rbForm === sent) ? null : f.value;
-    });
-    const csvOpen = sent !== 'shops-csv' && element.querySelector('details')?.open;
-    draw();
-    fields().forEach((f, i) => { if (typed[i] !== null) f.value = typed[i]; });
-    if (csvOpen) element.querySelector('details').open = true;
-  };
   const shopButtons = () => [...element.querySelectorAll('[data-rb-remove]')];
   /** The Remove button of row `index` (or of the last row), else the heading of the list. */
   const focusShop = (index) => {
@@ -135,7 +123,7 @@ export function mount(element, options = {}) {
     storage: options.storage,
     /** Undo: `back` is undoShopRemoval or undoShopImport, filled in; `row` is the shop that is back, null for an import. */
     undo(back, row) {
-      shops = back(shops); keepTyped(changed); // the reader may be filling in a form by now
+      shops = back(shops); keepTyped(element, changed); // the reader may be filling in a form by now
       if (row == null) focusCsv(); else focusShop(row);
     },
   };
@@ -163,7 +151,7 @@ export function mount(element, options = {}) {
       try {
         const imported = importShopsCsv(field(form, 'csv'));
         const start = shops.length;
-        shops.push(...imported.map(cleanShop)); keepTyped(changed, kind);
+        shops.push(...imported.map(cleanShop)); keepTyped(element, changed, kind);
         focusCsv(); // the redraw closed the section the pressed button is in
         const count = imported.length;
         if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, count));
@@ -191,7 +179,7 @@ export function mount(element, options = {}) {
       return;
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
-    keepTyped(changed, kind);
+    keepTyped(element, changed, kind);
     // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one).
     element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
   };
@@ -200,7 +188,7 @@ export function mount(element, options = {}) {
     if (!button || !element.contains(button)) return;
     const index = Number(button.dataset.rbRemove);
     if (!Number.isInteger(index) || index < 0 || index >= shops.length) return;
-    const [shop] = shops.splice(index, 1); keepTyped(changed);
+    const [shop] = shops.splice(index, 1); keepTyped(element, changed);
     focusShop(index);
     offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
   };
@@ -215,12 +203,14 @@ export function mount(element, options = {}) {
   };
   // Another tab saved the budget: show it here too, or the next change in this tab would write over it.
   // While this tab cannot save (`available`), what the reader entered here is kept instead.
+  // The people of a household saved there count here at once, unless the page passed a household in.
   const otherTab = (event) => {
+    if (event.key === HOUSEHOLD_KEY && !options.household) setHousehold(readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
     if (event.key !== BUDGET_KEY || !available) return;
     const now = readStored(storage, BUDGET_KEY, null).value;
     if (!now) return;
     budget = readBudget(now); shops = readShops(now); message = '';
-    keepTyped(render);
+    keepTyped(element, render);
   };
   const householdChange = (event) => setHousehold(event.detail.profile);
   element.addEventListener('submit', submit); element.addEventListener('click', click);

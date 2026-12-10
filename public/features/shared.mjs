@@ -40,6 +40,22 @@ export const allowResubmit = (event) => {
   for (const control of event.target.form?.elements ?? []) control.setCustomValidity?.('');
 };
 
+/**
+ * Redraw a page part with `draw`. What the reader has typed stays, except in the form `sent` that was just used, and an
+ * open section stays open, except after a CSV import, which is done with it.
+ */
+export function keepTyped(element, draw, sent) {
+  const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
+  const typed = fields().map((f) => {
+    const initial = f.defaultValue ?? [...(f.options ?? [])].find((o) => o.defaultSelected)?.value;
+    return f.value === initial || (sent && f.form?.dataset.rbForm === sent) ? null : f.value;
+  });
+  const detailsOpen = sent !== 'shops-csv' && element.querySelector('details')?.open;
+  draw();
+  fields().forEach((f, i) => { if (typed[i] !== null) f.value = typed[i]; });
+  if (detailsOpen) element.querySelector('details').open = true;
+}
+
 /** Today's date in the browser's own time zone, as YYYY-MM-DD. */
 export const localToday = () => {
   const d = new Date();
