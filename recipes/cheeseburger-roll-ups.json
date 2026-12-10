@@ -19,7 +19,7 @@
   "tags": [
     "beef",
     "minced beef",
-    "wraps",
+    "wrap",
     "high protein",
     "meal prep",
     "freezer",
@@ -43,7 +43,7 @@
         },
         {
           "item": "Smoked paprika",
-          "key": "paprika",
+          "key": "smoked paprika",
           "amount": "2 tsp",
           "basis": "description"
         },

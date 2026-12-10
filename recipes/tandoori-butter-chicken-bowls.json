@@ -68,7 +68,7 @@
         { "item": "Garam masala", "key": "garam masala", "amount": null, "basis": "unstated" },
         { "item": "Paprika", "key": "paprika", "amount": null, "basis": "unstated" },
         { "item": "Turmeric", "key": "turmeric", "amount": null, "basis": "unstated" },
-        { "item": "Chilli powder", "key": "chilli flakes", "amount": null, "basis": "unstated" },
+        { "item": "Chilli powder", "key": "chilli powder", "amount": null, "basis": "unstated" },
         { "item": "Cashew nuts", "key": "cashew", "amount": null, "basis": "unstated" },
         { "item": "Canned peeled tomatoes", "key": "tomato", "amount": null, "basis": "unstated" },
         { "item": "Evaporated milk", "key": "evaporated milk", "amount": null, "basis": "unstated" },

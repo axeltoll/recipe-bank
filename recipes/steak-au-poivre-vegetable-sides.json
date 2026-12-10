@@ -57,7 +57,7 @@
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
         { "item": "Garlic powder", "key": "garlic powder", "amount": null, "basis": "unstated" },
         { "item": "Onion powder", "key": "onion powder", "amount": null, "basis": "unstated" },
-        { "item": "Brown sugar", "key": "sugar", "amount": "a little", "basis": "spoken", "note": "Brown sugar specifically; the existing sugar filter key is reused." },
+        { "item": "Brown sugar", "key": "brown sugar", "amount": "a little", "basis": "spoken" },
         { "item": "Parmesan", "key": "parmesan", "amount": null, "basis": "unstated" }
       ],
       "steps": [
