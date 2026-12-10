@@ -21,3 +21,12 @@ test('the static copy: a queued video promises nothing that only the local serve
   assert.doesNotMatch(page('queued'), /automatically/, 'the copy only changes when it is built again');
   assert.match(page('queued'), /once this online copy is updated/);
 });
+
+test('a shared link to the copy has a title and a sentence to preview', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const { description } = JSON.parse(await readFile(new URL('../public/manifest.json', import.meta.url), 'utf8'));
+  assert.ok(html.includes(`<meta name="description" content="${description}">`));
+  assert.ok(html.includes(`<meta property="og:description" content="${description}">`));
+  assert.match(html, /<meta property="og:title" content="Recipe Bank">/);
+  assert.match(html, /<meta property="og:type" content="website">/);
+});
