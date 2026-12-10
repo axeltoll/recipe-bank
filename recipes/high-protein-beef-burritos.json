@@ -51,7 +51,7 @@
     {
       "name": "To assemble",
       "ingredients": [
-        {"item": "High-protein wraps", "key": "wrap", "amount": "8", "basis": "description", "note": "The tutorial in the video uses eight too. Louis seems to say four for the remake."}
+        {"item": "High-protein wraps", "key": "tortilla", "amount": "8", "basis": "description", "note": "The tutorial in the video uses eight too. Louis seems to say four for the remake."}
       ],
       "steps": [
         {"text": "Divide the beef between the eight wraps, fold in the sides and roll them up. The written method drizzles the sauce inside before rolling; in the video it goes on top at the end.", "t": 58},
