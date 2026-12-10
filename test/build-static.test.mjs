@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeRecipe, tempBank, ROOT } from './helpers/bank.mjs';
 import { buildStatic } from '../scripts/build-static.mjs';
+import { replaceDir } from '../scripts/replace-dir.mjs';
 
 const exec = promisify(execFile);
 
@@ -74,6 +75,14 @@ test('a build that fails after the data is read leaves the previous dist/ untouc
   assert.deepEqual(await readdir(out), ['previous.txt']);
   assert.equal(await readFile(join(out, 'previous.txt'), 'utf8'), 'previous build');
   assert.deepEqual((await readdir(parent)).sort(), ['dist', 'public'], 'no temporary folder is left next to dist/');
+});
+
+test('a new copy that cannot be moved into place puts the previous folder back', async (t) => {
+  const { parent, out } = await previousBuild(t);
+  // The previous folder is aside by then: without its way back there would be no dist/ left to deploy.
+  await assert.rejects(replaceDir(out, (dir) => rm(dir, { recursive: true })), { code: 'ENOENT', syscall: 'rename' });
+  assert.deepEqual(await readdir(parent), ['dist'], 'it has its own name again');
+  assert.equal(await readFile(join(out, 'previous.txt'), 'utf8'), 'previous build');
 });
 
 test('a build that succeeds replaces the previous dist/ and leaves no temporary or set-aside folder', async (t) => {
