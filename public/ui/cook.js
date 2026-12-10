@@ -119,7 +119,7 @@ function renderStep() {
   watch.hidden = !can;
   if (can) {
     watch.innerHTML = `${icon('play')}<span>Watch step (${mmss(s.t)})</span>`;
-    watch.setAttribute('aria-label', `Watch this step in the video, from ${mmss(s.t)}`);
+    watch.setAttribute('aria-label', `Watch step (${mmss(s.t)}) in the video`); // starts with the words on it: voice control
   } else {
     watch.innerHTML = '';
     watch.removeAttribute('aria-label');

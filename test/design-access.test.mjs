@@ -144,3 +144,16 @@ test('cook mode says where you are when it opens, and has a heading', async () =
   for (const id of ['cook-where', 'cook-text']) assert.ok(markup.includes(`id="${id}"`), id);
   assert.match(markup, /<h2 class="cook-recipe">/, 'the parts in the ingredient list are h3');
 });
+
+test('cook mode: Watch step answers to the words on it, and no button there cuts its words off', async () => {
+  const { watch, close } = await cookMarkup();
+  const [words, name] = [/<span>([^<]+)<\/span>/.exec(watch.innerHTML)[1], watch.getAttribute('aria-label')];
+  close();
+  assert.equal(words, 'Watch step (0:17)');
+  assert.ok(name.startsWith(words), `"${name}" does not hold "${words}", which is what a reader says to press it`);
+  for (const prop of ['overflow', 'text-overflow']) assert.equal(styleAt(styles, '.cook-tools .btn span', prop), undefined);
+  assert.equal(styleAt(styles, '.cook-tools .btn', 'white-space'), 'normal', 'the words wrap inside the button');
+  // The switch gives way before the Exit button leaves the window.
+  assert.notEqual(styleAt(styles, '.cook-bar .switch', 'white-space'), 'nowrap');
+  assert.notEqual(styleAt(styles, '.cook-bar .switch', 'flex'), 'none');
+});
