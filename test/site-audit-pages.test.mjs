@@ -126,3 +126,13 @@ test('every code block that scrolls sideways can be scrolled with the keyboard',
     for (const [tag] of (await page(name)).matchAll(/<pre\b[^>]*>/g)) assert.match(tag, /tabindex="0" aria-label="[^"]+"/, `${name}: ${tag}`);
   }
 });
+
+test('the showcase: placeholder in a token, pressed state in forced colours, and a role behind the list name', async () => {
+  const css = await read('site', 'css', 'site.css');
+  assert.match(css, /\n::placeholder \{ color: var\(--muted\); opacity: 1; \}/);
+  // Forced colours drop backgrounds and shadows, which is all that marks these three as pressed.
+  const forced = /@media \(forced-colors: active\) \{[\s\S]*?\n\}/.exec(css)[0];
+  for (const name of ['.chip', '.seg button', '.demo-card']) assert.ok(forced.includes(`${name}[aria-pressed='true']`), name);
+  assert.match(forced, /\[aria-pressed='true'\] \{ border: 2px solid Highlight; \}/);
+  assert.match(await page('index.html'), /<div class="demo-list" id="demo-list" role="group" aria-label="Matching recipes">/);
+});

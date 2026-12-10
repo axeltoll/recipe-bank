@@ -199,6 +199,7 @@ p, h1, h2, h3, h4, h5, ul, ol, dl, dd, pre, figure { margin: 0; }
 code { font-family: var(--font-mono); font-size: 0.92em; }
 /* A ring in the focus colour with a halo in the page colour, so it shows on every surface. */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--bg); }
+::placeholder { color: var(--muted); opacity: 1; }
 ::selection { background: var(--accent); color: var(--accent-ink); }
 [id] { scroll-margin-top: calc(var(--header-h) + var(--s-4)); }
 
@@ -797,6 +798,7 @@ html:has(body.has-sticky) { scroll-padding-bottom: calc(var(--s-8) + env(safe-ar
 }
 @media (forced-colors: active) {
   .btn, .chip, .card, .badge, .status-note { border: 1px solid; }
+  .chip[aria-pressed='true'], .seg button[aria-pressed='true'], .demo-card[aria-pressed='true'] { border: 2px solid Highlight; }
   .scroll-progress { background: Highlight; }
 }
 
