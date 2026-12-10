@@ -50,6 +50,7 @@ function renderNav(activeName) {
 function renderFailed(next, e) {
   console.error(e);
   view.innerHTML = stateBlock({
+    page: true,
     glyph: 'alert',
     title: 'This page could not be shown',
     actions: '<a class="btn btn-primary" href="#/">All recipes</a>',

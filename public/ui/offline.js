@@ -156,7 +156,11 @@ export function setupOffline() {
     }
   };
   let pending = 0;
+  // index.html has the note's live region off, so the note of a setting that was already on is not read out on every
+  // page load. A change, here or in another tab, switches it on before the note is written.
+  const live = () => note.setAttribute('aria-live', 'polite');
   const apply = (announce) => {
+    if (announce) live();
     const call = ++latest;
     pending += 1;
     queue = queue.then(() => run(call, announce)).finally(() => { pending -= 1; });
@@ -169,6 +173,7 @@ export function setupOffline() {
     if (e.key !== KEY || pending) return;
     done = store.get(KEY, false) === true;
     box.checked = done;
+    live();
     note.textContent = done ? ON : '';
   });
 

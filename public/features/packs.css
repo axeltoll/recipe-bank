@@ -186,7 +186,7 @@
 
 .rb-packs .pk-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(6.5em, 1fr) auto; /* a long creator or status wraps before the title breaks up */
   align-items: center;
   gap: var(--pk-s3);
   min-height: var(--pk-tap);
@@ -207,6 +207,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A creator who is one long word breaks: the title keeps its column, and the list does not scroll sideways. */
+.rb-packs .pk-row .pk-sub {
+  overflow-wrap: anywhere;
+}
+
 .rb-packs .pk-item > .pk-sub,
 .rb-packs .pk-problems {
   padding: 0 var(--pk-s3) var(--pk-s2) var(--pk-s5);
@@ -214,6 +219,22 @@
 
 .rb-packs .pk-item > .pk-sub {
   overflow-wrap: anywhere;
+}
+
+/* A link in a sentence: a 44px target, inline text with a mouse on a desktop (as in the dashboard). */
+.rb-packs .pk-sub a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pk-tap);
+  min-height: var(--pk-tap);
+}
+
+@media (min-width: 1280px) and (pointer: fine) {
+  .rb-packs .pk-sub a {
+    display: inline;
+    min-width: 0;
+    min-height: 0;
+  }
 }
 
 .rb-packs .pk-problems {
@@ -231,7 +252,6 @@
 .rb-packs .pk-badge {
   font-size: var(--text-xs, 0.75rem);
   font-weight: 700;
-  white-space: nowrap;
   padding: var(--pk-s1) var(--pk-s2);
   border-radius: 999px;
   color: var(--pk-muted);
@@ -262,6 +282,17 @@
   display: grid;
   gap: var(--pk-s2);
   min-width: 0;
+}
+
+/* For screen readers: the plan above in one line. */
+.rb-packs .pk-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .rb-packs .pk-plan-title {

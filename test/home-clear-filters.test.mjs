@@ -79,3 +79,15 @@ test('home: the empty result lists what is on, and its hint fits it', () => {
   state.keys.clear();
   state.mode = 'all';
 });
+
+test('home: the result count is written only when it changes, so typing in the search does not repeat it aloud', () => {
+  document.createElement = () => ({ dataset: {}, remove() {} }); // the note that says why Clear all is gray comes and goes
+  state.recipes = [makeRecipe('alpha', 1), makeRecipe('beta', 2)];
+  renderHome();
+  const label = get('result-label');
+  const texts = [];
+  let now = label.textContent;
+  Object.defineProperty(label, 'textContent', { configurable: true, get: () => now, set(v) { now = v; texts.push(v); } });
+  for (const q of ['z', 'zz', 'zzz', '']) get('search').dispatchEvent({ type: 'input', target: { value: q } });
+  assert.deepEqual(texts, ['0 of 2 recipes', '2 recipes']);
+});

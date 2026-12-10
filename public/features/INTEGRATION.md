@@ -84,7 +84,7 @@ If the recipe's `serves` is a single plain number (`"4"`, `"10 bowls"`, `"about 
 
 Options: `recipe` (required); `factor` (default `1`); `list` (default `true`: render the scaled ingredient list; set `false` to render only the control and use the event to update your own list); `factors` (default `[0.5, 1, 2, 3]`); `title`; `css`; `onChange(factor, scaledRecipe)`; `explainDisabled(btn, reason)` (the dashboard passes `rb.explainDisabled`).
 
-At the lowest amount − is gray. With `explainDisabled` it stays focusable and says why in the words of the label ("Already at 1 serving", "Already at 1 large batch"); without it, it is natively `disabled`. Each press of − or + redraws the control and puts focus on the same button of the new one; `setFactor()` and `update()` never move focus.
+At the lowest amount − is gray. With `explainDisabled` it stays focusable and says why in the words of the label ("Already at 1 serving", "Already at 1 large batch"); without it, it is natively `disabled`. A change of factor updates the control in place: the live serving count is announced and the pressed button keeps focus. "Original amounts" goes when it is pressed and hands focus to + (or ×1). `setFactor()` and `update()` never move focus.
 
 Controller: `getFactor()`, `setFactor(f)`, `getRecipe()` (scaled copy), `update({ recipe, factor })` (a new recipe resets to ×1), `destroy()`.
 

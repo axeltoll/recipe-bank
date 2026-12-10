@@ -69,7 +69,7 @@ Rules that keep the table true:
 - **No dimming.** Text is never made quieter with `opacity`; use `--muted`. Only disabled controls and animations change opacity. Opacity on text is how a passing palette ends up below 4.5:1 without any test noticing.
 - **Fill or text.** `--accent` is a fill. As text it is 4.4:1 on `--accent-soft`; accent-coloured text is `--accent-text`.
 - State is never colour alone: every badge has a text label.
-- `prefers-contrast: more` lifts `--muted` to `--ink-2`, `--line` to `--line-strong` and `--accent-text` to `--ink`. `forced-colors: active` gives controls a system-colour border.
+- `prefers-contrast: more` lifts `--muted` to `--ink-2`, `--line` to `--line-strong` and `--accent-text` to `--ink`. `forced-colors: active` gives controls a system-colour border, and a 2 px `Highlight` one to what is on (a pressed chip or button, the current section), because the fills are gone there.
 
 ### Type
 
@@ -89,8 +89,9 @@ Sizes are in `rem`, so the reader's browser font size scales everything. The roo
 - `--font-display`: Fraunces, then Georgia and system serifs. Titles and numbers only.
 - `--font-body`: Inter, then the system UI font.
 - Line height: `--lh-tight` 1.15 (titles), `--lh-snug` 1.35 (cards, labels), `--lh-body` 1.6 (reading).
+- **320 px** (a small phone, or a laptop at 400% zoom): nothing is cut off and no word breaks letter by letter. A name beside a longer text (an ingredient and its amount, a pack row) keeps at least 6.5em, and a long button label wraps.
 - **Measure:** running text is capped with `--measure-text`, which is 60ch (steps, summaries, notes, gaps, every paragraph in a feature module). `ch` is the width of "0", which is wider than an average letter: 60ch holds about 73 characters in Inter and 69 in Segoe UI, inside the 65 to 80 to aim for. The device check only fails a line above about 85. `--measure: 72ch` is the older outer cap (about 87 characters); it stays defined because a test names it, and no rule uses it. Cap the text block, not its container; extra width goes to columns.
-- Heading order is strict: one `h1` per view, `h2` for sections, `h3` inside them.
+- Heading order is strict: one `h1` per view, `h2` for sections, `h3` inside them. A page that is only a message (not found, load error) has its title as the `h1`: `stateBlock({ page: true })`.
 
 ### Spacing, radius, elevation, motion, layers
 
@@ -129,6 +130,7 @@ One shell for every route, at every width:
 - `footer.footer`: full-bleed; holds the offline switch.
 - **Navigation:** one pattern at all widths, the `nav#nav` in the header. It is hidden while "Recipes" is the only destination and appears when a feature registers a route. Below desktop it scrolls sideways inside itself if the sections do not fit.
 - Anything sticky under the header is offset by `--head-h`, never by `--bar-h`.
+- `html` has `scroll-padding` at the top (the header) and the bottom (a tap target plus 48 px for the recipe page's action bar on a phone; two tap targets plus 64 px from tablet, for the editor's save bar in two rows), so a control that Tab scrolls to is never under a bar.
 - Safe areas: the viewport meta has `viewport-fit=cover`; the header, footer, sticky bars, sheet, cook mode and toast pad with `env(safe-area-inset-*)`.
 
 A route never changes the shell. It picks a **layout type**, which `app.js` writes to `main[data-layout]`:
@@ -175,10 +177,11 @@ The queued-video page uses the same areas with `media`, `head` and one status pa
 
 A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 
-- **Top bar** (pressed once): the recipe title, a **Keep screen on** switch, **Exit**.
-- **Stage:** the component name and "Step 4 of 20", then the step in `--text-cook`, at most 30ch wide, then a timer for each duration the step states (56 px tall).
-- **Foot** (pressed all the time, in thumb reach): progress, timers running for other steps, then a row with **Ingredients** and **Watch step**, then **Back** and **Next** at 56 px, Next twice as wide.
-- **Ingredients:** a checklist that shares its ticks with the recipe page. Below desktop it opens over the stage from the foot button and closes again when the step changes; from desktop it is a side pane (380 px, 460 px on wide).
+- **On opening**, a screen reader hears "Step 4 of 20" and the step (the dialog's description); later steps come from a live region.
+- **Top bar** (pressed once): the recipe title (an `h2`), a **Keep screen on** switch, **Exit**.
+- **Stage:** the component name and "Step 4 of 20", then the step in `--text-cook`, at most 30ch wide, then a timer for each duration the step states (56 px tall). A step longer than the window starts at its first line and scrolls; the stage takes focus, so Up and Down scroll it. It never gets lower than 10rem: in a lower window the whole dialog scrolls.
+- **Foot** (pressed all the time, in thumb reach): progress, timers running for other steps, then a row with **Ingredients** and **Watch step** (its words wrap, they are never cut off), then **Back** and **Next** at 56 px, Next twice as wide.
+- **Ingredients:** a checklist that shares its ticks with the recipe page. Below desktop it opens over the stage from the foot button and closes again when the step changes, and the step's controls under it take no focus; from desktop it is a side pane (380 px, 460 px on wide).
 - **Screen:** a wake lock is held while cook mode is open and the switch is on, and taken again when the tab becomes visible. The switch is the state. Where the browser has no Wake Lock API the switch is off and disabled, and a line under the bar says to set a longer screen timeout; a refused lock switches it off and says why. Switching it off releases the lock and is remembered (`rb:wake`).
 - The step is remembered per recipe (`rb:cook:<id>`). Ticks are remembered per recipe (`rb:checked:<id>`) and survive a reload.
 
@@ -218,7 +221,8 @@ Where they appear:
 
 | State | Where | Notes |
 |---|---|---|
-| Load error | fetch failed | Message, **Try again** button; the `npm start` hint only on the local server |
+| Load error | fetch failed | Message (`role="alert"`), **Try again** button, which hands focus to `main`; the `npm start` hint only on the local server |
+| No JavaScript | scripts are off | `index.html` says so in a `noscript` block; the skeletons, the theme button, Add video and the offline switch are hidden, because only a script makes them work |
 | Empty bank | no recipes | Invitation to add the first video |
 | No matches | filters or search exclude everything | Says which filters are on, **Clear filters** button |
 | Not found | unknown recipe or queue id | Message and a link home |
@@ -246,8 +250,8 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 - Visible focus on everything: a 2 px `--focus` ring with a 2 px `--bg` halo, drawn with `outline` and `box-shadow` so it never changes the element's shape. Feature modules use the same ring from the same token.
 - A skip link moves focus to `main`. Every route change moves focus to `main` and updates `document.title`.
-- `main` shows the focus ring only when the browser matches `:focus-visible`, which it does after a key press (the skip link, Enter on a card) and not after a click or tap. The ring is drawn 2 px inside its edge, without the halo, because `main` spans the page. Never set `outline: none` on it.
-- Result counts are announced through one polite live region.
+- `main` shows the focus ring only when the browser matches `:focus-visible`, which it does after a key press (the skip link, Enter on a card) and not after a click or tap. The ring is drawn 2 px inside its edge, without the halo, because `main` spans the page. Never set `outline: none` on it. The section links in the header draw it inside their edge too, because their row scrolls sideways and clips what sticks out.
+- Result counts are announced through one polite live region. A live region stays in the page and only its text changes, and only when it differs: one that is drawn again is not announced, or is announced twice. A long list is never live; one line says what changed (an opened pack; a second pack with the same title and counts is said again).
 - Tap targets are at least 44 × 44 px on phones and coarse pointers, 8 px apart. That includes links inside sentences and `summary` elements.
 - Keyboard: `/` focuses search; arrow keys, Home and End move through the card grid; Up and Down move between step timestamps; in cook mode Left and Right change step and Escape leaves.
 - Nothing depends on hover or on a `title` attribute. The basis of an amount is visible text for screen readers and a visible legend. An icon-only button has a name in words; the theme button also confirms the new theme in a toast.
@@ -259,7 +263,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Offline (behind a switch)
 
-`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Every open tab shows the change. A new version of the app takes over at the next route change, by reloading the page once; while a kitchen timer runs, that waits. Videos and thumbnails are not cached.
+`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Every open tab shows the change. A change is announced; a page that loads with the switch on only shows its note. A new version of the app takes over at the next route change, by reloading the page once; while a kitchen timer runs, that waits. Videos and thumbnails are not cached.
 
 ## Browser storage
 

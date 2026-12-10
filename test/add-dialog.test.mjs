@@ -216,3 +216,19 @@ test('a 409 for a recipe at another address navigates there and leaves the redra
   assert.equal(location.hash, '#/r/alpha');
   assert.equal(hooks.renders, 0);
 });
+
+test('the hint under the link is written only when it says something else, so typing does not repeat it aloud', () => {
+  reset();
+  click('open-add');
+  const hint = dom.get('add-detect');
+  const texts = [];
+  let now = hint.textContent;
+  Object.defineProperty(hint, 'textContent', { configurable: true, get: () => now, set(v) { now = v; texts.push(v); } });
+  for (const typed of ['h', 'ht', 'htt', 'https://www.youtube.com/watch?v=abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk&t=1']) {
+    url.value = typed;
+    url.dispatchEvent({ type: 'input' });
+  }
+  assert.deepEqual(texts, ['Not a supported video link yet', '✓ YouTube video']);
+  assert.equal(hint.className, 'field-hint ok');
+  dialog.close();
+});
