@@ -18,3 +18,18 @@ test('chilli powder is a spice on the shopping list, not a line under the fresh 
   assert.deepEqual(at(/^chilli powder/i), ['spices: chilli powder']);
   assert.deepEqual(at(/^(small )?red chill?ies/i), ['produce: chilli']);
 });
+
+// "Jalapeños, thinly sliced" → "jalapeno"; "Brown sugar / farin sugar" → "brown sugar".
+const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const singular = (s) => s.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
+const ingredientName = (item) => singular(plain(item).split(/\s*(?:[,(/]|\s—\s)/)[0].trim());
+
+test('an ingredient written the same way has the same key in every recipe', () => {
+  const keys = new Map();
+  for (const r of recipes) for (const c of r.components) for (const i of c.ingredients) {
+    const name = ingredientName(i.item);
+    keys.set(name, (keys.get(name) ?? new Set()).add(i.key));
+  }
+  const split = [...keys].filter(([, set]) => set.size > 1).map(([name, set]) => `${name}: ${[...set].sort().join(' / ')}`);
+  assert.deepEqual(split, []);
+});
