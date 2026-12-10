@@ -112,9 +112,11 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
   });
 
   rb.on('grid', ({ root }) => {
-    // On a card the button is the icon alone (the card is small); its name carries the recipe's title.
+    // On a card the button is the icon alone (the card is small); its name carries the recipe's title. The titles are
+    // in a Map: rb.recipe() goes through the bank, and this runs for every card on every letter of a search.
+    const titles = new Map(rb.recipes().map((r) => [r.id, r.title]));
     for (const slot of rb.mounts('card-actions', root)) {
-      const title = rb.recipe(slot.dataset.recipeId)?.title;
+      const title = titles.get(slot.dataset.recipeId);
       slot.insertAdjacentHTML('beforeend',
         `<button type="button" class="btn btn-quiet" data-plan-add="${rb.esc(slot.dataset.recipeId)}">${rb.icon('week')}<span class="sr-only">Add to week${title ? `: ${rb.esc(title)}` : ''}</span></button>`);
     }
