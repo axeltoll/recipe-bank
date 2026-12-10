@@ -297,6 +297,11 @@ export function writeRefusal(headers = {}, { hosts = [], method = 'POST', peer }
   return null;
 }
 
+/** What to tell the dashboard when the data folder refuses a read or a write; the terminal has the full error, with the path. */
+const folderProblem = (e) => (['EACCES', 'EPERM', 'EROFS'].includes(e.code)
+  ? `The server may not read or write the recipe bank folder (${e.code}). Check the permissions of its recipes/ and data/ folders.`
+  : null);
+
 const MALFORMED_LIST = 'malformed recipe (a component, ingredient or step is not an object)';
 
 // A non-array list, or a null entry in one, used to throw inside validateRecipe. Strings and numbers
@@ -561,7 +566,7 @@ export function createHandler({
       console.error(e);
       // A body cut off at the size limit leaves unread bytes on the socket: close it rather than let the client reuse it.
       if (e.status === 413) res.setHeader('connection', 'close');
-      json(res, e.status ?? 500, { error: e.status ? e.message : 'Server error' });
+      json(res, e.status ?? 500, { error: e.status ? e.message : folderProblem(e) ?? 'Server error' });
     }
   };
 }

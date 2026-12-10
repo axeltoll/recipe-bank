@@ -84,3 +84,27 @@ test('migrate --write in a folder it may not write reports the file, and never t
   assert.equal(await readFile(join(dir, 'recipes', 'alpha.json'), 'utf8'), before);
   assert.deepEqual(await readdir(join(dir, 'recipes')), ['alpha.json']);
 });
+
+test('the API says the bank folder is the problem when it may not write there, without its path', noWrite, async (t) => {
+  t.mock.method(console, 'error', () => {}); // the server logs the full error, with its path, in the terminal
+  const dir = await bank(t);
+  const server = createApp({ dataDir: dir, oembed: null });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const post = (path, body) => fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const unlock = [await lockFolder(join(dir, 'data')), await lockFolder(join(dir, 'recipes'))];
+  try {
+    for (const res of [
+      await post('/api/queue', { url: 'https://www.youtube.com/shorts/testvideo01' }),
+      await post('/api/recipes', makeRecipe('alpha', 2)),
+    ]) {
+      assert.equal(res.status, 500);
+      const { error } = await res.json();
+      assert.equal(error, 'The server may not read or write the recipe bank folder (EACCES). Check the permissions of its recipes/ and data/ folders.');
+    }
+  } finally {
+    for (const open of unlock) await open();
+  }
+});
