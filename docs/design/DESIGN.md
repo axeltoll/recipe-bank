@@ -263,7 +263,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Offline (behind a switch)
 
-`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Every open tab shows the change. A new version of the app takes over at the next route change, by reloading the page once; while a kitchen timer runs, that waits. Videos and thumbnails are not cached.
+`public/sw.js` is a service worker that serves the app shell cache first and the recipe data network first, with the cached copy when offline. It is **off by default**. The footer switch "Keep recipes for offline use" registers it and stores `rb:offline`; switching it off unregisters the worker and deletes its caches. Every open tab shows the change. A change is announced; a page that loads with the switch on only shows its note. A new version of the app takes over at the next route change, by reloading the page once; while a kitchen timer runs, that waits. Videos and thumbnails are not cached.
 
 ## Browser storage
 
