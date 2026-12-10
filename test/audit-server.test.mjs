@@ -1,0 +1,96 @@
+// Second-opinion audit of server.mjs and scripts/pack.mjs: each test pins one finding.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
+import { parseVideoUrl } from '../lib/video.mjs';
+import { exportPack, serializePack } from '../lib/pack.mjs';
+import { readPackFile } from '../scripts/pack-file.mjs';
+import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
+
+async function call(handle, method, path, body) {
+  const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
+  Object.assign(req, { method, url: path, headers: { 'content-type': 'application/json' } });
+  const res = {
+    setHeader() {},
+    writeHead(status) { this.status = status; },
+    end(raw) { this.body = JSON.parse(raw); },
+  };
+  await handle(req, res);
+  return res;
+}
+
+const SHORT = 'https://fb.watch/AbC123/';
+const RESOLVED = parseVideoUrl('https://www.facebook.com/reel/12345/');
+
+test('a short link queued while it could not be resolved is a 409 when it resolves on a later try', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let resolves = false;
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => (resolves && v ? RESOLVED : v) });
+  assert.equal((await call(handle, 'POST', '/api/queue', { url: SHORT })).status, 201, 'provider unreachable: short link kept');
+  resolves = true;
+  const again = await call(handle, 'POST', '/api/queue', { url: SHORT });
+  assert.equal(again.status, 409, 'the same link pasted again is the same queue entry');
+  assert.equal(JSON.parse(await readFile(join(dir, 'data', 'queue.json'), 'utf8')).length, 1);
+});
+
+test('a short link that is a recipe in the bank is a 409 even when it now resolves', async (t) => {
+  const recipe = makeRecipe('short-link', 1, { video: parseVideoUrl(SHORT) });
+  const dir = await tempBank([recipe]);
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => (v ? RESOLVED : v) });
+  const res = await call(handle, 'POST', '/api/queue', { url: SHORT });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.recipeId, 'short-link');
+});
+
+test('RECIPE_BANK_HOSTS takes an IPv6 address written as HOST takes it', () => {
+  const json = { 'content-type': 'application/json' };
+  for (const listed of ['fd7a:115c:a1e0::1', 'FD7A:115C:A1E0::1', '[fd7a:115c:a1e0::1]', 'fd7a:115c:a1e0:0:0:0:0:1']) {
+    const hosts = allowedHosts({ RECIPE_BANK_HOSTS: listed });
+    for (const host of ['[fd7a:115c:a1e0::1]:4780', '[fd7a:115c:a1e0::1]']) {
+      assert.equal(hostRefusal({ host }, { hosts, peer: 'fd7a:115c:a1e0::2' }), null, `${listed} → ${host}`);
+      assert.equal(writeRefusal({ ...json, host, origin: `http://${host}` }, { hosts, peer: 'fd7a:115c:a1e0::2' }), null, `${listed} → ${host}`);
+    }
+    assert.equal(hostRefusal({ host: '[fd7a:115c:a1e0::9]:4780' }, { hosts })?.status, 403, 'another address stays refused');
+  }
+  assert.deepEqual(allowedHosts({ HOST: 'fd7a:115c:a1e0:0:0:0:0:1' }), ['[fd7a:115c:a1e0::1]'], 'HOST in the long form too');
+});
+
+test('a wildcard HOST adds no name, however it is written', () => {
+  for (const HOST of ['0.0.0.0', '0', '::', '[::]', '::0', '0:0:0:0:0:0:0:0', '[0:0:0:0:0:0:0:0]']) {
+    assert.deepEqual(allowedHosts({ HOST }), [], HOST);
+  }
+  assert.deepEqual(allowedHosts({ HOST: '::', RECIPE_BANK_HOSTS: 'box.local' }), ['box.local'], 'listed names stay');
+});
+
+test('packs import --write: a recipe whose id is too long for a file name is reported, the others are still created', async (t) => {
+  const long = 'a'.repeat(300);
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'pack.json');
+  await writeFile(file, serializePack(exportPack([makeRecipe(long, 1), makeRecipe('beta', 2)], { title: 'Two' })));
+  const { code, stdout, stderr } = await runScript('pack.mjs', ['import', file, '--write'], { RECIPE_BANK_DIR: dir });
+  assert.equal(code, 1, 'fewer files than planned');
+  assert.deepEqual(await readdir(join(dir, 'recipes')), ['beta.json']);
+  assert.match(stdout, /✓ recipes\/beta\.json/);
+  assert.match(stderr, /too long for a file name/);
+  assert.doesNotMatch(stderr, /\n\s+at /, 'no stack trace');
+});
+
+test('packs import reads a pack file saved with a UTF-8 byte order mark, as the dashboard does', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'pack.json');
+  const text = serializePack(exportPack([makeRecipe('alpha', 1)], { title: 'One' }));
+  await writeFile(file, `\uFEFF${text}`);
+  // The dashboard reads the file with Blob.text(), whose UTF-8 decoding drops the mark.
+  assert.equal(await new Blob([await readFile(file)]).text(), text);
+  assert.equal(await readPackFile(file), text);
+  const { code, stdout } = await runScript('pack.mjs', ['import', file], { RECIPE_BANK_DIR: dir });
+  assert.equal(code, 0);
+  assert.match(stdout, /\+ new {8}alpha/);
+});

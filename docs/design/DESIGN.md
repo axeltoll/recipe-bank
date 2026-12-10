@@ -230,7 +230,7 @@ Where they appear:
 
 ## Kitchen timers
 
-A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
+A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
 - The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot.
