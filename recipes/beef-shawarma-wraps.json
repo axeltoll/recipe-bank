@@ -13,14 +13,14 @@
     {
       "name": "Beef and tray roast",
       "ingredients": [
-        { "item": "Lean beef mince (5% fat)", "key": "minced beef", "amount": "400g", "basis": "description", "note": "The written list says lean beef (5%); the video shows mince spread into a sheet." },
+        { "item": "Lean beef mince (5% fat)", "key": "minced beef", "amount": "400g", "basis": "description", "note": "The written recipe only says lean beef (5%); the video shows mince." },
         { "item": "Paprika", "key": "paprika", "amount": "1 tsp", "basis": "description" },
         { "item": "Chilli powder", "key": "chilli powder", "amount": "1 tsp", "basis": "description" },
         { "item": "Black pepper", "key": "black pepper", "amount": "1 tsp", "basis": "description" },
-        { "item": "Dried garlic", "key": "garlic powder", "amount": "1 tsp", "basis": "description", "note": "Source calls this dried garlic, not a specified granule size." },
+        { "item": "Dried garlic", "key": "garlic powder", "amount": "1 tsp", "basis": "description", "note": "The written recipe says dried garlic; powder or granules isn't said." },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
-        { "item": "Tomatoes, diced", "key": "tomato", "amount": "250g", "basis": "description", "note": "The written ingredient list says diced. Tomatoes roast alongside the beef and are added when assembling; no separate raw/roasted allocation is given." },
-        { "item": "Cooking oil for the roasting tray", "key": "cooking oil", "amount": null, "basis": "unstated", "note": "Louis adds oil to the tray in the video. Its type and quantity are not specified; do not automatically take this from the measured tzatziki oil." }
+        { "item": "Tomatoes, diced", "key": "tomato", "amount": "250g", "basis": "description", "note": "They roast next to the beef. Whether some are kept raw for the wraps isn't said." },
+        { "item": "Cooking oil for the roasting tray", "key": "cooking oil", "amount": null, "basis": "unstated", "note": "Louis oils the tray in the video. The olive oil in the tzatziki is measured separately." }
       ],
       "steps": [
         { "text": "Spread the beef mince into a thin sheet using baking paper, following the demonstrated paper-and-mince preparation. No sheet dimensions or thickness are specified.", "t": 7 },
@@ -32,15 +32,15 @@
     {
       "name": "Roasted-garlic tzatziki",
       "ingredients": [
-        { "item": "Greek yogurt", "key": "greek yoghurt", "amount": "200g", "basis": "description", "note": "Fat percentage is not specified; 0% yogurt is offered separately as a lower-calorie swap." },
+        { "item": "Greek yogurt", "key": "greek yoghurt", "amount": "200g", "basis": "description", "note": "The description suggests 0% yogurt as a lower-calorie swap." },
         { "item": "Grated cucumber", "key": "cucumber", "amount": "3 tbsp", "basis": "description" },
-        { "item": "Whole garlic bulbs, roasted", "key": "garlic", "amount": "2 whole garlic bulbs", "basis": "description", "note": "Preserved exactly from the ingredient list. The method later calls these garlic cloves; do not silently change two bulbs into two cloves." },
-        { "item": "Mint", "key": "mint", "amount": "1 tsp", "basis": "description", "note": "Narration specifies fresh mint; description does not specify fresh versus dried." },
-        { "item": "Dill", "key": "dill", "amount": "1 tbsp", "basis": "description", "note": "Narration specifies fresh dill." },
-        { "item": "Olive oil", "key": "olive oil", "amount": "2 tbsp", "basis": "description", "note": "This is the tzatziki amount, not a separately measured roasting-tray allowance." },
+        { "item": "Whole garlic bulbs, roasted", "key": "garlic", "amount": "2 whole garlic bulbs", "basis": "description", "note": "The ingredient list says two whole bulbs, but the written method calls them cloves." },
+        { "item": "Mint", "key": "mint", "amount": "1 tsp", "basis": "description", "note": "The voiceover says fresh mint; the written recipe doesn't say fresh or dried." },
+        { "item": "Dill", "key": "dill", "amount": "1 tbsp", "basis": "description", "note": "The voiceover says fresh dill." },
+        { "item": "Olive oil", "key": "olive oil", "amount": "2 tbsp", "basis": "description" },
         { "item": "Lemon juice", "key": "lemon", "amount": "1 tbsp", "basis": "description" },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
-        { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated", "note": "Additional pepper for the tzatziki; no quantity supplied." }
+        { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated" }
       ],
       "steps": [
         { "text": "Mix the Greek yogurt, grated cucumber, roasted garlic, mint, dill, lemon juice and olive oil; include the salt and pepper listed for the tzatziki. The written method mixes cucumber into the sauce, while Louis's recreation also refers to cucumber during assembly.", "t": 40 }
@@ -51,7 +51,7 @@
       "ingredients": [
         { "item": "Flatbreads", "key": "flatbread", "amount": "2", "basis": "description" },
         { "item": "Red onion, sliced", "key": "red onion", "amount": "1/2–1", "basis": "description" },
-        { "item": "Sweet-chilli sauce — optional recreation addition", "key": "sweet chilli sauce", "amount": null, "basis": "unstated", "note": "Louis adds this after tasting at about 1:37. It is absent from the written recipe; its effect on the reported macros is not supplied." }
+        { "item": "Sweet-chilli sauce — optional recreation addition", "key": "sweet chilli sauce", "amount": null, "basis": "unstated", "note": "Louis adds this after tasting. It isn't in the written recipe." }
       ],
       "steps": [
         { "text": "Warm the flatbreads for a couple of minutes, as directed in the description. It does not specify the warming method or temperature; this step is not separately timestamped in the video." },
@@ -68,25 +68,20 @@
     "protein_g": 48,
     "carbs_g": 45,
     "fat_g": 27,
-    "note": "Approximate creator-reported figures: the description prefixes each with ~. Not independently calculated or verified. No brands or flatbread size are specified, and extra tray oil and optional sweet-chilli sauce are not quantified. Do not treat these as verified values or extend them to the suggested ingredient swaps."
+    "note": "The creator's approximate figures, not checked. The brands and the flatbread size aren't given, and the tray oil and the optional sweet-chilli sauce have no amounts. Don't rely on these figures if you swap ingredients."
   },
   "notes": [
-    "Louis Howard's description credits @derevensky.food. This capture documents Louis's public review/recreation; the credited original was not independently audited.",
-    "The method is public and the description supplies measurements, so the recipe is analyzed. Source inconsistencies and missing specifications remain explicit rather than being repaired from generic cooking knowledge.",
-    "The source says 200 degrees without a temperature unit. A UK creator context is not treated as an explicit Celsius statement.",
-    "The written recipe calls for two whole roasted garlic bulbs; its method uses the word cloves. Louis jokes about the amount of garlic, but does not provide a corrected written quantity.",
-    "The description suggests a low-calorie wrap, 0% Greek yogurt, less or no oil, or chicken instead of beef. These are suggestions only; no replacement quantities, cooking specification or recalculated macros are supplied.",
-    "Sweet-chilli sauce is a separately labelled optional recreation addition, not a silent alteration of the credited written recipe."
+    "A remake: the description credits @derevensky.food.",
+    "The description suggests some swaps: a low-calorie wrap, 0% Greek yogurt, less or no oil, or chicken instead of beef. It gives no amounts, cooking times or macros for them."
   ],
   "gaps": [
-    "Neither the description nor the reviewed temperature segment explicitly labels 200 degrees as Celsius or Fahrenheit; oven mode is unstated.",
-    "Garlic is listed as two whole bulbs but called cloves in the method; trimming, peeling and bulb/clove preparation are not consistently specified.",
-    "Salt amounts, tzatziki pepper amount, tray-oil type/amount and optional sweet-chilli quantity are unstated.",
-    "Beef-sheet thickness and dimensions, flatbread size, garlic-roasting preparation, bread-warming method and optional wrap-toasting details are unstated.",
-    "The source does not state how much tomato is reserved raw versus roasted, if any. The written list says diced, and the method roasts tomatoes alongside the beef.",
-    "Nutrition is approximate and creator-reported; it is not independently verified and should not be applied unchanged to substitutions or added sauce."
+    "The oven is set to 200 degrees, but Celsius or Fahrenheit isn't said, and neither is fan or conventional.",
+    "Amounts for the salt, the pepper in the tzatziki, the tray oil and the sweet-chilli sauce aren't given. Neither is the type of tray oil.",
+    "How to prepare the garlic for roasting (trimmed, peeled or whole) isn't given.",
+    "How thin to spread the beef, how big the flatbreads are, how to warm them and how to toast the wrap aren't given."
   ],
   "source": {
-    "quantity_basis": "Measurements and approximate per-wrap macros from the public description. Demonstrated steps checked against 60 English automatic-caption segments and seven sampled source frames. Paper-rolling technique and Louis's optional sweet-chilli addition are distinguished from the written method. No inferred Celsius unit, bulb-to-clove correction, extra tomato quantity or macro recalculation."
+    "evidence": "YouTube captions, the video description and sampled frames.",
+    "quantity_basis": "Amounts and macros are from the written recipe in the video description. The tray oil and the sweet-chilli sauce are only in the video."
   }
 }
