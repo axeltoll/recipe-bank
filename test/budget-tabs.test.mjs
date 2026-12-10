@@ -46,7 +46,7 @@ function page() {
     drawn = el.innerHTML;
     controls = [...drawn.matchAll(/<form data-rb-form="([^"]+)">([\s\S]*?)<\/form>/g)].flatMap(([, kind, inner]) =>
       [...inner.matchAll(/<(input|select|textarea)([^>]*)>([\s\S]*?)(?=<(?:input|select|textarea)|$)/g)].map(([, tag, attrs, rest]) => {
-        const control = { name: /name="([^"]+)"/.exec(attrs)[1], form: { dataset: { rbForm: kind } } };
+        const control = { name: /name="([^"]+)"/.exec(attrs)[1], form: { dataset: { rbForm: kind } }, focus() { el.ownerDocument.activeElement = control; } };
         if (tag === 'select') {
           control.options = [...rest.matchAll(/<option value="([^"]+)"( selected)?/g)].map(([, value, on]) => ({ value, defaultSelected: Boolean(on) }));
           control.value = control.options.find((o) => o.defaultSelected).value;
@@ -59,7 +59,7 @@ function page() {
     return controls;
   };
   const el = Object.assign(new EventTarget(), {
-    innerHTML: '', contains: () => true, summary: { innerHTML: '' },
+    innerHTML: '', contains: () => true, summary: { innerHTML: '' }, ownerDocument: { activeElement: null },
     querySelector: (sel) => (sel === '.rb-budget-summary' ? el.summary : null),
     querySelectorAll: (sel) => (sel.startsWith('form input') ? read() : []),
   });
@@ -143,4 +143,16 @@ test('the household form follows another tab, keeps what is typed, and the budge
   const { people, portionSize, portionFactors } = stored(HOUSEHOLD_KEY);
   assert.deepEqual([people.adult, people.teen, portionSize, portionFactors.age.toddler], [3, 1, 'hearty', 0.3]);
   assert.match(b.home.innerHTML, /<strong>3 adults, 1 teen aged 14-17<\/strong>/);
+});
+
+test('a form that is redrawn because another tab saved keeps keyboard focus on its field', (t) => {
+  const { open } = twoTabs(t);
+  const [a, b] = [open(), open()];
+  a.root.control('shop', 'note').focus();
+  a.home.control('household', 'people.teen').focus();
+  b.root.send('shop', { total: '30' });
+  b.home.send('household', { 'people.adult': '3' });
+  for (const [page, kind, name] of [[a.root, 'shop', 'note'], [a.home, 'household', 'people.teen']]) {
+    assert.ok(page.ownerDocument.activeElement === page.control(kind, name), `focus is on the new ${name} field`);
+  }
 });

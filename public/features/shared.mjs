@@ -42,7 +42,8 @@ export const allowResubmit = (event) => {
 
 /**
  * Redraw a page part with `draw`. What the reader has typed stays, except in the form `sent` that was just used, and an
- * open section stays open, except after a CSV import, which is done with it.
+ * open section stays open, except after a CSV import, which is done with it. Keyboard focus in a form stays too: another
+ * tab can cause the redraw.
  */
 export function keepTyped(element, draw, sent) {
   const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
@@ -50,10 +51,13 @@ export function keepTyped(element, draw, sent) {
     const initial = f.defaultValue ?? [...(f.options ?? [])].find((o) => o.defaultSelected)?.value;
     return f.value === initial || (sent && f.form?.dataset.rbForm === sent) ? null : f.value;
   });
+  const controls = () => [...element.querySelectorAll('form input, form select, form textarea, form button')];
+  const focused = controls().indexOf(element.ownerDocument?.activeElement);
   const detailsOpen = sent !== 'shops-csv' && element.querySelector('details')?.open;
   draw();
   fields().forEach((f, i) => { if (typed[i] !== null) f.value = typed[i]; });
   if (detailsOpen) element.querySelector('details').open = true;
+  controls()[focused]?.focus();
 }
 
 /** Today's date in the browser's own time zone, as YYYY-MM-DD. */
