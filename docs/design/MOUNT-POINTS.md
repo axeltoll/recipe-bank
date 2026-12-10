@@ -135,7 +135,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.isStatic` | `true` on the static build (no server, the queue is read-only). |
 | `rb.recipes()` | All valid recipes, newest first. Treat as read-only. |
 | `rb.recipe(id)` | One recipe or `undefined`. |
-| `rb.queue()` | Queue entries. |
+| `rb.queue()` | Queue entries, without any the reader just removed (its Undo time may still run). Treat as read-only. |
 | `rb.filters()` | `{ q, keys, mode }`: a copy of the built-in filter state. |
 | `rb.current()` | The current route: `{ name, id? , param? }`. |
 | `rb.mount(name, root?)` | The mount element or `null`. |

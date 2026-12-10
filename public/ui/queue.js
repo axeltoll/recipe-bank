@@ -1,10 +1,11 @@
 // Queued-video page (layout type: detail): the video, where it is in the analysis, and what you can do meanwhile.
 import { esc, formatDate, safeUrl } from '/lib/format.mjs';
 import { analysisRequest, queueState, recipeForVideo } from '/lib/catalog.mjs';
-import { recipeHash, queueHash } from '/lib/nav.mjs';
+import { recipeHash } from '/lib/nav.mjs';
 import { $, view, state, STATIC, PLATFORM, icon, copy, removeQueued } from './core.js';
 import { renderMissing } from './states.js';
 import { player } from './recipe.js';
+import { renderQueue } from './home.js';
 
 const STAGES = ['Queued', 'Being analyzed', 'Recipe ready'];
 
@@ -63,9 +64,9 @@ export function renderQueued(id) {
     </article>`;
 
   $('#copy-req')?.addEventListener('click', () => copy(analysisRequest(x), 'Request copied'));
-  $('#remove-req')?.addEventListener('click', async (e) => {
-    const page = queueHash(x.id);
-    if (await removeQueued(x.id, e.currentTarget) && location.hash === page) location.hash = '#/';
+  // Back to home at once; an Undo there draws its queue section again.
+  $('#remove-req')?.addEventListener('click', () => {
+    if (removeQueued(x.id, renderQueue)) location.hash = '#/';
   });
   return { name: 'queue', layout: 'detail', id: x.id, entry: x };
 }

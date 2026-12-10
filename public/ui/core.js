@@ -2,8 +2,9 @@
 import { esc, mmss, plural, durations } from '/lib/format.mjs';
 import { waiting } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
-import { BREAKPOINTS } from '/lib/nav.mjs';
-import { PLATFORMS } from '/lib/video.mjs';
+import { BREAKPOINTS, queueHash } from '/lib/nav.mjs';
+import { PLATFORMS, videoKey } from '/lib/video.mjs';
+import { undoToast } from './press.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -22,10 +23,17 @@ export const PLATFORM_LIST = (() => {
   return `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
 })();
 
+// The queue as it was last read, and the entries the reader removed. A removed entry stays hidden whatever re-reads
+// the queue: its DELETE is only sent when the Undo time is over, and an offline copy can be older than that.
+let queue = [];
+const removed = new Map(); // id → { video, sent, send }: `sent` is the DELETE as a promise, null while Undo is open
+
 export const state = {
   recipes: [],
   invalid: [],
-  queue: [],
+  /** The entries to show. Assign a list that was read from the server; add one entry with addQueued(). */
+  get queue() { return queue.filter((q) => !removed.has(q.id)); },
+  set queue(list) { queue = list ?? []; },
   q: '',
   keys: new Set(),
   mode: 'all', // 'all' = recipe must contain every selected ingredient; 'any' = at least one
@@ -127,28 +135,68 @@ export function renderStats() {
   $('#stats').textContent = `${plural(state.recipes.length, 'recipe')} · ${n} in the queue`;
 }
 
-/** Remove a queued video on the server and from `state`. Resolves to true when it is gone. */
-export async function removeQueued(id, btn) {
-  if (btn) {
-    btn.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
-  }
+/** Add the entry the server just queued. */
+export function addQueued(entry) {
+  queue.push(entry);
+}
+
+/**
+ * Remove a queued video: it leaves the screen at once, and the server hears of it when the Undo time is over (or
+ * the page closes). `redraw` shows the queue again on the page the reader is on by then: after an Undo it gets the
+ * id to point at, after a failed DELETE nothing. Returns false when the entry is not there.
+ */
+export function removeQueued(id, redraw = () => {}) {
+  const entry = state.queue.find((q) => q.id === id);
+  if (!entry) return false;
+  const removal = { video: entry.video, sent: null };
+  const putBack = (focusId) => {
+    removed.delete(id);
+    renderStats();
+    // Back on one of the entry's own pages meanwhile, which says it is gone: let the router draw it again.
+    if ([queueHash(id), `#/new/${encodeURIComponent(id)}`].includes(location.hash)) window.dispatchEvent(new Event('hashchange'));
+    else redraw(focusId);
+  };
+  removal.send = () => (removal.sent ??= deleteQueued(id).then((ok) => {
+    if (ok) return;
+    putBack();
+    toast('Could not remove it');
+  }));
+  removed.set(id, removal);
+  renderStats();
+  undoToast(`Removed from the queue: ${entry.title ?? entry.video.url}`, {
+    undo() {
+      if (!removal.sent) putBack(id);
+      else if (removed.has(id)) toast('Too late to undo: it is already removed'); // adding the same video finished it early
+    },
+    commit: removal.send,
+  });
+  return true;
+}
+
+/** DELETE the entry on the server. Resolves to true when it is gone. */
+async function deleteQueued(id) {
   try {
     // The server refuses writes that are not JSON (server.mjs writeRefusal), DELETE included.
-    const res = await fetch(`/api/queue/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    state.queue = state.queue.filter((q) => q.id !== id);
-    renderStats();
-    return true;
+    const res = await fetch(`/api/queue/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      keepalive: true, // it is also sent when the page closes
+    });
+    return res.ok || res.status === 404; // 404: something else removed it already
   } catch {
-    toast('Could not remove it');
     return false;
-  } finally {
-    if (btn?.isConnected) {
-      btn.disabled = false;
-      btn.removeAttribute('aria-busy');
-    }
   }
+}
+
+/**
+ * Before `video` is queued (again): finish its removal, or the server still has it and answers 409. Resolves when
+ * the DELETE is answered; null when there is nothing to wait for. A short link can be any video, so it waits for all.
+ */
+export function finishRemoval(video) {
+  if (!video) return null;
+  const shortLink = !video.id && video.platform !== 'web';
+  const same = [...removed.values()].filter((r) => shortLink || videoKey(r.video) === videoKey(video));
+  return same.length ? Promise.all(same.map((r) => r.send())) : null;
 }
 
 // ---------- kitchen timers ----------
