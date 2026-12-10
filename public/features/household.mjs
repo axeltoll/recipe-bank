@@ -64,6 +64,8 @@ export function mount(element, options = {}) {
     profile = normalizeProfile(next);
     available = writeStored(storage, HOUSEHOLD_KEY, profile);
     render([], available ? 'Household saved on this device.' : undefined);
+    // The redraw replaced the form: keep keyboard focus on its Save button.
+    element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();
     emit(element, 'recipe-bank:household-change', { profile: normalizeProfile(profile), servingsPerMeal: servingsPerMeal(profile) });
   };
   element.addEventListener('submit', submit);

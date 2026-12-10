@@ -128,6 +128,8 @@ export function mount(element, options = {}) {
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
     changed();
+    // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one).
+    element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
   };
   const click = (event) => {
     const button = event.target.closest?.('[data-rb-remove]');
