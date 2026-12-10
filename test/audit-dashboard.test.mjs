@@ -205,6 +205,7 @@ function formRoot() {
     innerHTML: '',
     ownerDocument: { defaultView: { CustomEvent } },
     contains: () => true,
+    querySelectorAll: () => [],
     querySelector(sel) {
       const kind = /^\[data-rb-form="([a-z-]+)"\] button\[type="submit"\]$/.exec(sel)?.[1];
       if (kind) return root.innerHTML.includes(`data-rb-form="${kind}"`) ? { focus: () => focused.push(kind) } : null;
