@@ -140,7 +140,11 @@ function go(delta) {
   if (next === session.index) return;
   session.index = next;
   toggleIngredients(false); // a new step is shown, not hidden under the ingredient list
+  const at = document.activeElement;
+  const inside = dlg.contains(at);
   renderStep();
+  // The focused button belonged to the step before (a timer, Watch step): keep focus in cook mode.
+  if (inside && (at.hidden || !dlg.contains(document.activeElement))) $('#cook-next').focus();
   $('.cook-stage', dlg).scrollTop = 0;
 }
 
@@ -185,7 +189,9 @@ if (dlg) {
     session.onCheck?.(key, e.target.checked);
   });
 
-  dlg.addEventListener('keydown', (e) => {
+  // On the document, not the dialog: after a click on the step's text, or once the focused button has gone, a key
+  // press is the page's and does not pass through the dialog.
+  document.addEventListener('keydown', (e) => {
     if (!session || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }

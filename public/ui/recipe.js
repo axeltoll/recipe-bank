@@ -5,10 +5,9 @@ import { ingredientKeys, stepCount, macros, shoppingList, withShownAmounts } fro
 import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
 } from './core.js';
-import { copyButton } from './press.js';
+import { copyButton, undoToast } from './press.js';
 import { renderMissing } from './states.js';
 import { openCook } from './cook.js';
-import { undoToast } from './press.js';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',
@@ -38,10 +37,17 @@ function gapsCallout(r, level) {
     </div>`;
 }
 
-/** The ticked ingredients. Only a list of keys is a saved checklist; anything else in storage starts empty. */
-function readChecked(id) {
-  const saved = store.get(`rb:checked:${id}`, []);
+/**
+ * The ticked ingredients. Only a list of keys is a saved checklist; anything else in storage starts empty. A tick on
+ * an ingredient the recipe no longer has (it was edited) is dropped: no box on the page shows it.
+ */
+function readChecked(r) {
+  const saved = store.get(`rb:checked:${r.id}`, []);
   const checked = new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === 'string') : []);
+  for (const key of checked) {
+    const [ci, ii] = key.split('.');
+    if (!r.components[ci]?.ingredients?.[ii]) checked.delete(key);
+  }
   return checked;
 }
 
@@ -51,9 +57,10 @@ let shown = null; // the last recipe page drawn: { id, reset: its Untick all but
 function tickAgain(r, keys) {
   if (shown?.id === r.id && $('#ing-reset') === shown.reset) {
     for (const key of keys) shown.setChecked(key, true);
+    shown.reset.focus();
     return;
   }
-  const checked = readChecked(r.id);
+  const checked = readChecked(r);
   for (const key of keys) {
     checked.add(key);
     store.set(`rb:checked:${r.id}`, [...checked]);
@@ -66,7 +73,7 @@ export function renderRecipe(id) {
   if (!r) return renderMissing('recipe');
   document.title = `${r.title} · Recipe Bank`;
 
-  const checked = readChecked(r.id);
+  const checked = readChecked(r);
   const multi = r.components.length > 1;
   const partial = r.status === 'partial';
   const steps = stepCount(r);
