@@ -73,6 +73,8 @@ export function setupAdd({ rerender, reload }) {
     const video = parse();
     if (STATIC) {
       if (!video) {
+        attempt += 1; // a copy just before no longer closes the dialog
+        endCopied(submit);
         $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
         err.textContent = 'Not a supported video link yet';
         return;
@@ -93,6 +95,7 @@ export function setupAdd({ rerender, reload }) {
       // This video, removed a moment ago, is still on the server while Undo is open: finish that first.
       const removal = finishRemoval(video);
       if (removal) await removal;
+      if (!current(token)) return; // cancelled meanwhile: nothing has been asked of the server yet
       const res = await fetch('/api/queue', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

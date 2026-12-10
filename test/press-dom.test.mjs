@@ -43,7 +43,7 @@ class El {
     if (sel.startsWith('textarea')) return this.tag === 'textarea' || this.tag === 'input' ? this : null;
     return null;
   }
-  matches() { return false; }
+  matches(sel) { return sel === ':focus-visible' && this === document.activeElement && Boolean(this.byKeyboard); }
   querySelector(sel) {
     if (sel === ':scope > .press-live') return this.children.find((c) => c.className.includes('press-live')) ?? null;
     return this.parts?.[sel] ?? null;
@@ -77,6 +77,12 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} }
 const toast = new El('div');
 document.body.append(toast);
 
+/** Let every waiting timer run, then go back to the real clock: clearing one left from before a reset drops another. */
+const endTimers = () => {
+  mock.timers.runAll();
+  mock.timers.reset();
+};
+
 /** An event with what the handlers read; `stopped` and `prevented` say what they did. */
 const event = (target, more = {}) => {
   const e = { target, stopped: false, prevented: false, defaultPrevented: false, ...more };
@@ -88,7 +94,7 @@ const event = (target, more = {}) => {
 const onPage = (type, e) => { for (const fn of listeners.document[type] ?? []) fn(e); return e; };
 const buttonIn = (parent = document.body) => { const btn = new El('button'); parent.append(btn); return btn; };
 
-const { copyButton, explainDisabled, undoToast } = await import('../public/ui/press.js');
+const { announce, copyButton, explainDisabled, undoToast } = await import('../public/ui/press.js');
 
 // ---------- a blocked copy ----------
 
@@ -185,7 +191,53 @@ test('gray: a press is stopped before the app sees it and shows the reason; a us
     const used = onPage('click', event(btn));
     assert.deepEqual([used.prevented, used.stopped], [false, false]);
   } finally {
-    mock.timers.reset();
+    endTimers();
+  }
+});
+
+test('gray: after a mouse click the reason goes by itself or on a scroll; with keyboard focus it stays and moves along', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const bubble = () => document.body.children.find((c) => c.className === 'press-why');
+  const btn = buttonIn();
+  try {
+    explainDisabled(btn, 'No filters are on');
+    btn.focus(); // a click focuses the button, without a focus ring
+    const click = () => onPage('click', event(btn));
+    click();
+    mock.timers.tick(4000);
+    assert.equal(bubble(), undefined);
+    click();
+    onPage('scroll', event(document));
+    assert.equal(bubble(), undefined);
+
+    btn.byKeyboard = true;
+    click();
+    onPage('scroll', event(document));
+    mock.timers.tick(4000);
+    assert.equal(bubble().textContent, 'No filters are on');
+  } finally {
+    explainDisabled(btn, null);
+    document.activeElement = document.body;
+    endTimers();
+  }
+});
+
+test('announce: of two messages right after each other only the last one is said', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const dialog = Object.assign(new El('dialog'), { open: true });
+    document.body.append(dialog);
+    announce('First', dialog);
+    const region = dialog.children[0];
+    const said = [];
+    Object.defineProperty(region, 'textContent', { set(v) { if (v) said.push(v); } });
+    mock.timers.tick(20);
+    announce('Second', dialog);
+    mock.timers.tick(100);
+    assert.deepEqual(said, ['Second']);
+    dialog.remove();
+  } finally {
+    endTimers();
   }
 });
 
@@ -224,7 +276,7 @@ test('gray: in the phone filter sheet the reason is announced inside it, the bub
     assert.equal(bubbleIn(dialog).textContent, 'Add a link first');
     explainDisabled(inDialog, null);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -246,7 +298,7 @@ test('gray: a new reason while the bubble is open is in the bubble too', () => {
     explainDisabled(btn, null);
     assert.equal(bubble.isConnected, false);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -268,7 +320,7 @@ test('undo: the bar shows what went and its button puts it back; nothing is comm
     mock.timers.tick(UNDO_MS * 2);
     assert.deepEqual(log, ['undo Soup']);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -288,7 +340,19 @@ test('undo: Ctrl+Z and ⌘Z work while it shows, but a text field keeps its own 
     key(document.body, { metaKey: true });
     assert.deepEqual(log, ['undo Soup', 'undo Stew']);
   } finally {
-    mock.timers.reset();
+    endTimers();
+  }
+});
+
+test('undo: a keydown without a key, as the browser sends when it fills in a form, is left alone', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    log.length = 0;
+    offer('Soup');
+    assert.equal(onPage('keydown', event(document.body, { key: undefined, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false })).prevented, false);
+    assert.deepEqual(log, []);
+  } finally {
+    endTimers();
   }
 });
 
@@ -307,7 +371,7 @@ test('undo: Ctrl+Z does nothing while a dialog covers the bar', () => {
     assert.deepEqual(log, ['undo Soup']);
   } finally {
     document.querySelector = querySelector;
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -320,7 +384,7 @@ test('undo: leaving the page commits at once', () => {
     mock.timers.tick(UNDO_MS * 2);
     assert.deepEqual(log, ['commit Soup'], 'once');
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });
 
@@ -337,6 +401,6 @@ test('undo: the returned function ends its own offer only', () => {
     endStew();
     assert.deepEqual(log, ['commit Soup', 'commit Stew']);
   } finally {
-    mock.timers.reset();
+    endTimers();
   }
 });

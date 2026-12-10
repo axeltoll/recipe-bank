@@ -87,7 +87,8 @@ code. It follows the same contract instead (names, timings, accessibility rules)
   - `copyButton(btn, text, said)`: the button reads "✓ Copied" with its old width as `min-width`, so it never gets
     narrower. A blocked clipboard shows the text selected in a box below it, with a Close button.
   - `explainDisabled(btn, reason)`: sets `aria-disabled`, not `disabled`, so the button can take focus. Its click is
-    stopped before it reaches any handler, and the reason shows in a bubble instead.
+    stopped before it reaches any handler, and the reason shows in a bubble instead. With keyboard focus the bubble
+    stays; after a click or a tap it goes after 4 s, or on a scroll.
   - `undoToast(label, { undo, commit })`: the undo bar is an element of its own (`.undo-toast`), not `#toast`, which
     moves up while the bar shows. Ctrl+Z / ⌘Z is ignored in a text field, which has its own undo, and while a dialog covers the bar. A page that closes
     (`pagehide`) finishes the open action.

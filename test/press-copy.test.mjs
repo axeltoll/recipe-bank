@@ -264,6 +264,43 @@ test('Add dialog: an earlier request shown in a box goes when the link is no lon
   }
 });
 
+test('Add dialog: a link that is no longer a video link, sent right after a copy, keeps the dialog open with its error', async () => {
+  const dialog = dom.get('add-dialog');
+  const btn = button(dom.get('add-submit'));
+  const submit = () => dom.get('add-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    dom.get('open-add').dispatchEvent({ type: 'click' });
+    submit();
+    await settle();
+    assert.equal(btn.shown(), 'Copied');
+    dom.get('add-url').value = 'not a link';
+    submit();
+    assert.notEqual(btn.shown(), 'Copied', 'nothing was copied this time');
+    mock.timers.tick(COPIED_MS * 2);
+    assert.equal(dialog.open, true);
+    assert.match(dom.get('add-error').textContent, /Not a supported video link/);
+  } finally {
+    mock.timers.reset();
+    dom.get('add-url').value = video.url;
+    dialog.close();
+  }
+});
+
+test('a copy that is answered after its dialog was closed leaves nothing on the button in it', async () => {
+  boxes.length = 0;
+  const btn = button({ closest: (sel) => (sel === 'dialog:not([open])' ? {} : null) });
+  try {
+    assert.equal(await copyButton(btn, 'one'), true);
+    assert.equal(btn.shown(), 'label');
+    clipboard.blocked = true;
+    assert.equal(await copyButton(btn, 'two'), false);
+    assert.deepEqual(boxes, [], 'no box that takes the focus inside a closed dialog');
+  } finally {
+    clipboard.blocked = false;
+  }
+});
+
 test('a copy that is blocked while the button still reads "Copied" ends that at once', async () => {
   const btn = button();
   mock.timers.enable({ apis: ['setTimeout'] });

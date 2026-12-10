@@ -11,6 +11,8 @@ const layerOf = (el) => el?.closest?.('dialog[open]') ?? document.body;
 // would be relative to the sheet while that slides in.
 const regionLayerOf = (el) => el?.closest?.('dialog[open], [aria-modal="true"]') ?? document.body;
 
+const sayTimers = new WeakMap(); // live region → the message it is about to say
+
 /** Say `text` once to a screen reader, from a hidden live region near `el`. */
 export function announce(text, el = null) {
   const layer = regionLayerOf(el);
@@ -23,7 +25,8 @@ export function announce(text, el = null) {
   }
   region.textContent = '';
   // A region that was just added, or that holds the same text, is only read when the text changes afterwards.
-  setTimeout(() => { region.textContent = text; }, 50);
+  clearTimeout(sayTimers.get(region)); // a newer message replaces one that was not said yet
+  sayTimers.set(region, setTimeout(() => { region.textContent = text; }, 50));
 }
 
 // ---------- "Copied" ----------
@@ -98,13 +101,15 @@ function openBox(btn, text) {
  */
 export async function copyButton(btn, text, said = 'Copied') {
   const ok = await writeClipboard(text);
+  // The answer can come late (a permission question): nothing is shown on a button that has gone, or in a closed dialog.
+  const there = btn.isConnected && !btn.closest?.('dialog:not([open])');
   if (!ok) {
     endCopied(btn); // from a copy just before
-    if (btn.isConnected) openBox(btn, text);
+    if (there) openBox(btn, text);
     return false;
   }
   closeBox(btn);
-  if (btn.isConnected) {
+  if (there) {
     if (!flashes.has(btn)) flashes.set(btn, flashFor(btn));
     flashes.get(btn)();
   }
@@ -136,8 +141,8 @@ function showWhy(btn) {
   layerOf(btn).append(bubble);
   bubbleFor = btn;
   placeWhy();
-  // A tap does not focus a button in every browser, so nothing else may close it there.
-  bubbleTimer = setTimeout(() => { if (document.activeElement !== btn) hideWhy(); }, 4000);
+  // With keyboard focus it stays until the focus moves. After a tap or a click it goes by itself.
+  bubbleTimer = setTimeout(() => { if (!btn.matches(':focus-visible')) hideWhy(); }, 4000);
 }
 
 function placeWhy() {
@@ -170,7 +175,7 @@ function listenForGray() {
   document.addEventListener('pointerdown', (e) => { if (grayOf(e.target) !== bubbleFor) hideWhy(); }, true);
   // Tabbing to a button can scroll it into view: its reason moves along. Otherwise a scroll closes it.
   document.addEventListener('scroll', () => {
-    if (bubble && document.activeElement === bubbleFor) placeWhy();
+    if (bubbleFor?.matches(':focus-visible')) placeWhy();
     else hideWhy();
   }, true);
   addEventListener('hashchange', hideWhy);
@@ -226,7 +231,7 @@ export function explainDisabled(btn, reason) {
 // ---------- Undo ----------
 let undoBar = null;
 let undoQueue = null;
-const TEXT_FIELD = 'textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
+const TEXT_FIELD = 'textarea, [contenteditable]:not([contenteditable=false]), input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
 
 function undoNow() {
   const cameFrom = undoBar.contains(document.activeElement) ? undoBar.returnTo : null;
@@ -258,7 +263,7 @@ function setUpUndo() {
   });
   undoBar.addEventListener('focusout', () => undoQueue.release('focus'));
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    if (e.defaultPrevented || e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     if (!undoQueue.isOpen() || e.target.closest?.(TEXT_FIELD)) return; // a text field has its own undo
     if (document.querySelector('dialog[open]')) return; // the bar is behind it: nobody sees what would come back
     e.preventDefault();
