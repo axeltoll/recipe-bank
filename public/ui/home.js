@@ -358,9 +358,10 @@ export function onGridKey(e) {
   if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const links = $$('.card-link', e.currentTarget);
   const index = links.indexOf(e.target);
-  // Unrounded: columnCount allows the sub-pixel differences, and rounding 100.5 to 101 would split a row.
-  const tops = links.map((l) => l.closest('.card').getBoundingClientRect().top);
-  const next = gridMove(index, e.key, columnCount(tops), links.length);
+  // Tops on one row can differ: by a fraction of a pixel (so no rounding), and by 2 pixels for the card under the
+  // mouse, which is lifted. Less than half a card apart is the same row.
+  const cards = links.map((l) => l.closest('.card').getBoundingClientRect());
+  const next = gridMove(index, e.key, columnCount(cards.map((c) => c.top), cards[0].height / 2 || 1), links.length);
   e.preventDefault();
   if (next !== index) links[next].focus();
 }
