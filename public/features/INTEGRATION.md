@@ -68,6 +68,8 @@ Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`),
 
 Events: `rb:shopping-check`, `detail: { checked: [keys] }`; `rb:shopping-copy`, `detail: { text, copied }`. Without `copyButton`, the list shows the text in a read-only box of its own when the clipboard is blocked.
 
+When storage is full or blocked, ticks and pantry changes still work and last for this visit only. The list says so once, in the place where the week plan says that it could not save (a status line under the heading), and takes it back when a later change is stored. With `persist: false` there is nothing to say.
+
 What it shows: ingredients merged by their `key` and grouped by aisle (fruit and veg, meat and fish, dairy and eggs, bread and wraps, pasta/rice/baking, oils/sauces/tins, spices, drinks, other, and "check the cupboard" for salt, pepper, oil and water). Under each ingredient, on the default list, every recipe's amount stays **in the creator's own words**: amounts are never added up or converted, and an unstated amount reads "amount not given". With `household` set, the list shows purchase amounts; see [PURCHASE.md](PURCHASE.md). The aisle of a new key comes from the table in `lib/plan.mjs` (`AISLE_KEYS`), then from word rules; add new keys to the table.
 
 ## scale.mjs

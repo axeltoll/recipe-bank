@@ -27,7 +27,7 @@ With `household: true` the module:
 - shows "For 2 adults, 1 child aged 6-10 (2.6 servings per meal)" above the list;
 - shows, per ingredient, the amount to buy, a **check** badge when part of it could not be scaled, and under it every creator amount it came from (`800g → 520g`, or the creator's words);
 - lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)");
-- leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
+- leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, the list says once when a change was not kept, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
 - copies the purchase list as text (grouped by aisle, flags spelled out) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
 
 Without the option nothing changes: the module renders and copies the plain shopping list, and it does not read the household or pantry keys (`test/purchase-ui.test.mjs` checks this).
