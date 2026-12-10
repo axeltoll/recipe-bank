@@ -110,6 +110,18 @@ export function mount(element, options = {}) {
     try { report = summary(budget, shops, { household, today: today() }); } catch { /* The rendered error explains overflow. */ }
     emit(element, 'recipe-bank:budget-change', { budget: cleanBudget(budget), shops: shops.map(cleanShop), summary: report });
   };
+  /** Redraw with `draw`. What the reader has typed stays, except in the form `sent` that was just used. */
+  const keepTyped = (draw, sent) => {
+    const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
+    const typed = fields().map((f) => {
+      const initial = f.defaultValue ?? [...(f.options ?? [])].find((o) => o.defaultSelected)?.value;
+      return f.value === initial || (sent && f.form?.dataset.rbForm === sent) ? null : f.value;
+    });
+    const csvOpen = sent !== 'shops-csv' && element.querySelector('details')?.open;
+    draw();
+    fields().forEach((f, i) => { if (typed[i] !== null) f.value = typed[i]; });
+    if (csvOpen) element.querySelector('details').open = true;
+  };
   const shopButtons = () => [...element.querySelectorAll('[data-rb-remove]')];
   /** The Remove button of row `index` (or of the last row), else the heading of the list. */
   const focusShop = (index) => {
@@ -121,13 +133,7 @@ export function mount(element, options = {}) {
     storage: options.storage,
     /** Undo: `back` is undoShopRemoval or undoShopImport, filled in; `row` is the shop that is back, null for an import. */
     undo(back, row) {
-      // The reader may be filling in a form by now: what is typed survives the redraw.
-      const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
-      const typed = fields().map((f) => f.value);
-      const csvOpen = element.querySelector('details')?.open;
-      shops = back(shops); changed();
-      fields().forEach((f, i) => { f.value = typed[i]; });
-      if (csvOpen) element.querySelector('details').open = true;
+      shops = back(shops); keepTyped(changed); // the reader may be filling in a form by now
       if (row == null) focusCsv(); else focusShop(row);
     },
   };
@@ -155,7 +161,7 @@ export function mount(element, options = {}) {
       try {
         const imported = importShopsCsv(field(form, 'csv'));
         const start = shops.length;
-        shops.push(...imported.map(cleanShop)); changed();
+        shops.push(...imported.map(cleanShop)); keepTyped(changed, kind);
         focusCsv(); // the redraw closed the section the pressed button is in
         const count = imported.length;
         if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, count));
@@ -176,7 +182,7 @@ export function mount(element, options = {}) {
       status.textContent = errors.join('; '); status.setAttribute('role', 'alert'); return;
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
-    changed();
+    keepTyped(changed, kind);
     // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one).
     element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
   };
@@ -185,7 +191,7 @@ export function mount(element, options = {}) {
     if (!button || !element.contains(button)) return;
     const index = Number(button.dataset.rbRemove);
     if (!Number.isInteger(index) || index < 0 || index >= shops.length) return;
-    const [shop] = shops.splice(index, 1); changed();
+    const [shop] = shops.splice(index, 1); keepTyped(changed);
     focusShop(index);
     offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
   };
