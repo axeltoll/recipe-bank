@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
+import { readFile } from 'node:fs/promises';
 import { layoutIssues, deviceRecipe, filterSheetIssues, measureLayout, pseudoBox } from '../scripts/browser/layout.mjs';
 
 const snapshot = (overrides = {}) => ({ width: 390, scrollWidth: 390, targets: [], textLines: [], edgeSamples: [], ...overrides });
@@ -39,6 +40,14 @@ function fakePage({ state, opens = true, measured = snapshot() }) {
     waitFor: async () => { if (!opens) throw new Error('Timed out waiting for page condition'); },
   };
 }
+
+// The run needs Chrome, so this reads the script: a run that stops half way must not leave an older PASS behind.
+test('the device check removes the summary of an earlier run before it starts the browser', async () => {
+  const src = await readFile(new URL('../scripts/device-check.mjs', import.meta.url), 'utf8');
+  const removed = src.search(/for \(const name of \['summary\.json', 'summary\.txt'\]\) await rm\(join\(output, name\), \{ force: true \}\);/);
+  assert.ok(removed > 0, 'both files are removed');
+  assert.ok(removed < src.indexOf('await withBrowser('), 'before the browser starts');
+});
 
 test('a missing Filters button or a sheet that never opens fails the phone home page', async () => {
   const missing = await filterSheetIssues(fakePage({ state: 'missing' }), [], 390);

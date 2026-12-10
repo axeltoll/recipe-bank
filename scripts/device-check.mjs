@@ -1,7 +1,8 @@
-// Device check: measures every dashboard page (home, a recipe and the feature routes) at five widths for sideways
-// scroll, small tap targets, over-long lines and unpainted edges, and saves screenshots and a summary in
-// .smoke/device/. Pages and selectors come from scripts/browser/selectors.mjs.
-import { mkdir, writeFile } from 'node:fs/promises';
+// Device check: measures the dashboard pages in PAGES (home, a recipe, the week plan, household, share and a new
+// recipe; not #/edit, which is the same form as #/new) at five widths for sideways scroll, small tap targets,
+// over-long lines and unpainted edges, and saves screenshots and a summary in .smoke/device/. Pages and selectors
+// come from scripts/browser/selectors.mjs.
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadRecipes } from '../server.mjs';
 import { measureLayout, layoutIssues, deviceRecipe, filterSheetIssues } from './browser/layout.mjs';
@@ -28,6 +29,8 @@ try {
       'At 390 px the home page is measured again with the filter sheet open (Without, tags and nutrition included).',
     ], pages: [] };
     await mkdir(output, { recursive: true });
+    // A run that stops half way must not leave the summary of the run before it, which may say PASS.
+    for (const name of ['summary.json', 'summary.txt']) await rm(join(output, name), { force: true });
     await withBrowser(async (page, [origin]) => {
       for (const [width, height] of VIEWPORTS) {
         if (opts.only && /^\d+$/.test(opts.only) && Number(opts.only) !== width) continue;
