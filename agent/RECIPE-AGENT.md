@@ -17,6 +17,15 @@ Output: one recipe file whose kebab-case filename equals its `id`, with creator 
 - Add a `t` in seconds to each step when evidence supports it. Preserve timing from captions or frames; never guess timestamps. Mark uncertain automatic transcription/OCR as uncertain and check it against the source before treating it as a stated amount.
 - Write the method and summary in your own words. Credit the creator using verified name, handle and URL where available. Include the original video URL, supported upload date (otherwise omit it), analysis date, and a short `source` description of what was actually checked. Do not invent nutrition or servings.
 
+## Notes, gaps and source
+
+The dashboard shows `summary`, the step texts, every `note`, `notes`, `gaps` and `source` to a person who cooks. Write them for that person, in plain, short sentences:
+
+- Keep what helps in the kitchen or tells how sure an amount is: where sources differ and what each one says, swaps, storage, what is unclear. Say it once, at the ingredient or in `gaps`. Never make it sound more certain than it is.
+- Leave out how the material was captured: tool and file names, text-recognition output, frame or segment counts, checksums, view counts, promotions, labels in capitals. `test/recipe-notes.test.mjs` fails on the clearest leftovers.
+- Use your own words; quote only a few words where the exact wording matters. Call creators by their name or "the creator", without guessing their gender.
+- `source.evidence` is one sentence on what was checked ("YouTube captions, the video description and sampled frames."). `source.quantity_basis` is one or two sentences on where the amounts come from.
+
 ## Privacy
 
 Captured captions, transcripts, descriptions, audio, videos and frames belong in the private capture store outside every checkout of this repository. Use `scripts/capture.mjs`; see [SELF-HOSTING.md](../SELF-HOSTING.md) for the location and optional tools. Never paste captured source material into tracked files, commits or issues. `evidence/` remains ignored but is not a capture destination. Only the finished recipe, in your own words and with attribution, belongs in the repository. Users are responsible for complying with each platform's terms and having permission to capture the material. Do not bypass access restrictions.
