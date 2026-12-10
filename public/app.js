@@ -15,6 +15,7 @@ import { closeCook } from './ui/cook.js';
 import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
+import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
 let featuresInstalled = false;
@@ -146,6 +147,9 @@ const rb = {
   store,
   toast,
   copy,
+  copyButton,
+  explainDisabled,
+  undoToast,
   esc,
   icon,
 };

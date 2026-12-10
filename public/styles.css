@@ -897,6 +897,29 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Undo: a toast with a button. The plain toast sits above it while both show. */
+.undo-toast { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4); width: max-content; }
+.undo-toast.show { pointer-events: auto; }
+.undo-toast.show ~ .toast { margin-bottom: calc(var(--tap) + var(--s-5)); }
+.undo-label { min-width: 0; overflow-wrap: anywhere; }
+.undo-btn {
+  flex: none; min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s-3);
+  border: 1px solid currentColor; border-radius: var(--r-sm); background: transparent; color: inherit;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.undo-btn:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; box-shadow: none; }
+/* Why a button is gray: placed next to it by ui/press.js. */
+.press-why {
+  position: fixed; z-index: var(--z-toast); max-width: min(280px, calc(100vw - 16px)); padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm); background: var(--ink); color: var(--bg); box-shadow: var(--shadow-2);
+  font-size: var(--text-sm); font-weight: 500; line-height: 1.4; pointer-events: none;
+}
+/* The text to copy by hand when the browser blocks the clipboard. 16px keeps a phone from zooming in. */
+.press-copy-box {
+  display: block; flex: 1 1 100%; width: 100%; max-width: var(--measure-text); margin-top: var(--s-2); padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
+  font: 16px/1.4 ui-monospace, monospace; resize: vertical;
+}
 
 /* ---------- tablet: 768px ---------- */
 @media (min-width: 768px) {

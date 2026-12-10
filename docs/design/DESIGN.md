@@ -195,6 +195,9 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 - **Timestamp** `.ts` and **timer** `.timer`: pills in a row under a step. The timestamp is a solid outline with a play icon; the timer is dashed while idle (it shows the duration), `--accent-soft` while running (the time left), `--ok-soft` when done.
 - **Text links in a sentence** (creator, "household", planned recipes): a 44 px box on touch screens; plain inline text with a fine pointer from desktop.
 - **Toast**: bottom centre, above the sticky action bar, `role="status"`.
+- **Undo toast**: the same place, with an Undo button, for 6 s (longer while hovered or focused). A plain toast sits above it.
+- **Gray with a reason**: `aria-disabled`, still focusable; focus or a tap shows why in a small bubble beside the button.
+- **Copied**: the pressed button itself reads "✓ Copied" for 1.2 s and never gets narrower.
 
 ## States
 
