@@ -219,6 +219,7 @@ Where they appear:
 | State | Where | Notes |
 |---|---|---|
 | Load error | fetch failed | Message, **Try again** button; the `npm start` hint only on the local server |
+| No JavaScript | scripts are off | `index.html` says so in a `noscript` block; the skeletons, the theme button, Add video and the offline switch are hidden, because only a script makes them work |
 | Empty bank | no recipes | Invitation to add the first video |
 | No matches | filters or search exclude everything | Says which filters are on, **Clear filters** button |
 | Not found | unknown recipe or queue id | Message and a link home |

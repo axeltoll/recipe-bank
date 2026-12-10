@@ -22,6 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <noscript><style>.skel-list, .skel-detail, #theme-toggle, #open-add, .footer .switch { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip" id="skip" href="#view">Skip to content</a>
@@ -50,6 +51,12 @@
   </header>
 
   <main id="view" tabindex="-1" data-layout="list" data-view="loading">
+    <noscript>
+      <div class="state">
+        <h1>Recipe Bank needs JavaScript</h1>
+        <p>The recipes are drawn with JavaScript. Switch it on for this page, then load it again.</p>
+      </div>
+    </noscript>
     <div class="home skel-list" aria-busy="true">
       <div class="home-head">
         <div class="home-title">
