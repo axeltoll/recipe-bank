@@ -205,3 +205,51 @@ test('filters: "Clear these" hides itself, so focus moves to the first control o
     panel.destroy();
   }
 });
+
+// ---------- household page (public/features/household.mjs, budget.mjs) ----------
+
+/** A mount point that redraws on save; the submit button of a form it holds can take focus. */
+function formRoot() {
+  const focused = [];
+  const root = Object.assign(new EventTarget(), {
+    innerHTML: '',
+    ownerDocument: { defaultView: { CustomEvent } },
+    contains: () => true,
+    querySelector(sel) {
+      const kind = /^\[data-rb-form="([a-z-]+)"\] button\[type="submit"\]$/.exec(sel)?.[1];
+      if (kind) return root.innerHTML.includes(`data-rb-form="${kind}"`) ? { focus: () => focused.push(kind) } : null;
+      if (sel === '.rb-feature-status') return { textContent: '', setAttribute() {} };
+      return null;
+    },
+  });
+  return { root, focused };
+}
+const submitForm = (root, kind, values) => fire(root, 'submit', {
+  dataset: { rbForm: kind },
+  elements: { namedItem: (name) => (name in values ? { value: String(values[name]) } : null) },
+});
+
+test('household page: saving the household, the budget or a shop keeps keyboard focus on that form\'s button', async () => {
+  const { mount: mountHousehold } = await import('../public/features/household.mjs');
+  const { mount: mountBudget } = await import('../public/features/budget.mjs');
+  const { defaultProfile } = await import('../lib/household.mjs');
+
+  const household = formRoot();
+  const h = mountHousehold(household.root, { storage: memory() });
+  const p = defaultProfile();
+  const fields = { portionSize: p.portionSize, vegetarianDays: p.vegetarianDays, cookingDays: p.cookingDays };
+  for (const [k, v] of Object.entries(p.people)) fields[`people.${k}`] = v;
+  for (const g of ['age', 'size']) for (const [k, v] of Object.entries(p.portionFactors[g])) fields[`factor.${g}.${k}`] = v;
+  submitForm(household.root, 'household', fields);
+  assert.match(household.root.innerHTML, /Household saved on this device/);
+  assert.deepEqual(household.focused, ['household'], 'the redrawn form\'s Save button has focus');
+  h.destroy();
+
+  const budget = formRoot();
+  const b = mountBudget(budget.root, { storage: memory(), today: '2026-12-10' });
+  submitForm(budget.root, 'budget', { period: 'week', amount: '500', currency: 'SEK' });
+  submitForm(budget.root, 'shop', { date: '2026-12-10', total: '120', currency: 'SEK', meals: '', note: '' });
+  assert.match(budget.root.innerHTML, /2026-12-10 · /, 'the shop is recorded');
+  assert.deepEqual(budget.focused, ['budget', 'shop'], 'Add shop keeps focus there for the next one');
+  b.destroy();
+});

@@ -43,7 +43,7 @@ class Element extends EventTarget {
   markup = '';
   get innerHTML() { return this.markup; }
   set innerHTML(html) { this.markup = html; }
-  status = { textContent: '', setAttribute() {} };
+  status = { textContent: '', setAttribute() {}, focus() {} };
   summary = { innerHTML: '' };
   ownerDocument = { defaultView: { CustomEvent } };
   contains() { return true; }
