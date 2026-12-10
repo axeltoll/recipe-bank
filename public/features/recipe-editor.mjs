@@ -344,15 +344,32 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     explainDisabled?.(btn, gray ? 'Add a time like 1:23 to this step' : null);
   }
 
-  function render(focus) {
-    if (destroyed) return;
+  /** Draws the form. An open player stays where it is: a video taken off the page closes and starts again. */
+  function draw() {
+    const player = body.querySelector('[data-player]');
+    if (player?.open && body.querySelector('[data-path="video.url"]').value === draft.video.url) {
+      const part = player.closest('fieldset');
+      const fresh = document.createElement('template');
+      fresh.innerHTML = view();
+      const parts = [...fresh.content.children];
+      const at = parts.findIndex((el) => el.querySelector('[data-player]'));
+      for (const el of [...body.children]) if (el !== part) el.remove();
+      part.before(...parts.slice(0, at));
+      part.after(...parts.slice(at + 1));
+      return;
+    }
     body.innerHTML = view();
-    if (explainDisabled) body.querySelectorAll('[data-action="play"]:disabled').forEach((btn) => setPlay(btn, true));
     body.querySelector('[data-player]')?.addEventListener('toggle', (e) => {
       if (e.target.open) loadPlayer(playFrom ?? 0, playFrom != null);
       else e.target.querySelector('[data-frame]').innerHTML = '';
       playFrom = null;
     });
+  }
+
+  function render(focus) {
+    if (destroyed) return;
+    draw();
+    if (explainDisabled) body.querySelectorAll('[data-action="play"]:disabled').forEach((btn) => setPlay(btn, true));
     refresh();
     if (focus) {
       const el = root.querySelector(focus);

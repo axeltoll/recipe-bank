@@ -159,3 +159,35 @@ test('text typed while a save is under way is kept, and is an unsaved change', a
   assert.equal(s.disk.get('alpha').title, 'Alpha with eggs');
   assert.equal(f.editor.isDirty(), false);
 });
+
+// ---------- the player ----------
+
+test('the open video player stays while rows are added, moved, removed and restored', (t) => {
+  const f = open(t, { recipe: twoSteps() });
+  const player = f.$('[data-player]');
+  player.open = true;
+  player.dispatchEvent(new Event('toggle'));
+  const video = player.querySelector('iframe');
+  assert.ok(video);
+  const part = player.closest('fieldset');
+  part.remove = () => assert.fail('an iframe that leaves the page loads again');
+  const order = () => f.$('.re-body').children.map((el) => el.tag).join(' ');
+  const before = order();
+
+  f.press('add-step', { c: 0 });
+  assert.equal(page.activeElement.dataset.path, 'components.0.steps.2.text');
+  f.type('components.0.steps.2.text', 'Third.');
+  f.press('move-step', { dir: -1, i: 2 });
+  f.press('remove-step', { i: 0 });
+  f.press('undo');
+  assert.equal(order(), before);
+  assert.equal(f.host.querySelectorAll('[data-player]').length, 1);
+  assert.ok(f.$('iframe') === video, 'the same video is still on the page');
+  assert.deepEqual(f.editor.getRecipe().components[0].steps.map((s) => s.text), ['First.', 'Third.', 'Second.']);
+  assert.equal(f.$('[data-path="components.0.steps.1.text"]').value, 'Third.');
+
+  delete part.remove;
+  player.open = false;
+  f.press('add-step', { c: 0 });
+  assert.ok(f.$('[data-player]') !== player, 'a closed player is drawn anew with the rest');
+});
