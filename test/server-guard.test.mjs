@@ -95,9 +95,16 @@ test('writeRefusal and allowedHosts: extra host names come from RECIPE_BANK_HOST
 });
 
 test('the server binds to 127.0.0.1 unless HOST says otherwise', async () => {
-  const source = await readFile(join(ROOT, 'server.mjs'), 'utf8');
-  assert.match(source, /const HOST = process\.env\.HOST \?\? '127\.0\.0\.1';/);
-  assert.match(source, /server\.listen\(PORT, HOST,/);
+  const { startSettings } = await import('../scripts/listen.mjs');
+  assert.equal(startSettings({ defaultPort: 4780 }).host, '127.0.0.1');
+  assert.equal(startSettings({ host: '', defaultPort: 4780 }).host, '127.0.0.1');
+  // Nothing else starts listening: server.mjs goes through startServer, which takes its address from startSettings.
+  const server = await readFile(new URL('../server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /startServer\(server, \{ label: 'Recipe Bank', portVar: 'PORT', port: process\.env\.PORT, defaultPort: 4780 \}\);/);
+  assert.doesNotMatch(server, /\.listen\(/);
+  const listen = await readFile(new URL('../scripts/listen.mjs', import.meta.url), 'utf8');
+  assert.match(listen, /const \{ host, port \} = startSettings\(\{ host: process\.env\.HOST, port: wanted, defaultPort \}\);/);
+  assert.deepEqual(listen.match(/\.listen\([^()]*/g), ['.listen(port, host, ']);
 });
 
 test('the request-handler comment sits directly above createHandler', async () => {
