@@ -412,13 +412,26 @@ function routeRoot(win) {
  * hashchange is queued after the hash changes, as in a browser. `leaveTo` is a hash the reader moves to in that
  * same hashchange, before the feature swaps the link; `then` are hashes visited after things settle.
  * `until(root, loc)`, when given, is polled every 10 ms (for up to 5 s) until it returns true: use it to wait for
- * the state a test expects, since the feature reads the pack asynchronously. Without it, a fixed 30 ms pause.
+ * the state a test expects, since the feature reads the pack asynchronously. Without it, the wait is until every
+ * queued hashchange is delivered, and 30 ms more.
  * Returns `{ root, loc }`: the route root and the location after things settle.
  */
 async function openPackLink(hash, { featureFirst, leaveTo = null, then = [], until = null }) {
   const { install } = await import('../public/features/packs-feature.js');
   const listeners = [];
-  const fire = () => setTimeout(() => { for (const fn of [...listeners]) fn({ type: 'hashchange' }); }, 0);
+  let queued = 0;
+  const fire = () => {
+    queued += 1;
+    setTimeout(() => {
+      for (const fn of [...listeners]) fn({ type: 'hashchange' });
+      queued -= 1;
+    }, 0);
+  };
+  // Every queued hashchange has been delivered, however late; then 30 ms in which an unwanted pack would show up.
+  const settled = async () => {
+    while (queued) await new Promise((resolve) => setTimeout(resolve, 1));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  };
   const loc = {
     hash: '#/',
     get href() { return `http://127.0.0.1:4780/${loc.hash}`; },
@@ -465,12 +478,12 @@ async function openPackLink(hash, { featureFirst, leaveTo = null, then = [], unt
       const deadline = Date.now() + 5000;
       while (!until(root, loc) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
     } else {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled();
     }
     for (const next of then) {
       loc.hash = next;
       fire();
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled();
     }
   } finally {
     Object.assign(globalThis, saved);
