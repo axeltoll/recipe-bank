@@ -96,10 +96,18 @@ export async function updateQueueFile(file, transform) {
   }
 }
 
+// For a file or folder a new bank does not have yet: the server reads a missing queue or recipes/ as empty too.
+function emptyWhenMissing(err) {
+  if (err.code === 'ENOENT') return [];
+  throw err;
+}
+
 // Every recipe file; one that does not parse is kept as { fileId, recipe: null, error } so an unrelated
 // broken file neither blocks completion nor hides behind a bare SyntaxError.
+// A bank with no recipes/ folder yet has none.
 export async function recipeFiles(root) {
-  return Promise.all((await readdir(path.join(root, 'recipes'))).filter((f) => f.endsWith('.json')).map(async (file) => {
+  const names = await readdir(path.join(root, 'recipes')).catch(emptyWhenMissing);
+  return Promise.all(names.filter((f) => f.endsWith('.json')).map(async (file) => {
     const fileId = file.slice(0, -5);
     try {
       return { fileId, recipe: JSON.parse(await readFile(path.join(root, 'recipes', file), 'utf8')) };
@@ -115,10 +123,14 @@ export async function queueMain(args, { root = dataPaths().root, log = console.l
   const file = path.join(root, 'data', 'queue.json');
   try {
     if (command === 'next' && args.length === 1) {
-      log(JSON.stringify(nextQueued(JSON.parse(await readFile(file, 'utf8'))), null, 2));
+      const queue = await readFile(file, 'utf8').then(JSON.parse).catch(emptyWhenMissing);
+      log(JSON.stringify(nextQueued(queue), null, 2));
     } else if (command === 'mark' && id && ['analyzing', 'failed', 'queued', 'done'].includes(status) && (status === 'failed' || !rest.length)) {
       const recipes = status === 'done' ? await recipeFiles(root) : [];
-      const queue = await updateQueueFile(file, (items) => markEntry(items, id, status, { reason: rest.join(' '), recipes }));
+      const queue = await updateQueueFile(file, (items) => markEntry(items, id, status, { reason: rest.join(' '), recipes }))
+        .catch((err) => {
+          throw err.code === 'ENOENT' ? new Error(`Queue entry not found: ${id} (this bank has no data/queue.json yet)`) : err;
+        });
       log(JSON.stringify({ id, status, remaining: queue.length }));
     } else throw new Error('Usage: node scripts/queue.mjs next | mark <id> analyzing|queued|done | mark <id> failed <reason>');
     return 0;

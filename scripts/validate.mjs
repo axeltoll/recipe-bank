@@ -3,7 +3,8 @@
 // fields such as nutrition and source), and checks data/queue.json entries: a supported
 // link, the declared platform and the matching (or null) video id.
 // Exit code 1 on any problem. Warnings (no failure): queue entries that are already
-// recipes, and ingredient keys the shopping list can't place in an aisle (AISLE_KEYS in lib/plan.mjs).
+// recipes, ingredient keys the shopping list can't place in an aisle (AISLE_KEYS in lib/plan.mjs), and keys or
+// tags with a space at either end, which the filters never find.
 //
 //   node scripts/validate.mjs          human-readable output
 //   node scripts/validate.mjs --json   one JSON report on stdout: { ok, recipes, queue, problems, warnings }
@@ -75,10 +76,15 @@ for (const f of files) {
   }
   let keys = [];
   try { keys = ingredientKeys(r); } catch { /* malformed components are reported above */ }
+  const padded = (v) => typeof v === 'string' && v !== v.trim();
   for (const k of keys) {
+    if (padded(k)) warn(f, `ingredient key ${JSON.stringify(k)} starts or ends with a space, so the ingredient filter never finds it`);
     if (typeof k === 'string' && aisleOf(k) === 'other') {
       warn(f, `ingredient key "${k}" has no shopping-list aisle; add it to AISLE_KEYS in lib/plan.mjs`);
     }
+  }
+  for (const t of Array.isArray(r.tags) ? r.tags : []) {
+    if (padded(t)) warn(f, `tag ${JSON.stringify(t)} starts or ends with a space, so the tag filter never finds it`);
   }
 }
 
