@@ -27,7 +27,7 @@ With `household: true` the module:
 - shows "For 2 adults, 1 child aged 6-10 (2.6 servings per meal)" above the list;
 - shows, per ingredient, the amount to buy, a **check** badge when part of it could not be scaled, and under it every creator amount it came from (`800g → 520g`, or the creator's words);
 - lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)");
-- leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
+- leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, the list says once when a change was not kept, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
 - copies the purchase list as text (grouped by aisle, flags spelled out) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
 
 Without the option nothing changes: the module renders and copies the plain shopping list, and it does not read the household or pantry keys (`test/purchase-ui.test.mjs` checks this).
@@ -45,7 +45,7 @@ Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`. 
 2. **Reading an amount.** `parseMeasure` reads one number or range and a unit: `800g`, `1.5dl`, `1,5 dl`, `1 1/2 cups`, `1½ cups`, `¾ tbsp`, `2–3 cloves`, `2 to 3 cloves`, `about 1 cup` (kept as *about*), `½ cup (about 110 g)` (text in brackets is ignored), `Juice of 1/2 lime` (½ lime), `1 large`, `2 whole garlic bulbs`. Everything else keeps the creator's words.
 3. **Adding up.** Amounts with the same unit are added. Exact metric relations are used: g and kg, ml/cl/dl/l, oz and lb. Nothing else is converted, so grams and cups, spoons and millilitres, and `1 large` and `2` stay separate parts of one line: `rice: 1½ cups + 200 g`. A total is shown in the largest unit a creator used that it reaches, and grams and millilitres move up to kg and l at 1000: `800g` twice plus `1 kg` reads `2.6 kg`.
 4. **Flags.** A source amount that could not be scaled is shown as written, after the totals (`chicken: 520 g + 2 per person`), and the line is flagged with one of `FLAGS`: `words` (*given in words*), `unparsed` (*could not read the amount*, e.g. `1/0 cup`), `per-unit` (*given per person or per item*; a rate already follows the servings), `unstated` (*amount not given*), `serves-unstated`, `serves-unclear`, `serves-items`. An amount that scales but has two measures or a pack size (`200g / 2dl`, `2 x 400g tins`) is scaled as text (`100g / 1dl`) and kept apart, without a flag.
-5. **Pantry.** Keys in `pantry` are removed and listed in `leftOut`.
+5. **Pantry.** Keys in `pantry` are removed and listed in `leftOut`. Singular and plural are the same thing: `eggs` leaves out `egg`. It is all or nothing: the pantry holds no amounts, so do not add a thing you have only part of.
 
 The result keeps everything the UI needs to show where a number came from:
 

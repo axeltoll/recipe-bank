@@ -296,3 +296,57 @@ test('update({ profile }) keeps that profile, and update({ pantry: [] }) empties
     shop.destroy();
   });
 });
+
+test('a tick or a pantry change that storage does not keep is said once, at the top of the list', async () => {
+  await withFakeDom(() => {
+    let full = true;
+    const mem = memory();
+    const storage = { getItem: mem.getItem, setItem(k, v) { if (full) throw new Error('quota'); mem.setItem(k, v); } };
+    const el = fakeElement();
+    const said = [];
+    const status = { set textContent(text) { said.push(text); } };
+    el.querySelector = (sel) => (sel === '.rb-feature-status' ? status : null);
+    const shop = ui.mount(el, { recipes: [alpha, beta], plan: week, storage, css: false, household: true });
+    const tick = (key, checked = true) => {
+      const box = { dataset: { key }, checked, closest: () => null };
+      const e = new Event('change');
+      Object.defineProperty(e, 'target', { value: { closest: () => box } });
+      el.dispatchEvent(e);
+    };
+    const empty = /<\/header>\s*<p class="rb-feature-status" role="status"><\/p>/;
+    assert.match(el.innerHTML, empty, 'nothing to say yet; the line is there, so a screen reader hears it change');
+
+    tick('chicken');
+    tick('pork');
+    assert.deepEqual(said, [ui.VISIT_NOTICE], 'once, not on every tick');
+    assert.equal(ui.VISIT_NOTICE, 'Storage unavailable or unreadable. Ticks and pantry changes last for this visit only.');
+    shop.setPantry(['salt', 'pork']);
+    assert.deepEqual(said, [ui.VISIT_NOTICE]);
+    assert.ok(el.innerHTML.includes(`</header>\n      <p class="rb-feature-status" role="status">${ui.VISIT_NOTICE}</p>`), 'it stays in view after a redraw');
+    shop.update({ household: false });
+    assert.ok(el.innerHTML.includes(ui.VISIT_NOTICE), 'also on the plain list');
+
+    // Room again: the ticks are kept, the pantry is not until it is stored too.
+    full = false;
+    tick('parsley');
+    assert.deepEqual(JSON.parse(mem.getItem(ui.CHECKED_KEY)), ['chicken', 'pork', 'parsley']);
+    assert.equal(said.length, 1);
+    shop.setPantry(shop.getPantry());
+    assert.deepEqual(said, [ui.VISIT_NOTICE, '']);
+    shop.update({});
+    assert.match(el.innerHTML, empty);
+    shop.destroy();
+
+    // Blocked storage, an empty week with the pantry on the page, and a list that is not meant to be stored.
+    const blockedList = ui.mount(el, { recipes: [alpha], plan: { items: [] }, storage: blocked, css: false, household: true });
+    blockedList.setPantry(['salt']);
+    blockedList.update({});
+    assert.ok(el.innerHTML.includes(ui.VISIT_NOTICE));
+    blockedList.destroy();
+    const memoryOnly = ui.mount(el, { recipes: [alpha], plan: week, storage: blocked, css: false, persist: false });
+    tick('chicken');
+    memoryOnly.update({});
+    assert.ok(!el.innerHTML.includes(ui.VISIT_NOTICE));
+    memoryOnly.destroy();
+  });
+});

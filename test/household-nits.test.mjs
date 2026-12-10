@@ -47,6 +47,7 @@ class Element extends EventTarget {
   summary = { innerHTML: '' };
   ownerDocument = { defaultView: { CustomEvent } };
   contains() { return true; }
+  querySelectorAll() { return []; }
   querySelector(selector) { return selector === '.rb-budget-summary' ? this.summary : this.status; }
 }
 const memoryStorage = () => {
