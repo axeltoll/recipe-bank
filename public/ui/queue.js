@@ -2,7 +2,8 @@
 import { esc, formatDate, safeUrl } from '/lib/format.mjs';
 import { analysisRequest, queueState, recipeForVideo } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
-import { $, view, state, STATIC, PLATFORM, icon, copy, removeQueued } from './core.js';
+import { $, view, state, STATIC, PLATFORM, icon, removeQueued } from './core.js';
+import { copyButton } from './press.js';
 import { renderMissing } from './states.js';
 import { player } from './recipe.js';
 import { renderQueue } from './home.js';
@@ -63,7 +64,7 @@ export function renderQueued(id) {
       </section>
     </article>`;
 
-  $('#copy-req')?.addEventListener('click', () => copy(analysisRequest(x), 'Request copied'));
+  $('#copy-req')?.addEventListener('click', (e) => copyButton(e.currentTarget, analysisRequest(x), 'Request copied'));
   // Back to home at once; an Undo there draws its queue section again.
   $('#remove-req')?.addEventListener('click', () => {
     if (removeQueued(x.id, renderQueue)) location.hash = '#/';

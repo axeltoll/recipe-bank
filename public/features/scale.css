@@ -40,11 +40,11 @@
 }
 .rbf-scale .rbf-step { font-size: var(--text-xl, 1.375rem); line-height: 1; }
 .rbf-scale .rbf-btn[aria-pressed="true"] { background: var(--_accent); border-color: var(--_accent); color: var(--_accent-ink); }
-.rbf-scale .rbf-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.rbf-scale .rbf-btn:disabled, .rbf-scale .rbf-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .rbf-scale .rbf-btn-quiet { border-color: transparent; background: transparent; color: var(--_fg-2); }
 .rbf-scale .rbf-btn:focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
 @media (hover: hover) {
-  .rbf-scale .rbf-btn:not([aria-pressed="true"]):not(:disabled):hover { background: var(--_surface); border-color: var(--_fg); }
+  .rbf-scale .rbf-btn:not([aria-pressed="true"]):not(:disabled):not([aria-disabled='true']):hover { background: var(--_surface); border-color: var(--_fg); }
 }
 
 .rbf-scale .rbf-scale-note { margin: 0; color: var(--_muted); font-size: var(--text-sm, 0.875rem); }

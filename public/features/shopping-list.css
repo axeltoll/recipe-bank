@@ -28,6 +28,8 @@
 .rbf-shop .rbf-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--_gap) / 2) var(--_gap); min-height: var(--_tap); }
 .rbf-shop .rbf-head h2 { margin: 0; font: 650 var(--text-xl, 1.375rem) / 1.2 var(--font-display, Georgia, serif); }
 .rbf-shop .rbf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+/* With the text to copy by hand in it (rb.copyButton), the actions take a whole row of the head. */
+.rbf-shop .rbf-actions:has(.press-copy-box) { flex: 1 1 100%; justify-content: flex-end; }
 .rbf-shop .rbf-muted, .rbf-shop .rbf-note, .rbf-shop .rbf-for { margin: 0; max-width: var(--_measure); color: var(--_muted); font-size: var(--text-sm, 0.875rem); }
 /* Each recipe link in the "For …" line is a 44px target of its own. */
 .rbf-shop .rbf-for a { display: inline-flex; align-items: center; min-height: var(--_tap); color: var(--_fg); font-weight: 600; text-decoration-color: var(--_line); text-underline-offset: 3px; }
@@ -44,6 +46,7 @@
   border: 1px solid var(--_line); border-radius: var(--_ctl);
   background: var(--_surface); color: var(--_fg); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
+.rbf-shop .rbf-btn.is-copied { gap: 8px; }
 .rbf-shop .rbf-btn-quiet { border-color: transparent; background: transparent; color: var(--_fg-2); }
 /* The display above would otherwise show a hidden button (Untick all with nothing ticked). */
 .rbf-shop [hidden] { display: none !important; }

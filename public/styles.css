@@ -212,7 +212,7 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 /* A button label that is read out everywhere but only drawn from tablet up (phones show the icon alone). */
-.label-wide {
+.label-wide, .recipe-actions .is-copied > span {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
@@ -589,7 +589,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .recipe-actions {
   order: 9;
   position: sticky; bottom: 0; z-index: var(--z-bar);
-  display: flex; align-items: center; gap: var(--s-2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
   margin-inline: calc(-1 * var(--gutter));
   padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: var(--surface);
@@ -761,7 +761,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .field-hint.ok { color: var(--ok); }
 .form-error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
 .form-error:empty { display: none; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
 .modal .switch { margin-top: 0; font-weight: 500; }
 .modal .switch input { width: 22px; min-height: 0; padding: 0; flex: none; }
 
@@ -916,14 +916,18 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 }
 /* The text to copy by hand when the browser blocks the clipboard. 16px keeps a phone from zooming in. */
 .press-copy-box {
-  display: block; flex: 1 1 100%; width: 100%; max-width: var(--measure-text); margin-top: var(--s-2); padding: var(--s-2) var(--s-3);
+  display: grid; gap: var(--s-1); flex: 1 1 100%; order: 1; width: 100%; min-width: 0; margin-top: var(--s-2);
+  font-size: var(--text-sm); font-weight: 600; text-align: start; white-space: normal;
+}
+.press-copy-box textarea {
+  width: 100%; min-height: var(--tap); padding: var(--s-2) var(--s-3);
   border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
-  font: 16px/1.4 ui-monospace, monospace; resize: vertical;
+  font: 400 16px/1.4 ui-monospace, monospace; resize: vertical;
 }
 
 /* ---------- tablet: 768px ---------- */
 @media (min-width: 768px) {
-  .label-wide { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; }
+  .label-wide, .recipe-actions .is-copied > span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; }
   .stats { display: block; }
   .topbar-actions .btn-primary { width: auto; padding: 0 var(--s-4); }
   .toast { bottom: calc(var(--s-5) + env(safe-area-inset-bottom)); }

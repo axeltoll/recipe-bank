@@ -198,7 +198,9 @@ const live = new Set(); // the mounted lists: an undo can come after the one it 
  * options: recipes (required); plan (fixed plan; default: follow the stored week plan and 'rb:plan-change');
  *          planKey, checkedKey, storage, persist (default true), title, href, css (default true),
  *          copyChecked (default false: ticked items are left out of the copied text);
- *          undoToast(label, { undo }) (offers Undo after Untick all and the pantry's × and Reset).
+ *          undoToast(label, { undo }) (offers Undo after Untick all and the pantry's × and Reset);
+ *          copyButton (optional `(button, text, said) => Promise<copied>`, in the dashboard rb.copyButton: the button
+ *          reports the copy and shows the text when the clipboard is blocked, instead of this module).
  *          Purchase option: household (default false: show purchase amounts for the
  *          household profile); profile (fixed profile; default: the stored one, following
  *          'recipe-bank:household-change'); pantry (initial pantry; default the stored one or DEFAULT_PANTRY);
@@ -359,8 +361,13 @@ export function mount(el, options = {}) {
       return;
     }
     // ---- end purchase option ----
-    if (e.target.closest('[data-copy]')) {
+    const copyBtn = e.target.closest('[data-copy]');
+    if (copyBtn) {
       const text = textNow(); // purchase option
+      if (opts.copyButton) {
+        emit(el, 'rb:shopping-copy', { text, copied: await opts.copyButton(copyBtn, text, 'Shopping list copied') });
+        return;
+      }
       const copied = await copyText(text);
       const fallback = el.querySelector('.rbf-copy-fallback');
       if (!copied && fallback) {

@@ -24,7 +24,8 @@ export function announce(text, el = null) {
 
 // ---------- "Copied" ----------
 const flashes = new WeakMap(); // button → its flash
-const boxes = new WeakMap(); // button → the text box shown when the clipboard is blocked
+const boxes = new WeakMap(); // button → the labelled text box shown when the clipboard is blocked
+let boxCount = 0;
 
 function flashFor(btn) {
   let label = null;
@@ -50,23 +51,28 @@ function closeBox(btn) {
 
 function openBox(btn, text) {
   closeBox(btn);
-  const box = document.createElement('textarea');
+  const box = document.createElement('div');
+  const label = document.createElement('label');
+  const field = document.createElement('textarea');
   box.className = 'press-copy-box';
-  box.readOnly = true;
-  box.rows = 3;
-  box.value = text;
-  box.setAttribute('aria-label', 'Copying is blocked here. Copy this text yourself');
-  box.addEventListener('keydown', (e) => {
+  field.id = `press-copy-${++boxCount}`;
+  label.htmlFor = field.id;
+  label.textContent = 'Copying is blocked here. Copy this text yourself:';
+  field.readOnly = true;
+  field.rows = 3;
+  field.value = text;
+  field.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     e.preventDefault(); // Escape closes the box, not the dialog around it
     e.stopPropagation();
     closeBox(btn);
     btn.focus();
   });
+  box.append(label, field);
   btn.after(box);
   boxes.set(btn, box);
-  box.focus();
-  box.select();
+  field.focus();
+  field.select();
 }
 
 /**
@@ -231,11 +237,14 @@ function setUpUndo() {
 /**
  * Offer Undo for something that was just removed: "Week cleared  [Undo]", for 6 seconds, longer while hovered or
  * focused; Ctrl+Z or ⌘Z works too. `undo` puts it back. `commit` (optional) does the part that cannot be taken back,
- * when the time is up, when the next removal comes, or when the page closes.
+ * when the time is up, when the next removal comes, or when the page closes. Returns a function that ends the offer
+ * now, with its `commit`; it does nothing once the offer is over.
  */
 export function undoToast(label, { undo, commit } = {}) {
   if (!undoQueue) setUpUndo();
   undoBar.returnTo = undoBar.contains(document.activeElement) ? undoBar.returnTo : document.activeElement;
-  undoQueue.offer({ label, undo, commit });
+  const action = { label, undo, commit };
+  undoQueue.offer(action);
   announce(`${label}. Undo is available.`);
+  return () => undoQueue.flush(action);
 }

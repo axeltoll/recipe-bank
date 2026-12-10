@@ -93,7 +93,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
         title: entry ? `Write up: ${entry.title ?? 'a queued video'}` : 'New recipe',
         intro: rb.isStatic ? 'This copy can\'t save: fill in the form and download the recipe file.' : '',
       });
-      opened(root, mountEditor(el, { video: entry, recipes: rb.recipes(), readOnly: rb.isStatic }));
+      opened(root, mountEditor(el, { video: entry, recipes: rb.recipes(), readOnly: rb.isStatic, explainDisabled: rb.explainDisabled, copyButton: rb.copyButton }));
     },
   });
 
@@ -106,7 +106,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
       if (!recipe) return missing(root, 'There is no recipe with that id');
       editingId = recipe.id;
       const el = page(root, { title: `Edit: ${recipe.title}`, intro: '' });
-      opened(root, mountEditor(el, { recipe, recipes: rb.recipes(), readOnly: rb.isStatic }));
+      opened(root, mountEditor(el, { recipe, recipes: rb.recipes(), readOnly: rb.isStatic, explainDisabled: rb.explainDisabled, copyButton: rb.copyButton }));
     },
   });
 

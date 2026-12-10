@@ -72,6 +72,7 @@ export function install(rb) {
     scaler = mountScale(slot.querySelector('[data-scale]'), {
       recipe,
       list: false, // the page's own ingredient list shows the amounts
+      explainDisabled: rb.explainDisabled,
       onChange: () => {
         paint(pageRoot);
         paint(cookRoot);

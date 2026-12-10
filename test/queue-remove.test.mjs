@@ -223,14 +223,12 @@ test('Add video: the same video waits for its DELETE, then is queued again', asy
   dom.get('add-form').dispatchEvent({ type: 'submit', preventDefault() {} });
   await settle();
   assert.deepEqual(requests.map((r) => r.method), ['DELETE'], 'the POST waits: the server would answer 409');
+  assert.equal(bar.open(), false, 'Undo is no longer offered: the entry is being deleted');
   await answer(0, 200);
   assert.deepEqual(requests.map((r) => r.method), ['DELETE', 'POST']);
   await answer(1, 201, { entry: { ...old, id: 'i3' } });
   assert.deepEqual(ids(), ['i2', 'i3']);
 
-  bar.press(); // the toast of the removal is still open, but the DELETE is done
-  assert.equal(dom.get('toast').textContent, 'Too late to undo: it is already removed');
-  assert.deepEqual(ids(), ['i2', 'i3']);
   t.mock.timers.tick(UNDO_MS);
   assert.equal(requests.length, 2, 'the DELETE is sent once');
 });

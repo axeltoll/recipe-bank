@@ -26,7 +26,7 @@ export const PLATFORM_LIST = (() => {
 // The queue as it was last read, and the entries the reader removed. A removed entry stays hidden whatever re-reads
 // the queue: its DELETE is only sent when the Undo time is over, and an offline copy can be older than that.
 let queue = [];
-const removed = new Map(); // id → { video, sent, send }: `sent` is the DELETE as a promise, null while Undo is open
+const removed = new Map(); // id → { video, sent, send, endUndo }: `sent` is the DELETE as a promise, null while Undo is open
 
 export const state = {
   recipes: [],
@@ -163,11 +163,8 @@ export function removeQueued(id, redraw = () => {}) {
   }));
   removed.set(id, removal);
   renderStats();
-  undoToast(`Removed from the queue: ${entry.title ?? entry.video.url}`, {
-    undo() {
-      if (!removal.sent) putBack(id);
-      else if (removed.has(id)) toast('Too late to undo: it is already removed'); // adding the same video finished it early
-    },
+  removal.endUndo = undoToast(`Removed from the queue: ${entry.title ?? entry.video.url}`, {
+    undo: () => putBack(id),
     commit: removal.send,
   });
   return true;
@@ -196,7 +193,11 @@ export function finishRemoval(video) {
   if (!video) return null;
   const shortLink = !video.id && video.platform !== 'web';
   const same = [...removed.values()].filter((r) => shortLink || videoKey(r.video) === videoKey(video));
-  return same.length ? Promise.all(same.map((r) => r.send())) : null;
+  if (!same.length) return null;
+  return Promise.all(same.map((r) => {
+    r.endUndo(); // sends it, if Undo is still open
+    return r.send();
+  }));
 }
 
 // ---------- kitchen timers ----------
