@@ -4,6 +4,7 @@ import { esc, plural } from '/lib/format.mjs';
 import {
   filterRecipes, keyCounts, ingredientKeys, stepCount, cardMacros, analysisRequest, queueState, waiting,
 } from '/lib/catalog.mjs';
+import { describeFilter } from '/lib/filter.mjs';
 import { columnCount, gridMove, recipeHash, queueHash } from '/lib/nav.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, hub, emit, icon, isPhone, onPhoneChange, removeQueued,
@@ -312,11 +313,11 @@ export function refresh() {
 }
 
 function noMatchText() {
-  const parts = [];
-  if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
-  if (state.keys.size) parts.push(`${state.mode === 'all' ? 'all of' : 'any of'} ${[...state.keys].join(', ')}`);
-  for (const { label } of hub.describe()) parts.push(label);
-  const what = parts.length ? `Nothing in the bank has ${parts.join(' and ')}.` : 'Nothing in the bank fits these filters.';
+  const search = state.q.trim() && `“${state.q.trim()}”`;
+  const filters = [describeFilter({ keys: state.keys, mode: state.mode }), ...hub.describe().map(({ label }) => label)].filter(Boolean);
+  if (search && !filters.length) return `Nothing in the bank has ${search}. Check the spelling, or try fewer words.`;
+  const on = [search, ...filters].filter(Boolean);
+  const what = on.length ? `Nothing in the bank fits all of this: ${on.join(' · ')}.` : 'Nothing in the bank fits these filters.';
   const hint = state.mode === 'all' && state.keys.size > 1 ? ' Try “Has any”, or remove a filter.' : ' Try removing a filter.';
   return what + hint;
 }

@@ -53,3 +53,29 @@ test('home: the × of one feature filter chip names that condition, so the other
   assert.match(row.innerHTML, /Remove filter: without pork/);
   off();
 });
+
+test('home: the empty result lists what is on, and its hint fits it', () => {
+  const text = () => /<p[^>]*>([^<]*Nothing in the bank[^<]*)<\/p>/.exec(get('grid').innerHTML)?.[1];
+  state.recipes = [makeRecipe('alpha', 1)];
+  state.keys.clear();
+  state.mode = 'all';
+  state.q = 'chiken';
+  renderHome();
+  // Only a search is on: there is no filter to remove.
+  assert.equal(text(), 'Nothing in the bank has “chiken”. Check the spelling, or try fewer words.');
+
+  const off = hub.addFilter('without', { test: () => false, active: () => 1, describe: () => ['without egg'] });
+  state.keys.add('egg');
+  renderHome();
+  assert.equal(text(), 'Nothing in the bank fits all of this: “chiken” · with egg · without egg. Try removing a filter.');
+  state.keys.add('salt');
+  renderHome();
+  assert.equal(text(), 'Nothing in the bank fits all of this: “chiken” · with egg, salt · without egg. Try “Has any”, or remove a filter.');
+  state.mode = 'any';
+  renderHome();
+  assert.equal(text(), 'Nothing in the bank fits all of this: “chiken” · with any of egg, salt · without egg. Try removing a filter.');
+  off();
+  state.q = '';
+  state.keys.clear();
+  state.mode = 'all';
+});
