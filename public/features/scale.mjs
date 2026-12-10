@@ -123,19 +123,54 @@ export function mount(el, options = {}) {
   let recipe = opts.recipe;
   let factor = validFactor(opts.factor) ? opts.factor : 1;
 
+  const whyFewest = () => {
+    const serves = parseServes(recipe.serves);
+    return fewestReason(recipe.serves, serves, serves.count * factor);
+  };
   const render = () => {
     el.innerHTML = renderScale(recipe, factor, opts);
     const fewer = opts.explainDisabled && el.querySelector('[data-step="-1"]');
     if (fewer?.disabled) {
-      const serves = parseServes(recipe.serves);
       fewer.disabled = false;
-      opts.explainDisabled(fewer, fewestReason(recipe.serves, serves, serves.count * factor));
+      opts.explainDisabled(fewer, whyFewest());
     }
+  };
+  /**
+   * After a change of factor: the controls stay and take the new values. A redraw would replace the live count, which
+   * is then not announced, and the focused button, which is then read out again.
+   */
+  const repaint = () => {
+    const ctl = el.querySelector('.rbf-scale-ctl');
+    if (!ctl) return render();
+    const draft = (el.ownerDocument ?? document).createElement('template');
+    draft.innerHTML = renderScale(recipe, factor, opts);
+    const next = draft.content.querySelector('.rbf-scale');
+    const section = ctl.parentElement;
+    section.dataset.factor = factor;
+    const count = ctl.querySelector('[data-target]');
+    if (count) {
+      count.textContent = next.querySelector('[data-target]').textContent;
+      const fewer = ctl.querySelector('[data-step="-1"]');
+      const lowest = next.querySelector('[data-step="-1"]').disabled;
+      if (opts.explainDisabled) opts.explainDisabled(fewer, lowest ? whyFewest() : null);
+      else fewer.disabled = lowest;
+    }
+    for (const b of ctl.querySelectorAll('button[data-factor]')) b.setAttribute('aria-pressed', String(Number(b.dataset.factor) === factor));
+    const reset = ctl.querySelector('[data-reset]');
+    const nextReset = next.querySelector('[data-reset]');
+    if (reset && !nextReset) {
+      // It is about to go: its focus moves on to a control that stays.
+      if (document.activeElement === reset) (ctl.querySelector('[data-step="1"]') ?? ctl.querySelector('button[data-factor="1"]'))?.focus();
+      reset.remove();
+    } else if (!reset && nextReset) ctl.append(nextReset);
+    // The note and the list take no focus and are not live: drawn again.
+    for (const old of [...section.children].slice(1)) old.remove();
+    section.append(...[...next.children].slice(1));
   };
   const set = (next) => {
     if (!validFactor(next) || next === factor) return;
     factor = next;
-    render();
+    repaint();
     const scaled = scaleRecipe(recipe, factor);
     opts.onChange?.(factor, scaled);
     emit(el, SCALE_EVENT, { factor, recipe: scaled });
@@ -150,7 +185,7 @@ export function mount(el, options = {}) {
       // rounded one; the rounding only absorbs float noise.
       const target = Math.max(1, Math.round((serves.count * factor + Number(step.dataset.step)) * 1e6) / 1e6);
       set(target / serves.count);
-      // The redraw replaced the pressed button: focus goes to the same one in the new control.
+      // Safari gives a clicked button no focus.
       el.querySelector(`[data-step="${step.dataset.step}"]`)?.focus();
       return;
     }

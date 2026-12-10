@@ -281,9 +281,11 @@ export function refresh() {
   const active = state.keys.size + hub.activeCount();
   const filtering = active > 0 || state.q.trim() !== '';
 
-  $('#result-label').textContent = !total
+  const said = !total
     ? 'No recipes yet'
     : filtering ? `${list.length} of ${plural(total, 'recipe')}` : plural(total, 'recipe');
+  const label = $('#result-label');
+  if (label.textContent !== said) label.textContent = said; // a live region: the same words again would be read again
   const count = $('#filter-count');
   count.textContent = active ? String(active) : '';
   count.hidden = !active;

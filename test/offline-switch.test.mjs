@@ -420,3 +420,32 @@ test('a save that failed leaves an empty cache behind: the next switch-on asks a
     delete globalThis.caches;
   }
 });
+
+test('only a change is announced: a page that loads with offline use on shows its note in silence', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="offline-note" aria-live="off">/);
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  try {
+    const sw = () => fakeServiceWorker({ existing: ['/sw.js'] });
+    const loaded = setup(sw(), true);
+    await wait(20);
+    assert.match(loaded.note.textContent, /^On\./, 'the note is there to read');
+    assert.equal(loaded.note.getAttribute('aria-live'), null, 'and index.html has it off');
+
+    loaded.toggle(false);
+    assert.equal(loaded.note.getAttribute('aria-live'), 'polite', 'the reader changed it: live before the note is written');
+    await wait(20);
+    assert.equal(loaded.note.textContent, 'Off. The offline copy was removed.');
+
+    const other = setup(sw(), false);
+    await wait(20);
+    stored.set('rb:offline', 'true');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(other.note.getAttribute('aria-live'), 'polite', 'another tab changed it');
+    assert.match(other.note.textContent, /^On\./);
+  } finally {
+    globalThis.addEventListener = before;
+  }
+});

@@ -15,7 +15,8 @@
 // cache, and activate deletes the old one. v5: lib/scale.mjs exports servingCount.
 // v6: ui/offline.js exports reloadOnNewWorker. v7: ui/press.js and lib/press.mjs are new.
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
-const VERSION = 'v8';
+// v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
+const VERSION = 'v9';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

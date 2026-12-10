@@ -36,18 +36,22 @@ export function renderPicker(recipes, selected, q = '') {
     </label></li>`).join('');
 }
 
-/** The import plan. `include` is a Set of pack positions to import; `canImport` shows the button. */
-export function renderPlan(plan, { include = new Set(), canImport = false, busy = false } = {}) {
-  if (!plan.ok) {
-    return `<div class="pk-plan"><p class="pk-error" role="alert">${esc(plan.errors[0] ?? 'This pack cannot be read.')}</p></div>`;
-  }
-  const c = plan.counts;
-  const summary = [
+/** What a readable pack holds, in one line: "2 new · 1 already in your bank". */
+function planSummary(c) {
+  return [
     c.new && `${c.new} new`,
     c.conflict && `${c.conflict} renamed`,
     c.duplicate && `${c.duplicate} already in your bank`,
     c.invalid && `${c.invalid} can’t be imported`,
   ].filter(Boolean).join(' · ');
+}
+
+/** The import plan. `include` is a Set of pack positions to import; `canImport` shows the button. */
+export function renderPlan(plan, { include = new Set(), canImport = false, busy = false } = {}) {
+  if (!plan.ok) {
+    return `<div class="pk-plan"><p class="pk-error" role="alert">${esc(plan.errors[0] ?? 'This pack cannot be read.')}</p></div>`;
+  }
+  const summary = planSummary(plan.counts);
   const chosen = plan.items.filter((i) => IMPORTABLE.has(i.status) && include.has(i.index)).length;
   const items = plan.items.map((i) => {
     const importable = IMPORTABLE.has(i.status);
@@ -155,7 +159,9 @@ export function mount(element, options = {}) {
         <button type="button" class="pk-btn" data-act="link"${options.copyButton ? ` aria-describedby="${uid}-link"` : ''}>Copy link</button>
         <span class="pk-sub" data-el="count"></span>
       </div>
-      ${options.copyButton ? `<p class="pk-sub" id="${uid}-link">Anyone who opens a copied link can import the recipes in it.</p>` : ''}
+      ${options.copyButton ? `<p class="pk-sub" id="${uid}-link">${isStatic
+        ? 'Anyone who opens a copied link can see the recipes in it here. To import them, paste the link into a Recipe Bank on a computer of your own.'
+        : 'Anyone who opens a copied link can import the recipes in it.'}</p>` : ''}
       <p class="pk-status" data-el="share-status" role="status"></p>
       <input class="pk-linkout" data-el="link-out" type="text" readonly hidden aria-label="Pack link">
     </section>
@@ -168,7 +174,8 @@ export function mount(element, options = {}) {
         <input type="url" data-el="link" placeholder="…or paste a pack link" aria-label="Pack link to open">
         <button type="submit" class="pk-btn">Open link</button>
       </form>
-      <div data-el="plan" aria-live="polite"></div>
+      <div data-el="plan"></div>
+      <p class="pk-said" data-el="plan-said" role="status"></p>
       <p class="pk-status" data-el="import-status" role="status"></p>
     </section>`;
 
@@ -231,7 +238,7 @@ export function mount(element, options = {}) {
       await win.navigator.clipboard.writeText(link);
       if (destroyed) return;
       out.hidden = true;
-      setStatus('share-status', 'Link copied. Anyone who opens it can import these recipes.', 'ok');
+      setStatus('share-status', `Link copied. Anyone who opens it can ${isStatic ? 'see these recipes here' : 'import these recipes'}.`, 'ok');
     } catch {
       if (destroyed) return;
       out.hidden = false;
@@ -265,18 +272,30 @@ export function mount(element, options = {}) {
       setStatus('import-status', 'Couldn’t load your recipes, so duplicates are not checked.', 'error');
     }
     if (destroyed) return;
-    showPlan(read, state.recipes ?? []);
+    showPlan(read, state.recipes ?? [], true);
   }
-  /** Plan `read` against `bank` and draw it. */
-  function showPlan(read, bank) {
+  /** Plan `read` against `bank` and draw it. `opened`: the reader has just opened it. */
+  function showPlan(read, bank, opened = false) {
     state.read = read;
     state.plan = planImport(read, bank);
     state.include = new Set(state.plan.items.filter((i) => IMPORTABLE.has(i.status)).map((i) => i.index));
-    renderImport();
+    renderImport(opened);
     renderShare();
   }
-  function renderImport() {
+  let sayTimer;
+  function renderImport(opened = false) {
     $('plan').innerHTML = state.plan ? renderPlan(state.plan, { include: state.include, canImport, busy: state.busy }) : '';
+    // Only this line is read out, and only when it changes: each tick draws the whole list again. An unreadable pack
+    // has an alert of its own.
+    const said = state.plan?.ok ? `${state.plan.title}: ${planSummary(state.plan.counts)}` : '';
+    const line = $('plan-said');
+    clearTimeout(sayTimer);
+    if (line.textContent !== said) line.textContent = said;
+    else if (opened && said) {
+      // Another pack with the same title and counts: a live region speaks when its text changes (ui/press.js announce).
+      line.textContent = '';
+      sayTimer = setTimeout(() => { line.textContent = said; }, 50);
+    }
     if (!options.explainDisabled || state.busy) return; // while an import runs the button stays `disabled`
     const btn = element.querySelector('[data-act="import"]');
     if (!btn?.disabled) return;

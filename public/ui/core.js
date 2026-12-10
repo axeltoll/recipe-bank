@@ -1,6 +1,6 @@
 // Shared state and small DOM helpers for the dashboard views. Everything testable without a DOM lives in /lib/.
 import { esc, mmss, plural, durations } from '/lib/format.mjs';
-import { waiting } from '/lib/catalog.mjs';
+import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute, queueHash } from '/lib/nav.mjs';
 import { PLATFORMS, videoKey } from '/lib/video.mjs';
@@ -209,7 +209,8 @@ let timerTick = null;
 let audio = null;
 
 /**
- * Timer chips for the durations a step states. `scope` makes the keys unique ("<recipe id>:<step number>");
+ * Timer chips for the durations a step states. `scope` makes the keys unique ("<recipe id>:<name of the step>",
+ * stepNames() in /lib/catalog.mjs), so after an edit a timer is on its own step or on none, never on another;
  * `where` ("Step 3") is shown when the timer is listed away from its step.
  */
 export function timerChips(scope, text, where = '') {
@@ -226,8 +227,11 @@ export const timersRunning = () => [...timers.values()].some((t) => !t.done);
 function timerPlace(key, where) {
   const id = key.slice(0, key.indexOf(':'));
   const route = parseRoute(location.hash);
-  const title = route.name === 'recipe' && route.id === id ? '' : state.recipes.find((r) => r.id === id)?.title;
-  return [title, where].filter(Boolean).join(' · ');
+  const r = state.recipes.find((x) => x.id === id);
+  const title = route.name === 'recipe' && route.id === id ? '' : r?.title;
+  // The step's number in the recipe as it is now; a step that is no longer there keeps the one it had.
+  const n = r ? stepNames(r).indexOf(key.slice(id.length + 1, key.lastIndexOf(':'))) : -1;
+  return [title, n < 0 ? where : where.replace(/\d+$/, n + 1)].filter(Boolean).join(' · ');
 }
 
 function setText(el, text) {

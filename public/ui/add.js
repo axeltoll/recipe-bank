@@ -31,7 +31,8 @@ export function setupAdd({ rerender, reload }) {
   const showHint = () => {
     const v = parse();
     hint.className = 'field-hint' + (v ? ' ok' : '');
-    hint.textContent = describe(v, url.value);
+    const said = describe(v, url.value);
+    if (hint.textContent !== said) hint.textContent = said; // a live region: the same words again would be read again
   };
 
   $('#open-add').addEventListener('click', () => {

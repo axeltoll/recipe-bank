@@ -11,9 +11,14 @@ import { renderQueue } from './home.js';
 const STAGES = ['Queued', 'Being analyzed', 'Recipe ready'];
 
 const EXPLAIN = {
-  queued: 'This video is waiting for the research agent. Once the recipe file lands in recipes/ it moves to your recipes automatically.',
+  // The static copy has no server: a recipe shows up when the copy is built again, and nothing can be removed.
+  queued: STATIC
+    ? 'This video is waiting for the research agent. Its recipe shows here after it is written up, once this online copy is updated.'
+    : 'This video is waiting for the research agent. Once the recipe file lands in recipes/ it moves to your recipes automatically.',
   analyzing: 'The research agent is writing this one up: the ingredients in the creator’s own amounts, and the steps with timestamps.',
-  failed: 'The analysis could not be completed for this video. You can still watch it here, ask again with a copied request, or remove it from the queue.',
+  failed: STATIC
+    ? 'The analysis could not be completed for this video. You can still watch it here, or ask again with a copied request.'
+    : 'The analysis could not be completed for this video. You can still watch it here, ask again with a copied request, or remove it from the queue.',
   done: 'The recipe has been written up from this video.',
 };
 

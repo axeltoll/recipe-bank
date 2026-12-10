@@ -54,7 +54,16 @@ Fixes from the review of 0.2.0.
 - **Offline use.** Switching it off also holds for pages that are still open and for other tabs. An update that is cut
   short keeps the recipes already saved, and a new version waits for a running kitchen timer before it reloads.
 - **Cook mode and timers.** A timer says which recipe it belongs to when that is not the one on screen, and the arrow
-  keys keep working after a control goes away.
+  keys keep working after a control goes away. After a recipe is edited, cook mode opens at a step that skips nothing:
+  it may show one again, where it could jump over one before. A running timer stays with its own step; when that step
+  is gone it still runs at the foot of cook mode, and rings.
+- **Ticked ingredients.** A tick stays with its ingredient when the recipe is edited; before, it could move to another
+  one. An ingredient whose name, amount or note changed has to be ticked again. Ticks made before this version are gone.
+- **Accessibility.** A long step in cook mode scrolls with the arrow keys and starts at its first line, also at 400% zoom.
+  Tab does not stop on a control under a bar at the bottom. At 320 px a long amount no longer breaks the ingredient's
+  name apart. Changing servings updates the control in place, so the new number is announced and the pressed button
+  keeps focus. An opened pack is announced in one line; the offline note and the result count only when they change.
+  Forced colours mark what is on, and without JavaScript the page says what it needs.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
