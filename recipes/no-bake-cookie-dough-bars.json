@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-10-24",
   "analyzed": "2026-10-29",
-  "summary": "Cottage-cheese cookie dough with peanut butter, maple syrup, almond flour and dark chocolate chips, topped with melted chocolate and sea salt. No baking: freeze the base for 10 minutes, then refrigerate the chocolate-topped slab for 30 minutes. The source conflicts on vanilla quantity and bar yield; both are flagged below.",
+  "summary": "Cottage-cheese cookie dough with peanut butter, maple syrup, almond flour and dark chocolate chips, topped with melted chocolate and sea salt. No baking: the base goes in the freezer for 10 minutes, then the chocolate-topped slab goes in the fridge for 30 minutes.",
   "serves": "12 bars in the description; 5 bars in the spoken tutorial (unresolved)",
   "tags": ["dessert", "no-bake", "chocolate", "cookie dough", "cottage cheese", "peanut butter"],
   "components": [
@@ -29,7 +29,7 @@
         { "item": "Dark chocolate chips", "key": "dark chocolate", "amount": "about 50 g", "basis": "description", "note": "The voiceover only says “some”." }
       ],
       "steps": [
-        { "text": "Put the cottage cheese, peanut butter, maple syrup and vanilla in a large bowl. Note the unresolved vanilla quantity conflict in the ingredient list.", "t": 7 },
+        { "text": "Put the cottage cheese, peanut butter, maple syrup and vanilla in a large bowl. The voiceover and the description give different amounts of vanilla; see the ingredient list.", "t": 7 },
         { "text": "Blitz the wet ingredients together with an immersion blender.", "t": 21 },
         { "text": "Add the almond flour and mix it into the blended ingredients.", "t": 32 },
         { "text": "Add the dark chocolate chips and mix again.", "t": 38 },
@@ -48,7 +48,7 @@
         { "text": "Just before the base is ready, melt half a block of dark chocolate with a little butter, as specified in the written method. No melting temperature or time is supplied.", "t": 58 },
         { "text": "Pour the melted chocolate over the chilled cookie-dough base.", "t": 61 },
         { "text": "Refrigerate for 30 minutes. This is the stated method; Louis later admits that he accidentally used the freezer instead.", "t": 63 },
-        { "text": "Cut into bars and sprinkle with sea salt. The description says 12 bars, while the spoken tutorial says 5; the source does not resolve the difference.", "t": 66 }
+        { "text": "Cut into bars and sprinkle with sea salt. The description says 12 bars, the voiceover says 5.", "t": 66 }
       ]
     }
   ],
