@@ -540,6 +540,7 @@ p { text-wrap: pretty; }
 .rd-gaps { padding: var(--s-4); border-radius: var(--r-md); background: var(--warn-soft); }
 .rd-gaps h4 { font: 600 var(--text-md) / var(--lh-snug) var(--font-body); letter-spacing: 0; color: var(--warn); }
 .rd-gaps ul { margin-top: var(--s-2); padding-left: var(--s-5); }
+.rd-gaps li { max-width: var(--measure-text); }
 .rd-gaps li + li { margin-top: var(--s-1); }
 @media (hover: hover) {
   .ts:hover { color: var(--accent-text); border-color: var(--accent-text); }

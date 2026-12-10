@@ -816,6 +816,8 @@ test('one layout contract: three breakpoints, mobile-first, shared by CSS and sc
   // phone they keep scrolling inside themselves.
   assert.match(css, /@media \(min-width: 1280px\) \{[^@]*\.prose \.table-scroll \{ max-width: var\(--measure\); \}/);
   assert.match(css, /\.table-scroll \{ overflow-x: auto; \}/);
+  // A long entry in the list of what the video does not say keeps a readable line on a wide screen.
+  assert.match(css, /\.rd-gaps li \{ max-width: var\(--measure-text\); \}/);
 });
 
 test('the dashboard and the site share their colour tokens once the redesign is merged', async (t) => {
