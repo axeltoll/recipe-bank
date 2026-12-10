@@ -84,6 +84,69 @@ test('scaler: without explainDisabled, Fewer is natively disabled at 1', () => {
   assert.equal(el.querySelector('[data-step="-1"]').disabled, true);
 });
 
+// ---------- packs ----------
+
+/** The packs panel with `pack` opened; `importBtn()` is the Import button of the latest plan. */
+async function openPack(pack, options) {
+  const nodes = new Map();
+  const node = (name) => nodes.get(name)
+    ?? nodes.set(name, name === 'plan' ? buttonsRoot() : { dataset: {}, value: '', textContent: '', innerHTML: '' }).get(name);
+  const win = Object.assign(new EventTarget(), { location: { hash: '', href: 'http://127.0.0.1:4780/#/packs' } });
+  const importBtn = () => node('plan').querySelector('[data-act="import"]');
+  const element = Object.assign(new EventTarget(), {
+    innerHTML: '',
+    classList: { add() {}, remove() {} },
+    ownerDocument: { defaultView: win, documentElement: { dataset: {} } },
+    querySelector(sel) {
+      if (sel === '[data-act="import"]') return importBtn();
+      return node(/"([^"]+)"/.exec(sel)[1]);
+    },
+    querySelectorAll: () => [],
+    contains: () => true,
+  });
+  node('1').focus = () => {}; // the [data-include] checkboxes
+  node('0').focus = () => {};
+  mountPacks(element, { recipes: [], static: false, readHash: false, fetch: () => new Promise(() => {}), ...options });
+  const text = JSON.stringify(pack);
+  node('file').files = [{ size: text.length, text: async () => text }];
+  fire(element, 'change', node('file'));
+  await tick(5);
+  return {
+    importBtn,
+    include: (i, checked) => fire(element, 'change', { dataset: { include: String(i) }, checked }),
+    pressImport: () => fire(element, 'click', { closest: () => ({ dataset: { act: 'import' } }) }),
+  };
+}
+const two = () => exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 'Two' });
+
+test('packs: Import with nothing ticked says to tick a recipe; while importing it is natively disabled', async () => {
+  const { importBtn, include, pressImport } = await openPack(two(), { explainDisabled });
+  assert.equal(importBtn().why, null);
+  include(0, false);
+  assert.equal(importBtn().why, null, 'one recipe is still ticked');
+  include(1, false);
+  assert.equal(importBtn().why, 'Tick at least one recipe');
+  assert.equal(importBtn().disabled, false);
+  include(1, true);
+  assert.equal(importBtn().why, null);
+  assert.equal(importBtn().disabled, false);
+  pressImport();
+  assert.equal(importBtn().disabled, true, 'Importing…');
+  assert.equal(importBtn().why, null);
+});
+
+test('packs: when no recipe can be ticked, the reason does not ask for a tick', async () => {
+  const { importBtn } = await openPack(two(), { recipes: [makeRecipe('alpha', 1), makeRecipe('beta', 2)], explainDisabled });
+  assert.equal(importBtn().why, 'No recipe in this pack can be imported');
+});
+
+test('packs: without explainDisabled, Import with nothing ticked is natively disabled', async () => {
+  const { importBtn, include } = await openPack(two(), {});
+  include(0, false);
+  include(1, false);
+  assert.equal(importBtn().disabled, true);
+});
+
 // ---------- home ----------
 
 test('home: Clear all says no filters are on, and works again as soon as one is', async () => {

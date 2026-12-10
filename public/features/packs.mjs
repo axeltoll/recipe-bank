@@ -97,6 +97,7 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
  *   fetch        fetch implementation, default window.fetch
  *   readHash     open a #pack= link from location.hash on mount and on hashchange; default true
  *   onImported   called with the created ids after a successful import
+ *   explainDisabled  rb.explainDisabled(btn, reason): Import says why it is gray; without it, it is `disabled`
  */
 /**
  * The status line after an import: the recipes created, and every recipe the server did not write with its reason
@@ -271,6 +272,13 @@ export function mount(element, options = {}) {
   }
   function renderImport() {
     $('plan').innerHTML = state.plan ? renderPlan(state.plan, { include: state.include, canImport, busy: state.busy }) : '';
+    if (!options.explainDisabled || state.busy) return; // while an import runs the button stays `disabled`
+    const btn = element.querySelector('[data-act="import"]');
+    if (!btn?.disabled) return;
+    btn.disabled = false;
+    options.explainDisabled(btn, state.plan.items.some((i) => IMPORTABLE.has(i.status))
+      ? 'Tick at least one recipe'
+      : 'No recipe in this pack can be imported');
   }
   async function openFile(file) {
     if (!file || destroyed) return;

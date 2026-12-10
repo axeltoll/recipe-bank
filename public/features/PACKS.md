@@ -48,6 +48,7 @@ panel.destroy();
 | `fetch` | `window.fetch` | For tests or a wrapped fetch. |
 | `readHash` | `true` | Open a `#pack=…` link from `location.hash` on mount and on `hashchange`. |
 | `onImported` | none | Called with the list of created recipe ids. |
+| `explainDisabled` | none | `rb.explainDisabled` from the dashboard: with nothing ticked, the gray **Import** stays focusable and says "Tick at least one recipe" (or that no recipe in the pack can be imported). Without it, and always while an import runs, the button is natively `disabled`. |
 
 The module does not touch the DOM until `mount` is called, so it can be imported in Node
 (`test/packs-ui.test.mjs` tests its pure renderers `renderPicker` and `renderPlan`).
