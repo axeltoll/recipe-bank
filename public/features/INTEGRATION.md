@@ -115,7 +115,7 @@ Controller: `getFilter()`, `setFilter(filter)`, `update({ recipes, filter })`, `
 
 Event `rb:filter-change`, `detail: { filter }` where `filter` is `{ without: [keys], tags: [tags], minProtein: number | null, maxCalories: number | null }`.
 
-Behaviour: *Without* hides a recipe that lists any of the chosen ingredient keys (exact keys, so it is not an allergy check, and the UI says so). Tags must all be present. The nutrition filters only pass recipes that **state** the value; values are per `nutrition.per` as the creator gives them (per serving, per nugget, per bar), so the panel says how many recipes state macros at all.
+Behaviour: *Without* hides a recipe that lists any of the chosen ingredient keys (exact keys, so it is not an allergy check, and the UI says so). Tags must all be present. The nutrition filters only pass recipes that **state** the value; values are per `nutrition.per` as the creator gives them (per serving, per nugget, per bar, for the whole recipe) and never converted, so a limit compares the figures as they stand; the panel says what they can be per, and how many recipes state macros at all.
 
 ## Theming
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { filterRecipes, matchesSearch } from '../lib/filter.mjs';
+import { renderFilters } from '../public/features/filters.mjs';
 import { renderPicker } from '../public/features/packs.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
@@ -43,4 +44,10 @@ test('packs: "Find a recipe…" reads what is typed the way the main search does
   assert.deepEqual(picks('feta, pasta'), ['feta-chicken-pasta-bake']);
   assert.deepEqual(picks('@dimsimlim'), ['pad-kra-pao-pork']);
   assert.deepEqual(picks('pistachio'), []);
+});
+
+test('the nutrition hint covers every basis the bank uses: per serving, per piece and the whole recipe', () => {
+  const whole = RECIPES.filter((r) => /whole/.test(r.nutrition?.per ?? ''));
+  assert.ok(whole.length, 'the bank has figures for a whole recipe');
+  assert.match(renderFilters(RECIPES, {}, { sections: ['nutrition'] }), /per serving, per piece or for the whole recipe/);
 });
