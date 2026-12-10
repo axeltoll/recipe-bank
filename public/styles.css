@@ -176,8 +176,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--head-h) + var(--s-4));
-  /* Room for a bar stuck to the bottom (the recipe actions on a phone, the editor's save bar from tablet), so Tab
-     never stops on a control under it. */
+  /* Room for a bar stuck to the bottom (the recipe actions on a phone; the editor's save bar from tablet, below), so
+     Tab never stops on a control under it. */
   scroll-padding-bottom: calc(var(--tap) + 2 * var(--s-5) + env(safe-area-inset-bottom, 0px));
 }
 html.sheet-open { overflow: hidden; }
@@ -946,6 +946,8 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 
 /* ---------- tablet: 768px ---------- */
 @media (min-width: 768px) {
+  /* The editor's save bar: on a tablet held upright its status line and its buttons are two rows. */
+  html { scroll-padding-bottom: calc(2 * var(--tap) + var(--s-8) + env(safe-area-inset-bottom, 0px)); }
   .label-wide, .recipe-actions .is-copied > span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; }
   .stats { display: block; }
   .topbar-actions .btn-primary { width: auto; padding: 0 var(--s-4); }

@@ -97,13 +97,27 @@ test('the focus ring of the section links is drawn inside them: the nav row clip
   assert.equal(styleAt(styles, '.nav a:focus-visible', 'box-shadow'), 'none');
 });
 
+/** A length of the stylesheet in px, without a notch: tokens are looked up, calc() is worked out. */
+function px(value, width) {
+  const plain = value.replace(/env\([^)]*\)/g, '0')
+    .replace(/var\((--[\w-]+)\)/g, (_, name) => px(styleAt(styles, ':root', name, width), width)).replace(/calc|px/g, '');
+  assert.match(plain, /^[\d\s().+*/-]+$/, value);
+  return Function(`return ${plain}`)();
+}
+
 test('what Tab brings into view stops above the bars stuck to the bottom of the window', async () => {
   const editor = rulesOf(await read('public/features/recipe-editor.css'));
   assert.equal(styleAt(styles, '.recipe-actions', 'position'), 'sticky', 'the recipe page has a bar on a phone');
   assert.equal(styleAt(editor, '.re-actions', 'position', 768), 'sticky', 'the editor has one from tablet');
-  for (const width of [390, 768, 1280]) {
-    assert.match(styleAt(styles, 'html', 'scroll-padding-bottom', width) ?? '', /^calc\(var\(--tap\) \+ .*safe-area-inset-bottom/);
-  }
+  const room = (width) => px(styleAt(styles, 'html', 'scroll-padding-bottom', width), width);
+  const [tap, gap, line] = [44, 12, 1];
+  assert.ok(room(390) > line + gap + tap + gap, 'the recipe actions: one row');
+  // The editor's status line and its four buttons do not fit one row on a tablet held upright: the bar wraps to two.
+  // The status is one line of text, or as tall as a tap target when it holds a link.
+  assert.equal(styleAt(editor, '.re-actions', 'flex-wrap'), 'wrap');
+  const twoRows = gap + line + gap + tap + gap + tap + gap + line;
+  for (const width of [768, 820]) assert.ok(room(width) >= twoRows, `${room(width)}px for a save bar of ${twoRows}px`);
+  for (const width of [390, 768, 1280]) assert.match(styleAt(styles, 'html', 'scroll-padding-bottom', width), /safe-area-inset-bottom/);
 });
 
 const steps = [{ text: 'Pat the chicken dry.', t: 17 }, { text: 'Simmer for 10 minutes.', t: 40 }];
