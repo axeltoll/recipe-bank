@@ -1,7 +1,7 @@
 // Recipe editor: a self-contained form that writes recipes/<id>.json through the contract in lib/recipe.mjs.
 //
 //   import { mount } from '/features/recipe-editor.mjs';
-//   const editor = mount(element, { recipe, video, readOnly, recipes, explainDisabled });
+//   const editor = mount(element, { recipe, video, readOnly, recipes, explainDisabled, copyButton });
 //   editor.destroy();
 //
 // recipe    an existing recipe to edit (PUT /api/recipes/<id>); leave out to create one (POST /api/recipes)
@@ -9,6 +9,8 @@
 // readOnly  no saving, a "Download JSON" button instead (default: true on the static build)
 // recipes   the bank's recipes, if the host already has them; otherwise the editor fetches /api/recipes
 // explainDisabled  rb.explainDisabled(btn, reason): a step's ▶ says why it is gray; without it, it is `disabled`
+// copyButton  (button, text, said) => Promise<copied>, in the dashboard rb.copyButton: the Copy JSON button then
+//           reports the copy itself, instead of the status line and the JSON preview
 //
 // Emits `recipe-bank:recipe-saved` ({ id, created, recipe, dequeued }) and `recipe-bank:editor-cancel`
 // ({ id, dirty }) on `element`; both bubble. See public/features/EDITOR.md.
@@ -53,7 +55,7 @@ function setPath(obj, path, value) {
 }
 
 /** Mounts the editor into `element`. Returns { destroy(), isDirty(), getRecipe() }. */
-export function mount(element, { recipe, video, readOnly = STATIC, recipes, explainDisabled } = {}) {
+export function mount(element, { recipe, video, readOnly = STATIC, recipes, explainDisabled, copyButton } = {}) {
   ensureStyles();
   const uid = `re${Math.random().toString(36).slice(2, 8)}`;
   const aborter = new AbortController();
@@ -599,7 +601,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         return;
       }
       case 'copy':
-        return copyJson();
+        return copyJson(btn);
       case 'download':
         return download();
       case 'save':
@@ -640,9 +642,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     return formatRecipe(recipeFromDraft(draft)) !== baseline;
   }
 
-  async function copyJson() {
+  async function copyJson(btn) {
+    const json = formatRecipe(recipeFromDraft(draft));
+    if (copyButton) {
+      await copyButton(btn, json, 'JSON copied');
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(formatRecipe(recipeFromDraft(draft)));
+      await navigator.clipboard.writeText(json);
       setStatus('JSON copied.');
     } catch {
       $('.re-preview').open = true;

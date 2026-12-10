@@ -13,7 +13,7 @@ around it.
 ```js
 import { mount } from '/features/recipe-editor.mjs';
 
-const editor = mount(element, { recipe, video, readOnly, recipes, explainDisabled });
+const editor = mount(element, { recipe, video, readOnly, recipes, explainDisabled, copyButton });
 // later, when the view changes:
 editor.destroy();
 ```
@@ -25,6 +25,7 @@ editor.destroy();
 | `readOnly` | No saving: the form offers **Download JSON** instead. Defaults to `true` on the static build (`<html data-static="1">`), `false` on the local server. |
 | `recipes` | The bank's recipes, if the host already has them. Used for filter-key suggestions, the auto id and duplicate checks. Without it the editor fetches `/api/recipes` (or `/api/recipes.json` on the static build). |
 | `explainDisabled` | `rb.explainDisabled` from the dashboard: a step's gray ▶ stays focusable and says "Add a time like 1:23 to this step". Without it the button is natively `disabled`. |
+| `copyButton` | Optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`. Copy JSON then reports the copy on the button and shows the text when the clipboard is blocked. Without it, the status line and the JSON preview do. |
 
 `mount` returns `{ destroy(), isDirty(), getRecipe() }`. `destroy()` removes the form, aborts pending requests and
 drops its listeners. `isDirty()` is true when the form differs from what was loaded or last saved; use it to ask before

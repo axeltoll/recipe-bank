@@ -550,7 +550,7 @@ test('the static build stays read-only: the installers hand rb.isStatic to every
   assert.match(editorModule, /readOnly = STATIC/);
   assert.match(editorModule, /\$\{readOnly \? '' : '<button type="button" class="re-btn re-primary" data-action="save">/);
   // The queue: the add dialog copies a request instead of posting, and Remove is not offered.
-  assert.match(await read('ui/add.js'), /if \(STATIC\) \{[\s\S]*?copy\(analysisRequest[\s\S]*?return;\s*\}/);
+  assert.match(await read('ui/add.js'), /if \(STATIC\) \{[\s\S]*?copyButton\(submit, analysisRequest[\s\S]*?return;\s*\}/);
   for (const view of ['ui/home.js', 'ui/queue.js']) assert.match(await read(view), /&& !STATIC/, view);
 });
 

@@ -249,6 +249,7 @@ textarea.re-input { resize: vertical; line-height: 1.45; }
   padding: 0 var(--re-s4);
   white-space: nowrap;
 }
+.re-btn.is-copied { gap: var(--re-s2); }
 .re-icon {
   min-width: var(--re-target);
   padding: 0;

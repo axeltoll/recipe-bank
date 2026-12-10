@@ -8,7 +8,7 @@ const read = (p) => readFile(new URL(`../public/features/${p}`, import.meta.url)
 
 test('the editor module exports mount, emits its events and imports only shared lib modules and the shared feature helpers', async () => {
   const src = await read('recipe-editor.mjs');
-  assert.match(src, /export function mount\(element, \{ recipe, video, readOnly = STATIC, recipes, explainDisabled \} = \{\}\)/);
+  assert.match(src, /export function mount\(element, \{ recipe, video, readOnly = STATIC, recipes, explainDisabled, copyButton \} = \{\}\)/);
   assert.match(src, /'recipe-bank:recipe-saved'/);
   assert.match(src, /'recipe-bank:editor-cancel'/);
   const imports = [...src.matchAll(/^(?:import .*|\}) from '([^']+)'/gm)].map((m) => m[1]);

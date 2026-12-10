@@ -53,6 +53,7 @@ export function install(rb) {
       panel = mountPacks(root.querySelector('[data-part="packs"]'), {
         recipes: rb.recipes(),
         static: rb.isStatic,
+        copyButton: rb.copyButton,
         readHash: false, // this file hands links over (above)
         explainDisabled: rb.explainDisabled,
         onImported: (ids) => {
