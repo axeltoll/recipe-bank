@@ -157,3 +157,13 @@ test('cook mode: Watch step answers to the words on it, and no button there cuts
   assert.notEqual(styleAt(styles, '.cook-bar .switch', 'white-space'), 'nowrap');
   assert.notEqual(styleAt(styles, '.cook-bar .switch', 'flex'), 'none');
 });
+
+test('forced colours: the current section and a pressed filter or factor are marked, not only filled', async () => {
+  const marked = async (file, selector) => rulesOf(await read(file))
+    .some((r) => r.media === '@media (forced-colors: active)' && r.selectors.includes(selector) && /Highlight/.test(r.style.border ?? ''));
+  for (const [file, selector] of [
+    ['public/styles.css', ".nav a[aria-current='page']"],
+    ['public/features/filters.css', '.rbf-filters .rbf-chip[aria-pressed="true"]'],
+    ['public/features/scale.css', '.rbf-scale .rbf-btn[aria-pressed="true"]'],
+  ]) assert.ok(await marked(file, selector), `${selector} looks like the others`);
+});

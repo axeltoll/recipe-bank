@@ -69,7 +69,7 @@ Rules that keep the table true:
 - **No dimming.** Text is never made quieter with `opacity`; use `--muted`. Only disabled controls and animations change opacity. Opacity on text is how a passing palette ends up below 4.5:1 without any test noticing.
 - **Fill or text.** `--accent` is a fill. As text it is 4.4:1 on `--accent-soft`; accent-coloured text is `--accent-text`.
 - State is never colour alone: every badge has a text label.
-- `prefers-contrast: more` lifts `--muted` to `--ink-2`, `--line` to `--line-strong` and `--accent-text` to `--ink`. `forced-colors: active` gives controls a system-colour border.
+- `prefers-contrast: more` lifts `--muted` to `--ink-2`, `--line` to `--line-strong` and `--accent-text` to `--ink`. `forced-colors: active` gives controls a system-colour border, and a 2 px `Highlight` one to what is on (a pressed chip or button, the current section), because the fills are gone there.
 
 ### Type
 

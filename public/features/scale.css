@@ -63,3 +63,8 @@
 .rbf-scale .rbf-kept { font-style: italic; }
 .rbf-scale .rbf-unstated { color: var(--_muted); font-style: italic; font-weight: 400; }
 .rbf-scale .rbf-orig { color: var(--_muted); font-size: var(--text-xs, 0.75rem); }
+
+/* Forced colours drop the fill that marks what is on. */
+@media (forced-colors: active) {
+  .rbf-scale .rbf-btn[aria-pressed="true"] { border: 2px solid Highlight; }
+}
