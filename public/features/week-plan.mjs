@@ -114,17 +114,23 @@ export function mount(el, options = {}) {
   };
   // A change that storage did not keep is not applied: the plan on screen, the event and the
   // stored plan stay the same, and a notice says why.
-  const commit = (next) => {
+  // A redraw replaces every control, so `refocus(kept)` puts keyboard focus back on the one in use.
+  const commit = (next, refocus) => {
     const candidate = normalizePlan(next);
     if (opts.persist && !writePlan(candidate, { key: opts.storageKey, storage: opts.storage })) {
       render(UNSAVED_NOTICE);
+      refocus?.(false);
       return;
     }
     plan = candidate;
     render();
+    refocus?.(true);
     opts.onChange?.(plan);
     emit(el, PLAN_EVENT, { plan, source: token });
   };
+  const focusMove = (id, day) =>
+    [...el.querySelectorAll('[data-move]')].find((s) => s.dataset.move === id && (s.dataset.from || null) === day)?.focus();
+  const focusAdd = () => el.querySelector('[data-add] select[name="recipe"]')?.focus();
 
   const onClick = (e) => {
     const rm = e.target.closest('[data-remove]');
@@ -133,7 +139,10 @@ export function mount(el, options = {}) {
   };
   const onChange = (e) => {
     const mv = e.target.closest('[data-move]');
-    if (mv) commit(moveInPlan(plan, mv.dataset.move, mv.dataset.from || null, mv.value || null));
+    if (!mv) return;
+    const [id, from, to] = [mv.dataset.move, mv.dataset.from || null, mv.value || null];
+    // On Windows and Linux an arrow key on a closed select fires change at once: keep focus on this meal's picker.
+    commit(moveInPlan(plan, id, from, to), (kept) => focusMove(id, kept ? to : from));
   };
   const onSubmit = (e) => {
     const form = e.target.closest('[data-add]');
@@ -141,7 +150,7 @@ export function mount(el, options = {}) {
     e.preventDefault();
     const id = form.elements.recipe.value;
     if (!id) return;
-    commit(addToPlan(plan, id, form.elements.day.value || null));
+    commit(addToPlan(plan, id, form.elements.day.value || null), focusAdd);
   };
   // Another module (or addRecipeToWeek) changed the plan.
   const onExternal = (e) => {

@@ -80,7 +80,7 @@ export function renderFilters(recipes, filter, { sections = SECTIONS, limit = 16
   }
   const summary = describeFilter(sectionFilter(f, sections));
   return `
-    <section class="rbf rbf-filters" aria-label="More filters">
+    <section class="rbf rbf-filters" aria-label="More filters" tabindex="-1">
       ${parts.join('')}
       <div class="rbf-foot">
         <span class="rbf-summary" data-summary aria-live="polite">${esc(summary)}</span>
@@ -149,7 +149,11 @@ export function mount(el, options = {}) {
       // Only what this panel shows: fields of sections that are not mounted here stay as they are.
       const off = extraFilter({});
       filter = { ...filter, ...Object.fromEntries(ownFields(opts.sections).map((k) => [k, off[k]])) };
-      return changed({ rerender: true });
+      changed({ rerender: true });
+      // The redraw replaced this button and hides it (nothing left to clear): keep focus in this panel. The panel
+      // itself, not its first field, which would open the keyboard on a phone.
+      el.querySelector('.rbf-filters')?.focus();
+      return;
     }
   };
   // Number inputs update the filter without re-rendering, so typing keeps focus.

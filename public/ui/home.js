@@ -185,11 +185,11 @@ function setFiltersOpen(open) {
 }
 
 // On a phone the open filter panel is a modal bottom sheet: the rest of the page is inert and scroll is locked.
-// On wider screens the same panel is inline, so nothing else changes.
+// On wider screens the same panel is inline, so nothing else changes. The skip link sits outside the header.
 function applySheet() {
   const panel = $('#filters');
   const modal = Boolean(panel) && filtersOpen && isPhone();
-  for (const el of [$('#topbar'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
+  for (const el of [$('#skip'), $('#topbar'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
   document.documentElement.classList.toggle('sheet-open', modal);
   const scrim = $('#filter-scrim');
   if (scrim) scrim.hidden = !modal;

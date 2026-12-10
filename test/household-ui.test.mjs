@@ -11,7 +11,7 @@ class Element extends EventTarget {
   renders = 0;
   get innerHTML() { return this.markup; }
   set innerHTML(html) { this.markup = html; this.renders++; }
-  status = { textContent: '', setAttribute() {} };
+  status = { textContent: '', setAttribute() {}, focus() {} };
   summary = { innerHTML: '' };
   ownerDocument = { defaultView: { CustomEvent } };
   contains(target) { return target.inside !== false; }
