@@ -211,6 +211,78 @@ test('Add dialog: a copy does not close the dialog the reader closed and opened 
   }
 });
 
+test('Add dialog: closed and opened again while its button reads "Copied", the next copy says so too', async () => {
+  const dialog = dom.get('add-dialog');
+  const btn = button(dom.get('add-submit'));
+  // As on a real button, the words the dialog writes and what copyButton draws are the same content.
+  Object.defineProperty(btn, 'textContent', { configurable: true, get: () => btn.shown(), set(v) { btn.innerHTML = v; } });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const open = () => dom.get('open-add').dispatchEvent({ type: 'click' });
+    const submit = () => dom.get('add-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+    open();
+    submit();
+    await settle();
+    assert.equal(btn.shown(), 'Copied');
+    dialog.close();
+    assert.equal(btn.shown(), 'Copy request', 'closing gives the button its own words back');
+    assert.equal(btn.style.minWidth, '');
+    open();
+    submit();
+    await settle();
+    assert.equal(btn.shown(), 'Copied');
+    mock.timers.tick(COPIED_MS);
+    assert.equal(dialog.open, false, 'and the dialog closes when it has read "Copied"');
+    assert.equal(btn.shown(), 'Copy request');
+  } finally {
+    mock.timers.reset();
+    dialog.close();
+    delete btn.textContent;
+    btn.textContent = 'Copy request';
+  }
+});
+
+test('Add dialog: an earlier request shown in a box goes when the link is no longer a video link', async () => {
+  const dialog = dom.get('add-dialog');
+  button(dom.get('add-submit'));
+  const submit = () => dom.get('add-form').dispatchEvent({ type: 'submit', preventDefault() {} });
+  boxes.length = 0;
+  clipboard.blocked = true;
+  try {
+    dom.get('open-add').dispatchEvent({ type: 'click' });
+    submit();
+    await settle();
+    assert.equal(boxes.length, 1);
+    dom.get('add-url').value = 'not a link';
+    submit();
+    assert.match(dom.get('add-error').textContent, /Not a supported video link/);
+    assert.deepEqual(boxes, [], 'the box held the request for the link before');
+  } finally {
+    clipboard.blocked = false;
+    dom.get('add-url').value = video.url;
+    dialog.close();
+  }
+});
+
+test('a copy that is blocked while the button still reads "Copied" ends that at once', async () => {
+  const btn = button();
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    boxes.length = 0;
+    assert.equal(await copyButton(btn, 'one'), true);
+    assert.equal(btn.shown(), 'Copied');
+    clipboard.blocked = true;
+    assert.equal(await copyButton(btn, 'two'), false);
+    assert.equal(btn.shown(), 'label', 'not "Copied" above "Copying is blocked here"');
+    assert.equal(boxes.length, 1);
+    mock.timers.tick(COPIED_MS * 2);
+    assert.equal(btn.shown(), 'label');
+  } finally {
+    clipboard.blocked = false;
+    mock.timers.reset();
+  }
+});
+
 // ---------- feature modules: the function is a mount option, rb.copyButton in the dashboard ----------
 
 const recipes = [makeRecipe('alpha', 1), makeRecipe('beta', 2)];

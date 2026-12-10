@@ -127,6 +127,22 @@ test('flash: shows once, a second press keeps it up for its full time, then it r
   assert.deepEqual(log, ['show', 'hide', 'show']);
 });
 
+test('flash: end() reverts at once, only while it shows, and the next press shows again', () => {
+  const c = clock();
+  const log = [];
+  const flash = createFlash({ ...c, show: () => log.push('show'), hide: () => log.push('hide') });
+  flash.end();
+  assert.deepEqual(log, []);
+  flash();
+  flash.end();
+  assert.deepEqual(log, ['show', 'hide']);
+  c.tick(COPIED_MS);
+  assert.deepEqual(log, ['show', 'hide'], 'its time no longer runs');
+  flash();
+  c.tick(COPIED_MS);
+  assert.deepEqual(log, ['show', 'hide', 'show', 'hide']);
+});
+
 test('clipboard: copied, refused, or missing (an http page has none)', async () => {
   const wrote = [];
   assert.equal(await writeClipboard('x', { writeText: async (t) => { wrote.push(t); } }), true);
