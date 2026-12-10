@@ -8,6 +8,7 @@
 // Each result is checked with validateRecipe before it is written. Exit code 1 on any problem.
 // RECIPE_BANK_DIR points at another data folder (one holding recipes/), e.g. for tests.
 
+import './node-version.mjs';
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { migrate } from '../lib/migrate.mjs';

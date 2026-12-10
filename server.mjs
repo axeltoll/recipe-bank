@@ -9,6 +9,7 @@
 //   - `loadRecipes` / `loadQueue` / `dataPaths` are shared with the scripts.
 // RECIPE_BANK_DIR points the server and the scripts at another folder holding recipes/ and data/.
 
+import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';

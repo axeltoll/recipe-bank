@@ -2,6 +2,7 @@
 // A plain static server with no dependencies. Unknown paths answer with site/404.html and status 404, the
 // way a static host with a 404 page does. It is for local preview only; the site itself is static files.
 
+import './node-version.mjs';
 import { createServer } from 'node:http';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
