@@ -192,10 +192,13 @@ export function mount(element, options = {}) {
   const sorted = () => [...(state.recipes ?? [])].sort((a, b) => String(a.title).localeCompare(String(b.title)));
 
   // ----- share -----
+  function renderCount() {
+    $('count').textContent = state.picked.size ? `${plural(state.picked.size, 'recipe')} picked` : '';
+  }
   function renderShare() {
     if (!state.recipes) return;
     $('pick').innerHTML = renderPicker(sorted(), state.picked, state.q);
-    $('count').textContent = state.picked.size ? `${plural(state.picked.size, 'recipe')} picked` : '';
+    renderCount();
   }
   function currentPack() {
     const recipes = sorted().filter((r) => state.picked.has(r.id));
@@ -353,7 +356,8 @@ export function mount(element, options = {}) {
     const t = e.target;
     if (t.dataset.pick != null) {
       t.checked ? state.picked.add(t.dataset.pick) : state.picked.delete(t.dataset.pick);
-      renderShare();
+      // The box already shows its state: redrawing the list would replace it and drop keyboard focus.
+      renderCount();
     } else if (t.dataset.include != null) {
       const i = Number(t.dataset.include);
       t.checked ? state.include.add(i) : state.include.delete(i);
