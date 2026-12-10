@@ -8,7 +8,7 @@ Input: a YouTube (including Shorts), TikTok, Instagram, Facebook, Pinterest or X
 
 Output: one recipe file whose kebab-case filename equals its `id`, with creator name and original video link, plus a cleared matching queue entry once validation succeeds. If no recipe can be supported by evidence, leave no invented recipe and mark the queue entry `failed` with a reason. See [QUEUE.md](QUEUE.md) for queue handling.
 
-When `RECIPE_BANK_DIR` is set, `recipes/` and `data/` in these documents are the ones in that folder. The scripts follow it; paths you type yourself must too. `npm test` only checks this repository's recipes.
+When `RECIPE_BANK_DIR` is set, `recipes/` and `data/` in these documents are the ones in that folder. The scripts follow it; paths you type yourself must too. `npm test` only checks this repository's recipes; run it without that variable (`env -u RECIPE_BANK_DIR npm test`).
 
 ## Evidence and recipe rules
 
