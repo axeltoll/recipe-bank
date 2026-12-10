@@ -3,10 +3,12 @@
 //   import { mount } from '/features/week-plan.mjs';
 //   const plan = mount(document.querySelector('#week'), { recipes });
 //
+// With the `undoToast` option, Remove and Clear week can be undone, also after the plan has left the page.
 // Persists to localStorage ('rb:week-plan') and fires 'rb:plan-change' { plan, source } with the plan that was stored.
 
 import {
   DAYS, DAY_LABELS, ANY_DAY_LABEL, emptyPlan, normalizePlan, addToPlan, removeFromPlan, moveInPlan, planByDay,
+  undoPlanChange,
 } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, renderNotice } from './shared.mjs';
 
@@ -95,10 +97,13 @@ export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURICo
     </section>`;
 }
 
+const live = new Set(); // the mounted week plans: an undo can come after the one it belongs to has gone
+
 /**
  * Mount the week plan into `el`.
  * options: recipes (required), plan (initial; default: the stored plan), storageKey, storage,
- *          persist (default true), href, showEmptyDays, title, css (default true), onChange(plan).
+ *          persist (default true), href, showEmptyDays, title, css (default true), onChange(plan),
+ *          undoToast(label, { undo }) (offers Undo after Remove and Clear week; without it there is none).
  * Returns { getPlan, setPlan, add, update, destroy }.
  */
 export function mount(el, options = {}) {
@@ -115,27 +120,70 @@ export function mount(el, options = {}) {
   // A change that storage did not keep is not applied: the plan on screen, the event and the
   // stored plan stay the same, and a notice says why.
   // A redraw replaces every control, so `refocus(kept)` puts keyboard focus back on the one in use.
+  // Returns whether the change was kept.
   const commit = (next, refocus) => {
     const candidate = normalizePlan(next);
     if (opts.persist && !writePlan(candidate, { key: opts.storageKey, storage: opts.storage })) {
       render(UNSAVED_NOTICE);
       refocus?.(false);
-      return;
+      return false;
     }
     plan = candidate;
     render();
     refocus?.(true);
     opts.onChange?.(plan);
     emit(el, PLAN_EVENT, { plan, source: token });
+    return true;
   };
   const focusMove = (id, day) =>
     [...el.querySelectorAll('[data-move]')].find((s) => s.dataset.move === id && (s.dataset.from || null) === day)?.focus();
   const focusAdd = () => el.querySelector('[data-add] select[name="recipe"]')?.focus();
+  const removeButtons = () => [...el.querySelectorAll('[data-remove]')];
+  const focusRemove = (id, day) =>
+    removeButtons().find((b) => b.dataset.remove === id && (b.dataset.from || null) === day)?.focus();
+  const focusClear = () => el.querySelector('[data-clear]')?.focus();
+
+  const self = {
+    shows: (o) => opts.persist && o.persist && opts.storageKey === o.storageKey && opts.storage === o.storage,
+    /** Undo the change `before` → `after`, keeping what was planned since; `meal` is the one to point at. */
+    undo(before, after, meal) {
+      commit(undoPlanChange(plan, before, after), () => (meal ? focusRemove(meal.recipe, meal.day) : focusClear()));
+    },
+  };
+  const offerUndo = (label, before, meal) => {
+    const after = plan;
+    opts.undoToast?.(label, {
+      undo() {
+        // This plan, or the one the reader came back to; with neither on the page only the stored plan changes.
+        const shown = live.has(self) ? self : [...live].find((p) => p.shows(opts));
+        if (shown) return shown.undo(before, after, meal);
+        if (!opts.persist) return;
+        const at = { key: opts.storageKey, storage: opts.storage };
+        const next = undoPlanChange(readPlan(at), before, after);
+        if (writePlan(next, at)) emit(document, PLAN_EVENT, { plan: next, source: 'undo' });
+      },
+    });
+  };
 
   const onClick = (e) => {
+    const before = plan;
     const rm = e.target.closest('[data-remove]');
-    if (rm) return commit(removeFromPlan(plan, rm.dataset.remove, rm.dataset.from || null));
-    if (e.target.closest('[data-clear]')) return commit(emptyPlan());
+    if (rm) {
+      const meal = { recipe: rm.dataset.remove, day: rm.dataset.from || null };
+      const row = removeButtons().indexOf(rm);
+      const kept = commit(removeFromPlan(plan, meal.recipe, meal.day), (saved) => {
+        if (!saved) return focusRemove(meal.recipe, meal.day);
+        const rows = removeButtons();
+        if (rows.length) rows[Math.min(Math.max(row, 0), rows.length - 1)].focus();
+        else focusAdd();
+      });
+      const title = recipes.find((r) => r.id === meal.recipe)?.title ?? meal.recipe;
+      if (kept && plan.items.length < before.items.length) offerUndo(`Removed from the week: ${title}`, before, meal);
+      return;
+    }
+    if (e.target.closest('[data-clear]') && plan.items.length) {
+      if (commit(emptyPlan(), (saved) => (saved ? focusAdd() : focusClear()))) offerUndo('Week cleared', before);
+    }
   };
   const onChange = (e) => {
     const mv = e.target.closest('[data-move]');
@@ -170,6 +218,7 @@ export function mount(el, options = {}) {
   el.addEventListener('submit', onSubmit);
   document.addEventListener(PLAN_EVENT, onExternal);
   window.addEventListener('storage', onStorage);
+  live.add(self);
   render();
 
   return {
@@ -183,6 +232,7 @@ export function mount(el, options = {}) {
       render();
     },
     destroy() {
+      live.delete(self);
       el.removeEventListener('click', onClick);
       el.removeEventListener('change', onChange);
       el.removeEventListener('submit', onSubmit);

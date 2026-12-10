@@ -116,7 +116,7 @@ async function withFakeDom(fn) {
     globalThis.window = saved.window;
   }
 }
-const fakeElement = () => Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null, closest: () => null });
+const fakeElement = () => Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null, querySelectorAll: () => [], closest: () => null });
 
 test('without the option, mount renders the plain shopping list and reads no household or pantry', async () => {
   await withFakeDom(() => {
