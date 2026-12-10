@@ -30,7 +30,9 @@
 .rbf-shop .rbf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 /* With the text to copy by hand in it (rb.copyButton), the actions take a whole row of the head. */
 .rbf-shop .rbf-actions:has(.press-copy-box) { flex: 1 1 100%; justify-content: flex-end; }
-.rbf-shop .rbf-muted, .rbf-shop .rbf-note, .rbf-shop .rbf-for { margin: 0; max-width: var(--_measure); color: var(--_muted); font-size: var(--text-sm, 0.875rem); }
+.rbf-shop .rbf-muted, .rbf-shop .rbf-note, .rbf-shop .rbf-for, .rbf-shop .rb-feature-status { margin: 0; max-width: var(--_measure); color: var(--_muted); font-size: var(--text-sm, 0.875rem); }
+/* The storage notice: while it is empty it leaves no gap. */
+.rbf-shop .rb-feature-status:empty { position: absolute; }
 /* Each recipe link in the "For …" line is a 44px target of its own. */
 .rbf-shop .rbf-for a { display: inline-flex; align-items: center; min-height: var(--_tap); color: var(--_fg); font-weight: 600; text-decoration-color: var(--_line); text-underline-offset: 3px; }
 .rbf-shop .rbf-times { font-weight: 700; color: var(--_accent-text); }
@@ -117,7 +119,7 @@
   background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-weight: 400;
 }
 @media print {
-  .rbf-shop .rbf-actions, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit { display: none; }
+  .rbf-shop .rbf-actions, .rbf-shop .rb-feature-status, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit { display: none; }
   .rbf-shop .rbf-aisle { break-inside: avoid; border: 0; padding: 0; }
   .rbf-shop .rbf-item label { min-height: 0; }
 }

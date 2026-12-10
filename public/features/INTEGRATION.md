@@ -68,6 +68,8 @@ Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`),
 
 Events: `rb:shopping-check`, `detail: { checked: [keys] }`; `rb:shopping-copy`, `detail: { text, copied }`. Without `copyButton`, the list shows the text in a read-only box of its own when the clipboard is blocked.
 
+When storage is full or blocked, ticks and pantry changes still work and last for this visit only. The list says so once, in the place where the week plan says that it could not save (a status line under the heading), and takes it back when a later change is stored. With `persist: false` there is nothing to say.
+
 What it shows: ingredients merged by their `key` and grouped by aisle (fruit and veg, meat and fish, dairy and eggs, bread and wraps, pasta/rice/baking, oils/sauces/tins, spices, drinks, other, and "check the cupboard" for salt, pepper, oil and water). Under each ingredient, on the default list, every recipe's amount stays **in the creator's own words**: amounts are never added up or converted, and an unstated amount reads "amount not given". With `household` set, the list shows purchase amounts; see [PURCHASE.md](PURCHASE.md). The aisle of a new key comes from the table in `lib/plan.mjs` (`AISLE_KEYS`), then from word rules; add new keys to the table.
 
 ## scale.mjs
@@ -115,7 +117,7 @@ Controller: `getFilter()`, `setFilter(filter)`, `update({ recipes, filter })`, `
 
 Event `rb:filter-change`, `detail: { filter }` where `filter` is `{ without: [keys], tags: [tags], minProtein: number | null, maxCalories: number | null }`.
 
-Behaviour: *Without* hides a recipe that lists any of the chosen ingredient keys (exact keys, so it is not an allergy check, and the UI says so). Tags must all be present. The nutrition filters only pass recipes that **state** the value; values are per `nutrition.per` as the creator gives them (per serving, per nugget, per bar), so the panel says how many recipes state macros at all.
+Behaviour: *Without* hides a recipe that lists any of the chosen ingredient keys (exact keys, so it is not an allergy check, and the UI says so). Tags must all be present. The nutrition filters only pass recipes that **state** the value; values are per `nutrition.per` as the creator gives them (per serving, per nugget, per bar, for the whole recipe) and never converted, so a limit compares the figures as they stand; the panel says what they can be per, and how many recipes state macros at all.
 
 ## Theming
 

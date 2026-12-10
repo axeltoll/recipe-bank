@@ -441,7 +441,7 @@ test('damaged and empty links fail without throwing', () => {
     ['#pack=%%%', /damaged/],
     ['#pack=A', /damaged/],
     ['#pack=_w', /damaged/], // decodes to the single byte 0xff, which is not UTF-8
-    ['#pack=' + toBase64url('hello'), /not a JSON file/],
+    ['#pack=' + toBase64url('hello'), /damaged/], // a link is not a file: text that is not JSON is a cut or broken link
     ['#pack=' + toBase64url('{"format":"recipe-bank-pack","version":1,"recipes":[]}'), /no recipes/],
   ]) {
     const read = packFromLink(link);

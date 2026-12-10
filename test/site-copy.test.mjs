@@ -96,7 +96,7 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       assert.equal(field.value, COMMANDS);
       assert.equal(field.readOnly, true);
       assert.equal(field.selected, true, 'the text is selected');
-      assert.equal(document.activeElement, field);
+      assert.ok(document.activeElement === field, 'focus is on the field');
       assert.equal(button.textContent, 'Copy', 'the button does not say Copied');
       assert.equal(region(), null, 'nothing is announced: the focused box has the label');
 
@@ -109,16 +109,16 @@ test('a blocked or missing clipboard shows the text selected in a labelled box; 
       assert.ok(box(), 'only Escape closes it');
       assert.ok(key('Escape').stopped, 'the docs menu does not see this Escape');
       assert.equal(box(), null);
-      assert.equal(document.activeElement, button);
+      assert.ok(document.activeElement === button, 'focus is on the button');
 
       assert.equal(close.tagName, 'button');
       assert.equal(close.type, 'button');
       assert.equal(close.textContent, 'Close');
       await press();
-      assert.notEqual(document.activeElement, button);
+      assert.ok(document.activeElement !== button, 'focus is not on the button');
       box().childNodes[2].fire('click');
       assert.equal(box(), null, 'a tap closes it too');
-      assert.equal(document.activeElement, button);
+      assert.ok(document.activeElement === button, 'focus is on the button');
     });
   }
 });

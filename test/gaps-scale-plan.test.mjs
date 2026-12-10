@@ -72,6 +72,9 @@ test('word rules place keys that are not in the aisle table', () => {
     prawns: 'meat', chorizo: 'meat',
     yogurt: 'dairy', milk: 'dairy',
     'tinned tomatoes': 'sauces', 'strawberry jam': 'sauces',
+    // The last word says what it is; the food in front of it is only the kind.
+    'egg noodles': 'dry', 'bread flour': 'dry',
+    'chicken seasoning': 'spices', 'garlic granules': 'spices', 'cayenne pepper': 'spices', 'bell pepper': 'produce',
   };
   for (const [key, aisle] of Object.entries(aisles)) assert.equal(aisleOf(key), aisle, key);
 });

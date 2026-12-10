@@ -122,7 +122,8 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
   document.addEventListener('recipe-bank:recipe-saved', async (e) => {
     const { id, created } = e.detail ?? {};
     // #/new and #/edit/b are both editor routes, so the route name cannot tell this page from the
-    // next one. Remember the hash and open the recipe only when the reader is still here.
+    // next one. Remember the hash and open the recipe only when the reader is still here, with nothing
+    // typed since the save: the editor keeps that as an unsaved change, and opening the recipe would ask to drop it.
     const hash = currentHash();
     try {
       await rb.reload();
@@ -131,7 +132,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
       return;
     }
     rb.toast(created ? 'Recipe saved' : 'Changes saved');
-    if (id && currentHash() === hash) rb.navigate(`#/r/${encodeURIComponent(id)}`);
+    if (id && currentHash() === hash && !editor?.isDirty()) rb.navigate(`#/r/${encodeURIComponent(id)}`);
   });
 
   document.addEventListener('recipe-bank:editor-cancel', (e) => {

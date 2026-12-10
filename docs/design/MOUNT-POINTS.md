@@ -163,14 +163,14 @@ rb.addFilter(id, {
   test(recipe) {},      // required: true keeps the recipe
   active() {},          // optional: how many conditions are on (number); feeds the count on the Filters button
   describe() {},        // optional: labels for the removable chips under the search, e.g. ['without pork']
-  clear() {},           // optional: reset your state; called by "Clear all" and by a click on one of your chips
+  clear(label) {},      // optional: reset your state ("Clear all", no label) or only the condition of the clicked chip
 });
 ```
 
 - A recipe is shown when the built-in filters and every registered `test` pass.
 - A `test` that throws counts as a pass and is reported in the console, so a bug in a feature never empties the grid.
 - After `clear()` the dashboard redraws the grid itself. Redraw your own controls from the next `rb:grid`.
-- Clicking one of your `describe()` chips calls your `clear()` (the whole filter, not one condition).
+- Clicking one of your `describe()` chips calls `clear(label)` with that chip's label: clear that condition only, as the chip's × says. A filter that ignores the label is cleared whole.
 - Registering the same `id` again replaces the filter.
 
 ### Routes

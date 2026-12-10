@@ -160,6 +160,27 @@ test('text typed while a save is under way is kept, and is an unsaved change', a
   assert.equal(f.editor.isDirty(), false);
 });
 
+test('the form drawn again after such a save leaves the cursor where the typing was', async (t) => {
+  const r = makeRecipe('alpha', 1);
+  const s = server(t, [r]);
+  let release;
+  s.hold = new Promise((resolve) => { release = resolve; });
+  const f = open(t, { recipe: structuredClone(r) });
+  f.type('title', 'My title');
+  f.press('save');
+  await tick();
+  f.type('summary', 'Short and sweet.');
+  Object.assign(page.activeElement, { selectionStart: 5, selectionEnd: 5 }); // typing in the middle of the text
+  // A browser puts the cursor of a field it has just drawn at the start: the next letter would land there.
+  const proto = Object.getPrototypeOf(page.activeElement);
+  proto.setSelectionRange = function select(...range) { this.range = range; };
+  t.after(() => { delete proto.setSelectionRange; });
+  release();
+  await tick();
+  assert.equal(page.activeElement.dataset.path, 'summary');
+  assert.deepEqual(page.activeElement.range, [5, 5]);
+});
+
 // ---------- the player ----------
 
 test('the open video player stays while rows are added, moved, removed and restored', (t) => {
