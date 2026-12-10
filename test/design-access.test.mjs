@@ -191,6 +191,9 @@ test('in a 320px window a name keeps a column of its own beside a long amount, c
     assert.match(columns, /^\S+ minmax\(6\.5em, 1fr\) auto$/, `${selector}: ${columns}`);
   }
   assert.notEqual(styleAt(packs, '.rb-packs .pk-badge', 'white-space'), 'nowrap', '"Already in your bank" wraps');
+  // The title's column leaves about 78px: a creator who is one long word ("Elburritomonster") must break there too,
+  // or the list scrolls sideways.
+  assert.equal(styleAt(packs, '.rb-packs .pk-row .pk-sub', 'overflow-wrap'), 'anywhere');
   const shop = rulesOf(await read('public/features/shopping-list.css'));
   assert.equal(styleAt(shop, '.rbf-purchase .rbf-pantry-edit .rbf-btn', 'white-space'), 'normal', '"Reset to salt, black pepper, cooking oil" wraps');
 });

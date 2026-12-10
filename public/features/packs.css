@@ -207,6 +207,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A creator who is one long word breaks: the title keeps its column, and the list does not scroll sideways. */
+.rb-packs .pk-row .pk-sub {
+  overflow-wrap: anywhere;
+}
+
 .rb-packs .pk-item > .pk-sub,
 .rb-packs .pk-problems {
   padding: 0 var(--pk-s3) var(--pk-s2) var(--pk-s5);
