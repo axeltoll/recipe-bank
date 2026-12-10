@@ -33,6 +33,8 @@ class Element {
     if (tag === 'template') this.content = new Element(page, 'fragment');
   }
 
+  setAttribute(name, value) { this.attrs[name] = String(value); }
+  getAttribute(name) { return this.attrs[name] ?? null; }
   get children() { return this.nodes.filter((n) => typeof n !== 'string'); }
   get textContent() { return this.nodes.map((n) => (typeof n === 'string' ? n : n.textContent)).join(''); }
   set textContent(v) { this.empty(); this.nodes = [String(v)]; }
