@@ -51,7 +51,7 @@
     {
       "name": "To assemble",
       "ingredients": [
-        {"item": "High-protein wraps", "key": "wrap", "amount": "8", "basis": "description", "note": "Louis seems to say four for the version in the video; the written recipe uses 8."}
+        {"item": "High-protein wraps", "key": "wrap", "amount": "8", "basis": "description", "note": "The tutorial in the video uses eight too. Louis seems to say four for the remake."}
       ],
       "steps": [
         {"text": "Divide the beef between the eight wraps, fold in the sides and roll them up. The written method drizzles the sauce inside before rolling; in the video it goes on top at the end.", "t": 58},
@@ -77,7 +77,7 @@
   "gaps": [
     "The heat and time for browning the rolled burritos aren't given.",
     "The brand and size of the wraps aren't given.",
-    "Amounts for the swaps aren't given: salsa for the taco sauce, or light sour cream for the cream cheese."
+    "How much salsa to use instead of the taco sauce isn't given, only “to taste”."
   ],
   "source": {
     "evidence": "YouTube captions, the video description and sampled frames.",
