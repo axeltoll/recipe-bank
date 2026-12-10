@@ -119,23 +119,22 @@
     "protein_g": 47,
     "carbs_g": 62,
     "fat_g": 23,
-    "note": "Number matches the end card shown on screen. The voiceover says “only 600 calories”, 34 kcal below the card and description — the spoken figure is a rounded hook."
+    "note": "The description and the end card on screen agree. The voiceover says “only 600 calories”, 34 kcal less."
   },
   "notes": [
-    "On-screen cards name the ingredients but give almost no amounts: the only measured quantity in the whole video is 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook (link in bio, advertised at 50% off, 200+ recipes).",
-    "Voiceover says bake/grill 25 minutes; the card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes grill/broil, which lands on 25–27 minutes.",
-    "The salad card also lists pomegranate, honey, sumac and chilli flakes, which the voiceover skips (“all the ingredients listed on screen”).",
-    "FeastRecipes runs the same funnel as its pesto chicken subs short: teach the method free, withhold the written quantities, sell the PDF — see the pesto-chicken-subs card for the companion capture."
+    "The on-screen cards name the ingredients but give one amount, the 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook.",
+    "The voiceover says to bake and grill for 25 minutes. The card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes on grill/broil, which is 25–27 minutes.",
+    "Pomegranate, honey, sumac and chilli flakes are only on the salad card; the voiceover skips them."
   ],
   "gaps": [
-    "No amounts for the marinade: seasoning mix (salt, turmeric, tandoori masala, garam masala, paprika), garlic, yogurt or olive oil; the lemon juice is only “a squeeze”.",
-    "No amounts for the rice: butter, onion, the rice seasoning, cinnamon sticks, tomato paste or basmati rice.",
-    "No amounts for the sauce: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk, cream cheese.",
-    "No amounts for the salad or the yogurt topping.",
-    "Rice cooking itself (water ratio, absorption) is not covered — the video starts from “cooked basmati rice”.",
-    "No storage/reheat instructions beyond “store the salad in the fridge”."
+    "Amounts for the marinade aren't given: the spices, garlic, yogurt and olive oil. The lemon juice is only “a squeeze”.",
+    "Amounts for the rice aren't given: butter, onion, seasoning, cinnamon sticks, tomato paste and basmati rice.",
+    "Amounts for the sauce aren't given: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk and cream cheese.",
+    "Amounts for the salad and the yogurt topping aren't given.",
+    "How to cook the rice isn't shown; the video starts with cooked basmati rice.",
+    "How to store or reheat the bowls isn't given, only that the salad goes in the fridge."
   ],
   "source": {
-    "quantity_basis": "1600 g chicken from the on-screen card (pixels) and the spoken squeeze of lemon; every other amount is unstated — the cards list ingredient names only. Macros from the end card and the video description. Times from the on-screen cook cards, cross-checked against the voiceover."
+    "quantity_basis": "The 1600 g of chicken is from an on-screen card, and the squeeze of lemon is spoken. No other amounts are given. The macros are from the end card and the video description; the times are from the on-screen cards, checked against the voiceover."
   }
 }
