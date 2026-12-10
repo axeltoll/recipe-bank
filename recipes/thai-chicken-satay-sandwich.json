@@ -6,7 +6,7 @@
   "creator": { "name": "Simon Kafi", "handle": "@SimonKafi", "url": "https://www.youtube.com/@SimonKafi" },
   "uploaded": "2026-11-01",
   "analyzed": "2026-11-02",
-  "summary": "Chicken satay, peanut sauce and a red-cabbage, cucumber and coriander salad on toasted sourdough. The Swedish description supplies the ingredient quantities; video playback and transcript retrieval were blocked, so the cooking method is not yet captured.",
+  "summary": "Chicken satay, peanut sauce and a red-cabbage, cucumber and coriander salad on toasted sourdough. The amounts are from the creator's Swedish description; the video couldn't be played, so the cooking method is still missing.",
   "serves": "Approximately 2 large sandwiches or 4 smaller sandwiches",
   "tags": ["chicken", "sandwich", "satay", "peanut", "coconut milk", "red cabbage", "sourdough", "swedish source"],
   "components": [
@@ -50,7 +50,7 @@
         { "item": "Pepper", "key": "black pepper", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Remove the seeds from the red chillies if you want less heat. This is the preparation instruction explicitly supplied in the description; the rest of the salad method has not been recovered." }
+        { "text": "Remove the seeds from the red chillies if you want less heat. This is the only salad step in the description; the rest of the method is missing." }
       ]
     },
     {
@@ -59,7 +59,7 @@
         { "item": "Bread, sourdough used by the creator", "key": "bread", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Use toasted bread; Simon says he used sourdough. No toasting technique, timing or final sandwich assembly order was recovered." }
+        { "text": "Use toasted bread; Simon says the bread in the video is sourdough. How to toast it, how long for and how to build the sandwich are missing." }
       ]
     }
   ],
