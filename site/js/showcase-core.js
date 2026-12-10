@@ -217,7 +217,6 @@ export function renderDetail(r) {
         <h4>Ingredients</h4>
         <button type="button" class="btn btn-small" data-copy-list>Copy shopping list</button>
       </div>
-      <p class="rd-status" data-copy-status role="status"></p>
       <p class="rd-legend">Amounts are exactly as the creator gave them. <i>Amount not given</i> means the video did not say.</p>
       ${r.components.filter((c) => c.ingredients.length).map((c) => `
       ${multi ? `<h5>${esc(c.name)}</h5>` : ''}

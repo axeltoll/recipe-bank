@@ -318,6 +318,15 @@ p { text-wrap: pretty; }
   .btn:hover { background: var(--surface-3); }
   .btn-primary:hover { background: var(--accent); box-shadow: var(--shadow-2); }
 }
+/* js/copy.js: the check mark of "Copied", and the text to copy by hand where the browser blocks the clipboard. The
+   box takes a row of its own under the button. */
+.i-check { flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.copy-box { flex: 1 1 100%; min-width: 0; display: grid; gap: var(--s-2); font-size: var(--text-sm); font-weight: 600; }
+.copy-box textarea {
+  width: 100%; min-height: var(--tap); padding: var(--s-2) var(--s-3); resize: vertical;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink);
+  font: 400 var(--text-md) / var(--lh-body) var(--font-mono); /* 16 px: no zoom on focus in iOS */
+}
 .cta-row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .cta-note { font-size: var(--text-sm); color: var(--muted); }
 .text-link {
@@ -493,8 +502,6 @@ p { text-wrap: pretty; }
 .rd-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .rd-panel h4 { font-size: var(--text-xl); }
 .rd-panel h5 { margin: var(--s-4) 0 var(--s-1); font: 600 var(--text-md) / var(--lh-snug) var(--font-body); color: var(--accent-text); }
-.rd-status { font-size: var(--text-sm); color: var(--ok); }
-.rd-status:empty { display: none; }
 .rd-legend, .rd-source { margin-top: var(--s-2); font-size: var(--text-sm); color: var(--muted); }
 .rd-ings { list-style: none; padding: 0; }
 .rd-ings li + li { border-top: 1px solid var(--line); }
@@ -597,12 +604,11 @@ p { text-wrap: pretty; }
 /* Code is always shown on the dark stage colour, in both themes, like the video stage of the dashboard. */
 .code-card { border-radius: var(--r-lg); background: var(--stage); color: var(--stage-ink); overflow: hidden; }
 .code-head {
-  display: flex; align-items: center; gap: var(--s-3); min-height: var(--bar-h); padding: var(--s-2) var(--s-3) var(--s-2) var(--s-5);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-height: var(--bar-h); padding: var(--s-2) var(--s-3) var(--s-2) var(--s-5);
   border-bottom: 1px solid var(--stage-line); font-size: var(--text-sm); font-weight: 600;
 }
-.code-head > span:first-child { margin-right: auto; }
-.code-head .btn { order: 3; background: transparent; color: var(--stage-ink); border-color: var(--stage-ink); }
-.code-status { order: 2; font-weight: 400; }
+.code-head > span:first-child { flex: 1 1 0; min-width: 0; } /* the title wraps, the button stays beside it */
+.code-head .btn { background: transparent; color: var(--stage-ink); border-color: var(--stage-ink); }
 .code-card pre { padding: var(--s-4) var(--s-5); overflow-x: auto; font: var(--text-sm) / var(--lh-body) var(--font-mono); }
 .code-card pre code { font-size: inherit; }
 .code-card :focus-visible { outline-color: var(--stage-ink); box-shadow: none; }
