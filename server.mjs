@@ -228,11 +228,18 @@ function hostName(value) {
   }
 }
 
-/** Host names a write may be addressed to, besides loopback: RECIPE_BANK_HOSTS and a non-wildcard HOST. */
+/**
+ * Host names a write may be addressed to, besides loopback: RECIPE_BANK_HOSTS and a non-wildcard HOST. Each is
+ * written the way hostName() reads a Host header, so an IPv6 address may be listed bare ("fd7a::1") or in brackets,
+ * in its long or short form.
+ */
 export function allowedHosts(env = process.env) {
-  const names = String(env.RECIPE_BANK_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  const ipv6 = (name) => (/:.*:/.test(name) && !name.startsWith('[') ? `[${name}]` : name);
+  const listed = (name) => hostName(name) ?? name;
+  const names = String(env.RECIPE_BANK_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+    .map((h) => listed(ipv6(h)));
   const bind = String(env.HOST ?? '').trim().toLowerCase();
-  if (bind && !['0.0.0.0', '::', '[::]'].includes(bind)) names.push(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind);
+  if (bind && !['0.0.0.0', '::', '[::]'].includes(bind)) names.push(listed(bind.includes(':') && !bind.startsWith('[') ? `[${bind}]` : bind));
   return names;
 }
 
@@ -320,17 +327,20 @@ export function createHandler({
 
   async function queueRequest(req, res) {
     const body = await readBody(req);
-    const video = await resolveVideo(parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true }));
+    const parsed = parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true });
+    const video = await resolveVideo(parsed);
     if (!video) return json(res, 400, { error: BAD_LINK });
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     const meta = (lookup ? await lookup(video) : null) ?? {};
     return withLock(async () => {
       const { recipes } = await loadRecipes(dirs.recipesDir);
-      const key = videoKey(video);
-      const existing = recipes.find((r) => videoKey(r.video) === key);
+      // A short link that resolves now may be stored unresolved, from a try when its provider did not answer: the
+      // link as pasted counts as well as the video it resolved to.
+      const keys = new Set([videoKey(video), videoKey(parsed)]);
+      const existing = recipes.find((r) => keys.has(videoKey(r.video)));
       if (existing) return json(res, 409, { error: 'Already in the bank.', recipeId: existing.id });
       const queue = await loadQueue(dirs.queueFile);
-      if (queue.some((q) => videoKey(q.video) === key)) return json(res, 409, { error: 'Already waiting for analysis.' });
+      if (queue.some((q) => keys.has(videoKey(q.video)))) return json(res, 409, { error: 'Already waiting for analysis.' });
       const entry = {
         id: randomUUID(),
         video,

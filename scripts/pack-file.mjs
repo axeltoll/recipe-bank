@@ -24,7 +24,8 @@ export async function readPackFile(path) {
       length += bytesRead;
     }
     if (length > info.size) throw new Error('the file changed while it was read');
-    return buffer.toString('utf8', 0, length);
+    // A leading byte order mark is dropped, as the dashboard's Blob.text() drops it: JSON.parse refuses it.
+    return buffer.toString('utf8', 0, length).replace(/^\uFEFF/, '');
   } finally {
     await file.close();
   }
