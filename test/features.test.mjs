@@ -180,6 +180,8 @@ test('shopping list renders merged items, ticks and the empty state', () => {
   assert.doesNotMatch(html, /data-untick hidden/);
   // With nothing ticked the button is there but hidden, so ticking a box can show it without a re-render.
   assert.match(shoppingListUi.renderShoppingList(list), /data-untick hidden>Untick all</);
+  // The box of a blocked copy is a <div> in this row, so the row is no <span>.
+  assert.match(html, /<div class="rbf-actions">/);
   assert.match(shoppingListUi.renderShoppingList(shoppingList([])), /Plan some recipes and their ingredients show up here/);
   const bad = shoppingListUi.renderShoppingList(shoppingList([evil]));
   assert.doesNotMatch(bad, /<img|<svg|<i>Pork|<script/);

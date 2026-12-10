@@ -231,7 +231,7 @@ export function explainDisabled(btn, reason) {
 // ---------- Undo ----------
 let undoBar = null;
 let undoQueue = null;
-const TEXT_FIELD = 'textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
+const TEXT_FIELD = 'textarea, [contenteditable]:not([contenteditable=false]), input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])';
 
 function undoNow() {
   const cameFrom = undoBar.contains(document.activeElement) ? undoBar.returnTo : null;
@@ -263,7 +263,7 @@ function setUpUndo() {
   });
   undoBar.addEventListener('focusout', () => undoQueue.release('focus'));
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    if (e.defaultPrevented || e.key?.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     if (!undoQueue.isOpen() || e.target.closest?.(TEXT_FIELD)) return; // a text field has its own undo
     if (document.querySelector('dialog[open]')) return; // the bar is behind it: nobody sees what would come back
     e.preventDefault();
