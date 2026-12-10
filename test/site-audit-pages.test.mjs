@@ -35,3 +35,12 @@ test('the command on the recipe format page lists the ingredient keys in use, ea
   const { recipes } = await loadRecipes(join(ROOT, 'recipes'));
   assert.deepEqual(listed.sort(), [...new Set(recipes.flatMap(ingredientKeys))].sort());
 });
+
+test('the tour of a recipe page names the copy button as the dashboard does, and the link for a video without an embed', async () => {
+  const recipe = await read('public', 'ui', 'recipe.js');
+  const label = /id="copy-list">.*?<span class="label-wide">([^<]*)<\/span>/.exec(recipe)[1];
+  const tour = /<h2 id="tour-recipe">[\s\S]*?<\/ol>/.exec(await page('getting-started.html'))[0];
+  assert.ok(tour.includes(`<strong>${label}.</strong>`), `the tour names the button "${label}"`);
+  assert.match(recipe, /This link can't be embedded\./);
+  assert.match(text(tour), /The original video is embedded from its platform, or linked when it cannot be embedded,/);
+});
