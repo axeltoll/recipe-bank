@@ -8,7 +8,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checks, smokeBank, recipeFiles, fixtures, homeRendered, homeReady } from '../scripts/smoke.mjs';
+import { checks, smokeBank, recipeFiles, fixtures, featureRoutes, homeRendered, homeReady } from '../scripts/smoke.mjs';
 import { SELECTORS } from '../scripts/browser/selectors.mjs';
 import { withBrowser } from '../scripts/browser/support.mjs';
 import { ROOT, makeRecipe, tempBank } from './helpers/bank.mjs';
@@ -38,6 +38,16 @@ test('--only features on a bank with no recipes fails at once with a clear messa
   const only = (name) => (check) => check === name;
   assert.throws(() => fixtures([], only('features')), /the bank has no recipe/);
   assert.deepEqual(fixtures([], only('grid')), { step: undefined, page: undefined }, 'the grid check runs on an empty bank');
+});
+
+// goto() returns at once when only the hash changes: a selector the page before also matches would pass unseen.
+test('every feature route waits for something the route before it does not show', () => {
+  const routes = featureRoutes('a-recipe');
+  assert.ok(routes.some(([hash]) => hash === '#/edit/a-recipe'), 'the edit route is checked');
+  for (const [i, [hash, selector]] of routes.entries()) {
+    if (i && routes[i - 1][0] !== hash) assert.notEqual(selector, routes[i - 1][1], `${routes[i - 1][0]} then ${hash}`);
+  }
+  assert.match(SELECTORS.editorFor('a-recipe'), /href="#\/r\/a-recipe"/, 'the link back to the recipe, which #/new does not have');
 });
 
 test('the README lists every smoke check --only accepts', async () => {
