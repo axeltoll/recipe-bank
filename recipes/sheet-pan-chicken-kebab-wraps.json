@@ -51,7 +51,7 @@
         {"item": "0% Greek yoghurt", "key": "greek yoghurt", "amount": "120g", "basis": "description"},
         {"item": "Light mayonnaise", "key": "mayonnaise", "amount": "30g", "basis": "description"},
         {"item": "Garlic powder", "key": "garlic powder", "amount": "1 tsp", "basis": "description"},
-        {"item": "Dried dill", "key": "dill", "amount": "1 tsp", "basis": "description"},
+        {"item": "Dried dill", "key": "dried dill", "amount": "1 tsp", "basis": "description"},
         {"item": "Salt", "key": "salt", "amount": "½ tsp", "basis": "description"},
         {"item": "Black pepper", "key": "black pepper", "amount": "½ tsp", "basis": "description"},
         {"item": "Lemon juice", "key": "lemon", "amount": "juice of ½ lemon", "basis": "description"},

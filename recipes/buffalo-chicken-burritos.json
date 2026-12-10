@@ -36,7 +36,7 @@
         { "item": "Low-fat mayo", "key": "mayonnaise", "amount": "4 tbsp", "basis": "description" },
         { "item": "Garlic clove", "key": "garlic", "amount": "1", "basis": "description" },
         { "item": "Onion powder", "key": "onion powder", "amount": "½ tsp", "basis": "description" },
-        { "item": "Dried dill", "key": "dill", "amount": "½ tsp", "basis": "description" },
+        { "item": "Dried dill", "key": "dried dill", "amount": "½ tsp", "basis": "description" },
         { "item": "Salt", "key": "salt", "amount": "a pinch", "basis": "spoken" },
         { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated" },
         { "item": "Red cabbage, finely sliced", "key": "red cabbage", "amount": null, "basis": "unstated" },

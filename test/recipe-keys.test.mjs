@@ -34,10 +34,10 @@ test('an ingredient written the same way has the same key in every recipe', () =
   assert.deepEqual(split, []);
 });
 
-test('nothing that comes in a tin is listed under fruit and veg', () => {
+test('nothing that comes in a tin or a spice jar is listed under fruit and veg', () => {
   const { groups } = shoppingList(recipes);
   const wrong = groups.filter((g) => g.aisle === 'produce').flatMap((g) => g.items).flatMap((it) => it.lines
-    .filter((l) => /\b(canned|tinned)\b/.test(ingredientName(l.item)))
+    .filter((l) => /\b(canned|tinned|dried|flakes?|powder)\b/.test(ingredientName(l.item)))
     .map((l) => `${l.recipeId}: ${l.item} (${it.key})`));
   assert.deepEqual(wrong, []);
 });
