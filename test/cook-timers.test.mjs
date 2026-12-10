@@ -70,7 +70,7 @@ cook.querySelector = () => ({});
 cook.querySelectorAll = (sel) => (sel === '[data-timer]' ? [...step.chips(), ...tray.chips()] : []);
 cook.contains = (el) => [...step.chips(), ...tray.chips(), dom.get('cook-next')].includes(el);
 
-const { state } = await import('../public/ui/core.js');
+const { state, timersRunning } = await import('../public/ui/core.js');
 const { openCook, closeCook } = await import('../public/ui/cook.js');
 
 const recipe = (id, n, ...texts) => makeRecipe(id, n, {
@@ -143,9 +143,11 @@ test('timers that ended while the phone slept are all named when it wakes', (t) 
     cooking(r);
     tap(step.chips()[0]);
   }
+  assert.equal(timersRunning(), true, 'a reload for a new app version waits');
   t.mock.timers.setTime(Date.now() + 3_600_000); // asleep: no interval ran, and both ends have passed
   t.mock.timers.tick(500);
   assert.equal(dom.get('toast').textContent, 'Timer done: 5 min (Plain rice · Step 3), 20 min (Step 3)');
+  assert.equal(timersRunning(), false);
   for (const c of [...step.chips()]) tap(c);
   clearTimers();
   closeCook();

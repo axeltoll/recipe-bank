@@ -1,6 +1,6 @@
 // The offline switch in the footer. Off by default: the service worker (public/sw.js) is registered only while
 // the reader has switched it on, and switching it off unregisters the worker and deletes its caches.
-import { $, store } from './core.js';
+import { $, store, timersRunning } from './core.js';
 
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
@@ -44,10 +44,12 @@ const RELOADED = 'rb:sw-reloaded';
  * the new worker could pair a new module with an old one. Waiting for the reader to move on keeps whatever they are
  * doing (an editor draft still asks through `beforeunload`). A page that had no worker (offline just switched on)
  * keeps running. `session` records the reload time, so a worker that keeps changing cannot reload the page in a loop:
- * a reload within `guardMs` of the last one is put off to a later route change.
+ * a reload within `guardMs` of the last one is put off to a later route change. So is one while `busy()`: kitchen
+ * timers live in memory, and a reload would end them without a word.
  */
 export function reloadOnNewWorker(container, {
   reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,
+  busy = () => false,
 } = {}) {
   // Reading globalThis.sessionStorage can itself throw (storage blocked), so it is read only inside the try blocks.
   const storage = () => session ?? globalThis.sessionStorage;
@@ -59,7 +61,7 @@ export function reloadOnNewWorker(container, {
     controlled = Boolean(container.controller);
   });
   routes.addEventListener?.('hashchange', () => {
-    if (!stale || reloading) return;
+    if (!stale || reloading || busy()) return;
     let last = 0;
     try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway */ }
     if (now() - last < guardMs) return;
@@ -128,7 +130,7 @@ export function setupOffline() {
     return queue;
   };
 
-  reloadOnNewWorker(navigator.serviceWorker);
+  reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });
   box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);

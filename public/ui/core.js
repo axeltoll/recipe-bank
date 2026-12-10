@@ -219,6 +219,9 @@ export function timerChips(scope, text, where = '') {
 
 const TIMER_SAY = { idle: 'Start a timer: ', running: 'Stop the timer. Time left: ', done: 'Timer finished. Clear it: ' };
 
+/** True while a timer counts down. */
+export const timersRunning = () => [...timers.values()].some((t) => !t.done);
+
 /** The step a timer is for, and its recipe too unless that one is on screen: two can be on the stove at once. */
 function timerPlace(key, where) {
   const id = key.slice(0, key.indexOf(':'));
@@ -310,7 +313,7 @@ function tickTimers() {
   for (const [, t] of ended) t.done = true;
   if (ended.length) timersDone(ended);
   paintTimers(now);
-  const running = [...timers.values()].some((t) => !t.done);
+  const running = timersRunning();
   if (running && timerTick == null) timerTick = setInterval(tickTimers, 500);
   else if (!running && timerTick != null) {
     clearInterval(timerTick);

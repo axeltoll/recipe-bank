@@ -3,6 +3,7 @@
 // browser that refuses to list workers (private browsing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 
 installUiResolver();
@@ -290,4 +291,21 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, key), descriptor, `${key} is put back`);
   }
   if (saved.find(([key]) => key === 'sessionStorage')[1]) assert.notEqual(globalThis.sessionStorage, fakeSession, 'the real session storage is back');
+});
+
+test('a new worker waits with the reload while a kitchen timer runs: a reload would lose it', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  let running = true;
+  reloadOnNewWorker(h.sw, { ...h.options, busy: () => running });
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  h.navigate();
+  assert.equal(h.reloads.length, 0, 'to another recipe with the rice still on the stove');
+  running = false;
+  h.navigate();
+  assert.equal(h.reloads.length, 1, 'the first route change after the timer ends');
+});
+
+test('setupOffline asks the kitchen timers before that reload', async () => {
+  const source = await readFile(new URL('../public/ui/offline.js', import.meta.url), 'utf8');
+  assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
 });
