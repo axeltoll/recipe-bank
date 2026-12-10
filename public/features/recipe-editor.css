@@ -261,11 +261,12 @@ textarea.re-input { resize: vertical; line-height: 1.45; }
 .re-add { justify-self: start; border-style: dashed; }
 .re-danger { color: var(--re-danger); }
 .re-btn:disabled,
-.re-icon:disabled { opacity: 0.5; cursor: not-allowed; }
+.re-icon:disabled,
+.re-icon[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 
 @media (hover: hover) {
   .re-btn:hover:not(:disabled),
-  .re-icon:hover:not(:disabled) { background: var(--re-bg-2); }
+  .re-icon:hover:not(:disabled):not([aria-disabled='true']) { background: var(--re-bg-2); }
   .re-primary:hover:not(:disabled) { background: var(--re-accent-strong); border-color: var(--re-accent-strong); }
 }
 

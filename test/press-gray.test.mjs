@@ -147,6 +147,73 @@ test('packs: without explainDisabled, Import with nothing ticked is natively dis
   assert.equal(importBtn().disabled, true);
 });
 
+// ---------- editor ----------
+
+/** The editor over stand-ins: `type(i, value)` types a time for step i, `play(i)` is its ▶ button. */
+function editorWith(steps, options) {
+  const stub = () => ({ innerHTML: '', textContent: '', classList: { toggle() {} }, querySelector: () => null, addEventListener() {} });
+  const body = Object.assign(buttonsRoot(), {
+    querySelectorAll: () => body.buttons.filter((b) => b.disabled && b.tag.includes('data-action="play"')),
+  });
+  body.querySelector = () => null;
+  const play = (i) => body.buttons.filter((b) => b.tag.includes('data-action="play"'))[i];
+  const parts = new Map([['.re-body', body]]);
+  const root = Object.assign(new EventTarget(), {
+    querySelector: (sel) => parts.get(sel) ?? parts.set(sel, stub()).get(sel),
+    contains: () => true,
+    remove() {},
+  });
+  const saved = { document: globalThis.document, raf: globalThis.requestAnimationFrame };
+  globalThis.document = { documentElement: { dataset: {} }, querySelector: () => ({}), createElement: () => root };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame ??= () => {};
+  const recipe = makeRecipe('alpha', 1);
+  recipe.components[0].steps = steps;
+  mountEditor({ append() {} }, { recipe, recipes: [], ...options });
+  return {
+    play,
+    type(i, value) {
+      const field = { dataset: { path: `components.0.steps.${i}.t` }, value };
+      field.closest = (sel) => (sel === '[data-path]' ? field : { querySelector: () => play(i) });
+      fire(root, 'input', field);
+    },
+    focused: () => body.focused,
+    restore() { globalThis.document = saved.document; globalThis.requestAnimationFrame = saved.raf; },
+  };
+}
+
+test('editor: ▶ says to add a time, and the reason follows what is typed without moving focus', () => {
+  const editor = editorWith([{ text: 'Fry.', t: 17 }, { text: 'Serve.' }], { explainDisabled });
+  try {
+    assert.equal(editor.play(0).why, null, 'this step has a time');
+    assert.equal(editor.play(1).disabled, false, 'gray, but focusable');
+    assert.equal(editor.play(1).why, 'Add a time like 1:23 to this step');
+    editor.type(1, '1:23');
+    assert.equal(editor.play(1).why, null);
+    editor.type(1, '1:');
+    assert.equal(editor.play(1).why, 'Add a time like 1:23 to this step');
+    editor.type(0, '');
+    assert.equal(editor.play(0).why, 'Add a time like 1:23 to this step');
+    assert.equal(editor.play(0).disabled, false);
+    assert.equal(editor.focused(), null);
+  } finally {
+    editor.restore();
+  }
+});
+
+test('editor: without explainDisabled, ▶ is natively disabled while the step has no time', () => {
+  const editor = editorWith([{ text: 'Fry.' }], {});
+  try {
+    assert.equal(editor.play(0).disabled, true);
+    editor.type(0, '0:17');
+    assert.equal(editor.play(0).disabled, false);
+    editor.type(0, '');
+    assert.equal(editor.play(0).disabled, true);
+  } finally {
+    editor.restore();
+  }
+});
+
 // ---------- home ----------
 
 test('home: Clear all says no filters are on, and works again as soon as one is', async () => {
@@ -171,4 +238,23 @@ test('home: Clear all says no filters are on, and works again as soon as one is'
   assert.equal(clear.getAttribute('aria-disabled'), null);
   assert.equal(note, null);
   state.q = '';
+});
+
+// ---------- wiring and looks ----------
+
+test('the installers hand rb.explainDisabled to the scaler, the editor and packs', async () => {
+  const read = (name) => readFile(new URL(`../public/features/${name}`, import.meta.url), 'utf8');
+  for (const [file, mounts] of [['scale-feature.js', 1], ['editor-feature.js', 2], ['packs-feature.js', 1]]) {
+    assert.equal((await read(file)).match(/explainDisabled: rb\.explainDisabled/g)?.length, mounts, file);
+  }
+});
+
+test('a gray button with a reason looks like a disabled one and has no hover', async () => {
+  for (const file of ['scale.css', 'recipe-editor.css', 'packs.css']) {
+    const css = await readFile(new URL(`../public/features/${file}`, import.meta.url), 'utf8');
+    assert.match(css, /:disabled,\s*[^{]*\[aria-disabled='true'\] \{\s*opacity: 0\.5; ?\s*cursor: not-allowed;/, file);
+    const hovers = css.match(/^.*(?:rbf-btn|re-icon|pk-btn|pk-primary).*:hover.*$/gm);
+    assert.ok(hovers.length, file);
+    for (const line of hovers) assert.match(line, /:not\(\[aria-disabled='true'\]\)/, `${file}: ${line}`);
+  }
 });
