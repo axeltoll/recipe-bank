@@ -5,10 +5,9 @@ import { ingredientKeys, stepCount, macros, shoppingList, withShownAmounts } fro
 import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
 } from './core.js';
-import { copyButton } from './press.js';
+import { copyButton, undoToast } from './press.js';
 import { renderMissing } from './states.js';
 import { openCook } from './cook.js';
-import { undoToast } from './press.js';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',

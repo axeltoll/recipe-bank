@@ -347,7 +347,7 @@ export function mount(el, options = {}) {
       const at = pantry.indexOf(key);
       changePantry(`Removed from the pantry: ${key}`, pantry.filter((k) => k !== key), key);
       const chips = pantryChips();
-      if (chips.length) chips[Math.min(at, chips.length - 1)].focus();
+      if (chips.length) chips[Math.min(Math.max(at, 0), chips.length - 1)].focus();
       else focusOn('.rbf-pantry-edit summary'); // not the text field: that opens a phone's keyboard
       return;
     }

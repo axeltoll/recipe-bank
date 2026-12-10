@@ -344,6 +344,18 @@ test('undo: Ctrl+Z and ⌘Z work while it shows, but a text field keeps its own 
   }
 });
 
+test('undo: a keydown without a key, as the browser sends when it fills in a form, is left alone', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    log.length = 0;
+    offer('Soup');
+    assert.equal(onPage('keydown', event(document.body, { key: undefined, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false })).prevented, false);
+    assert.deepEqual(log, []);
+  } finally {
+    endTimers();
+  }
+});
+
 test('undo: Ctrl+Z does nothing while a dialog covers the bar', () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { querySelector } = document;
