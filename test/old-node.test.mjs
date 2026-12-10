@@ -20,6 +20,7 @@ for (const [script, ...args] of [
   ['server.mjs'], ['scripts/validate.mjs'], ['scripts/migrate.mjs'], ['scripts/queue.mjs', 'next'],
   ['scripts/pack.mjs', 'export', '--all'], ['scripts/build-static.mjs'], ['scripts/serve-site.mjs'],
   ['scripts/capture.mjs', '--dry-run', 'https://youtu.be/mhNQ8y5ud0A'],
+  ['scripts/build-site-data.mjs'], ['scripts/sync-site.mjs', '--check'], ['scripts/stage-site.mjs'],
 ]) {
   test(`${script} on a Node.js that is too old says which version it needs`, async () => {
     const r = await promisify(execFile)(process.execPath, ['--import', OLD_NODE, join(ROOT, script), ...args])
