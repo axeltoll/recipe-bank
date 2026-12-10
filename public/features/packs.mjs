@@ -159,7 +159,9 @@ export function mount(element, options = {}) {
         <button type="button" class="pk-btn" data-act="link"${options.copyButton ? ` aria-describedby="${uid}-link"` : ''}>Copy link</button>
         <span class="pk-sub" data-el="count"></span>
       </div>
-      ${options.copyButton ? `<p class="pk-sub" id="${uid}-link">Anyone who opens a copied link can import the recipes in it.</p>` : ''}
+      ${options.copyButton ? `<p class="pk-sub" id="${uid}-link">${isStatic
+        ? 'Anyone who opens a copied link can see the recipes in it here. To import them, paste the link into a Recipe Bank on a computer of your own.'
+        : 'Anyone who opens a copied link can import the recipes in it.'}</p>` : ''}
       <p class="pk-status" data-el="share-status" role="status"></p>
       <input class="pk-linkout" data-el="link-out" type="text" readonly hidden aria-label="Pack link">
     </section>
@@ -236,7 +238,7 @@ export function mount(element, options = {}) {
       await win.navigator.clipboard.writeText(link);
       if (destroyed) return;
       out.hidden = true;
-      setStatus('share-status', 'Link copied. Anyone who opens it can import these recipes.', 'ok');
+      setStatus('share-status', `Link copied. Anyone who opens it can ${isStatic ? 'see these recipes here' : 'import these recipes'}.`, 'ok');
     } catch {
       if (destroyed) return;
       out.hidden = false;

@@ -60,3 +60,17 @@ test('a file that is no pack is announced by its own alert alone', async () => {
   assert.match(node('plan').innerHTML, /role="alert"/);
   assert.equal(node('plan-said').textContent, '');
 });
+
+test('what a copied link is good for: on the static copy it shows the recipes, it cannot import them', async () => {
+  const copyButton = async () => true;
+  assert.match(panel({ copyButton }).markup, /Anyone who opens a copied link can import the recipes in it\./);
+  const online = panel({ copyButton, static: true });
+  assert.doesNotMatch(online.markup, /opens a copied link can import/);
+  assert.match(online.markup, /Anyone who opens a copied link can see the recipes in it here\. To import them, paste the link into a Recipe Bank on a computer of your own\./);
+  // Without rb.copyButton the status line says it.
+  const plain = panel({ static: true });
+  plain.fire('change', { dataset: { pick: 'alpha' }, checked: true });
+  plain.fire('click', { closest: () => ({ dataset: { act: 'link' } }) });
+  await tick();
+  assert.equal(plain.node('share-status').textContent, 'Link copied. Anyone who opens it can see these recipes here.');
+});
