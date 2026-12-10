@@ -58,20 +58,31 @@ test('every site script guards its main block with isMain', async () => {
   }
 });
 
-test('npm run site, started through a symlink, listens', async (t) => {
-  const dir = await scratch(t);
-  const link = join(dir, 'serve-site.mjs');
-  await symlink(join(ROOT, 'scripts', 'serve-site.mjs'), link);
-  const child = spawn(process.execPath, [link], { env: { ...process.env, SITE_PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+/** Starts a server script and resolves with the first line it prints, or with what it printed when it exits. */
+function firstLine(t, file, env) {
+  const child = spawn(process.execPath, [file], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => child.kill('SIGKILL'));
   // A slow start is not a failure, so only a server that never prints a line runs into the long limit.
-  const line = await new Promise((ok) => {
+  return new Promise((ok) => {
     let out = '';
     const timer = setTimeout(() => ok(out), 60_000);
     child.stdout.on('data', (c) => { out += c; if (out.includes('\n')) { clearTimeout(timer); ok(out); } });
     child.on('close', () => { clearTimeout(timer); ok(out); }); // an early exit still delivers what it printed
   });
-  assert.match(line, /Recipe Bank site/);
+}
+
+test('npm run site, started through a symlink, listens', async (t) => {
+  const link = join(await scratch(t), 'serve-site.mjs');
+  await symlink(join(ROOT, 'scripts', 'serve-site.mjs'), link);
+  assert.match(await firstLine(t, link, { SITE_PORT: '0' }), /Recipe Bank site/);
+});
+
+// The other tests import the server; only this one runs it as `npm start` does.
+test('npm start listens on this machine only and says where', async (t) => {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts.start, 'node server.mjs');
+  const env = { PORT: '0', HOST: undefined, RECIPE_BANK_DIR: await scratch(t) };
+  assert.equal(await firstLine(t, join(ROOT, 'server.mjs'), env), 'Recipe Bank → http://127.0.0.1:0\n');
 });
 
 // The CLI scripts must also run their main block when started through a symlink, not do nothing and exit 0.
