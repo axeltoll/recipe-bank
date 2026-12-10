@@ -2121,7 +2121,7 @@ test('an x pack keeps its whole bracket before a container; fl oz before x is on
     ['2 x 400-450g (about 2 cups) cans', 0.5, '1 x 400-450g (about 2 cups) can'],
     ['1 400-450g (14-16 oz) can', 2, '2 400-450g (14-16 oz) cans'],
     ['1 400g (approx. 2 cups) can', 2, '2 400g (approx. 2 cups) cans'],
-    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) Cans'],
+    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) CANS'],
     ['2 x 12 Fl. Oz (355 ml) cans', 0.5, '1 x 12 Fl. Oz (355 ml) can'],
     ['12 FL OZ x 2', 2, '12 FL OZ x 4'],
     ['2 × 400g (about 2 cups) cans', 0.5, '1 × 400g (about 2 cups) can'],
@@ -2132,5 +2132,139 @@ test('an x pack keeps its whole bracket before a container; fl oz before x is on
     // A total in an "x" pack's bracket still scales.
     ['2 x 400g (2 cups, 800g total) cans', 0.5, '1 x 400g (2 cups, 400g total) can'],
     ['2 400g (800g total) cans', 0.5, '1 400g (400g total) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 1: a total in an "x" pack's bracket is the whole amount, so it scales wherever it sits in the bracket
+// ("2 x 400g (800g total) cans", "2 x 400g (2 cups, 800g total) cans"), as it does after the container and without the
+// "x". The size and the bracket's other parts stay with the pack.
+test('a total that comes first in an x pack\'s bracket scales', () => {
+  for (const [text, factor, want] of [
+    ['2 x 400g (800g total) cans', 0.5, '1 x 400g (400g total) can'],
+    ['1 x 400g (400g total) can', 2, '2 x 400g (800g total) cans'],
+    ['2 x 400g (800g total)', 0.5, '1 x 400g (400g total)'],
+    ['1 x 400g (400g total)', 3, '3 x 400g (1200g total)'],
+    ['2 X 400g (800g total) cans', 0.5, '1 X 400g (400g total) can'],
+    ['2 × 400g (800g total) cans', 0.5, '1 × 400g (400g total) can'],
+    ['2 x 400 g (800 g in all) tins', 0.5, '1 x 400 g (400 g in all) tin'],
+    ['2 x 400g/14oz (800g total) cans', 0.5, '1 x 400g/14oz (400g total) can'],
+    ['2 x 14-ounce (28 ounces total) cans', 0.5, '1 x 14-ounce (14 ounces total) can'],
+    ['2 x 12 fl oz (24 fl oz combined) cans', 0.5, '1 x 12 fl oz (12 fl oz combined) can'],
+    ['2 x large 400g (800g total) tins', 0.5, '1 x large 400g (400g total) tin'],
+    ['2 x 400g (about 800g total) cans', 0.5, '1 x 400g (about 400g total) can'],
+    ['2 x 400g (800g total) cans of tomatoes', 0.5, '1 x 400g (400g total) can of tomatoes'],
+    // The bracket's other parts stay with the pack, in either order.
+    ['2 x 400g (800g total, 2 cups) cans', 0.5, '1 x 400g (400g total, 2 cups) can'],
+    ['2 x 400g (2 cups, 800g total) cans', 0.5, '1 x 400g (2 cups, 400g total) can'],
+    ['2 x 400g (800g total; 14 oz) cans', 0.5, '1 x 400g (400g total; 14 oz) can'],
+    // Unchanged: the total after the container, and without the "x".
+    ['2 x 400g cans (800g total)', 0.5, '1 x 400g can (400g total)'],
+    ['2 400g (800g total) cans', 0.5, '1 400g (400g total) can'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 2: the second half of a dual pack size may be a fraction ("400g/14½oz", "400g/14 1/2 oz"), as the first
+// half and a decimal ("400g/14.5oz") may. It is still one pack size behind a count, so it stays.
+test('a dual pack size with a fraction in its second half stays the size of one pack', () => {
+  for (const [text, factor, want] of [
+    ['1 400g/14½oz can', 2, '2 400g/14½oz cans'],
+    ['1 400g/14½ oz can', 2, '2 400g/14½ oz cans'],
+    ['1 400g/14 ½ oz can', 2, '2 400g/14 ½ oz cans'],
+    ['1 400g/14 1/2 oz can', 2, '2 400g/14 1/2 oz cans'],
+    ['1 400 g / 14 1/2 oz can', 2, '2 400 g / 14 1/2 oz cans'],
+    ['2 400g/14½oz cans', 0.5, '1 400g/14½oz can'],
+    ['2 400g/14 1/2 oz tins', 0.5, '1 400g/14 1/2 oz tin'],
+    ['1 400g/14½-ounce can', 2, '2 400g/14½-ounce cans'],
+    ['1 large 400g/14½oz can', 2, '2 large 400g/14½oz cans'],
+    ['1 400g/14½oz (about 2 cups) can', 2, '2 400g/14½oz (about 2 cups) cans'],
+    ['1 1kg/2¼lb bag', 2, '2 1kg/2¼lb bags'],
+    ['1 1kg/2 1/4 lb bag', 2, '2 1kg/2 1/4 lb bags'],
+    // Already a pack size: a decimal second half and a fraction first half.
+    ['1 400g/14.5oz can', 2, '2 400g/14.5oz cans'],
+    ['1 14½ oz/400g can', 2, '2 14½ oz/400g cans'],
+    // In an "x" pack and before an "x" count.
+    ['2 x 400g/14½oz cans', 0.5, '1 x 400g/14½oz can'],
+    ['400g/14½oz x 2', 2, '400g/14½oz x 4'],
+    // With no count, or no container, it is a measure and scales.
+    ['400g/14½oz', 2, '800g/29oz'],
+    ['1 400g/14½oz', 2, '2 800g/29oz'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 3: a count word written in capitals keeps its capitals when it agrees with the count ("1 CAN" doubled is
+// "2 CANS", not "2 Cans"). A capital first letter still stays a capital first letter.
+test('a count word in capitals stays in capitals when it agrees', () => {
+  for (const [text, factor, want] of [
+    ['1 CAN', 2, '2 CANS'],
+    ['2 CANS', 0.5, '1 CAN'],
+    ['1 BUNCH', 2, '2 BUNCHES'],
+    ['3 PINCHES', 1 / 3, '1 PINCH'],
+    ['1 LARGE ONION', 2, '2 LARGE ONIONS'],
+    ['2 CLOVES GARLIC', 0.5, '1 CLOVE GARLIC'],
+    ['1 400G CAN', 2, '2 400G CANS'],
+    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) CANS'],
+    ['2 (400G) TINS', 0.5, '1 (400G) TIN'],
+    ['2 X 400G TINS', 0.5, '1 X 400G TIN'],
+    ['2 CANS (400G EACH)', 0.5, '1 CAN (400G EACH)'],
+    ['1 BAG (500G TOTAL) BLOCK', 2, '2 BAGS (1000G TOTAL) BLOCKS'],
+    ['2 CANS.', 0.5, '1 CAN.'],
+    // Unchanged: a capital first letter, and lower case.
+    ['1 Can', 2, '2 Cans'],
+    ['2 Cans', 0.5, '1 Can'],
+    ['1 can', 2, '2 cans'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 5: a size word may be written with a hyphen or a prefix ("x-large", "xx-large", "extra-large", "extra
+// large", "medium-large"). Like "large", it may sit between the count and the word that agrees with it.
+test('a hyphenated or prefixed size word lets the count word agree', () => {
+  for (const [text, factor, want] of [
+    ['1 x-large egg', 2, '2 x-large eggs'],
+    ['2 x-large eggs', 0.5, '1 x-large egg'],
+    ['1 X-Large Egg', 2, '2 X-Large Eggs'],
+    ['2 xx-large eggs', 0.5, '1 xx-large egg'],
+    ['1 extra-large egg', 2, '2 extra-large eggs'],
+    ['1 extra large egg', 2, '2 extra large eggs'],
+    ['2 extra large onions', 0.5, '1 extra large onion'],
+    ['1 medium-large onion', 2, '2 medium-large onions'],
+    ['1 extra-large 400g can', 2, '2 extra-large 400g cans'],
+    ['1 400g extra-large tin', 2, '2 400g extra-large tins'],
+    ['2 x extra-large 800g tins', 0.5, '1 x extra-large 800g tin'],
+    ['1 extra-large (28 oz) can', 2, '2 extra-large (28 oz) cans'],
+    ['1 x-large (28 oz) can', 2, '2 x-large (28 oz) cans'],
+    // Unchanged: a hyphenated word that is not a size word.
+    ['1 large-ish onion', 2, '2 large-ish onion'],
+    ['2 x large eggs', 0.5, '1 x large eggs'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 5a (real input: "2 whole garlic bulbs" in a recipe read "1 whole garlic bulbs" at ½): one word may sit
+// between the count (and its size words) and the word that agrees with it, when that word is a container or a part
+// the module counts (bulb, clove, sprig, stalk, can, tin, …; not head) and it ends the amount or "of" follows it. A food that is
+// counted itself (lemon, onion, egg, tortilla) does not reach past a word, so "1 squeeze lemon" stays as written.
+test('a count word one word after the count agrees when it is a container or part and ends the amount', () => {
+  for (const [text, factor, want] of [
+    ['2 whole garlic bulbs', 0.5, '1 whole garlic bulb'],
+    ['2 whole garlic bulbs', 1.5, '3 whole garlic bulbs'],
+    ['1 whole garlic bulb', 2, '2 whole garlic bulbs'],
+    ['2 garlic bulbs', 0.5, '1 garlic bulb'],
+    ['1 large garlic bulb', 3, '3 large garlic bulbs'],
+    ['2 small garlic cloves', 0.5, '1 small garlic clove'],
+    ['1 garlic clove, minced', 2, '2 garlic cloves, minced'],
+    ['2 garlic cloves, minced', 0.5, '1 garlic clove, minced'],
+    ['3 thyme sprigs; leaves only', 1 / 3, '1 thyme sprig; leaves only'],
+    ['1 celery stalk.', 2, '2 celery stalks.'],
+    ['1 tomato can of passata', 2, '2 tomato cans of passata'],
+    ['2 large coconut tins of milk', 0.5, '1 large coconut tin of milk'],
+    ['1 WHOLE GARLIC BULB', 2, '2 WHOLE GARLIC BULBS'],
+    ['1 Garlic Bulb', 2, '2 Garlic Bulbs'],
+    // Unchanged: the word after it does not end the amount, it is a food counted itself, or the first word is a unit.
+    ['1 garlic bulb half', 2, '2 garlic bulb half'],
+    ['1 squeeze lemon', 2, '2 squeeze lemon'],
+    ['1 squeeze lime, to serve', 2, '2 squeeze lime, to serve'],
+    ['2 flour tortillas', 0.5, '1 flour tortillas'],
+    ['1 tbsp garlic cloves', 2, '2 tbsp garlic cloves'],
+    ['100 g garlic cloves', 0.5, '50 g garlic cloves'],
+    ['2 cans tomatoes', 0.5, '1 can tomatoes'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
