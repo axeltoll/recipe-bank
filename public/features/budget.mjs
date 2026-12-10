@@ -28,7 +28,7 @@ function renderBudgetSummary(report, { locale = 'en' } = {}) {
   const money = (minor, currency = report.currency) => esc(formatMoney(minor, currency, locale));
   return `<h3>${esc(report.key)} · ${esc(report.start)} to ${esc(report.end)}</h3>
       <dl class="rb-budget-totals"><div><dt>Spent</dt><dd>${money(report.spendMinor)}</dd></div>
-      <div><dt>${report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${money(Math.abs(report.remainingMinor))}</dd></div>
+      <div><dt>${report.amountMinor && report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${report.amountMinor ? money(Math.abs(report.remainingMinor)) : 'No budget set'}</dd></div>
       <div><dt>Per recorded meal</dt><dd>${report.perMealMinor == null ? 'Not enough data' : money(report.perMealMinor)}</dd></div>
       <div><dt>Per person</dt><dd>${report.perPersonMinor == null ? 'Not enough data' : money(report.perPersonMinor)}</dd></div></dl>
       <p>Per-meal cost uses only shops with a meal count (${esc(report.meals)} meals recorded). Per-person cost uses actual people in the current household.</p>

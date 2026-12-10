@@ -186,3 +186,14 @@ test('both currency inputs accept a lowercase code, which the submit handler upp
     for (const bad of ['SE', 'SEK1', 'S3K', 'kr ']) assert.ok(!re.test(bad), `${p} refuses ${bad}`);
   }
 });
+
+test('without a budget amount the summary says so, instead of calling every shop over budget', () => {
+  const shops = [{ date: today, total: '500', currency: 'SEK' }];
+  const tracker = renderBudget(defaultBudget(), shops, { today });
+  assert.doesNotMatch(tracker, /Over budget/);
+  assert.match(tracker, /<dt>Remaining<\/dt><dd>No budget set<\/dd>/);
+  assert.match(tracker, /<dt>Spent<\/dt><dd>SEK\s*500\.00/);
+  const set = (amount) => renderBudget({ period: 'week', amount, currency: 'SEK' }, shops, { today });
+  assert.match(set('400'), /<dt>Over budget<\/dt><dd>SEK\s*100\.00/);
+  assert.match(set('600'), /<dt>Remaining<\/dt><dd>SEK\s*100\.00/);
+});
