@@ -12,7 +12,8 @@ npm run check   # npm test, npm run validate and npm run build, in that order
 ```
 
 `npm test` includes the JSON Schema cross-check (`test/schema.test.mjs`), the website checks and the dashboard
-wiring checks. If you have Chrome, also run `npm run smoke` and `npm run device-check`; CI runs the smoke test.
+wiring checks. If you have Chrome, also run `npm run smoke` and `npm run device-check`. GitHub runs
+nothing by itself on a pull request: `.github/workflows/ci.yml`, which has the smoke test, is started by hand.
 `.editorconfig` has the formatting: two spaces, LF, a final newline.
 
 Things that make a test fail on purpose, so you notice:
