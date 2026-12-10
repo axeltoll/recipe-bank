@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createApp } from '../server.mjs';
+import { createApp, loadRecipes } from '../server.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
 import { makeRecipe, runScript, tempBank } from './helpers/bank.mjs';
 
@@ -107,4 +107,12 @@ test('the API says the bank folder is the problem when it may not write there, w
   } finally {
     for (const open of unlock) await open();
   }
+});
+
+test('a recipe file the server may not read is listed as invalid without its path', noWrite, async (t) => {
+  const dir = await bank(t, [makeRecipe('alpha', 1), makeRecipe('beta', 2)]);
+  await chmod(join(dir, 'recipes', 'beta.json'), 0o000);
+  const { recipes, invalid } = await loadRecipes(join(dir, 'recipes'));
+  assert.deepEqual(recipes.map((r) => r.id), ['alpha']);
+  assert.deepEqual(invalid, [{ file: 'beta.json', errors: ['could not be read (EACCES)'] }]);
 });

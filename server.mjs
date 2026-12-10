@@ -76,7 +76,8 @@ export async function loadRecipes(dir = DEFAULT.recipesDir) {
       if (errs.length) invalid.push({ file: f, errors: errs });
       else recipes.push(r);
     } catch (e) {
-      invalid.push({ file: f, errors: [e.message] });
+      // A file system error names the full path, and this list goes to the browser.
+      invalid.push({ file: f, errors: [e.syscall ? `could not be read (${e.code})` : e.message] });
     }
   }
   return { recipes, invalid };
