@@ -1,0 +1,26 @@
+// The website's pages against the code they describe, and the stylesheet rules a keyboard or high contrast user
+// depends on. Found by reading every page next to the module that does the work; nothing here runs a browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const read = (...path) => readFile(join(ROOT, ...path), 'utf8');
+const page = (name) => read('site', name);
+/** The readable text of an HTML fragment, entities decoded and spaces collapsed. */
+const text = (html) => html.replace(/<\/?(?:a|code|em|strong|span)\b[^>]*>/g, '').replace(/<[^>]*>/g, ' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim();
+const sentences = (str) => str.split(/(?<=[.!?])\s+/);
+
+test('the home page promises a jump to the moment in the video for YouTube only', async () => {
+  // A bank holds Instagram recipes too; the recipe page shows their times as plain text.
+  assert.match(await read('public', 'ui', 'recipe.js'), /const seekable = r\.video\.platform === 'youtube';/);
+  const html = await page('index.html');
+  const description = /<meta name="description" content="([^"]*)"/.exec(html)[1];
+  assert.doesNotMatch(description, /jump/, 'the description cannot hold the condition, so it makes no such promise');
+  const claims = sentences(text(/<main[\s\S]*<\/main>/.exec(html)[0])).filter((s) => /jump to|play the video from|plays the embedded video from/.test(s));
+  assert.equal(claims.length, 3, 'the hero, how it works and the showcase note speak of it');
+  for (const s of claims) assert.match(s, /YouTube/, s);
+});
