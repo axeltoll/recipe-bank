@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
 import { parseVideoUrl } from '../lib/video.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
+import { readPackFile } from '../scripts/pack-file.mjs';
 import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
 
 async function call(handle, method, path, body) {
@@ -71,4 +72,18 @@ test('packs import --write: a recipe whose id is too long for a file name is rep
   assert.match(stdout, /✓ recipes\/beta\.json/);
   assert.match(stderr, /too long for a file name/);
   assert.doesNotMatch(stderr, /\n\s+at /, 'no stack trace');
+});
+
+test('packs import reads a pack file saved with a UTF-8 byte order mark, as the dashboard does', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'pack.json');
+  const text = serializePack(exportPack([makeRecipe('alpha', 1)], { title: 'One' }));
+  await writeFile(file, `﻿${text}`);
+  // The dashboard reads the file with Blob.text(), whose UTF-8 decoding drops the mark.
+  assert.equal(await new Blob([await readFile(file)]).text(), text);
+  assert.equal(await readPackFile(file), text);
+  const { code, stdout } = await runScript('pack.mjs', ['import', file], { RECIPE_BANK_DIR: dir });
+  assert.equal(code, 0);
+  assert.match(stdout, /\+ new {8}alpha/);
 });
