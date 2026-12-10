@@ -47,8 +47,7 @@
           "item": "Sesame oil",
           "key": "sesame oil",
           "amount": "2 tsp",
-          "basis": "description",
-          "note": "Folded into the cooked rice; distinct from the 1 tsp in the filling."
+          "basis": "description"
         },
         {
           "item": "Rice wine vinegar",
@@ -60,8 +59,7 @@
           "item": "Sugar \u2014 optional",
           "key": "sugar",
           "amount": "1 tsp",
-          "basis": "description",
-          "note": "Marked optional in the source."
+          "basis": "description"
         }
       ],
       "steps": [
@@ -88,7 +86,7 @@
           "key": "tuna",
           "amount": "12 oz",
           "basis": "description",
-          "note": "The source offers both forms; the method cooks fillets, so canned tuna would skip the cooking step (not separately specified)."
+          "note": "The written method cooks fillets. The creator doesn't say what changes if you use canned tuna."
         },
         {
           "item": "Mayonnaise",
@@ -100,36 +98,33 @@
           "item": "Low-sodium soy sauce",
           "key": "soy sauce",
           "amount": "2 tbsp",
-          "basis": "description",
-          "note": "Source specifies low-sodium."
+          "basis": "description"
         },
         {
           "item": "Chin-Su Hot Sauce",
           "key": "hot sauce",
           "amount": "2 tbsp",
           "basis": "description",
-          "note": "Named brand; a Chin-Su bottle appears on screen around 0:23."
+          "note": "The bottle in the video is Chin-Su too."
         },
         {
           "item": "Chin-Su Fish Sauce",
           "key": "fish sauce",
           "amount": "1 tbsp",
           "basis": "description",
-          "note": "Named brand in the description. The yellow label on screen around 0:23 says the bottle was aged and bottled in Phu Quoc, which is a place; no brand name is readable on it."
+          "note": "The description names this brand. On the bottle in the video only the place it comes from, Phu Quoc, can be read, not a brand."
         },
         {
           "item": "Sesame oil",
           "key": "sesame oil",
           "amount": "1 tsp",
-          "basis": "description",
-          "note": "Filling allocation; distinct from the rice's 2 tsp."
+          "basis": "description"
         },
         {
           "item": "Sliced scallions",
           "key": "spring onion",
           "amount": "1/4 cup",
-          "basis": "description",
-          "note": "Source says scallions; existing spring-onion filter key reused."
+          "basis": "description"
         },
         {
           "item": "Salt (for seasoning the tuna)",
@@ -148,7 +143,7 @@
           "key": "garlic powder",
           "amount": null,
           "basis": "unstated",
-          "note": "Source says 'garlic seasoning' without specifying granule/powder form or quantity."
+          "note": "The creator says \u201cgarlic seasoning\u201d; whether that is powder or granules isn't said."
         }
       ],
       "steps": [
@@ -171,8 +166,7 @@
           "item": "Nori sheets (half sheet per onigiri)",
           "key": "nori",
           "amount": "half sheet per onigiri",
-          "basis": "description",
-          "note": "Per-onigiri rate, not a batch quantity; total sheets depend on the unstated yield."
+          "basis": "description"
         }
       ],
       "steps": [
@@ -196,23 +190,18 @@
     }
   ],
   "notes": [
-    "The narration is a comedic 'onigiri factory' pitch and states no quantities, times or temperatures; the description is the sole measured source (Louis Howard-style description recipe).",
-    "The tuna's target internal temperature of 150\u00b0F is the creator's stated figure, preserved verbatim; no Celsius equivalent is given by the source.",
-    "Chin-Su is a named Vietnamese sauce brand used for both the hot sauce and fish sauce; the hot sauce bottle on screen at ~0:23 shows it. Substitution guidance is not given by the creator.",
-    "Sesame oil appears twice with different allocations (2 tsp rice, 1 tsp filling) \u2014 both preserved, not merged.",
-    "No yield, serving count or nutrition information is given on any surface.",
-    "Capture-time metrics (2,718,731 views / 64,936 likes / 409 comments) are platform snapshots, not reach or conversion evidence."
+    "The 150\u00b0F for the cooked tuna is the creator's own figure. No Celsius figure is given.",
+    "Chin-Su is a Vietnamese sauce brand. The creator doesn't suggest a substitute."
   ],
   "gaps": [
-    "Yield/batch size is unstated, so the nori count and mold fills per batch cannot be derived.",
-    "Oven or air-fryer temperature for the tuna is unstated; only the 10\u201312 minute duration and 150\u00b0F internal target are given.",
-    "Salt, pepper and garlic-seasoning quantities for the tuna are unstated.",
-    "Rice cooling time ('cool enough to handle') and tuna resting time ('a few minutes') are vague by source design.",
-    "If canned tuna is used instead of fillets, the source does not say how the method changes.",
-    "No nutrition information is given."
+    "How many onigiri this makes isn't given, so there is no total for the nori.",
+    "The oven or air-fryer temperature for the tuna isn't given, only 10\u201312 minutes and 150\u00b0F inside.",
+    "Amounts for the salt, pepper and garlic seasoning on the tuna aren't given.",
+    "How long to cool the rice and the cooked tuna isn't given exactly, only \u201ccool enough to handle\u201d and \u201ca few minutes\u201d.",
+    "No nutrition figures are given."
   ],
   "source": {
-    "evidence": "Public description (full measured recipe), YouTube transcript-API (21 English auto-generated segments, is_generated=true), public oEmbed, sanitized extractor metadata, ffprobe receipt, and 10 sampled frames: tesseract sweep (noise except a CHIN-SU bottle label at ~0:23) and one control-proven auxiliary-vision read. Master video not retained; SHA-256 and re-fetch command kept in the private research store outside this repository.",
-    "quantity_basis": "All quantities and the method order come from the creator's public description; narration timestamps anchor the steps it covers (rice cooker, molds, nori, fridge). Tuna-cooking and filling-chill steps are description-only and carry no invented timestamps. No amounts were taken from generic cooking knowledge; vague source wording ('a small amount', 'some', 'a few minutes') is preserved as-is."
+    "evidence": "YouTube captions, the video description and sampled frames.",
+    "quantity_basis": "All amounts, times and temperatures are from the written recipe in the video description; the voiceover gives none. Steps without a time are only in the written recipe."
   }
 }
