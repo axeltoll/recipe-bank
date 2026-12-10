@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -83,4 +84,21 @@ test('the printed address can be opened on this machine', async () => {
   // A wildcard is no address to open: the API refuses it as a host name (allowedHosts in server.mjs).
   assert.equal(pageUrl('0.0.0.0', 4780), 'http://127.0.0.1:4780');
   assert.equal(pageUrl('::', 4780), 'http://[::1]:4780');
+});
+
+test('without HOST, or with an empty one, the server really listens on 127.0.0.1 only', async (t) => {
+  const { startServer } = await listenModule();
+  const saved = process.env.HOST;
+  t.after(() => { if (saved === undefined) delete process.env.HOST; else process.env.HOST = saved; });
+  t.mock.method(console, 'log', () => {});
+  for (const unset of [undefined, '']) {
+    if (unset === undefined) delete process.env.HOST;
+    else process.env.HOST = unset;
+    const server = createServer();
+    startServer(server, { label: 'Test', portVar: 'PORT', port: '0', defaultPort: 0 });
+    await once(server, 'listening');
+    const { address } = server.address();
+    await new Promise((resolve) => server.close(resolve));
+    assert.equal(address, '127.0.0.1');
+  }
 });
