@@ -56,6 +56,19 @@ test('"1 hour 30 minutes" is one duration, but only when the units go down', () 
   ]);
 });
 
+test('"5 more minutes" and "5–7 extra minutes" are durations (tandoori-butter-chicken-bowls)', () => {
+  assert.deepEqual(durations('Add the cashew nuts and canned peeled tomatoes; cook 5 more minutes.'), [
+    { seconds: 300, label: '5 min' },
+  ]);
+  assert.deepEqual(durations('Oven bake and grill 20 minutes at 200 °C / 400 °F, then 5–7 extra minutes on grill/broil until golden brown and juicy.'), [
+    { seconds: 1200, label: '20 min' },
+    { seconds: 300, label: '5–7 min' },
+  ]);
+  assert.deepEqual(durations('Rest 2 further minutes'), [{ seconds: 120, label: '2 min' }]);
+  assert.deepEqual(durations('Bake 1 hour and 30 more minutes'), [{ seconds: 5400, label: '1 h 30 min' }]);
+  assert.deepEqual(durations('Add 2 more tablespoons'), [], 'not a time unit');
+});
+
 test('nothing is guessed: words, other units and look-alikes give no timer', () => {
   assert.deepEqual(durations('Mix for half an hour'), []);
   assert.deepEqual(durations('Cook for a few minutes'), []);
