@@ -13,8 +13,9 @@
 // Also bump it when a shell module's exports change. The shell is refreshed one file at a time, so without a bump an
 // old cache can pair a new module with an old import it needs. A bump makes install fetch the whole shell into a new
 // cache, and activate deletes the old one. v5: lib/scale.mjs exports servingCount.
-// v6: ui/offline.js exports reloadOnNewWorker.
-const VERSION = 'v7';
+// v6: ui/offline.js exports reloadOnNewWorker. v7: ui/press.js and lib/press.mjs are new.
+// v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
+const VERSION = 'v8';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
