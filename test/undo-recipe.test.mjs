@@ -51,7 +51,10 @@ test('Untick all: Undo brings the ticks back and keeps one made since', () => {
   assert.deepEqual(ticks('alpha'), []);
   tick('0.1', true);
   bar.events.length = 0;
+  let back = 0;
+  dom.get('ing-reset').focus = () => { back += 1; };
   bar.press();
+  assert.equal(back, 1, 'focus is on the button that is back, as after Undo on the shopping list');
   assert.deepEqual(ticks('alpha').sort(), ['0.0', '0.1', '0.2']);
   assert.equal(dom.get('ing-progress').textContent, '3 of 3 ticked');
   assert.equal(dom.get('ing-reset').hidden, false);
