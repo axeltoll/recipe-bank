@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-10-09",
   "analyzed": "2026-11-12",
-  "summary": "A pork-free one-pan 'pot pie' shortcut: seasoned ground-chicken dumpling filling is seared in a pan, capped with wonton wrappers, steamed in chicken broth, then finished with a soy-black-vinegar dipping sauce, chili oil, green onions and sesame seeds. The description gives a measured recipe; the narration adds two extra filling ingredients (honey, white pepper) and conflicts with the description on chicken form and chili-oil placement \u2014 all preserved, not reconciled.",
+  "summary": "A pork-free one-pan shortcut that the creator compares to a pot pie: seasoned ground chicken is seared in mounds, capped with wonton wrappers and steamed in chicken broth, then finished with a soy and black vinegar sauce, chili oil, green onions and sesame seeds. The written recipe gives the amounts; the video also puts honey and white pepper in the filling.",
   "serves": null,
   "tags": [
     "chicken",
@@ -128,7 +128,7 @@
           "t": 16
         },
         {
-          "text": "Add the chicken broth and steam. TIME CONFLICT: the description says steam 10\u201315 minutes until cooked; the narration says 15 minutes. Both recorded.",
+          "text": "Add the chicken broth and steam. The description says 10\u201315 minutes, until cooked; the voiceover says 15 minutes.",
           "t": 19
         }
       ]
@@ -157,7 +157,7 @@
       ],
       "steps": [
         {
-          "text": "Combine the soy sauce, black vinegar and sesame oil for the dipping sauce. The video only says 'Sauce.' over this beat; no mixing method or heating is specified."
+          "text": "Combine the soy sauce, black vinegar and sesame oil for the dipping sauce. The video doesn't say how to mix it or whether to heat it."
         }
       ]
     },
