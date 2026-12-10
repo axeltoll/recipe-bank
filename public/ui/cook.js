@@ -143,8 +143,10 @@ function go(delta) {
   const at = document.activeElement;
   const inside = dlg.contains(at);
   renderStep();
-  // The focused button belonged to the step before (a timer, Watch step): keep focus in cook mode.
-  if (inside && (at.hidden || !dlg.contains(document.activeElement))) $('#cook-next').focus();
+  // The focused control belonged to the step before (a timer, Watch step) or is in the list that just closed (the
+  // browser lets go of it a moment later): keep focus in cook mode.
+  const gone = at.hidden || !dlg.contains(document.activeElement) || (at.closest?.('.cook-ings') && !at.offsetParent);
+  if (inside && gone) $('#cook-next').focus();
   $('.cook-stage', dlg).scrollTop = 0;
 }
 

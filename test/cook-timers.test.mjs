@@ -116,6 +116,31 @@ test('cook mode: the arrow keys keep working after the control that had focus is
   assert.equal(where(), 'Step 3 of 3', 'no step changes once cook mode is closed');
 });
 
+test('cook mode: a step change closes the open ingredient list, and focus on an ingredient in it moves on', (t) => {
+  clock(t);
+  cooking(rice);
+  const pane = dom.get('cook-ings');
+  let desktop = false; // there the list is a pane beside the step, always drawn
+  const box = Object.defineProperty({ closest: (sel) => (sel === '.cook-ings' ? pane : null) }, 'offsetParent',
+    { get: () => (desktop || pane.dataset.open === 'true' ? pane : null) });
+  const { contains } = cook;
+  cook.contains = (el) => el === box || contains(el);
+  t.after(() => { cook.contains = contains; });
+
+  pane.dataset.open = 'true';
+  document.activeElement = box;
+  press('ArrowRight');
+  assert.equal(pane.dataset.open, 'false');
+  assert.ok(document.activeElement === dom.get('cook-next'), 'focus stays in cook mode');
+
+  desktop = true;
+  document.activeElement = box;
+  press('ArrowRight');
+  assert.equal(where(), 'Step 3 of 3');
+  assert.ok(document.activeElement === box, 'a visible ingredient keeps focus');
+  closeCook();
+});
+
 test('a timer of another recipe names that recipe, in cook mode and when it ends', (t) => {
   clock(t);
   cooking(rice);
