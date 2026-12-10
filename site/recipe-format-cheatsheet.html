@@ -123,13 +123,13 @@
                     <tr><td><code>title</code>, <code>summary</code></td><td>Required text</td></tr>
                     <tr><td><code>status</code></td><td><code>analyzed</code> or <code>partial</code></td></tr>
                     <tr><td><code>video</code></td><td><code>platform</code>, <code>id</code>, <code>url</code>: a supported link</td></tr>
-                    <tr><td><code>creator</code></td><td><code>name</code> required; <code>handle</code>, <code>url</code></td></tr>
+                    <tr><td><code>creator</code></td><td><code>name</code> required; <code>handle</code> (starts with <code>@</code>), <code>url</code></td></tr>
                     <tr><td><code>analyzed</code></td><td>Required, <code>YYYY-MM-DD</code></td></tr>
                     <tr><td><code>uploaded</code></td><td>Optional, <code>YYYY-MM-DD</code></td></tr>
                     <tr><td><code>serves</code></td><td>As stated, or <code>null</code></td></tr>
                     <tr><td><code>tags</code></td><td>Lowercase strings</td></tr>
                     <tr><td><code>components</code></td><td>At least one</td></tr>
-                    <tr><td><code>nutrition</code></td><td>Optional, only as stated</td></tr>
+                    <tr><td><code>nutrition</code></td><td>Optional, only as stated; <code>per</code> and <code>basis</code> required</td></tr>
                     <tr><td><code>notes</code>, <code>gaps</code></td><td>Lists of strings; <code>gaps</code> required when partial</td></tr>
                     <tr><td><code>source</code></td><td>Optional: <code>evidence</code>, <code>quantity_basis</code></td></tr>
                   </tbody>
@@ -138,7 +138,7 @@
 
               <section aria-labelledby="cs-component">
                 <h2 id="cs-component">Inside a component</h2>
-                <pre><code>{ "name": "Pan sauce",
+                <pre tabindex="0" aria-label="The shape of a component"><code>{ "name": "Pan sauce",
   "ingredients": [
     { "item": "Chicken stock",
       "key": "chicken stock",

@@ -27,7 +27,7 @@
       "steps": [
         { "text": "Salt the chicken, let it rest for 15 minutes, then pat it dry.", "t": 12 },
         { "text": "Put the chicken skin side down in a cold, empty pan. No oil.", "t": 3 },
-        { "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.", "t": 16 },
+        { "text": "Turn the heat to medium and wait. Season the top side now; the creator keeps it simple.", "t": 16 },
         { "text": "Let the fat render out. If the skin is still stuck to the pan, it isn't ready: leave it alone until it releases.", "t": 28 },
         { "text": "Flip and cook the other side, then take the chicken out to rest.", "t": 38 }
       ]
@@ -65,14 +65,15 @@
   ],
   "notes": [
     "The technique matches published cold-start guides: render the skin fat slowly, cold pan for skin and hot pan for crust, pat dry and salt first.",
-    "The transcript is machine-generated (Whisper). “a pan sauce with the bun” almost certainly means “with the fond”."
+    "The automatic transcript has “a pan sauce with the bun”. That almost certainly means “with the fond”, the browned bits in the pan."
   ],
   "gaps": [
     "The chicken cut, weight, cook time and target internal temperature aren't given.",
+    "In the pan the chicken is seasoned from a grinder and then from a tin of reddish powder; the video doesn't say what either one is.",
     "The butter and shallot/garlic amounts aren't given.",
     "How the asparagus and potatoes are cooked isn't shown."
   ],
   "source": {
-    "quantity_basis": "Spoken only. No text shows on screen. Transcribed from the creator's TikTok original after YouTube blocked the download."
+    "quantity_basis": "Spoken only, from the same video on TikTok. No text shows on screen."
   }
 }

@@ -29,7 +29,7 @@
         { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated" },
         { "item": "Smoked paprika", "key": "smoked paprika", "amount": null, "basis": "unstated" },
         { "item": "Garlic head", "key": "garlic", "amount": "½ a garlic head", "basis": "description" },
-        { "item": "Pasta, uncooked", "key": "pasta", "amount": "200g", "basis": "description", "note": "The reviewer's voiceover says he uses protein pasta; the written recipe says pasta." },
+        { "item": "Pasta, uncooked", "key": "pasta", "amount": "200g", "basis": "description", "note": "The voiceover says protein pasta; the written recipe only says pasta." },
         { "item": "Basil leaves", "key": "basil", "amount": null, "basis": "unstated" },
         { "item": "Parmesan", "key": "parmesan", "amount": "70g", "basis": "description" }
       ],
@@ -51,10 +51,10 @@
     "protein_g": 52,
     "carbs_g": 44,
     "fat_g": 26,
-    "note": "Creator-reported figures from the description; not independently calculated. The reviewer uses protein pasta, while the written ingredient list does not specify a pasta type."
+    "note": "The creator's figures from the description, not checked. The voiceover says protein pasta, while the written recipe doesn't name a type."
   },
   "notes": [
-    "Louis Howard rates the recipe 10/10 and credits @thefitnesschef_ in the description. The video alternates the source tutorial with his recreation and commentary.",
+    "Louis Howard rates the recipe 10/10 and credits @thefitnesschef_ in the description. The video switches between the original tutorial and the remake with comments.",
     "The upload title says 'pheasant chicken', but the description and spoken ingredients identify chicken breast and feta. The recipe title follows the written recipe.",
     "The spoken tutorial adds basil with the pasta; the written method tops with basil and Parmesan. Both place the basil before the final 5-minute bake."
   ],
@@ -62,6 +62,6 @@
     "No quantities are given for salt, black pepper, smoked paprika or basil leaves."
   ],
   "source": {
-    "quantity_basis": "All stated quantities, the 4-serving yield, 200 °C fan setting and nutrition come from the public video description. The caption transcript supplies step timestamps and both bake times. Unspecified seasoning and basil amounts remain null."
+    "quantity_basis": "All amounts, the 4 servings, the 200 °C fan setting and the nutrition are from the video description. The voiceover gives both bake times too."
   }
 }

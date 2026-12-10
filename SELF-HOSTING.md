@@ -16,7 +16,7 @@ The server listens on `127.0.0.1` only (set `HOST` to change that). It refuses c
 
 ## Optional capture tools
 
-Run `npm run doctor` for found/missing checks and install hints. A missing capture tool is informational; exit code 1 means Node is too old. The check looks on `PATH` and does not run tools, access the network, validate tool versions or fetch models. For machine-readable output use `npm run --silent doctor -- --json` (or `node scripts/doctor.mjs --json`). Incorrect CLI arguments exit 2.
+Run `npm run doctor` for found/missing checks and install hints. A missing capture tool is informational; exit code 1 means Node is too old. The check looks in the absolute folders on `PATH` and does not run tools, access the network, validate tool versions or fetch models. For machine-readable output use `npm run --silent doctor -- --json` (or `node scripts/doctor.mjs --json`). Incorrect CLI arguments exit 2.
 
 | Tool | Purpose | Linux | macOS | Windows |
 |---|---|---|---|---|
@@ -34,9 +34,9 @@ Use the coding agent you already have, launched from the repository root. Its no
 | Harness | Entry and invocation |
 |---|---|
 | Codex / AGENTS.md-aware tools | The root `AGENTS.md` links to the shared instructions. Ask: “Follow agent/RECIPE-AGENT.md and analyze the oldest queued video.” Or give a supported link. |
-| Claude Code | The root `CLAUDE.md` links to the shared instructions and `agent/CLAUDE.md`. Use the same request, naming the shared file explicitly. |
+| Claude Code | The root `CLAUDE.md` links to the shared instructions and `agent/CLAUDE.md`. Use the same request, naming the shared file explicitly. The skill is opened by its path: Claude Code does not look for skills in `agent/skills/`. |
 | Persona-file agents | Load `agent/SOUL.md` in the harness's persona configuration, then point it at this checkout and a video or queue entry. |
-| Other coding agents | Explicitly ask the tool to read `agent/RECIPE-AGENT.md` and its linked skill before analyzing. The skill lives in standard Agent Skills format, but discovery paths depend on your harness. |
+| Other coding agents | Explicitly ask the tool to read `agent/RECIPE-AGENT.md` and its linked skill before analyzing. The skill is in the standard Agent Skills format, but `agent/skills/` is not a folder harnesses scan by default. |
 
 Add a supported video through the local dashboard, or give the agent its original link. Inspect a capture plan yourself before downloading:
 

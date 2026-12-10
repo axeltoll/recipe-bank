@@ -1,6 +1,5 @@
 // Probes of video-link parsing (lib/video.mjs) and short-link resolution (lib/video-resolver.mjs, with a
 // mocked fetch): look-alike hosts, odd ids, unicode hosts, fragments, embed URLs and hostile redirects.
-// Real bugs are marked `todo`.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -48,13 +47,12 @@ test('equivalent spellings of one video give one key', () => {
   assert.equal(videoKey(parseVideoUrl('http://pin.it/AbC?si=1')), videoKey(parseVideoUrl('https://pin.it/AbC')));
 });
 
-test('a web page with and without a #fragment is one page (one queue entry, one recipe)',
-  { todo: 'design decision: docs/PLATFORMS.md keeps the query and fragment of a web page because they can identify a particular video, so https://site/recipe#step-2 and https://site/recipe are different dedupe keys on purpose' },
-  () => {
-    const a = parseVideoUrl('https://cooking.example.com/recipe', { allowWeb: true });
-    const b = parseVideoUrl('https://cooking.example.com/recipe#step-2', { allowWeb: true });
-    assert.equal(videoKey(b), videoKey(a));
-  });
+// docs/PLATFORMS.md: the query and fragment can identify a particular video on a page, so they are part of the key.
+test('a web page with another query or #fragment is another source', () => {
+  const key = (u) => videoKey(parseVideoUrl(u, { allowWeb: true }));
+  const page = 'https://cooking.example.com/recipe';
+  assert.equal(new Set([page, `${page}#step-2`, `${page}?video=2`].map(key)).size, 3);
+});
 
 test('web pages need a public dotted host name, HTTPS and the explicit opt-in', () => {
   for (const u of ['https://localhost/x', 'https://intranet/x', 'https://192.168.0.1/x', 'https://[::1]/x', 'https://0x7f.0.0.1/x', 'https://2130706433/x', 'http://example.com/x', 'https://a@example.com/x']) {

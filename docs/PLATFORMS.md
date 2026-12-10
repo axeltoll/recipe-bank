@@ -2,7 +2,10 @@
 
 `lib/video.mjs` is dependency-free and DOM-free: the server, validator and browser
 share the same parser. Parsing recognizes a URL shape, not whether a public post
-exists or contains a video. Analysis must check that before writing a recipe.
+exists or contains a video: an Instagram `/p/` link, a pin or a post on X may hold only
+pictures. Analysis must check that before writing a recipe. TikTok `/photo/` links are
+not supported. What to do with such a post is in
+[the analysis skill](../agent/skills/recipe-video-analysis/SKILL.md#when-a-post-gives-less).
 
 ## Plain web pages require an explicit opt-in
 

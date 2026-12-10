@@ -70,3 +70,18 @@ test('PATH lookup handles unavailable executables, spaces and Windows EXE extens
   }), 'C:\\Tools\\whisper.EXE');
   assert.ok(Object.values(detectTools(() => null)).every((v) => v === null));
 });
+
+test('the text report gives an install hint only for what is missing, and says where a found tool is', () => {
+  const run = (nodeVersion, lookup) => {
+    const lines = [];
+    doctorMain([], { nodeVersion, platform: 'linux', lookup, log: (line) => lines.push(line) });
+    return lines;
+  };
+  const found = run('22.0.0', (name) => `/tools/${name}`);
+  assert.deepEqual(found.filter((line) => /install/i.test(line)), []);
+  assert.ok(found.includes('ffmpeg: found (/tools/ffmpeg)'), found.join('\n'));
+  // A speech-to-text program still needs a model, which the check does not look for.
+  assert.match(found.find((line) => line.startsWith('local speech-to-text')), /RECIPE_BANK_STT_MODEL/);
+  const missing = run('20.0.0', () => null);
+  assert.equal(missing.filter((line) => /install/i.test(line)).length, 5);
+});

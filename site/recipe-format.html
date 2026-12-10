@@ -204,7 +204,7 @@
                 <span>Terminal</span>
                 <button type="button" class="btn btn-small btn-ghost" data-copy-from="keys-command" hidden>Copy</button>
               </div>
-              <pre tabindex="0" aria-label="Command that lists the ingredient keys in use"><code id="keys-command">grep -h '"key"' recipes/*.json | sort -u</code></pre>
+              <pre tabindex="0" aria-label="Command that lists the ingredient keys in use"><code id="keys-command">grep -oh '"key": *"[^"]*"' recipes/*.json | sort -u</code></pre>
             </div>
 
             <h2 id="steps">Steps and timestamps</h2>
@@ -222,12 +222,13 @@
               <li><code>title</code> and <code>summary</code> are not empty, and <code>status</code> is one of the two values;</li>
               <li><code>analyzed</code> is a date, and <code>uploaded</code> is a date when present;</li>
               <li><code>video.url</code> is a supported link, and <code>video.platform</code> and <code>video.id</code> match what the link says;</li>
-              <li><code>creator.name</code> is not empty, and every tag is a lowercase string;</li>
+              <li><code>creator.name</code> is not empty, <code>creator.url</code> is an http or https link when present, and every tag is a lowercase string;</li>
               <li>there is at least one component, each with a name, an ingredient list and a step list;</li>
               <li>every ingredient has an <code>item</code>, a lowercase <code>key</code> and a known <code>basis</code>, with an amount exactly when the basis is not <code>unstated</code>;</li>
               <li>every step has a <code>text</code>, and <code>t</code> is a number of seconds at or above zero when present;</li>
               <li><code>notes</code> and <code>gaps</code> are lists of strings, and a partial recipe has at least one gap.</li>
             </ul>
+            <p>A file that passes is then checked against the JSON Schema in <code>schema/recipe.schema.json</code>, which adds the rules for optional fields: <code>handle</code> starts with <code>@</code>, and <code>nutrition</code> has a <code>per</code> and a <code>basis</code> other than <code>unstated</code>, with the calories and macros as numbers.</p>
             <p>The validator cannot tell whether an amount was really said. That part is the rules at the top of this page.</p>
             <!-- gen:status:versioned-contract -->
             <p class="status-note" data-feature-status="versioned-contract"><span class="badge badge-shipped">Shipped</span> This is on the main branch today.</p>

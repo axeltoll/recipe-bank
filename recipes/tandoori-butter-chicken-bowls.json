@@ -14,9 +14,9 @@
   },
   "uploaded": "2026-10-18",
   "analyzed": "2026-10-19",
-  "summary": "Meal-prep tandoori chicken baked on a sheet pan, folded into a blended cashew-tomato butter chicken sauce, served over seasoned basmati rice with a Middle Eastern salad. Makes 10 bowls at 634 calories and 47 g protein each. The method and the timings are all on screen, but the ingredient cards give names only.",
+  "summary": "Meal-prep tandoori chicken baked on a sheet pan, folded into a blended cashew-tomato butter chicken sauce and served over seasoned basmati rice with a Middle Eastern salad. Makes 10 bowls at 634 calories and 47 g protein each; the video gives the method and the timings, but almost no amounts.",
   "serves": "10 bowls",
-  "tags": ["chicken", "high protein", "meal prep", "indian", "rice bowl"],
+  "tags": ["chicken", "high protein", "meal prep", "indian", "rice bowl", "oven"],
   "components": [
     {
       "name": "Marinated chicken",
@@ -29,7 +29,7 @@
         { "item": "Paprika", "key": "paprika", "amount": null, "basis": "unstated", "note": "listed in the seasoning mix" },
         { "item": "Minced garlic", "key": "garlic", "amount": null, "basis": "unstated" },
         { "item": "Low-fat yogurt", "key": "yoghurt", "amount": null, "basis": "unstated" },
-        { "item": "Lemon juice", "key": "lemon", "amount": null, "basis": "unstated", "note": "“a squeeze”" },
+        { "item": "Lemon juice", "key": "lemon", "amount": "a squeeze", "basis": "spoken" },
         { "item": "Olive oil", "key": "olive oil", "amount": null, "basis": "unstated" }
       ],
       "steps": [
@@ -70,7 +70,7 @@
         { "item": "Turmeric", "key": "turmeric", "amount": null, "basis": "unstated" },
         { "item": "Chilli powder", "key": "chilli powder", "amount": null, "basis": "unstated" },
         { "item": "Cashew nuts", "key": "cashew", "amount": null, "basis": "unstated" },
-        { "item": "Canned peeled tomatoes", "key": "tomato", "amount": null, "basis": "unstated" },
+        { "item": "Canned peeled tomatoes", "key": "tinned tomato", "amount": null, "basis": "unstated" },
         { "item": "Evaporated milk", "key": "evaporated milk", "amount": null, "basis": "unstated" },
         { "item": "Light cream cheese", "key": "cream cheese", "amount": null, "basis": "unstated" },
         { "item": "Extra butter", "key": "butter", "amount": null, "basis": "unstated" }
@@ -98,7 +98,7 @@
         { "item": "Lemon juice", "key": "lemon", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Put all the salad ingredients listed on screen in a large bowl.", "t": 77 },
+        { "text": "Put all the salad ingredients in a large bowl.", "t": 77 },
         { "text": "Give it a good mix, then store in the fridge to keep fresh and crisp for the week.", "t": 79 }
       ]
     },
@@ -119,23 +119,22 @@
     "protein_g": 47,
     "carbs_g": 62,
     "fat_g": 23,
-    "note": "Number matches the end card shown on screen. The voiceover says “only 600 calories”, 34 kcal below the card and description — the spoken figure is a rounded hook."
+    "note": "The description and the end card on screen agree. The voiceover says “only 600 calories”, 34 kcal less."
   },
   "notes": [
-    "On-screen cards name the ingredients but give almost no amounts: the only quantity in the whole video is 1600 g of chicken thighs. The rest is kept for the creator's paid cookbook (link in bio, advertised at 50% off, 200+ recipes).",
-    "Voiceover says bake/grill 25 minutes; the card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes grill/broil, which lands on 25–27 minutes.",
-    "The salad card also lists pomegranate, honey, sumac and chilli flakes, which the voiceover skips (“all the ingredients listed on screen”).",
-    "FeastRecipes runs the same funnel as its pesto chicken subs short: teach the method free, withhold the written quantities, sell the PDF — see the pesto-chicken-subs card for the companion capture."
+    "The on-screen cards name the ingredients but give one amount, the 1600 g of chicken thighs. The creator also sells a cookbook; whether it has the other amounts wasn't checked.",
+    "The voiceover says to bake and grill for 25 minutes. The card says 20 minutes at 200 °C / 400 °F plus 5–7 minutes on grill/broil, which is 25–27 minutes.",
+    "Pomegranate, honey, sumac and chilli flakes are only on the salad card; the voiceover skips them."
   ],
   "gaps": [
-    "No amounts for the marinade: seasoning mix (salt, turmeric, tandoori masala, garam masala, paprika), garlic, yogurt, lemon juice or olive oil.",
-    "No amounts for the rice: butter, onion, the rice seasoning, cinnamon sticks, tomato paste or basmati rice.",
-    "No amounts for the sauce: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk, cream cheese.",
-    "No amounts for the salad or the yogurt topping.",
-    "Rice cooking itself (water ratio, absorption) is not covered — the video starts from “cooked basmati rice”.",
-    "No storage/reheat instructions beyond “store the salad in the fridge”."
+    "Amounts for the marinade aren't given: the spices, garlic, yogurt and olive oil. The lemon juice is only “a squeeze”.",
+    "Amounts for the rice aren't given: butter, onion, seasoning, cinnamon sticks, tomato paste and basmati rice.",
+    "Amounts for the sauce aren't given: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk and cream cheese.",
+    "Amounts for the salad and the yogurt topping aren't given.",
+    "How to cook the rice isn't shown; the video starts with cooked basmati rice.",
+    "How to store or reheat the bowls isn't given, only that the salad goes in the fridge."
   ],
   "source": {
-    "quantity_basis": "1600 g chicken from the on-screen card (pixels); every other amount is unstated — the cards list ingredient names only. Macros from the end card and the video description. Times from the on-screen cook cards, cross-checked against the voiceover."
+    "quantity_basis": "The 1600 g of chicken is from an on-screen card, and the squeeze of lemon is spoken. No other amounts are given. The macros are from the end card and the video description; the times are from the on-screen cards, checked against the voiceover."
   }
 }

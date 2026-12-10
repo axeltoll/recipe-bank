@@ -25,14 +25,14 @@
         { "item": "Homemade pesto, made with minimal oil", "key": "pesto", "amount": null, "basis": "unstated" },
         { "item": "Swiss cheese, sliced ultra-thin", "key": "swiss cheese", "amount": null, "basis": "unstated" },
         { "item": "Hot honey", "key": "hot honey", "amount": null, "basis": "unstated" },
-        { "item": "Baguettes, hollowed out", "key": "baguette", "amount": "enough for 12 subs", "basis": "spoken" }
+        { "item": "Baguettes, hollowed out", "key": "baguette", "amount": null, "basis": "unstated" }
       ],
       "steps": [
         { "text": "Trim the fat off the chicken.", "t": 35 },
         { "text": "Make the pesto with as little oil as possible.", "t": 36 },
         { "text": "Slice the Swiss cheese ultra-thin.", "t": 38 },
         { "text": "Hollow out the baguettes.", "t": 39 },
-        { "text": "Build 12 subs: pesto chicken, melted Swiss and hot honey.", "t": 18 }
+        { "text": "Build 12 subs: spread the pesto inside the baguettes, fill them with the sliced chicken and lay the Swiss on top. The video shows this without explaining it; the subs are finished with melted Swiss and hot honey.", "t": 25 }
       ]
     }
   ],
@@ -52,7 +52,7 @@
     "No quantities are given for anything.",
     "How the chicken is cooked (method, seasoning, time) isn't given.",
     "There's no pesto recipe, only “minimal oil”.",
-    "How the subs are assembled, how the cheese is melted, and how to store or reheat them aren't given."
+    "How the cheese is melted, when the hot honey goes on, and how to store or reheat the subs aren't given."
   ],
   "source": {
     "quantity_basis": "None given. The yield (12) is spoken; the macros come from the video description."

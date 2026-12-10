@@ -16,7 +16,7 @@
   "analyzed": "2026-10-12",
   "summary": "A homemade Taco Bell-style 5-layer burrito: taco-seasoned lean beef with refried beans and cheese, over a Greek-yoghurt queso sauce in a toasted low-carb tortilla. Makes 7 for meal prep.",
   "serves": "7 burritos",
-  "tags": ["beef", "minced beef", "wrap", "high protein", "meal prep", "tex-mex"],
+  "tags": ["beef", "minced beef", "burrito", "wrap", "high protein", "meal prep", "tex-mex", "fakeaway"],
   "components": [
     {
       "name": "Beef & bean filling",
@@ -64,7 +64,6 @@
     "note": "The description marks these as estimated. The voiceover says 52 g protein."
   },
   "notes": [
-    "Unlike this channel's pesto chicken subs, this video does give the full recipe. The description still pushes the $34.99 cookbook at “50% off”.",
     "The video shows the beans and cheese going into the pan with the beef. The queso is spread on the tortilla first, then the beef goes on top."
   ],
   "gaps": [
