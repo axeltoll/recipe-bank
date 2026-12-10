@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { filterRecipes, matchesSearch } from '../lib/filter.mjs';
 import { renderFilters } from '../public/features/filters.mjs';
 import { renderPicker } from '../public/features/packs.mjs';
+import { exportPack, packLink, packFromLink } from '../lib/pack.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
 const DIR = resolve(import.meta.dirname, '..', 'recipes');
@@ -50,4 +51,14 @@ test('the nutrition hint covers every basis the bank uses: per serving, per piec
   const whole = RECIPES.filter((r) => /whole/.test(r.nutrition?.per ?? ''));
   assert.ok(whole.length, 'the bank has figures for a whole recipe');
   assert.match(renderFilters(RECIPES, {}, { sections: ['nutrition'] }), /per serving, per piece or for the whole recipe/);
+});
+
+test('packs: a link cut short on the way (a chat or mail that shortens it) is called damaged, wherever the cut falls', () => {
+  const link = packLink(exportPack([RECIPES.find((r) => r.id === 'banana-milk')]), 'http://127.0.0.1:4780/');
+  for (const cut of [1, 2, 3, 4, 500, 2000]) {
+    const read = packFromLink(link.slice(0, -cut));
+    assert.equal(read.ok, false);
+    assert.deepEqual(read.errors, ['This pack link is damaged or incomplete.'], `${cut} characters missing`);
+  }
+  assert.equal(packFromLink(link).ok, true);
 });
