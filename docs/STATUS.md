@@ -1,9 +1,22 @@
 # Status
 
-Updated 2026-12-08. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-10. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
+
+**10 Dec, merged:** a third round of audits: the scaler (#99, #101, #104), the server and recipe packs (#98, #110) and
+keyboard focus in the dashboard (#102). The button changes are agreed and written down (#97). None of this is deployed:
+the live pages are still the 7 Dec versions described below.
+
+**10 Dec, reviewed and waiting to be merged:** copy buttons that say Copied, gray buttons that say why, and Undo for
+removals (#106 to #109), one key per ingredient (#103), the docs (#105) and caption languages (#100).
+
+**10 Dec, on branches without a pull request yet:** `fix/review-nits`, `fix/app-audits`, `fix/audit-agent` and
+`test/first-run`, which holds all of them. They keep ticks, cook steps and timers right after a recipe is edited, fix
+money amounts and two-tab saves in the budget, widen search, correct recipes, the website and the agent guides, and
+make start-up errors readable. `npm test` there runs 1333 tests: 1332 pass, 0 fail, 1 is skipped; `npm run validate`
+passes. **No browser check has run on these branches yet**; that comes before they are merged.
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
 demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2: the household
@@ -16,7 +29,8 @@ list on the Plan page shows how much to buy for everyone at the table, next to t
 lists it as shipped.
 
 Rounds 1 and 2 are merged (#3 to #55, the Live demo link #48 included), and so are the follow-up pull requests: review
-notes, code-audit fixes, status updates and the household amounts (#60 to #85). On `main`, `npm test` runs 1050 tests:
+notes, code-audit fixes, status updates and the household amounts (#60 to #85). On 8 Dec
+`npm test` on `main` ran 1050 tests:
 1048 pass, 0 fail, 1 is skipped without Chrome and 1 is a known to-do (a web page link with a `#fragment`).
 `npm run validate`, `npm run build`, the browser smoke test and the website check pass. The website check visits 120
 pages and widths with no findings.
@@ -37,8 +51,10 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Open the live site once on a real graphics card.
-2. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
+1. Merge the seven open pull requests, then open the four branches above as pull requests, in that order.
+2. Run the browser checks on them.
+3. Open the live site once on a real graphics card.
+4. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
    notched-phone inset (#20) and the hero toggle (#24). Roadmap items still planned: local prices, queueing from the
    static copy, and a community list for self-hosters.
