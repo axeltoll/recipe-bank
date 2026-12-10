@@ -6,7 +6,7 @@
   "creator": { "name": "Matt West", "handle": "@mattwest_roadtoaesthetics", "url": "https://www.youtube.com/@mattwest_roadtoaesthetics" },
   "uploaded": "2026-11-16",
   "analyzed": "2026-11-16",
-  "summary": "Green beans tossed in beaten egg, grated parmesan and garlic powder, then oven-baked into crunchy 'fries' with no potato, no frying and no breadcrumbs. Matt West tests the recipe (credited to @abandon.your.bad.habits) in his F*ck or Suck format and approves it, with the caveat that they do not taste like french fries. The description carries the measured recipe; the narration drifts on units, temperature and protein — all preserved, not reconciled.",
+  "summary": "Green beans tossed in beaten egg, grated parmesan and garlic powder, then oven-baked into crunchy “fries” with no potato, no frying and no breadcrumbs. Matt West tests the recipe, credited to @abandon.your.bad.habits, and approves it, but says the beans don't taste like french fries.",
   "serves": "1 large batch (as stated; serving count not given)",
   "tags": ["green bean", "oven", "high protein", "quick"],
   "components": [
@@ -21,11 +21,11 @@
         { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated", "note": "To taste" }
       ],
       "steps": [
-        { "text": "Preheat oven to 200°C and line a baking tray with baking paper. TEMPERATURE CONFLICT: the narration says 'bake them at 400°' with no unit (400°F ≈ 204°C is plausible but NOT certified by any surface); the description's explicit 200°C is the written spec. Oven mode (fan/conventional) is unstated." },
+        { "text": "Preheat oven to 200°C and line a baking tray with baking paper. The voiceover says 400° without a unit, which may mean 400°F (about 204°C); the description says 200°C. Whether that is for a fan or a conventional oven isn't given." },
         { "text": "Add the trimmed green beans to a bowl and toss with the beaten egg until evenly coated.", "t": 2.64 },
-        { "text": "Add the Parmesan, garlic powder, salt and pepper. Toss again until well coated. The narration describes shaking the beans 'in a jar' of parmesan and garlic powder — a jar-shake variant of the same coating step; the written method says bowl-toss.", "t": 5.12 },
+        { "text": "Add the Parmesan, garlic powder, salt and pepper. Toss again until well coated. The voiceover describes shaking the beans in a jar with the parmesan and garlic powder; the written method tosses them in the bowl.", "t": 5.12 },
         { "text": "Spread the beans in a single layer on the baking tray, leaving a little space between them.", "t": 7.36 },
-        { "text": "Bake for 15–20 minutes, or until the beans are tender and the coating is golden and crispy. Serve warm. The bake time is description-only; the narration gives no time.", "t": 10.08 }
+        { "text": "Bake for 15–20 minutes, or until the beans are tender and the coating is golden and crispy. Serve warm. The bake time is only in the description; the voiceover gives no time.", "t": 10.08 }
       ]
     }
   ],
