@@ -2121,7 +2121,7 @@ test('an x pack keeps its whole bracket before a container; fl oz before x is on
     ['2 x 400-450g (about 2 cups) cans', 0.5, '1 x 400-450g (about 2 cups) can'],
     ['1 400-450g (14-16 oz) can', 2, '2 400-450g (14-16 oz) cans'],
     ['1 400g (approx. 2 cups) can', 2, '2 400g (approx. 2 cups) cans'],
-    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) Cans'],
+    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) CANS'],
     ['2 x 12 Fl. Oz (355 ml) cans', 0.5, '1 x 12 Fl. Oz (355 ml) can'],
     ['12 FL OZ x 2', 2, '12 FL OZ x 4'],
     ['2 × 400g (about 2 cups) cans', 0.5, '1 × 400g (about 2 cups) can'],
@@ -2188,5 +2188,29 @@ test('a dual pack size with a fraction in its second half stays the size of one 
     // With no count, or no container, it is a measure and scales.
     ['400g/14½oz', 2, '800g/29oz'],
     ['1 400g/14½oz', 2, '2 800g/29oz'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+// Issue #86, 3: a count word written in capitals keeps its capitals when it agrees with the count ("1 CAN" doubled is
+// "2 CANS", not "2 Cans"). A capital first letter still stays a capital first letter.
+test('a count word in capitals stays in capitals when it agrees', () => {
+  for (const [text, factor, want] of [
+    ['1 CAN', 2, '2 CANS'],
+    ['2 CANS', 0.5, '1 CAN'],
+    ['1 BUNCH', 2, '2 BUNCHES'],
+    ['3 PINCHES', 1 / 3, '1 PINCH'],
+    ['1 LARGE ONION', 2, '2 LARGE ONIONS'],
+    ['2 CLOVES GARLIC', 0.5, '1 CLOVE GARLIC'],
+    ['1 400G CAN', 2, '2 400G CANS'],
+    ['1 400G (14 OZ) CAN', 2, '2 400G (14 OZ) CANS'],
+    ['2 (400G) TINS', 0.5, '1 (400G) TIN'],
+    ['2 X 400G TINS', 0.5, '1 X 400G TIN'],
+    ['2 CANS (400G EACH)', 0.5, '1 CAN (400G EACH)'],
+    ['1 BAG (500G TOTAL) BLOCK', 2, '2 BAGS (1000G TOTAL) BLOCKS'],
+    ['2 CANS.', 0.5, '1 CAN.'],
+    // Unchanged: a capital first letter, and lower case.
+    ['1 Can', 2, '2 Cans'],
+    ['2 Cans', 0.5, '1 Can'],
+    ['1 can', 2, '2 cans'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
