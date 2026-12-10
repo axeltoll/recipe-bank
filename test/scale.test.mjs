@@ -2237,3 +2237,34 @@ test('a hyphenated or prefixed size word lets the count word agree', () => {
     ['2 x large eggs', 0.5, '1 x large eggs'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+// Issue #86, 5a (real input: "2 whole garlic bulbs" in a recipe read "1 whole garlic bulbs" at ½): one word may sit
+// between the count (and its size words) and the word that agrees with it, when that word is a container or a part
+// the module counts (bulb, clove, sprig, stalk, can, tin, …; not head) and it ends the amount or "of" follows it. A food that is
+// counted itself (lemon, onion, egg, tortilla) does not reach past a word, so "1 squeeze lemon" stays as written.
+test('a count word one word after the count agrees when it is a container or part and ends the amount', () => {
+  for (const [text, factor, want] of [
+    ['2 whole garlic bulbs', 0.5, '1 whole garlic bulb'],
+    ['2 whole garlic bulbs', 1.5, '3 whole garlic bulbs'],
+    ['1 whole garlic bulb', 2, '2 whole garlic bulbs'],
+    ['2 garlic bulbs', 0.5, '1 garlic bulb'],
+    ['1 large garlic bulb', 3, '3 large garlic bulbs'],
+    ['2 small garlic cloves', 0.5, '1 small garlic clove'],
+    ['1 garlic clove, minced', 2, '2 garlic cloves, minced'],
+    ['2 garlic cloves, minced', 0.5, '1 garlic clove, minced'],
+    ['3 thyme sprigs; leaves only', 1 / 3, '1 thyme sprig; leaves only'],
+    ['1 celery stalk.', 2, '2 celery stalks.'],
+    ['1 tomato can of passata', 2, '2 tomato cans of passata'],
+    ['2 large coconut tins of milk', 0.5, '1 large coconut tin of milk'],
+    ['1 WHOLE GARLIC BULB', 2, '2 WHOLE GARLIC BULBS'],
+    ['1 Garlic Bulb', 2, '2 Garlic Bulbs'],
+    // Unchanged: the word after it does not end the amount, it is a food counted itself, or the first word is a unit.
+    ['1 garlic bulb half', 2, '2 garlic bulb half'],
+    ['1 squeeze lemon', 2, '2 squeeze lemon'],
+    ['1 squeeze lime, to serve', 2, '2 squeeze lime, to serve'],
+    ['2 flour tortillas', 0.5, '1 flour tortillas'],
+    ['1 tbsp garlic cloves', 2, '2 tbsp garlic cloves'],
+    ['100 g garlic cloves', 0.5, '50 g garlic cloves'],
+    ['2 cans tomatoes', 0.5, '1 can tomatoes'],
+  ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
