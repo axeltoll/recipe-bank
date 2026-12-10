@@ -164,8 +164,9 @@ test('timers that ended while the phone slept are all named when it wakes', (t) 
   clock(t);
   cooking(rice);
   for (const r of [rice, stew]) {
-    store(r, 2);
     cooking(r);
+    press('ArrowRight');
+    press('ArrowRight');
     tap(step.chips()[0]);
   }
   assert.equal(timersRunning(), true, 'a reload for a new app version waits');
@@ -178,8 +179,52 @@ test('timers that ended while the phone slept are all named when it wakes', (t) 
   closeCook();
 });
 
-/** The step cook mode was left on. */
-function store(r, index) {
-  const before = localStorage.getItem;
-  localStorage.getItem = (k) => (k === `rb:cook:${r.id}` ? String(index) : before(k));
+// ---------- a recipe that is edited ----------
+
+/** Cook `texts` (a list, or { part: list }) as the recipe "rice" reads now. */
+function cookEdited(texts) {
+  const parts = Array.isArray(texts) ? { Main: texts } : texts;
+  const r = makeRecipe('rice', 1, {
+    title: 'Plain rice',
+    components: Object.entries(parts).map(([name, list]) => ({ name, ingredients: [], steps: list.map((text) => ({ text })) })),
+  });
+  state.recipes = [r, stew];
+  cooking(r);
+  return r;
 }
+
+test('cook mode resumes after the steps that were done, and an edit never makes it skip one', (t) => {
+  const before = globalThis.localStorage;
+  t.after(() => { closeCook(); globalThis.localStorage = before; state.recipes = [rice, stew]; });
+  const saved = new Map();
+  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+  const text = () => dom.get('cook-text').textContent;
+  const STEPS = ['Rinse.', 'Soak.', 'Boil.', 'Rest.', 'Serve.'];
+  /** Leave STEPS at "Rest.", edit the recipe, open cook mode again: the step it shows. */
+  const resumed = (edited, from = STEPS) => {
+    saved.clear();
+    cookEdited(from);
+    for (let n = 0; n < 3; n++) press('ArrowRight');
+    assert.equal(text(), 'Rest.');
+    cookEdited(edited);
+    return text();
+  };
+  assert.equal(resumed(STEPS), 'Rest.', 'not edited');
+  assert.equal(resumed(['Rinse.', 'Soak.', 'Boil.', 'Rest.', 'Fluff.', 'Serve.']), 'Rest.', 'a later step added');
+  assert.equal(resumed(['Rinse.', 'Boil.', 'Rest.', 'Serve.']), 'Boil.', 'an earlier step removed: from there on, not past Rest');
+  assert.equal(resumed(['Rinse.', 'Soak.', 'Salt the water.', 'Boil.', 'Rest.', 'Serve.']), 'Salt the water.', 'a step added before it');
+  assert.equal(resumed(['Rinse.', 'Soak.', 'Boil for an hour.', 'Rest.', 'Serve.']), 'Boil for an hour.', 'a step done differently now');
+  assert.equal(resumed(['Rinse.', 'Soak.', 'Boil.', 'Serve.']), 'Serve.', 'the step itself removed');
+  assert.equal(resumed(['Soak.', 'Rinse.', 'Boil.', 'Rest.', 'Serve.']), 'Soak.', 'another order: from the top');
+  assert.equal(resumed(['Rinse.', 'Soak.']), 'Soak.', 'the end removed: the last step there is');
+  const parts = { Rice: ['Rinse.', 'Season.'], Sauce: ['Season.', 'Rest.'] };
+  assert.equal(resumed(parts, parts), 'Rest.');
+  assert.equal(resumed({ Sauce: parts.Sauce, Rice: ['Rinse.', 'Season.'] }, parts), 'Season.');
+  assert.match(dom.get('cook-where').textContent, /^Sauce · Step 1 of 4$/);
+
+  for (const old of [3, '3', null, {}, [3], [null], ['Rinse.'], { length: 2 }]) {
+    saved.set('rb:cook:rice', JSON.stringify(old));
+    cookEdited(STEPS);
+    assert.equal(text(), 'Rinse.', `a step number on its own, or a damaged value: ${JSON.stringify(old)}`);
+  }
+});

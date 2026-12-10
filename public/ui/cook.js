@@ -1,7 +1,7 @@
 // Cook mode: one step at a time in large type, in a full-window <dialog>, laid out for a phone held in one hand.
 // Everything pressed while cooking (ingredients, watch this step, timers, Back, Next) is at the bottom; the top
 // bar holds the two things pressed once: the "Keep screen on" switch and Exit.
-import { flattenSteps, withShownAmounts } from '/lib/catalog.mjs';
+import { flattenSteps, withShownAmounts, saveStep, resumeStep } from '/lib/catalog.mjs';
 import { clampIndex } from '/lib/nav.mjs';
 import { esc, mmss } from '/lib/format.mjs';
 import { $, $$, store, emit, icon, timerChips, paintTimers } from './core.js';
@@ -24,7 +24,7 @@ export function openCook(recipe, opts = {}) {
   session = {
     recipe,
     steps,
-    index: clampIndex(store.get(`rb:cook:${recipe.id}`, 0), steps.length),
+    index: resumeStep(steps, store.get(`rb:cook:${recipe.id}`, null)),
     checked: opts.checked ?? new Set(),
     amounts: opts.amounts ?? new Map(),
     onCheck: opts.onCheck,
@@ -131,7 +131,7 @@ function renderStep() {
     ? `${icon('check')}<span>Done</span>`
     : `<span>Next step</span>${icon('next')}`;
   $$('.cook-group', dlg).forEach((g) => g.classList.toggle('is-current', Number(g.dataset.ci) === s.componentIndex));
-  store.set(`rb:cook:${recipe.id}`, index);
+  store.set(`rb:cook:${recipe.id}`, saveStep(steps, index));
 }
 
 function go(delta) {
