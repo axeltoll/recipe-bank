@@ -59,7 +59,7 @@
         { "item": "Bread, sourdough used by the creator", "key": "bread", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Use toasted bread; Simon says the bread in the video is sourdough. How to toast it, how long for and how to build the sandwich are missing." }
+        { "text": "Use toasted bread; Simon used sourdough. How to toast it, how long for and how to build the sandwich are missing." }
       ]
     }
   ],
@@ -72,7 +72,7 @@
     "How to cook the chicken is missing: how to cut it, how long to marinate it, what to cook it in, the heat, the time and how to tell when it is done. Don't treat the ingredient list as a complete, safe method.",
     "How to make the peanut sauce is missing: the order, the heat and the time.",
     "How to cut, dress and mix the salad, and how to build the sandwich, is missing.",
-    "Amounts for the salt, pepper and bread aren't given. Neither is the kind of pepper, peanut butter, coconut milk or bread size.",
+    "Amounts for the salt, pepper and bread aren't given. Neither are the kinds of pepper, peanut butter and coconut milk, or the size of the bread slices.",
     "No nutrition figures or total time were found."
   ],
   "source": {
