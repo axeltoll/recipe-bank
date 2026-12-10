@@ -151,6 +151,12 @@ async function importCommand() {
       created++;
       console.log(`✓ recipes/${f.id}.json`);
     } catch (e) {
+      // A pack is untrusted: an id the contract accepts can still be too long for the file system. Like the server's
+      // import, that recipe is reported and the others are still created.
+      if (e.code === 'ENAMETOOLONG') {
+        console.error(`! ${f.id.slice(0, 40)}…: the id is too long for a file name; not imported`);
+        continue;
+      }
       if (e.code !== 'EEXIST') throw e;
       console.error(`! recipes/${f.id}.json already exists; left untouched`);
     }
