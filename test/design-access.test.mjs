@@ -133,6 +133,8 @@ test('cook mode: a long step can be scrolled with the keyboard, and a low window
   assert.equal(styleAt(styles, '.cook-stage', 'overflow-y'), 'auto');
   assert.match(markup, /<section class="cook-stage" aria-label="[^"]+" tabindex="0">/);
   assert.match(styleAt(styles, '.cook-stage:focus-visible', 'outline-offset') ?? '', /^-/, 'the bars above and below would cover a ring outside it');
+  // Plain `center` lets a step that is taller than the stage stick out at the top, where nothing scrolls to it.
+  assert.equal(styleAt(styles, '.cook-stage', 'align-content'), 'safe center');
   // At 400% zoom (1280 × 720) the bar and the foot alone are taller than the window: the dialog scrolls, the step stays.
   assert.match(styleAt(styles, '.cook-body', 'min-height'), /^[1-9]\d*rem$/);
 });
