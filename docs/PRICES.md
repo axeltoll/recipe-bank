@@ -62,7 +62,7 @@ The adapter is the only part that would talk to the network, and none is written
 - costs each line as *amount ÷ per × price*, rounded to whole minor units. There are no pack sizes yet, so the result is an estimate of the food, not of the receipt;
 - suggests `cheapest` only over the lines **every** compared shop prices (`common`), so a shop can't win by missing items. With no common line there is no suggestion;
 - also gives `bestPerItem` (the cheapest shop per line) for a split shop, each shop's `missing` keys, and `stale` when a provider's `lastUpdated` is older than `maxAgeMs`;
-- compares in one currency (`options.currency`, else the first price answered). A price in another currency is not converted: that line is `missing` for that shop, and the shop still counts towards `common`;
+- compares in one currency (`options.currency`, else that of the first provider that states one, else that of the first price answered). A price in another currency is not converted: that line is `missing` for that shop, and the shop still counts towards `common`;
 - skips providers that fail `validateProvider()` and treats a `priceFor` that throws or answers nonsense as "no price".
 
 The cache (`createPriceCache`) keeps each snapshot with the time it was stored. An entry expires `maxAgeMs` after that, or at the snapshot's own `expires`, whichever is sooner. Expired entries stay listed in `status()`, so the UI can say how old they are, but `providers()` leaves them out unless asked. Storage is optional and every read and write is in try/catch.
