@@ -30,7 +30,7 @@
         {"item": "Cumin", "key": "cumin", "amount": "2 tsp", "basis": "description", "note": "On-screen spice card OCR (f-009): '2 tsp cumin'."},
         {"item": "Salt", "key": "salt", "amount": "2 tsp", "basis": "description", "note": "On-screen spice card OCR (f-009) literals '2tsp' + 'alt *' (garbled); control-proven vision read '2 tsp salt' (vision/read-spice-chicken.txt)."},
         {"item": "Black pepper", "key": "black pepper", "amount": "2 tsp", "basis": "description", "note": "On-screen spice card OCR (f-009) literals '2tsp' + 'uﬁl' (garbled); control-proven vision read '2 tsp pepper' (vision/read-spice-chicken.txt)."},
-        {"item": "Chilli powder", "key": "chilli", "amount": "1 tsp", "basis": "description", "note": "On-screen spice card OCR (f-009) literals '1tsp ch' + 'powder' (split/garbled); control-proven vision read '1 tsp chilli powder' (vision/read-spice-chicken.txt)."},
+        {"item": "Chilli powder", "key": "chilli powder", "amount": "1 tsp", "basis": "description", "note": "On-screen spice card OCR (f-009) literals '1tsp ch' + 'powder' (split/garbled); control-proven vision read '1 tsp chilli powder' (vision/read-spice-chicken.txt)."},
         {"item": "Turmeric", "key": "turmeric", "amount": "½ tsp", "basis": "description", "note": "On-screen spice card OCR (f-009) literals '1/21sp' + 'A<' (garbled); control-proven vision read '1/2 tsp tumeric' [sic — vision spelling; description 'turmeric'] (vision/read-spice-chicken.txt)."},
         {"item": "Olive oil", "key": "olive oil", "amount": "1 tbsp", "basis": "description", "note": "Spoken 'and olive oil' (0:35); quantity only in the written list."}
       ],

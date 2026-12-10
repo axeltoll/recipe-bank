@@ -25,7 +25,7 @@
         { "item": "White onion", "key": "onion", "amount": null, "basis": "unstated" },
         { "item": "Black coffee", "key": "coffee", "amount": null, "basis": "unstated" },
         { "item": "Apple cider vinegar", "key": "apple cider vinegar", "amount": null, "basis": "unstated" },
-        { "item": "Brown sugar", "key": "sugar", "amount": null, "basis": "unstated" },
+        { "item": "Brown sugar", "key": "brown sugar", "amount": null, "basis": "unstated" },
         { "item": "Fresh raspberries", "key": "raspberry", "amount": null, "basis": "unstated" },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
         { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated" }
@@ -42,7 +42,7 @@
       "name": "Jalapeño smash patties",
       "ingredients": [
         { "item": "75/25 ground beef", "key": "minced beef", "amount": "2–3 oz per patty; 2 patties per burger", "basis": "spoken", "note": "The 75/25 blend is specified at 0:47. The reviewer gives the 2–3 oz patty weight at 2:01; the two-patty assembly is stated at 1:18. Total batch size is not stated." },
-        { "item": "Jalapeños, thinly sliced", "key": "chilli", "amount": null, "basis": "unstated" },
+        { "item": "Jalapeños, thinly sliced", "key": "jalapeno", "amount": null, "basis": "unstated" },
         { "item": "Havarti cheese", "key": "cheese", "amount": null, "basis": "unstated", "note": "Named at 1:04; the automatic captions render it as 'havari'. The creator says he normally uses American cheese but chooses Havarti for this version." }
       ],
       "steps": [
