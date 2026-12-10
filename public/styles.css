@@ -311,6 +311,8 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
 }
 .nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); }
+/* Inside the link: the row scrolls sideways, so it clips a ring drawn around it on every side. */
+.nav a:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) {
   .nav a:hover { background: var(--surface-2); color: var(--ink); }
   .nav a[aria-current='page']:hover { background: var(--accent-soft); color: var(--accent-text); }

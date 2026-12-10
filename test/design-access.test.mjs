@@ -88,3 +88,11 @@ test('a load that fails is announced, and Try again does not lose keyboard focus
   dom.get('retry').dispatchEvent({ type: 'click' });
   assert.deepEqual(did, ['focus main', 'retry'], 'focus moves before the pressed button is taken away');
 });
+
+test('the focus ring of the section links is drawn inside them: the nav row clips what sticks out', () => {
+  assert.equal(styleAt(styles, '.nav', 'overflow-x'), 'auto');
+  // Scrolling one way clips both ways. From desktop the row is exactly as tall as its links.
+  assert.equal(styleAt(styles, '.nav', 'min-height', 1280), '0');
+  assert.match(styleAt(styles, '.nav a:focus-visible', 'outline-offset') ?? '', /^-/);
+  assert.equal(styleAt(styles, '.nav a:focus-visible', 'box-shadow'), 'none');
+});

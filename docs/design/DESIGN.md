@@ -247,7 +247,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 - Visible focus on everything: a 2 px `--focus` ring with a 2 px `--bg` halo, drawn with `outline` and `box-shadow` so it never changes the element's shape. Feature modules use the same ring from the same token.
 - A skip link moves focus to `main`. Every route change moves focus to `main` and updates `document.title`.
-- `main` shows the focus ring only when the browser matches `:focus-visible`, which it does after a key press (the skip link, Enter on a card) and not after a click or tap. The ring is drawn 2 px inside its edge, without the halo, because `main` spans the page. Never set `outline: none` on it.
+- `main` shows the focus ring only when the browser matches `:focus-visible`, which it does after a key press (the skip link, Enter on a card) and not after a click or tap. The ring is drawn 2 px inside its edge, without the halo, because `main` spans the page. Never set `outline: none` on it. The section links in the header draw it inside their edge too, because their row scrolls sideways and clips what sticks out.
 - Result counts are announced through one polite live region.
 - Tap targets are at least 44 × 44 px on phones and coarse pointers, 8 px apart. That includes links inside sentences and `summary` elements.
 - Keyboard: `/` focuses search; arrow keys, Home and End move through the card grid; Up and Down move between step timestamps; in cook mode Left and Right change step and Escape leaves.
