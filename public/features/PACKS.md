@@ -48,6 +48,7 @@ panel.destroy();
 | `fetch` | `window.fetch` | For tests or a wrapped fetch. |
 | `readHash` | `true` | Open a `#pack=…` link from `location.hash` on mount and on `hashchange`. |
 | `onImported` | none | Called with the list of created recipe ids. |
+| `copyButton` | none | `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`. Copy link then reports the copy on the button, and what opening a link allows is a fixed line below it. Without it, the status line and a link field do both. |
 
 The module does not touch the DOM until `mount` is called, so it can be imported in Node
 (`test/packs-ui.test.mjs` tests its pure renderers `renderPicker` and `renderPlan`).

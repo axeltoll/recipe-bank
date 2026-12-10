@@ -6,8 +6,9 @@ import {
 } from '/lib/catalog.mjs';
 import { columnCount, gridMove, recipeHash, queueHash } from '/lib/nav.mjs';
 import {
-  $, $$, view, state, store, STATIC, PLATFORM, hub, emit, icon, copy, isPhone, onPhoneChange, removeQueued,
+  $, $$, view, state, store, STATIC, PLATFORM, hub, emit, icon, isPhone, onPhoneChange, removeQueued,
 } from './core.js';
+import { copyButton } from './press.js';
 import { stateBlock } from './states.js';
 
 const CHIP_LIMIT = 16;
@@ -155,7 +156,7 @@ export function renderHome() {
     const copyBtn = e.target.closest('[data-copy]');
     if (copyBtn) {
       const x = state.queue.find((q) => q.id === copyBtn.dataset.copy);
-      if (x) copy(analysisRequest(x), 'Request copied');
+      if (x) copyButton(copyBtn, analysisRequest(x), 'Request copied');
       return;
     }
     const removeBtn = e.target.closest('[data-remove]');

@@ -4,7 +4,9 @@
 import { parseVideoUrl } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
-import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, copy, renderStats } from './core.js';
+import { COPIED_MS } from '/lib/press.mjs';
+import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats } from './core.js';
+import { copyButton, endCopied } from './press.js';
 
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
@@ -33,6 +35,7 @@ export function setupAdd({ rerender, reload }) {
 
   $('#open-add').addEventListener('click', () => {
     $('#add-form').reset();
+    $('#add-dialog .press-copy-box')?.remove(); // an earlier request, shown because the clipboard was blocked
     hint.textContent = '';
     hint.className = 'field-hint';
     err.textContent = '';
@@ -47,6 +50,7 @@ export function setupAdd({ rerender, reload }) {
   const resetSubmit = () => {
     submit.disabled = false;
     submit.removeAttribute('aria-busy');
+    endCopied(submit);
     submit.textContent = idle;
   };
   const abandon = () => {
@@ -68,9 +72,16 @@ export function setupAdd({ rerender, reload }) {
     err.textContent = '';
     const video = parse();
     if (STATIC) {
-      if (!video) { err.textContent = 'Not a supported video link yet'; return; }
-      dlg.close();
-      copy(analysisRequest({ video, note: $('#add-note').value.trim() }), 'Request copied');
+      if (!video) {
+        $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
+        err.textContent = 'Not a supported video link yet';
+        return;
+      }
+      // The dialog closes once its button has read "Copied". A blocked clipboard shows the request in it instead, so
+      // it stays open then.
+      const token = ++attempt;
+      const copied = await copyButton(submit, analysisRequest({ video, note: $('#add-note').value.trim() }), 'Request copied');
+      if (copied) setTimeout(() => { if (current(token)) dlg.close(); }, COPIED_MS);
       return;
     }
     const token = ++attempt;

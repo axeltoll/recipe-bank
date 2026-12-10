@@ -14,7 +14,7 @@
 // old cache can pair a new module with an old import it needs. A bump makes install fetch the whole shell into a new
 // cache, and activate deletes the old one. v5: lib/scale.mjs exports servingCount.
 // v6: ui/offline.js exports reloadOnNewWorker.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -27,6 +27,7 @@ const SHELL = [
   '/icon.svg',
   '/manifest.json',
   '/ui/core.js',
+  '/ui/press.js',
   '/ui/states.js',
   '/ui/home.js',
   '/ui/recipe.js',
@@ -66,6 +67,7 @@ const SHELL = [
   '/lib/catalog.mjs',
   '/lib/filter.mjs',
   '/lib/nav.mjs',
+  '/lib/press.mjs',
   '/lib/hub.mjs',
   '/lib/plan.mjs',
   '/lib/scale.mjs',
