@@ -1,6 +1,6 @@
 // Device check: measures the dashboard pages in PAGES (home, a recipe, the week plan, household, share and a new
 // recipe; not #/edit, which is the same form as #/new) at five widths for sideways scroll, small tap targets,
-// over-long lines and unpainted edges, and saves screenshots and a summary in .smoke/device/. Pages and selectors
+// over-long lines, covered page titles and unpainted edges, and saves screenshots and a summary in .smoke/device/. Pages and selectors
 // come from scripts/browser/selectors.mjs.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
