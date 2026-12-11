@@ -81,7 +81,9 @@ function measure(pseudoBox) {
     x, y, painted: canvasPainted || document.elementsFromPoint(x, y).some(paints),
   })));
   // The page title, at the start, middle and end of its first line: something drawn over it hides where you are.
-  const coveredTitles = [...document.querySelectorAll('h1')].filter(visible).flatMap((el) => {
+  // Not filter(visible): a page that fades in is measured while its title is still transparent.
+  const coveredTitles = [...document.querySelectorAll('h1')].flatMap((el) => {
+    if (!el.checkVisibility({ checkVisibilityCSS: true }) || el.getBoundingClientRect().width <= 1) return []; // 1px: for screen readers
     const range = document.createRange();
     range.selectNodeContents(el);
     const line = range.getClientRects()[0];
@@ -152,6 +154,7 @@ export async function filterSheetIssues(page, baseline, viewport) {
   }
   const seen = new Set(baseline.map((issue) => JSON.stringify(issue)));
   const issues = layoutIssues(await page.evaluate(measureLayout), viewport)
+    .filter((issue) => issue.check !== 'covered-title') // the open sheet lies over the page
     .filter((issue) => !seen.has(JSON.stringify(issue))).map((issue) => ({ ...issue, state: 'filters-open' }));
   return { issues, opened: true, close: state === 'clicked' };
 }
