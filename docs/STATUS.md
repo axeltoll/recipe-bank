@@ -1,22 +1,21 @@
 # Status
 
-Updated 2026-12-10. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-11. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
 
 **10 Dec, merged:** a third round of audits: the scaler (#99, #101, #104), the server and recipe packs (#98, #110) and
-keyboard focus in the dashboard (#102). The button changes are agreed and written down (#97). None of this is deployed:
-the live pages are still the 7 Dec versions described below.
+keyboard focus in the dashboard (#102). Copy buttons that say Copied, gray buttons that say why, and Undo for removals
+(#97, #106 to #109), one key per ingredient (#103), the docs (#105), caption languages (#100) and the review notes on all
+of these (#111). None of this is deployed: the live pages are still the 7 Dec versions described below.
 
-**10 Dec, reviewed and waiting to be merged:** copy buttons that say Copied, gray buttons that say why, and Undo for
-removals (#106 to #109), one key per ingredient (#103), the docs (#105) and caption languages (#100).
-
-**10 Dec, on branches without a pull request yet:** `fix/review-nits`, `fix/app-audits`, `fix/audit-agent` and
-`test/first-run`, which holds all of them. They keep ticks, cook steps and timers right after a recipe is edited, fix
-money amounts and two-tab saves in the budget, widen search, correct recipes, the website and the agent guides, and
-make start-up errors readable. `npm test` there runs 1333 tests: 1332 pass, 0 fail, 1 is skipped; `npm run validate`
-passes. **No browser check has run on these branches yet**; that comes before they are merged.
+**11 Dec, in review:** three pull requests. #112: ticks, cook steps and timers stay right after a recipe is edited, the
+budget handles money amounts and two open tabs, search finds more, and the filter panel no longer covers the page title on
+wide windows. #113: corrections to the recipes, the website's text and the agent guide. A third one, on top of both, makes
+start-up and file errors readable. `npm test` with all three together runs 1337 tests: 1336 pass, 0 fail, 1 is skipped;
+`npm run validate` passes, and so do the browser smoke test, the device check and the website check. Not checked: a real
+phone, a screen reader, Safari and Firefox.
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
 demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2: the household
@@ -51,8 +50,8 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Merge the seven open pull requests, then open the four branches above as pull requests, in that order.
-2. Run the browser checks on them.
+1. Merge the three pull requests of 11 Dec: #112 and #113 first, in either order.
+2. Redeploy the website and the dashboard copy, when the owner says so.
 3. Open the live site once on a real graphics card.
 4. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
