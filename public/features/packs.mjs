@@ -434,6 +434,7 @@ export function mount(element, options = {}) {
     destroy() {
       destroyed = true;
       ac.abort();
+      clearTimeout(sayTimer);
       element.innerHTML = '';
       element.classList.remove('rb-packs');
     },

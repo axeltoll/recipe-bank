@@ -105,10 +105,21 @@ function policy(method, url, origin) {
 
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
 
-/** Save the shell, and the data as far as it can be had. Rejects when the shell is not complete. */
+/**
+ * Save the shell, and the data as far as it can be had. Rejects when the shell is not complete, and then leaves no cache
+ * it has made: one that is there counts as "offline use is on" (see saved), so the pages would go on filling it.
+ */
 async function fill() {
+  const had = await caches.has(SHELL_CACHE); // an update that failed must not take the copy that works
   const shell = await caches.open(SHELL_CACHE);
-  await shell.addAll(SHELL);
+  try {
+    await shell.addAll(SHELL);
+  } catch (e) {
+    if (!had) await caches.delete(SHELL_CACHE);
+    throw e;
+  }
+  // ui/offline.js waited too long, went back to off and removed the copies: nothing more is saved.
+  if (!(await caches.has(SHELL_CACHE))) throw new Error('switched off during the save');
   // Best effort: have the data ready for the first offline visit. Only one of each pair exists.
   const data = await caches.open(DATA_CACHE);
   await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
