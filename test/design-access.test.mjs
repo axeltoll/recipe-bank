@@ -123,7 +123,19 @@ test('what Tab brings into view stops above the bars stuck to the bottom of the 
 test('the filter rail beside the recipes starts under the page title, not at the bottom of the window', () => {
   assert.equal(styleAt(styles, '.filters', 'bottom'), '0', 'on a phone it is a sheet at the bottom');
   assert.equal(styleAt(styles, '.filters', 'position', 1280), 'sticky');
-  assert.equal(styleAt(styles, '.filters', 'bottom', 1280), 'auto');
+  for (const side of ['right', 'bottom', 'left']) assert.equal(styleAt(styles, '.filters', side, 1280), 'auto', side);
+});
+
+test('the ingredient columns of the editor give way when the browser text is set larger than they fit', async () => {
+  const editor = rulesOf(await read('public/features/recipe-editor.css'));
+  const columns = styleAt(editor, '.re-ing', 'grid-template-columns', 768);
+  const least = [...columns.matchAll(/minmax\(min\((\d+)rem, \(100% - 3 \* var\(--re-s2\)\) \* (\d+) \/ (\d+)\), [\d.]+fr\)/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(least.length, 4, columns);
+  const all = least.reduce((sum, [, share]) => sum + share, 0);
+  for (const [rem, share, of] of least) {
+    assert.equal(rem, share, 'at the usual text size the columns are as before');
+    assert.equal(of, all, 'the shares fill the row and no more');
+  }
 });
 
 const steps = [{ text: 'Pat the chicken dry.', t: 17 }, { text: 'Simmer for 10 minutes.', t: 40 }];

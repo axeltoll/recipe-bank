@@ -220,7 +220,12 @@ textarea.re-input { resize: vertical; line-height: 1.45; }
 
 @media (min-width: 768px) {
   .re-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .re-ing { grid-template-columns: minmax(10rem, 2fr) minmax(8rem, 1.2fr) minmax(8rem, 1.4fr) minmax(10rem, 1.4fr); }
+  /* 10 + 8 + 8 + 10rem and three gaps fit the row at the usual text size. With the browser's text set larger they do not:
+     then each column gives up its share, instead of pushing the page sideways. */
+  .re-ing {
+    grid-template-columns: minmax(min(10rem, (100% - 3 * var(--re-s2)) * 10 / 36), 2fr) minmax(min(8rem, (100% - 3 * var(--re-s2)) * 8 / 36), 1.2fr)
+      minmax(min(8rem, (100% - 3 * var(--re-s2)) * 8 / 36), 1.4fr) minmax(min(10rem, (100% - 3 * var(--re-s2)) * 10 / 36), 1.4fr);
+  }
   .re-ing > .re-field:first-child { grid-column: auto; }
   .re-step { grid-template-columns: minmax(0, 1fr) auto; }
   .re-section { padding: var(--re-s5); }

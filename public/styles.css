@@ -1025,8 +1025,9 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   .home-tools .filter-toggle { display: none; }
   .filters, .filters[data-open='false'] {
     grid-column: 1; display: flex;
-    /* The sheet's `bottom: 0` would hold a tall rail to the bottom of the window, over the page title. */
-    position: sticky; top: calc(var(--head-h) + var(--s-4)); bottom: auto;
+    /* The sheet's `bottom: 0` would hold a tall rail to the bottom of the window, over the page title. Its left and
+       right would hold the rail in view when the page scrolls sideways. */
+    position: sticky; top: calc(var(--head-h) + var(--s-4)); right: auto; bottom: auto; left: auto;
     max-height: calc(100vh - var(--head-h) - var(--s-6)); max-height: calc(100dvh - var(--head-h) - var(--s-6));
   }
   .filters-head, .filters-foot { padding-inline: var(--s-4); }
