@@ -154,6 +154,20 @@ test('CLI rejects unsupported arguments and malformed files without modifying th
   assert.equal(await readFile(file, 'utf8'), 'broken JSON');
 });
 
+test('a queue file that is not valid JSON is named in the error, and stays as it is', async (t) => {
+  const { root, file } = await fixture(t);
+  for (const text of ['', '[{"id":"a",']) {
+    await writeFile(file, text);
+    for (const args of [['next'], ['mark', 'a', 'analyzing']]) {
+      const errors = [];
+      assert.equal(await queueMain(args, { root, log: assert.fail, error: (m) => errors.push(m) }), 1);
+      assert.match(errors.join('\n'), /^data\/queue\.json is not valid JSON \(.+\)\. Fix the file/, args.join(' '));
+    }
+    assert.equal(await readFile(file, 'utf8'), text);
+    assert.deepEqual(await readdir(path.dirname(file)), ['queue.json']);
+  }
+});
+
 test('web page entries are valid queue rows and complete only against the matching web recipe', async () => {
   const web = (url) => ({ platform: 'web', id: null, url });
   const page = web('https://cooking.example/stew');

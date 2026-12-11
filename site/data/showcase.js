@@ -53,7 +53,7 @@ export default [
             "t": 3
           },
           {
-            "text": "Turn the heat to medium and wait. Season the top side now; she keeps it simple.",
+            "text": "Turn the heat to medium and wait. Season the top side now; the creator keeps it simple.",
             "t": 16
           },
           {
@@ -175,6 +175,7 @@ export default [
     "nutrition": null,
     "gaps": [
       "The chicken cut, weight, cook time and target internal temperature aren't given.",
+      "In the pan the chicken is seasoned from a grinder and then from a tin of reddish powder; the video doesn't say what either one is.",
       "The butter and shallot/garlic amounts aren't given.",
       "How the asparagus and potatoes are cooked isn't shown."
     ]
@@ -232,7 +233,7 @@ export default [
             "key": "onion powder",
             "amount": "1 tsp",
             "basis": "description",
-            "note": "He ran out and used a little fresh onion in the video"
+            "note": "Louis ran out and used a little fresh onion in the video"
           },
           {
             "item": "Garlic powder",
@@ -303,7 +304,7 @@ export default [
             "t": 57
           },
           {
-            "text": "Serve with your favourite dipping sauce. He uses ketchup.",
+            "text": "Serve with your favourite dipping sauce. Louis uses ketchup.",
             "t": 72
           }
         ]
@@ -333,10 +334,10 @@ export default [
     },
     "creator": {
       "name": "Jose.elcook",
-      "handle": null,
+      "handle": "@Jose.elCook",
       "url": "https://www.youtube.com/channel/UCXvCI4YnkGhGV8ei4vE9h4A"
     },
-    "summary": "A blended banana drink: semi-ripe bananas, cinnamon, evaporated and sweetened condensed milk, vanilla, a little salt and water. The creator says it tastes like banana cream pie with graham crackers.",
+    "summary": "A blended banana drink: semi-ripe bananas, cinnamon, evaporated and sweetened condensed milk, vanilla, a little salt and water, poured over ice. The creator says it tastes like banana cream pie with graham crackers.",
     "serves": null,
     "tags": [
       "drink",
@@ -395,7 +396,7 @@ export default [
             "key": "water",
             "amount": "2 cups",
             "basis": "spoken",
-            "note": "The audio is unclear at this point; the analysis reads it as water"
+            "note": "The audio is unclear here, but the video shows water poured in from a measuring jug"
           }
         ],
         "steps": [
@@ -416,18 +417,25 @@ export default [
             "t": 26
           },
           {
-            "text": "Add 2 cups of water and blend until smooth.",
-            "t": 37
+            "text": "Blend.",
+            "t": 35
           },
           {
-            "text": "Pour, dust with a little more cinnamon and top with a few banana slices.",
-            "t": 45
+            "text": "Add 2 cups of water and blend again. The water goes in only after the first blend.",
+            "t": 37
           }
         ]
       },
       {
         "name": "To serve",
         "ingredients": [
+          {
+            "item": "Ice",
+            "key": "ice",
+            "amount": null,
+            "basis": "unstated",
+            "note": "Shown, not mentioned: a large container is half-filled with it"
+          },
           {
             "item": "Banana slices (“medallions”)",
             "key": "banana",
@@ -436,12 +444,21 @@ export default [
             "note": null
           }
         ],
-        "steps": []
+        "steps": [
+          {
+            "text": "Put the ice in a large container, dust it with a little more cinnamon and add the banana slices.",
+            "t": 45
+          },
+          {
+            "text": "Pour the blended drink over the ice, stir, and ladle it into a glass.",
+            "t": 52
+          }
+        ]
       }
     ],
     "nutrition": null,
     "gaps": [
-      "Serving size, blend time and whether to chill it aren't given.",
+      "Serving size, blend time and the amount of ice aren't given.",
       "The quantities are only spoken; nothing is shown on screen."
     ]
   }

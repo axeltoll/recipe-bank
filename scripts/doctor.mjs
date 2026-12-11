@@ -35,8 +35,11 @@ export function doctorMain(args = [], { log = console.log, error = console.error
   const report = doctorReport(options);
   if (args.includes('--json')) log(JSON.stringify(report, null, 2));
   else {
-    log(`Node.js ${report.node.version}: ${report.node.status} (requires 22+) — ${report.node.hint}`);
-    for (const tool of report.tools) log(`${tool.name}: ${tool.status} — ${tool.hint}`);
+    log(`Node.js ${report.node.version}: ${report.node.status} (requires 22+)${report.node.status === 'found' ? '' : ` — ${report.node.hint}`}`);
+    for (const tool of report.tools) {
+      const model = tool.id === 'stt' ? ' — needs a local model in RECIPE_BANK_STT_MODEL (SELF-HOSTING.md)' : '';
+      log(tool.command ? `${tool.name}: found (${tool.command})${model}` : `${tool.name}: missing — ${tool.hint}`);
+    }
     log(report.note);
   }
   return report.exitCode;

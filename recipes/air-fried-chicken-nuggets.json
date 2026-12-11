@@ -24,7 +24,7 @@
         { "item": "Chicken breast, diced", "key": "chicken", "amount": "680 g", "basis": "description" },
         { "item": "Egg", "key": "egg", "amount": "1 large", "basis": "description" },
         { "item": "Garlic cloves", "key": "garlic", "amount": "2", "basis": "description" },
-        { "item": "Onion powder", "key": "onion powder", "amount": "1 tsp", "basis": "description", "note": "He ran out and used a little fresh onion in the video" },
+        { "item": "Onion powder", "key": "onion powder", "amount": "1 tsp", "basis": "description", "note": "Louis ran out and used a little fresh onion in the video" },
         { "item": "Garlic powder", "key": "garlic powder", "amount": "1 tsp", "basis": "description" },
         { "item": "Paprika", "key": "paprika", "amount": "1 tsp", "basis": "description" },
         { "item": "Salt", "key": "salt", "amount": "1 tsp", "basis": "description" },
@@ -39,7 +39,7 @@
         { "text": "Shape the mixture into small nuggets and press each one into the cornflakes until fully coated.", "t": 50 },
         { "text": "Give them a light spray of cooking spray.", "t": 55 },
         { "text": "Air fry at 200 °C (400 °F) for 10–12 minutes, flipping halfway, until golden, crispy and cooked through.", "t": 57 },
-        { "text": "Serve with your favourite dipping sauce. He uses ketchup.", "t": 72 }
+        { "text": "Serve with your favourite dipping sauce. Louis uses ketchup.", "t": 72 }
       ]
     }
   ],
@@ -53,8 +53,7 @@
     "note": "Based on 12 nuggets. The creator says the macros vary with the cornflakes and chicken used."
   },
   "notes": [
-    "A remake: the description credits @hunt4shredz. Louis rates it 9/10.",
-    "The middle of the video (0:19–0:47) is a promo for his 28-day challenge, not recipe content."
+    "A remake: the description credits @hunt4shredz. Louis rates it 9/10."
   ],
   "gaps": [
     "No oven alternative is given; only air-fryer times."

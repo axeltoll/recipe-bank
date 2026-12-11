@@ -43,6 +43,14 @@ test('an ingredient written the same way has the same key in every recipe', () =
   assert.deepEqual(split, []);
 });
 
+test('nothing that comes in a tin or a spice jar is listed under fruit and veg', () => {
+  const { groups } = shoppingList(recipes);
+  const wrong = groups.filter((g) => g.aisle === 'produce').flatMap((g) => g.items).flatMap((it) => it.lines
+    .filter((l) => /\b(canned|tinned|dried|flakes?|powder)\b/.test(ingredientName(l.item)))
+    .map((l) => `${l.recipeId}: ${l.item} (${it.key})`));
+  assert.deepEqual(wrong, []);
+});
+
 // One form per key or tag.
 const sameButForForm = (words) => Object.values(Object.groupBy(new Set(words), (w) => singular(houseSpelling(w)).replace(/[ -]/g, '')))
   .filter((group) => group.length > 1);

@@ -136,7 +136,7 @@
           "key": "tortilla",
           "amount": "1 per roll",
           "basis": "description",
-          "note": "He suggests a low-carb wrap as an alternative"
+          "note": "Louis suggests a low-carb wrap as an alternative"
         },
         {
           "item": "Low-fat grated cheese",
@@ -146,7 +146,7 @@
         },
         {
           "item": "Parsley flakes",
-          "key": "parsley",
+          "key": "dried parsley",
           "amount": "a sprinkle",
           "basis": "spoken"
         },
@@ -155,7 +155,7 @@
           "key": "lettuce",
           "amount": null,
           "basis": "unstated",
-          "note": "His own suggested tweak, to make it taste more like a cheeseburger"
+          "note": "A tweak Louis suggests, to make it taste more like a cheeseburger"
         }
       ],
       "steps": [
@@ -192,7 +192,7 @@
   },
   "notes": [
     "A remake: the description credits the original recipe to @Panacea Palm. Louis rates it 8/10.",
-    "The video sears the beef first and then adds the onion. The written method cooks the onion first. Either works.",
+    "The video sears the beef first and then adds the onion. The written method cooks the onion first.",
     "The oven setting (180 °C, 10–12 min) is shown on screen. The description says “toast or air fry until golden and crispy” instead."
   ],
   "gaps": [
