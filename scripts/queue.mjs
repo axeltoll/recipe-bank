@@ -68,11 +68,11 @@ export function markEntry(queue, id, status, { reason, recipes = [], now = new D
 }
 
 // JSON.parse alone ("Unexpected end of JSON input") does not say which file is broken.
-function parseQueue(text) {
+function parseQueue(text, file) {
   try {
     return JSON.parse(text);
   } catch (err) {
-    throw new Error(`data/queue.json is not valid JSON (${err.message}). Fix the file; npm run validate shows the problem.`);
+    throw new Error(`${file} is not valid JSON (${err.message}). Fix the file; npm run validate shows the problem.`);
   }
 }
 
@@ -91,7 +91,7 @@ export async function updateQueueFile(file, transform) {
   let renamed = false;
   try {
     const before = await readFile(file, 'utf8');
-    const next = await transform(parseQueue(before));
+    const next = await transform(parseQueue(before, file));
     await handle.writeFile(JSON.stringify(next, null, 2) + '\n');
     await handle.close();
     if (await readFile(file, 'utf8') !== before) throw new Error('Queue changed during update; retry after stopping other writers.');
@@ -132,7 +132,7 @@ export async function queueMain(args, { root = dataPaths().root, log = console.l
   const file = path.join(root, 'data', 'queue.json');
   try {
     if (command === 'next' && args.length === 1) {
-      const queue = await readFile(file, 'utf8').then(parseQueue).catch(emptyWhenMissing);
+      const queue = await readFile(file, 'utf8').then((text) => parseQueue(text, file)).catch(emptyWhenMissing);
       log(JSON.stringify(nextQueued(queue), null, 2));
     } else if (command === 'mark' && id && ['analyzing', 'failed', 'queued', 'done'].includes(status) && (status === 'failed' || !rest.length)) {
       const recipes = status === 'done' ? await recipeFiles(root) : [];
