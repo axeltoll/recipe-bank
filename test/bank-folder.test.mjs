@@ -40,6 +40,20 @@ test('packs export --all of an empty bank says the bank is empty, not to pick a 
   assert.equal(r.stderr, `There is no valid recipe to export in ${join(dir, 'recipes')}.\n`);
 });
 
+test('packs export and import say in one line that recipes/ cannot be read', async (t) => {
+  const dir = await bank(t);
+  const file = join(dir, 'pack.json');
+  await writeFile(file, serializePack(exportPack([makeRecipe('alpha', 1)], { title: 'One' })));
+  await rm(join(dir, 'recipes'), { recursive: true });
+  await writeFile(join(dir, 'recipes'), 'a file where the folder belongs');
+  for (const args of [['export', '--all'], ['export', 'alpha'], ['import', file], ['import', file, '--write']]) {
+    const r = await runScript('pack.mjs', args, { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 1, args.join(' '));
+    assert.match(r.stderr, /^✗ recipes\/ could not be read \(ENOTDIR: .+\)\n$/, args.join(' '));
+    assert.equal(r.stdout, '', args.join(' '));
+  }
+});
+
 test('packs export --out to a folder that does not exist is one line', async (t) => {
   const dir = await bank(t, [makeRecipe('alpha', 1)]);
   const out = join(dir, 'nowhere', 'my.recipe-pack.json');
