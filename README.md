@@ -36,7 +36,7 @@ Me, first: I save a lot of cooking videos and could never find the one I wanted,
 
 ## Run it
 
-Requires Node.js 22 or newer.
+Requires Node.js 22 or newer (22.15 or newer to run the tests).
 
 ```bash
 git clone https://github.com/axeltoll/recipe-bank.git

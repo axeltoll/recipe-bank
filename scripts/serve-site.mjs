@@ -2,14 +2,14 @@
 // A plain static server with no dependencies. Unknown paths answer with site/404.html and status 404, the
 // way a static host with a 404 page does. It is for local preview only; the site itself is static files.
 
+import './node-version.mjs';
 import { createServer } from 'node:http';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { isMain } from './is-main.mjs';
+import { startServer } from './listen.mjs';
 
 export const SITE_ROOT = resolve(import.meta.dirname, '..', 'site');
-const PORT = Number(process.env.SITE_PORT ?? 4790);
-const HOST = process.env.HOST ?? '127.0.0.1';
 
 export const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -91,5 +91,5 @@ export function createSiteServer(siteRoot = SITE_ROOT) {
 export const server = createSiteServer();
 
 if (isMain(import.meta.url)) {
-  server.listen(PORT, HOST, () => console.log(`Recipe Bank site → http://${HOST}:${PORT}`));
+  startServer(server, { label: 'Recipe Bank site', portVar: 'SITE_PORT', port: process.env.SITE_PORT, defaultPort: 4790 });
 }

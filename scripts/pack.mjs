@@ -58,6 +58,11 @@ async function exportCommand() {
   let picked;
   if (opts.all) {
     if (opts._.length) usage('use either --all or recipe ids');
+    if (!recipes.length) {
+      console.error(`There is no valid recipe to export in ${RECIPES_DIR}.`);
+      process.exitCode = 1;
+      return;
+    }
     picked = recipes;
   } else {
     if (!opts._.length) usage('name at least one recipe id, or --all');
@@ -84,7 +89,13 @@ async function exportCommand() {
     return;
   }
   if (opts.out) {
-    await writeFile(opts.out, serializePack(pack));
+    try {
+      await writeFile(opts.out, serializePack(pack));
+    } catch (e) {
+      console.error(`Cannot write ${opts.out}: ${e.message}`);
+      process.exitCode = 1;
+      return;
+    }
     console.error(`✓ ${pack.recipes.length} recipe(s) → ${opts.out}`);
   } else {
     process.stdout.write(serializePack(pack));
@@ -144,7 +155,13 @@ async function importCommand() {
   }
   let created = 0;
   // A fresh data folder may have no recipes/ yet (the server's import makes it the same way).
-  await mkdir(RECIPES_DIR, { recursive: true });
+  try {
+    await mkdir(RECIPES_DIR, { recursive: true });
+  } catch (e) {
+    console.error(`✗ recipes/ could not be made (${e.message})`);
+    process.exitCode = 1;
+    return;
+  }
   for (const f of files) {
     try {
       await createFileOnce(join(RECIPES_DIR, `${f.id}.json`), f.contents);
@@ -157,7 +174,11 @@ async function importCommand() {
         console.error(`! ${f.id.slice(0, 40)}…: the id is too long for a file name; not imported`);
         continue;
       }
-      if (e.code !== 'EEXIST') throw e;
+      if (e.code !== 'EEXIST') {
+        // A folder that may not be written or a full disk: the next file would fail the same way.
+        console.error(`✗ recipes/${f.id}.json could not be written (${e.message})`);
+        break;
+      }
       console.error(`! recipes/${f.id}.json already exists; left untouched`);
     }
   }

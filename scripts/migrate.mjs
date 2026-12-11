@@ -8,8 +8,9 @@
 // Each result is checked with validateRecipe before it is written. Exit code 1 on any problem.
 // RECIPE_BANK_DIR points at another data folder (one holding recipes/), e.g. for tests.
 
-import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import './node-version.mjs';
+import { readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { migrate } from '../lib/migrate.mjs';
 import { SCHEMA_VERSION, validateRecipe } from '../lib/recipe.mjs';
 
@@ -25,13 +26,14 @@ const stamp = args.includes('--stamp');
 
 const DIR = join(resolve(process.env.RECIPE_BANK_DIR || join(import.meta.dirname, '..')), 'recipes');
 let changed = 0;
+let unwritten = 0;
 let problems = 0;
 const fail = (f, msg) => { problems++; console.error(`✗ ${f}: ${msg}`); };
 let files = null; // null: the folder could not be read
 try {
   files = (await readdir(DIR)).filter((f) => f.endsWith('.json')).sort();
 } catch (e) {
-  fail('recipes', e.code === 'ENOENT' ? 'recipes/ is missing' : `recipes/ could not be read (${e.message})`);
+  fail('recipes', e.code === 'ENOENT' ? `recipes/ is missing in ${dirname(DIR)}` : `recipes/ could not be read (${e.message})`);
 }
 
 for (const f of files ?? []) {
@@ -61,19 +63,26 @@ for (const f of files ?? []) {
     fail(f, `the migrated recipe would be invalid: ${errs.join('; ')}`);
     continue;
   }
+  if (write) {
+    const tmp = join(DIR, `${f}.${process.pid}.tmp`);
+    try {
+      await writeFile(tmp, JSON.stringify(result.recipe, null, 2) + '\n');
+      await rename(tmp, join(DIR, f));
+    } catch (e) {
+      await unlink(tmp).catch(() => {});
+      unwritten++;
+      fail(f, `could not be written (${e.message})`);
+      continue;
+    }
+  }
   changed++;
   console.log(`${write ? '✓' : '→'} ${f}`);
   for (const c of result.changes) console.log(`    ${c}`);
-  if (write) {
-    const tmp = join(DIR, `${f}.${process.pid}.tmp`);
-    await writeFile(tmp, JSON.stringify(result.recipe, null, 2) + '\n');
-    await rename(tmp, join(DIR, f));
-  }
 }
 
 if (files) {
   const summary = `${files.length} recipe(s), contract version ${SCHEMA_VERSION}: `;
-  if (!changed) console.log(summary + 'nothing to migrate.');
+  if (!changed && !unwritten) console.log(summary + 'nothing to migrate.');
   else if (write) console.log(summary + `${changed} file(s) updated.`);
   else console.log(summary + `${changed} file(s) would change. Run again with --write to save.`);
 }

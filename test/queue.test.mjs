@@ -161,7 +161,8 @@ test('a queue file that is not valid JSON is named in the error, and stays as it
     for (const args of [['next'], ['mark', 'a', 'analyzing']]) {
       const errors = [];
       assert.equal(await queueMain(args, { root, log: assert.fail, error: (m) => errors.push(m) }), 1);
-      assert.match(errors.join('\n'), /^data\/queue\.json is not valid JSON \(.+\)\. Fix the file/, args.join(' '));
+      assert.ok(errors[0].startsWith(`${file} is not valid JSON (`), `the file of this bank, not just any: ${errors[0]}`);
+      assert.match(errors[0], /\)\. Fix the file/, args.join(' '));
     }
     assert.equal(await readFile(file, 'utf8'), text);
     assert.deepEqual(await readdir(path.dirname(file)), ['queue.json']);

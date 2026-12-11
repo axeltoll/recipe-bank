@@ -15,6 +15,7 @@
 // It is not a build step: the site is served as it is in the repository. test/site.test.mjs fails when a
 // page, robots.txt or sitemap.xml differs from what this script would write.
 
+import './node-version.mjs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { STATUSES, esc, renderGroup, renderStatusNote, validateFeatures } from '../site/js/features-core.js';

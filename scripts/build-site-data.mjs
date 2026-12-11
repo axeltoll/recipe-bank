@@ -2,6 +2,7 @@
 // The site is a separate static folder, so it cannot read recipes/ at runtime; this script copies the fields
 // the page renders, unchanged, from the real recipe files. Run `npm run site:data` after editing one of the
 // showcased recipes; test/site-showcase.test.mjs fails when the committed copy is out of date.
+import './node-version.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { validateRecipe } from '../lib/recipe.mjs';

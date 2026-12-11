@@ -204,6 +204,7 @@ npm start</code></pre>
                   <tr><th scope="col">What you see</th><th scope="col">What to do</th></tr>
                 </thead>
                 <tbody>
+                  <tr><td>The port is already in use</td><td>Another copy of the dashboard may still run: stop it, or set <code>PORT</code> to another port and start again.</td></tr>
                   <tr><td>A tool is reported missing</td><td>Run <code>npm run doctor</code> again in the terminal the agent uses. Restart the terminal after changing <code>PATH</code>. Without <code>yt-dlp</code> the capture helper stops; the dashboard still runs.</td></tr>
                   <tr><td>No speech-to-text</td><td>Check the name of the program and the path in <code>RECIPE_BANK_STT_MODEL</code>. Analysis from captions alone is still possible.</td></tr>
                   <tr><td>No captions, or access denied</td><td>Read the capture report and the tool logs in the capture folder. Record the limit in <code>source.evidence</code>. Do not guess a recipe from a title.</td></tr>

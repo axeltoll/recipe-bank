@@ -9,6 +9,7 @@
 //   - `loadRecipes` / `loadQueue` / `dataPaths` are shared with the scripts.
 // RECIPE_BANK_DIR points the server and the scripts at another folder holding recipes/ and data/.
 
+import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -18,6 +19,7 @@ import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
 import { isMain } from './scripts/is-main.mjs';
+import { startServer } from './scripts/listen.mjs';
 
 const ROOT = resolve(import.meta.dirname);
 
@@ -27,8 +29,6 @@ export function defaultDataDir(env = process.env) {
 }
 
 const DATA_ROOT = defaultDataDir();
-const PORT = Number(process.env.PORT ?? 4780);
-const HOST = process.env.HOST ?? '127.0.0.1';
 const QUEUE_BODY_LIMIT = 10_000;
 const RECIPE_BODY_LIMIT = 500_000;
 
@@ -76,7 +76,8 @@ export async function loadRecipes(dir = DEFAULT.recipesDir) {
       if (errs.length) invalid.push({ file: f, errors: errs });
       else recipes.push(r);
     } catch (e) {
-      invalid.push({ file: f, errors: [e.message] });
+      // A file system error names the full path, and this list goes to the browser.
+      invalid.push({ file: f, errors: [e.syscall ? `could not be read (${e.code})` : e.message] });
     }
   }
   return { recipes, invalid };
@@ -296,6 +297,11 @@ export function writeRefusal(headers = {}, { hosts = [], method = 'POST', peer }
   if (String(method).toUpperCase() !== 'DELETE' && !isJson(headers)) return { status: 415, error: 'Send the request as application/json.' };
   return null;
 }
+
+/** What to tell the dashboard when the data folder refuses a read or a write; the terminal has the full error, with the path. */
+const folderProblem = (e) => (['EACCES', 'EPERM', 'EROFS'].includes(e.code)
+  ? `The server may not read or write the recipe bank folder (${e.code}). Check the permissions of its recipes/ and data/ folders.`
+  : null);
 
 const MALFORMED_LIST = 'malformed recipe (a component, ingredient or step is not an object)';
 
@@ -561,7 +567,7 @@ export function createHandler({
       console.error(e);
       // A body cut off at the size limit leaves unread bytes on the socket: close it rather than let the client reuse it.
       if (e.status === 413) res.setHeader('connection', 'close');
-      json(res, e.status ?? 500, { error: e.status ? e.message : 'Server error' });
+      json(res, e.status ?? 500, { error: e.status ? e.message : folderProblem(e) ?? 'Server error' });
     }
   };
 }
@@ -576,5 +582,5 @@ export const handleRequest = createHandler();
 export const server = createServer(handleRequest);
 
 if (isMain(import.meta.url)) {
-  server.listen(PORT, HOST, () => console.log(`Recipe Bank → http://${HOST}:${PORT}`));
+  startServer(server, { label: 'Recipe Bank', portVar: 'PORT', port: process.env.PORT, defaultPort: 4780 });
 }

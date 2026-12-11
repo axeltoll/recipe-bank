@@ -10,7 +10,7 @@ cd recipe-bank
 npm start
 ```
 
-Open `http://127.0.0.1:4780`. The dashboard and recipe validator work with Node alone. `npm run dev` restarts the server when its code changes. Use `npm test` and `npm run validate` to check local changes; Git is needed for the tracked-capture privacy test, which is skipped in a copy without `.git` (a source archive).
+Open `http://127.0.0.1:4780`. The dashboard and recipe validator work with Node alone. `npm run dev` restarts the server when its code changes. Use `npm test` and `npm run validate` to check local changes; the tests need Node.js 22.15 or newer, and Git is needed for the tracked-capture privacy test, which is skipped in a copy without `.git` (a source archive).
 
 The server listens on `127.0.0.1` only (set `HOST` to change that). It refuses changes (adding to the queue, saving recipes, importing packs) that are not sent as `application/json` or that come from another website (`Origin`, `Sec-Fetch-Site`). Every `/api/` request, reading the recipes and the queue included, is answered with 403 when it is addressed to a host name other than this machine's loopback name, the address in `HOST` (a wildcard such as `0.0.0.0` adds no name) or a listed name. Other websites cannot show the dashboard in a frame. To use the dashboard under another name, such as `kitchen.lan`, list it in `RECIPE_BANK_HOSTS` (comma-separated; an IPv6 address may be written with or without brackets). A loopback name such as `127.0.0.1` only counts for requests from this machine: with `HOST` set to a reachable address, other devices must use a listed name or that address. `RECIPE_BANK_DIR` points the server and scripts at another folder holding `recipes/` and `data/`; keep it a folder only you use. The static build (`npm run build`, `npm run deploy`) ignores it and always publishes this repository's recipes and queue.
 
@@ -78,6 +78,7 @@ Open [recipes/gochujang-chicken-thighs.json](recipes/gochujang-chicken-thighs.js
 
 ## Troubleshooting
 
+- **Port already in use:** another copy of the dashboard may still run; stop it, or use another port: `PORT=4781 npm start` (in PowerShell `$env:PORT=4781; npm start`). An empty `PORT` or `HOST` counts as not set.
 - **Missing tools:** rerun `npm run doctor` in the same terminal as the agent. Restart the terminal after changing `PATH`. Without `yt-dlp`, the capture helper reports the missing tool and exits; the dashboard still runs.
 - **No speech-to-text:** verify the CLI name and `RECIPE_BANK_STT_MODEL`, its format and local dependencies. Caption-only analysis is still possible. A found engine does not mean a model is installed. The helper refuses a nonexistent model path.
 - **No captions or access denied:** inspect the report and tool logs in the private store. Captions may be unavailable, automatic or in another language. Failed platform access must be recorded as a limitation. Retry only with access you are allowed to use; do not guess a recipe from a title.

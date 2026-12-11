@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 // Only terms that cannot be part of a recipe are listed: tools, file paths, checksums and log labels.
 const DIR = resolve(import.meta.dirname, '..', 'recipes');
 const LEFTOVERS = [
-  /\b(?:tesseract|ffprobe|ffmpeg|yt-dlp|faster-whisper|oembed|is_generated)\b/i,
+  /\b(?:tesseract|ffprobe|ffmpeg|yt-dlp|(?:faster-)?whisper(?:-ctranslate2)?|oembed|is_generated)\b/i,
   /\b(?:OCR|ASR)(?:'d)?\b/,
   /\bSHA-?256\b/i,
   /\btoken delta\b/i,
@@ -22,7 +22,9 @@ const leftover = (text) => LEFTOVERS.map((re) => text.match(re)?.[0]).find(Boole
 
 function* texts(r) {
   yield ['summary', r.summary];
+  yield ['serves', r.serves];
   for (const [c, comp] of r.components.entries()) {
+    yield [`components[${c}].name`, comp.name];
     for (const [i, ing] of comp.ingredients.entries()) {
       yield [`components[${c}].ingredients[${i}].item`, ing.item];
       yield [`components[${c}].ingredients[${i}].note`, ing.note];
@@ -44,6 +46,10 @@ test('the texts of a recipe hold no tool names, file names or capture labels', a
     }
   }
   assert.deepEqual(found, []);
+});
+
+test('the check knows the speech-to-text tools by every name they have', () => {
+  for (const name of ['faster-whisper', 'whisper-ctranslate2', 'Whisper']) assert.ok(leftover(`Transcribed with ${name}.`), name);
 });
 
 test('the check lets ordinary recipe sentences through', () => {

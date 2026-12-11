@@ -1,4 +1,5 @@
 // Capture creator-owned material outside the repository, using optional tools.
+import './node-version.mjs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
