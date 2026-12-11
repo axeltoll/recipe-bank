@@ -380,9 +380,9 @@ test('a worker that still has its copy is not asked to save it again', async () 
   }
 });
 
-test('a save that failed leaves an empty cache behind: the next switch-on asks again, not "On" with nothing saved', async () => {
-  // The browser brings the same worker back each time, as above. Its first fill() fails on the app files, which
-  // leaves the cache it had opened: there, but empty.
+test('a save that failed is cleared away, and an empty cache never counts as a copy', async () => {
+  // The browser brings the same worker back each time, as above. Its first fill() fails on the app files and, stopped
+  // half way, leaves the cache it had opened: there, but empty.
   const sw = fakeServiceWorker({ existing: ['/sw.js'] });
   const { active } = [...sw.regs][0];
   const kept = new Map(); // cache name → the paths in it
@@ -408,9 +408,10 @@ test('a save that failed leaves an empty cache behind: the next switch-on asks a
     await until(() => s.note.textContent);
     assert.equal(asked, 1);
     assert.equal(s.box.checked, false);
-    assert.deepEqual([...kept.keys()], ['recipe-bank-shell-v8'], 'the empty cache is still there');
+    assert.deepEqual([...kept.keys()], [], 'nothing stays behind a switch that is off');
 
     signal = true;
+    kept.set('recipe-bank-shell-v8', new Set()); // an earlier version left one
     back();
     s.toggle(true);
     await until(() => s.note.textContent.startsWith('On.'));

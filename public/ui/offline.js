@@ -67,6 +67,12 @@ async function whenSaved(reg, ms = 60_000) {
   });
 }
 
+async function removeCopies() {
+  if (!globalThis.caches) return;
+  const names = await caches.keys();
+  await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX)).map((n) => caches.delete(n)));
+}
+
 const RELOADED = 'rb:sw-reloaded';
 
 /**
@@ -132,16 +138,14 @@ export function setupOffline() {
           await whenSaved(reg);
         } catch (e) {
           await reg.unregister().catch(() => {});
+          if (!done) await removeCopies().catch(() => {}); // back to off: a save stopped half way leaves nothing either
           throw e;
         }
         if (current()) note.textContent = ON;
       } else {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
-        if (globalThis.caches) {
-          const names = await caches.keys();
-          await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX)).map((n) => caches.delete(n)));
-        }
+        await removeCopies();
         if (current()) note.textContent = announce ? 'Off. The offline copy was removed.' : '';
       }
       done = on;

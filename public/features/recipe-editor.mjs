@@ -760,7 +760,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         const { selectionStart: from, selectionEnd: to } = was ?? {};
         render(at && `[data-path="${CSS.escape(at)}"]`);
         // The new field starts with the cursor at the front; a date or a picker has none.
-        if (at && from != null) document.activeElement.setSelectionRange?.(from, to);
+        if (at && from != null) document.activeElement?.setSelectionRange?.(from, to);
         setStatus(`Saved recipes/${saved.id}.json.${typed ? ' What you typed meanwhile is not saved yet.' : ''}`);
         element.dispatchEvent(new CustomEvent('recipe-bank:recipe-saved', {
           bubbles: true, detail: { id: saved.id, created, recipe: saved, dequeued: j.dequeued ?? [] },

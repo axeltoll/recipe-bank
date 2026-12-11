@@ -365,3 +365,54 @@ test('a page can ask a worker whose caches are gone to save everything again, an
   assert.deepEqual(await ask({ type: 'fill' }), [false]);
   assert.deepEqual(await ask('something else'), []);
 });
+
+test('a save that fails leaves nothing behind, so a switch that is off stays off and the next save is a whole one', async () => {
+  let broken = '/ui/cook.js';
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === broken) throw new TypeError('Failed to fetch');
+    return { ok: true, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { api, listeners } = loadWorker({ fetch: network, caches });
+  const fill = () => new Promise((done) => {
+    listeners.message({ data: { type: 'fill' }, ports: [{ postMessage: done }], waitUntil() {} });
+  });
+  assert.equal(await fill(), false);
+  assert.deepEqual([...store.keys()], [], 'no empty or half-filled cache');
+  const event = dispatchFetch(listeners, 'GET', '/');
+  await event.responded;
+  await Promise.all(event.waiting);
+  assert.deepEqual([...store.keys()], [], 'what the page loads afterwards is not saved');
+  await assert.rejects(lifecycle(listeners, 'install'));
+  assert.deepEqual([...store.keys()], [], 'the same for a first install');
+
+  broken = null;
+  assert.equal(await fill(), true);
+  const shell = [...store.keys()].find((name) => name.includes('-shell-'));
+  assert.equal(store.get(shell).size, api.SHELL.length);
+
+  broken = '/ui/cook.js';
+  await assert.rejects(lifecycle(listeners, 'install'));
+  assert.equal(store.get(shell)?.size, api.SHELL.length, 'a copy that was there before is kept');
+});
+
+test('a slow save the page has given up on saves nothing when it ends at last', async () => {
+  let go;
+  const started = new Promise((resolve) => { go = resolve; });
+  const network = async (req) => {
+    await started;
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    return { ok: true, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { listeners } = loadWorker({ fetch: network, caches });
+  const answer = new Promise((done) => {
+    listeners.message({ data: { type: 'fill' }, ports: [{ postMessage: done }], waitUntil() {} });
+  });
+  while (!store.size) await new Promise((resolve) => setImmediate(resolve));
+  store.clear(); // ui/offline.js goes back to off and removes the copies
+  go();
+  assert.equal(await answer, false);
+  assert.deepEqual([...store.keys()], []);
+});
