@@ -158,3 +158,21 @@ export async function filterSheetIssues(page, baseline, viewport) {
     .filter((issue) => !seen.has(JSON.stringify(issue))).map((issue) => ({ ...issue, state: 'filters-open' }));
   return { issues, opened: true, close: state === 'clicked' };
 }
+
+/**
+ * The page with the browser's text size at "Very large" (24 px where 16 is usual): columns sized in rem grow with it,
+ * the window does not. Returns the sideways scroll as issues, and puts the text back.
+ */
+export async function largeTextIssues(page, viewport) {
+  const size = (px) => page.evaluate(`(async () => {
+    document.documentElement.style.fontSize = ${JSON.stringify(px)};
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()`);
+  await size('24px');
+  try {
+    return layoutIssues(await page.evaluate(measureLayout), viewport)
+      .filter((issue) => issue.check === 'sideways-scroll').map((issue) => ({ ...issue, state: 'large-text' }));
+  } finally {
+    await size('');
+  }
+}
