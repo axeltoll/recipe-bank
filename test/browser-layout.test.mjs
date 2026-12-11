@@ -128,7 +128,7 @@ test('measureLayout runs from its source text and counts the border in a pseudo-
 
 test('a covered page title is seen while the page fades in, and one for screen readers is left alone', () => {
   const over = { id: 'filters', contains: () => false };
-  const by = (page) => measureFakeButton(page).coveredTitles.map((t) => t.by);
+  const by = (page) => [...measureFakeButton(page).coveredTitles].map((t) => t.by); // an array of this realm, not of the vm
   assert.deepEqual(by({ title: { width: 400, opacity: 1 } }), []);
   assert.deepEqual(by({ title: { width: 400, opacity: 1 }, over }), ['filters']);
   assert.deepEqual(by({ title: { width: 400, opacity: 0 }, over }), ['filters']);
