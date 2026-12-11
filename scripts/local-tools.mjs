@@ -57,11 +57,13 @@ function stopAll(signal) {
 }
 const onSigint = () => stopAll('SIGINT');
 const onSigterm = () => stopAll('SIGTERM');
+const onSighup = () => stopAll('SIGHUP'); // the terminal window was closed
 const onExit = () => { for (const child of running) killTree(child); };
 function remember(child) {
   if (!running.size && process.platform !== 'win32') {
     process.once('SIGINT', onSigint);
     process.once('SIGTERM', onSigterm);
+    process.once('SIGHUP', onSighup);
     process.once('exit', onExit);
   }
   running.add(child);
@@ -72,6 +74,7 @@ function forget(child) {
   if (!running.size) {
     process.off('SIGINT', onSigint);
     process.off('SIGTERM', onSigterm);
+    process.off('SIGHUP', onSighup);
     process.off('exit', onExit);
   }
 }

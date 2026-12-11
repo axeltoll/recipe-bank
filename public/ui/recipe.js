@@ -1,7 +1,9 @@
 // Recipe page (layout type: detail): video, ingredient checklist, steps with timestamps, nutrition, gaps and notes.
 import { embedUrl } from '/lib/video.mjs';
 import { esc, mmss, formatDate, safeUrl } from '/lib/format.mjs';
-import { ingredientKeys, stepCount, macros, shoppingList, withShownAmounts } from '/lib/catalog.mjs';
+import {
+  ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks, stepNames,
+} from '/lib/catalog.mjs';
 import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
 } from './core.js';
@@ -37,25 +39,29 @@ function gapsCallout(r, level) {
     </div>`;
 }
 
-/** The ticked ingredients. Only a list of keys is a saved checklist; anything else in storage starts empty. */
-function readChecked(id) {
-  const saved = store.get(`rb:checked:${id}`, []);
-  const checked = new Set(Array.isArray(saved) ? saved.filter((k) => typeof k === 'string') : []);
-  return checked;
-}
+// The ticked ingredients are a Set of "<ci>.<ii>" keys, good for this version of the recipe only. They are kept with
+// what each row said, so an edited recipe shows no tick on an ingredient nobody ticked (lib/catalog.mjs).
+const readChecked = (r) => readTicks(r, store.get(`rb:checked:${r.id}`, null));
+const saveChecked = (r, checked) => store.set(`rb:checked:${r.id}`, saveTicks(r, checked));
 
-let shown = null; // the last recipe page drawn: { id, reset: its Untick all button, setChecked }
+let shown = null; // the last recipe page drawn: { recipe, reset: its Untick all button, setChecked }
 
-/** Undo "Untick all": tick `keys` again, on that recipe's page when it is showing, else in storage alone. */
-function tickAgain(r, keys) {
-  if (shown?.id === r.id && $('#ing-reset') === shown.reset) {
-    for (const key of keys) shown.setChecked(key, true);
+/**
+ * Undo "Untick all": tick `ticks` (saveTicks) again, on that recipe's page when it is showing, else in storage alone.
+ * The recipe can have been edited since.
+ */
+function tickAgain(id, ticks) {
+  if (shown?.recipe.id === id && $('#ing-reset') === shown.reset) {
+    for (const key of readTicks(shown.recipe, ticks)) shown.setChecked(key, true);
+    shown.reset.focus();
     return;
   }
-  const checked = readChecked(r.id);
-  for (const key of keys) {
+  const r = state.recipes.find((x) => x.id === id);
+  if (!r) return;
+  const checked = readChecked(r);
+  for (const key of readTicks(r, ticks)) {
     checked.add(key);
-    store.set(`rb:checked:${r.id}`, [...checked]);
+    saveChecked(r, checked);
     emit('check', { recipe: r, key, checked: true, all: [...checked] });
   }
 }
@@ -65,7 +71,7 @@ export function renderRecipe(id) {
   if (!r) return renderMissing('recipe');
   document.title = `${r.title} · Recipe Bank`;
 
-  const checked = readChecked(r.id);
+  const checked = readChecked(r);
   const multi = r.components.length > 1;
   const partial = r.status === 'partial';
   const steps = stepCount(r);
@@ -79,7 +85,8 @@ export function renderRecipe(id) {
   // Links from the recipe file are only rendered when they are http(s) (lib/format.mjs safeUrl).
   const videoUrl = safeUrl(r.video.url);
   const creatorUrl = safeUrl(r.creator.url);
-  // Steps are numbered across the parts, as in cook mode, so a timer started here is the same timer there.
+  // Steps are numbered across the parts, as in cook mode; a timer started here is the same timer there.
+  const names = stepNames(r);
   let counted = 0;
   const firstStep = r.components.map((c) => {
     const start = counted;
@@ -164,7 +171,7 @@ export function renderRecipe(id) {
                 <p class="step-text">${esc(s.text)}</p>
                 <div class="step-tools">${s.t == null ? '' : seekable
                   ? `<button type="button" class="ts" data-t="${Number(s.t)}" aria-label="Play from ${mmss(s.t)}">${icon('play')}<span>${mmss(s.t)}</span></button>`
-                  : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${firstStep[ci] + si + 1}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>
+                  : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${names[firstStep[ci] + si]}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>
               </li>`).join('')}
           </ol>` : '')).join('') : '<p class="muted">The video gives no method to follow.</p>'}
       </section>
@@ -195,7 +202,7 @@ export function renderRecipe(id) {
   const setChecked = (key, on) => {
     if (on) checked.add(key);
     else checked.delete(key);
-    store.set(`rb:checked:${r.id}`, [...checked]);
+    saveChecked(r, checked);
     for (const box of $$(`[data-check="${key}"]`)) box.checked = on; // here and in an open cook mode
     progress();
     emit('check', { recipe: r, key, checked: on, all: [...checked] });
@@ -206,11 +213,12 @@ export function renderRecipe(id) {
   });
   $('#ing-reset').addEventListener('click', () => {
     const keys = [...checked];
+    const ticks = saveTicks(r, keys);
     for (const key of keys) setChecked(key, false);
     $('#ing-h').closest('.panel').querySelector('input')?.focus();
-    if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r, keys) });
+    if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r.id, ticks) });
   });
-  shown = { id: r.id, reset: $('#ing-reset'), setChecked };
+  shown = { recipe: r, reset: $('#ing-reset'), setChecked };
 
   const playFrom = (t) => {
     const frame = $('#player iframe');

@@ -3,6 +3,7 @@
 // browser that refuses to list workers (private browsing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 
 installUiResolver();
@@ -16,6 +17,10 @@ globalThis.localStorage = {
 globalThis.window ??= globalThis; // offline.js once read caches through window
 const ORIGIN = 'http://127.0.0.1:4780';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Wait for a result instead of a fixed time: on a busy machine a change can take longer. After 10 s the checks that follow say what is missing. */
+async function until(done) {
+  for (const end = Date.now() + 10_000; !done() && Date.now() < end;) await wait(2);
+}
 
 /** A service worker container whose register() and getRegistrations() take `delays` ms to settle. */
 function fakeServiceWorker({ delays = {}, outcome = 'activated', existing = [], listFails = false } = {}) {
@@ -83,7 +88,7 @@ test('two quick changes whose promises settle out of order leave switch, stored 
   await wait(5);
   s.toggle(true);
   s.toggle(false);
-  await wait(120);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false, 'stored flag');
   assert.equal(sw.ours(), 0, 'no worker is left registered behind a switch that is off');
@@ -92,7 +97,7 @@ test('two quick changes whose promises settle out of order leave switch, stored 
   // Off, then on again: the last position wins.
   s.toggle(false);
   s.toggle(true);
-  await wait(120);
+  await until(() => s.note.textContent.startsWith('On.'));
   assert.equal(s.box.checked, true);
   assert.equal(s.flag(), true);
   assert.equal(sw.ours(), 1);
@@ -117,7 +122,7 @@ test('a worker that ends redundant rolls the switch back and says so', async () 
   await wait(5);
   s.toggle(true);
   assert.equal(s.note.textContent, '', 'not reported as on while the worker is still installing');
-  await wait(40);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false);
   assert.equal(sw.ours(), 0);
@@ -290,4 +295,158 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis, key), descriptor, `${key} is put back`);
   }
   if (saved.find(([key]) => key === 'sessionStorage')[1]) assert.notEqual(globalThis.sessionStorage, fakeSession, 'the real session storage is back');
+});
+
+test('a new worker waits with the reload while a kitchen timer runs: a reload would lose it', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  let running = true;
+  reloadOnNewWorker(h.sw, { ...h.options, busy: () => running });
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  h.navigate();
+  assert.equal(h.reloads.length, 0, 'to another recipe with the rice still on the stove');
+  running = false;
+  h.navigate();
+  assert.equal(h.reloads.length, 1, 'the first route change after the timer ends');
+});
+
+test('setupOffline asks the kitchen timers before that reload', async () => {
+  const source = await readFile(new URL('../public/ui/offline.js', import.meta.url), 'utf8');
+  assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
+});
+
+test('a change made in another tab shows here too: switch, note, and what a failed change goes back to', async () => {
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  try {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const s = setup(sw, true);
+    await wait(20);
+    assert.match(s.note.textContent, /^On\./);
+
+    stored.set('rb:offline', 'false'); // the other tab switched it off and removed the copy
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, false);
+    assert.equal(s.note.textContent, '', 'no promise that recipes open without a connection');
+
+    stored.set('rb:offline', 'true');
+    heard.storage({ key: 'rb:theme' });
+    assert.equal(s.box.checked, false, 'another setting changes nothing');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(s.box.checked, true);
+    assert.match(s.note.textContent, /^On\./);
+  } finally {
+    globalThis.addEventListener = before;
+  }
+});
+
+// Some browsers bring an unregistered worker back when it is registered again while a page it controls is still open:
+// no install runs, and its caches went with the switch-off.
+test('switched off and on again without a new install, the worker is asked to save everything again', async () => {
+  for (const answer of [true, false]) {
+    const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+    const asked = [];
+    const { active } = [...sw.regs][0];
+    active.postMessage = (message, [port]) => { asked.push(message); port.postMessage(answer); port.close(); };
+    globalThis.caches = { keys: async () => ['another-app'] };
+    try {
+      const s = setup(sw);
+      await until(() => sw.regs.size === 0); // the sync on load, with the switch off, unregisters it
+      sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
+      s.toggle(true);
+      await until(() => s.note.textContent);
+      assert.deepEqual(asked, [{ type: 'fill' }]);
+      assert.equal(s.box.checked, answer);
+      assert.equal(s.flag(), answer);
+      assert.match(s.note.textContent, answer ? /^On\./ : /Could not change/);
+    } finally {
+      delete globalThis.caches;
+    }
+  }
+});
+
+test('a worker that still has its copy is not asked to save it again', async () => {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const asked = [];
+  [...sw.regs][0].active.postMessage = (message) => asked.push(message);
+  globalThis.caches = { keys: async () => ['recipe-bank-shell-v8', 'recipe-bank-data-v8'], match: async () => ({}) };
+  try {
+    const s = setup(sw, true);
+    await wait(40);
+    assert.deepEqual(asked, []);
+    assert.equal(s.box.checked, true);
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+test('a save that failed is cleared away, and an empty cache never counts as a copy', async () => {
+  // The browser brings the same worker back each time, as above. Its first fill() fails on the app files and, stopped
+  // half way, leaves the cache it had opened: there, but empty.
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const { active } = [...sw.regs][0];
+  const kept = new Map(); // cache name → the paths in it
+  let signal = false;
+  let asked = 0;
+  active.postMessage = (message, [port]) => {
+    asked += 1;
+    kept.set('recipe-bank-shell-v8', new Set(signal ? ['/'] : []));
+    port.postMessage(signal);
+    port.close();
+  };
+  globalThis.caches = {
+    keys: async () => [...kept.keys()],
+    match: async (path, { cacheName } = {}) => ([...kept].some(([name, paths]) => (!cacheName || name === cacheName) && paths.has(path)) ? {} : undefined),
+    delete: async (name) => kept.delete(name),
+  };
+  const back = () => sw.regs.add({ active, installing: null, waiting: null, async unregister() { sw.regs.clear(); return true; } });
+  try {
+    const s = setup(sw);
+    await until(() => sw.regs.size === 0);
+    back();
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(asked, 1);
+    assert.equal(s.box.checked, false);
+    assert.deepEqual([...kept.keys()], [], 'nothing stays behind a switch that is off');
+
+    signal = true;
+    kept.set('recipe-bank-shell-v8', new Set()); // an earlier version left one
+    back();
+    s.toggle(true);
+    await until(() => s.note.textContent.startsWith('On.'));
+    assert.equal(asked, 2, 'an empty cache is not a copy');
+    assert.equal(s.box.checked, true);
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+test('only a change is announced: a page that loads with offline use on shows its note in silence', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="offline-note" aria-live="off">/);
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  try {
+    const sw = () => fakeServiceWorker({ existing: ['/sw.js'] });
+    const loaded = setup(sw(), true);
+    await wait(20);
+    assert.match(loaded.note.textContent, /^On\./, 'the note is there to read');
+    assert.equal(loaded.note.getAttribute('aria-live'), null, 'and index.html has it off');
+
+    loaded.toggle(false);
+    assert.equal(loaded.note.getAttribute('aria-live'), 'polite', 'the reader changed it: live before the note is written');
+    await wait(20);
+    assert.equal(loaded.note.textContent, 'Off. The offline copy was removed.');
+
+    const other = setup(sw(), false);
+    await wait(20);
+    stored.set('rb:offline', 'true');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(other.note.getAttribute('aria-live'), 'polite', 'another tab changed it');
+    assert.match(other.note.textContent, /^On\./);
+  } finally {
+    globalThis.addEventListener = before;
+  }
 });

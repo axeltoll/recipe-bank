@@ -63,3 +63,8 @@
 @media (min-width: 1280px) and (pointer: fine) {
   .rbf-filters .rbf-chip { min-height: 36px; }
 }
+
+/* Forced colours drop the fill that marks what is on. */
+@media (forced-colors: active) {
+  .rbf-filters .rbf-chip[aria-pressed="true"] { border: 2px solid Highlight; }
+}

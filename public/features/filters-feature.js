@@ -1,7 +1,7 @@
 // Without, tag and nutrition filters (filters.mjs) in the dashboard's filter panel.
 // One filter state, three mounts: each section goes into its own mount point (filter-exclude, filter-tags,
 // filter-nutrition) and registers its own rb filter, so the active-filter chips and the count on the Filters
-// button include them and each chip clears only its own section. The matching is lib/filter.mjs.
+// button include them and each chip clears only its own condition. The matching is lib/filter.mjs.
 import { mount as mountFilters, extraFilter, FILTER_KEY } from './filters.mjs';
 import { matchesWithout, matchesTags, matchesNutrition } from '../../lib/filter.mjs';
 
@@ -26,26 +26,38 @@ export function install(rb) {
     redraw = true;
   };
 
+  // "Clear all" gives no label and clears the section; the × of a chip gives its label and takes out that one value.
+  const clearList = (field, labelOf) => (label) => {
+    if (label == null) return cleared([field]);
+    set({ [field]: filter[field].filter((x) => labelOf(x) !== label) });
+    redraw = true;
+  };
+  const withoutLabel = (k) => `without ${k}`;
+  const tagLabel = (t) => `tag: ${t}`;
+  const proteinLabel = () => `≥ ${filter.minProtein} g protein`;
+  const caloriesLabel = () => `≤ ${filter.maxCalories} kcal`;
+
   rb.addFilter('without', {
     test: (r) => matchesWithout(r, filter.without),
     active: () => filter.without.length,
-    describe: () => filter.without.map((k) => `without ${k}`),
-    clear: () => cleared(['without']),
+    describe: () => filter.without.map(withoutLabel),
+    clear: clearList('without', withoutLabel),
   });
   rb.addFilter('tags', {
     test: (r) => matchesTags(r, filter.tags),
     active: () => filter.tags.length,
-    describe: () => filter.tags.map((t) => `tag: ${t}`),
-    clear: () => cleared(['tags']),
+    describe: () => filter.tags.map(tagLabel),
+    clear: clearList('tags', tagLabel),
   });
   rb.addFilter('nutrition', {
     test: (r) => matchesNutrition(r, filter),
     active: () => (filter.minProtein != null ? 1 : 0) + (filter.maxCalories != null ? 1 : 0),
     describe: () => [
-      ...(filter.minProtein != null ? [`≥ ${filter.minProtein} g protein`] : []),
-      ...(filter.maxCalories != null ? [`≤ ${filter.maxCalories} kcal`] : []),
+      ...(filter.minProtein != null ? [proteinLabel()] : []),
+      ...(filter.maxCalories != null ? [caloriesLabel()] : []),
     ],
-    clear: () => cleared(['minProtein', 'maxCalories']),
+    clear: (label) => cleared(label == null ? ['minProtein', 'maxCalories']
+      : label === proteinLabel() ? ['minProtein'] : label === caloriesLabel() ? ['maxCalories'] : []),
   });
 
   const unmount = () => {

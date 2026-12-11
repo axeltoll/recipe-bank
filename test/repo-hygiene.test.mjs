@@ -2,7 +2,8 @@
 // project words (the repository is public; readers cannot know internal process names).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,6 +15,32 @@ test('npm run check runs the tests (with the schema cross-check), the validator 
   assert.match(pkg.scripts.test, /test\/\*\.test\.mjs/, 'the schema test is one of them');
   assert.deepEqual(pkg.dependencies ?? {}, {});
   assert.deepEqual(pkg.devDependencies ?? {}, {});
+});
+
+// The tests start the real server and scripts: with RECIPE_BANK_DIR exported they would work on that person's bank.
+test('npm test clears every setting the server and the scripts read, in each test process', async (t) => {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-clean-env-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const read = new Set();
+  for (const file of ['server.mjs', ...(await readdir(join(ROOT, 'scripts'), { recursive: true })).filter((f) => f.endsWith('.mjs')).map((f) => join('scripts', f))]) {
+    const src = await readFile(join(ROOT, file), 'utf8');
+    for (const [, name] of src.matchAll(/\benv\.((?:RECIPE_BANK|SITE|SMOKE)_[A-Z_]+|PORT|HOST|CHROME_PATH)\b/g)) read.add(name);
+  }
+  assert.ok(read.has('RECIPE_BANK_DIR') && read.has('PORT'), 'the settings are found');
+
+  // The command of npm test itself, on a test file that reports which settings it can see.
+  const probe = join(dir, 'probe.test.mjs');
+  await writeFile(probe, `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('settings', () => assert.deepEqual(${JSON.stringify([...read])}.filter((name) => name in process.env), []));
+`);
+  assert.match(pkg.scripts.test, /^node .*--test "test\/\*\.test\.mjs"$/);
+  const args = pkg.scripts.test.replace('"test/*.test.mjs"', '').trim().split(/\s+/).slice(1);
+  const env = { ...process.env, ...Object.fromEntries([...read].map((name) => [name, 'from-the-shell'])) };
+  delete env.NODE_TEST_CONTEXT; // set by the runner of this test; with it the inner run would report nothing
+  const { stdout } = await promisify(execFile)(process.execPath, [...args, probe], { cwd: ROOT, env }).catch((e) => e);
+  assert.match(stdout, /pass 1\b/, stdout);
 });
 
 test('CI pins every action to a full commit SHA, keeps no token in .git/config and tests the Node floor', async () => {
@@ -45,6 +72,14 @@ test('CI smoke finds the runner browser on PATH instead of pinning one binary', 
   assert.doesNotMatch(ci, /^\s*CHROME_PATH:/m, 'a fixed CHROME_PATH fails on a runner that has only chromium');
 });
 
+// The paths git tracks, or null outside a git checkout.
+const tracked = (async () => {
+  try {
+    return (await promisify(execFile)('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })).stdout.split('\0').filter(Boolean);
+  } catch {
+    return null; // not a git checkout
+  }
+})();
 // Working folders that never belong in the repository (any top-level folder starting with _) are a failure, not a skip.
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-site', '.smoke', 'evidence']);
 
@@ -58,11 +93,13 @@ async function* files(dir) {
 
 test('public docs and code use project words, not internal process words', async () => {
   const found = [];
-  for await (const file of files(ROOT)) {
-    const rel = relative(ROOT, file).replaceAll('\\', '/');
+  // Tracked files only: a note kept untracked in a checkout is not public, and may go while this test reads.
+  const paths = await tracked ?? (await Array.fromAsync(files(ROOT))).map((file) => relative(ROOT, file).replaceAll('\\', '/'));
+  assert.ok(paths.includes('README.md'));
+  for (const rel of paths) {
     if (!/\.(md|mjs|js|html|json|yml|css)$/.test(rel) || /^LANE-/.test(rel)) continue;
     if (rel === 'test/repo-hygiene.test.mjs') continue;
-    const text = await readFile(file, 'utf8');
+    const text = await readFile(join(ROOT, rel), 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; }); // deleted, not yet committed
     for (const m of text.matchAll(/\bPAM\b|\b(?:the|this|a|each|every|other|dashboard|household|week-plan)[ -]lanes?\b|\brbank-[a-z]+|\bround-1\b/gi)) {
       found.push(`${rel}: ${m[0]}`);
     }
@@ -76,13 +113,11 @@ const workingFolders = (paths) => [...new Set(paths.filter((p) => p.includes('/'
 
 test('no working folder is committed (tracked top-level folders starting with _)', async (t) => {
   // Tracked paths only: an untracked or ignored scratch folder such as _fix may sit in a checkout.
-  let tracked;
-  try {
-    tracked = (await promisify(execFile)('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })).stdout.split('\0').filter(Boolean);
-  } catch {
+  const paths = await tracked;
+  if (!paths) {
     t.skip('not a git checkout');
     return;
   }
-  assert.deepEqual(workingFolders(tracked), []);
+  assert.deepEqual(workingFolders(paths), []);
   assert.deepEqual(workingFolders(['_fix/notes.md', '_fix/a/b.txt', 'lib/_x/y.mjs', '_file.md', 'README.md']), ['_fix']);
 });

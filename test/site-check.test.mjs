@@ -162,6 +162,14 @@ test('the stage path: a stage that is gone before or during the walk is a findin
     { sampled: true, breakpoint, samples: 1, landed: walk.landed, top: walk.top, issues: [] });
 });
 
+// The run needs Chrome, so this reads the script: a run that stops half way must not leave an older PASS behind.
+test('the site check removes the summary of an earlier run before it starts the browser', async () => {
+  const src = await readFile(join(ROOT, 'scripts/site-check.mjs'), 'utf8');
+  const removed = src.search(/for \(const name of \['summary\.json', 'summary\.txt'\]\) await rm\(join\(output, name\), \{ force: true \}\);/);
+  assert.ok(removed > 0, 'both files are removed');
+  assert.ok(removed < src.indexOf('await withBrowser('), 'before the browser starts');
+});
+
 test('a full site check visits every page at five widths in two themes, and REDUCED_MOTION_PAGES again', async () => {
   const pages = (await listPages(SITE)).map((file) => file.replace(/\.html$/, ''));
   const visits = [false, true].reduce((sum, reduced) => sum + visitPages(pages, reduced).length * SITE_VIEWPORTS.length * THEMES.length, 0);

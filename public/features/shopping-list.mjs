@@ -14,13 +14,14 @@
 // With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
 
 import { shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, undoListChange } from '../../lib/plan.mjs';
-import { esc, makeStore, ensureStylesheet, emit, copyText } from './shared.mjs';
+import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
 import { purchaseList, purchaseListText, householdLine, normalizePantry, DEFAULT_PANTRY, FLAGS } from '../../lib/purchase.mjs';
 import { normalizeProfile } from '../../lib/household.mjs'; // purchase option
 
 export const CHECKED_KEY = 'rb:shopping-checked';
+export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks and pantry changes last for this visit only.';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',
@@ -30,11 +31,12 @@ const BASIS_LABEL = {
 };
 
 /** The list as HTML. Pure: used by mount() and by the tests. `checked` is a Set of ingredient keys. */
-export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}` } = {}) {
+export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '' } = {}) {
   if (!list.recipes.length) {
     return `
       <section class="rbf rbf-shop" aria-label="${esc(title)}">
         <header class="rbf-head"><h2>${esc(title)}</h2></header>
+        ${renderNotice(notice)}
         <p class="rbf-empty">Plan some recipes and their ingredients show up here, merged into one list.</p>
       </section>`;
   }
@@ -49,6 +51,7 @@ export function renderShoppingList(list, checked = new Set(), { title = 'Shoppin
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
         </div>
       </header>
+      ${renderNotice(notice)}
       <p class="rbf-for">For ${list.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
       <p class="rbf-note">Amounts are as each creator gave them, listed per recipe and never added up. <i>Amount not given</i> means the video didn't say.</p>
       ${list.groups.map((g) => `
@@ -131,16 +134,17 @@ function renderPantry(pantry, leftOut, open) {
 
 /**
  * The purchase list (lib/purchase.mjs purchaseList()) as HTML. Pure: used by mount() and the tests.
- * `checked` is a Set of keys; options: title, href, pantry (the pantry list, shows the editor), pantryOpen.
+ * `checked` is a Set of keys; options: title, href, pantry (the pantry list, shows the editor), pantryOpen, notice.
  */
 export function renderPurchaseList(purchase, checked = new Set(), {
-  title = 'Shopping list for your household', href = (id) => `#/r/${encodeURIComponent(id)}`, pantry = null, pantryOpen = false,
+  title = 'Shopping list for your household', href = (id) => `#/r/${encodeURIComponent(id)}`, pantry = null, pantryOpen = false, notice = '',
 } = {}) {
   const pantryHtml = renderPantry(pantry, purchase.leftOut, pantryOpen);
   if (!purchase.recipes.length) {
     return `
     <section class="rbf rbf-shop rbf-purchase" aria-label="${esc(title)}">
       <header class="rbf-head"><h2>${esc(title)}</h2></header>
+      ${renderNotice(notice)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
       <p class="rbf-empty">Add recipes to the week plan and the amounts to buy for your household show up here.</p>
       ${pantryHtml}
@@ -159,6 +163,7 @@ export function renderPurchaseList(purchase, checked = new Set(), {
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
         </div>
       </header>
+      ${renderNotice(notice)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
       <p class="rbf-for">Meals: ${purchase.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
       <p class="rbf-note">Amounts are scaled from what each recipe serves to your household and added up when the units match; grams, cups and spoons are never converted into each other. Amounts in words, per person, or from a recipe that doesn’t state its servings are shown as the creator gave them and marked <b>check</b>.</p>
@@ -225,6 +230,18 @@ export function mount(el, options = {}) {
   };
   let checked = storedChecked();
   let list;
+  // What storage did not keep ('ticks', 'pantry'). The notice about it is said when it changes, not on every tick: its
+  // line is always on the page, empty until then, and a redraw brings the words along.
+  const lost = new Set();
+  let notice = '';
+  const tell = (what, kept) => {
+    if (kept) lost.delete(what); else lost.add(what);
+    const now = lost.size ? VISIT_NOTICE : '';
+    if (now === notice) return;
+    notice = now;
+    const line = el.querySelector('.rb-feature-status');
+    if (line) line.textContent = now;
+  };
 
   // ---- purchase option: state is only read when opts.household is on ----
   let followHousehold = !options.profile; // a profile passed in (at mount or through update) is kept
@@ -240,14 +257,15 @@ export function mount(el, options = {}) {
   const renderPurchase = () => {
     loadPurchaseState();
     purchase = purchaseList(plan, recipes, profile, { pantry });
-    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, pantry, pantryOpen });
+    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen });
   };
   const setPantry = (next) => {
     loadPurchaseState();
     pantry = normalizePantry(next);
-    if (opts.persist) writePantry(pantry, { key: opts.pantryKey, storage: opts.storage });
+    const kept = !opts.persist || writePantry(pantry, { key: opts.pantryKey, storage: opts.storage });
     emit(el, PANTRY_EVENT, { pantry: [...pantry] });
     render();
+    tell('pantry', kept);
   };
   // ---- end purchase option ----
 
@@ -255,10 +273,10 @@ export function mount(el, options = {}) {
     list = shoppingListForPlan(plan, recipes);
     if (opts.household) return renderPurchase(); // purchase option
     purchase = null; // purchase option
-    el.innerHTML = renderShoppingList(list, checked, opts);
+    el.innerHTML = renderShoppingList(list, checked, { ...opts, notice });
   };
   const saveChecked = () => {
-    if (opts.persist) store.set(opts.checkedKey, [...checked]);
+    tell('ticks', !opts.persist || store.set(opts.checkedKey, [...checked]));
     emit(el, 'rb:shopping-check', { checked: [...checked] });
   };
 
@@ -287,8 +305,8 @@ export function mount(el, options = {}) {
     shows: (key, o) => opts.persist && o.persist && opts[key] === o[key] && opts.storage === o.storage,
     undoTicks(before) {
       checked = new Set(undoListChange([...checked], before, []));
-      saveChecked();
       render();
+      saveChecked();
       focusOn('[data-untick]');
     },
     undoPantry(before, after, key) { // purchase option
@@ -334,8 +352,8 @@ export function mount(el, options = {}) {
     if (e.target.closest('[data-untick]')) {
       const before = [...checked];
       checked = new Set();
-      saveChecked();
       render();
+      saveChecked();
       focusOn('input[data-key]'); // the button just pressed is hidden now
       if (before.length) offerUndoTicks(before);
       return;

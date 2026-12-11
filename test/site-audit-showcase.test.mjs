@@ -43,7 +43,7 @@ class FakeElement {
     }
     this.id = attrs.id ?? '';
     this.children = [];
-    this.parent = null;
+    Object.defineProperty(this, 'parent', { value: null, writable: true }); // not enumerable, as in helpers/tree-dom.mjs
     this.style = {};
     this.childNodes = [];
     this.connected = true;
@@ -99,7 +99,7 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const document = {
     activeElement: null,
     body,
-    createElement: () => new FakeElement(),
+    createElement: (tagName) => Object.assign(new FakeElement(), { tagName }),
     // demo-more lives inside the chip row and is replaced with it.
     getElementById: (id) => els[id] ?? [...els['demo-chips'].children, ...body.children].find((c) => c.id === id) ?? null,
   };
@@ -115,7 +115,7 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const chip = (k) => els['demo-chips'].querySelectorAll('[data-key]').find((b) => b.dataset.key === k);
   // The button as it is on screen now, the text in the box after it (null without a box), and the last announcement.
   const copy = () => els['demo-detail'].querySelector('[data-copy-list]');
-  const boxText = () => els['demo-detail'].children.find((c) => c.className === 'copy-box')?.children.find((c) => c.value)?.value ?? null;
+  const boxText = () => els['demo-detail'].children.find((c) => c.className === 'copy-box')?.children.find((c) => c.tagName === 'textarea')?.value ?? null;
   const said = () => document.getElementById('copy-live')?.textContent ?? '';
   return { els, document, clipboard, click, card, chip, copy, boxText, said };
 }
@@ -147,7 +147,7 @@ test('clicking the recipe that is already open keeps the ticked ingredients and 
 test('deselecting an overflow ingredient takes it out of the collapsed chip row, with focus kept sane', async (t) => {
   const { els, document, click, chip } = await loadShowcase(t);
   const more = () => els['demo-chips'].querySelector('#demo-more');
-  assert.equal(chip('egg'), undefined, 'egg is past the first ten chips');
+  assert.ok(chip('egg') === undefined, 'egg is past the first ten chips');
   click(more());
   click(chip('egg'));
   assert.equal(chip('egg').getAttribute('aria-pressed'), 'true');
@@ -157,8 +157,8 @@ test('deselecting an overflow ingredient takes it out of the collapsed chip row,
   // A keyboard visitor deselects it: the chip leaves the row and focus goes to Show all, not to a lost node.
   chip('egg').focus();
   click(document.activeElement);
-  assert.equal(chip('egg'), undefined, 'the deselected overflow chip is gone from the collapsed row');
-  assert.equal(document.activeElement, more(), 'focus is on the Show all button');
+  assert.ok(chip('egg') === undefined, 'the deselected overflow chip is gone from the collapsed row');
+  assert.ok(document.activeElement === more(), 'focus is on the Show all button');
   assert.ok(document.activeElement.connected);
 
   // A chip in the first ten is redrawn too: focus moves to its new copy.
@@ -166,14 +166,14 @@ test('deselecting an overflow ingredient takes it out of the collapsed chip row,
   const old = chip(key);
   old.focus();
   click(old);
-  assert.notEqual(chip(key), old, 'the row was redrawn');
-  assert.equal(document.activeElement, chip(key), 'focus is on the same chip in the new row');
+  assert.ok(chip(key) !== old, 'the row was redrawn');
+  assert.ok(document.activeElement === chip(key), 'focus is on the same chip in the new row');
   assert.equal(chip(key).getAttribute('aria-pressed'), 'true');
 
   // A pointer click that left focus elsewhere does not move it.
   document.activeElement = els['demo-search'];
   click(chip(key));
-  assert.equal(document.activeElement, els['demo-search']);
+  assert.ok(document.activeElement === els['demo-search'], 'focus stays in the search box');
   assert.equal(chip(key).getAttribute('aria-pressed'), 'false');
 });
 
@@ -222,7 +222,7 @@ test('opening another recipe or filtering while Copied shows leaves no stale mes
   const button = copy();
   els['demo-search'].value = 'banana';
   els['demo-search'].listeners.input();
-  assert.equal(copy(), button);
+  assert.ok(copy() === button, 'the same button');
   assert.ok(readsCopied(button));
   tick(1200);
   assert.ok(!readsCopied(button));

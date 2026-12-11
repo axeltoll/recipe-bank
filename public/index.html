@@ -7,6 +7,10 @@
   <meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#14110e" media="(prefers-color-scheme: dark)">
   <title>Recipe Bank</title>
+  <meta name="description" content="Cooking videos turned into recipes you can cook from.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recipe Bank">
+  <meta property="og:description" content="Cooking videos turned into recipes you can cook from.">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
   <script>
@@ -20,8 +24,11 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- media="print" until it is here: the page and its scripts never wait for another host on a weak signal. -->
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="/styles.css">
+  <noscript><style>.skel-list, .skel-detail, #theme-toggle, #open-add, .footer .switch { display: none !important; }</style></noscript>
 </head>
 <body>
   <a class="skip" id="skip" href="#view">Skip to content</a>
@@ -50,6 +57,12 @@
   </header>
 
   <main id="view" tabindex="-1" data-layout="list" data-view="loading">
+    <noscript>
+      <div class="state">
+        <h1>Recipe Bank needs JavaScript</h1>
+        <p>The recipes are drawn with JavaScript. Switch it on for this page, then load it again.</p>
+      </div>
+    </noscript>
     <div class="home skel-list" aria-busy="true">
       <div class="home-head">
         <div class="home-title">
@@ -88,7 +101,7 @@
       <input type="checkbox" id="offline-switch" role="switch">
       <span>Keep recipes for offline use</span>
     </label>
-    <p class="footer-note" id="offline-note" aria-live="polite"></p>
+    <p class="footer-note" id="offline-note" aria-live="off"></p>
   </footer>
 
   <dialog class="modal" id="add-dialog" aria-labelledby="add-title">
@@ -113,7 +126,7 @@
     </form>
   </dialog>
 
-  <dialog class="cook" id="cook" aria-label="Cook mode"></dialog>
+  <dialog class="cook" id="cook" aria-label="Cook mode" aria-describedby="cook-where cook-text"></dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

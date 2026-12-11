@@ -122,7 +122,7 @@ async function checkCopy({ press, btn, holds, words }) {
     assert.equal(boxes.length, 1);
     assert.equal(boxes[0].text, clipboard.writes[1]);
     assert.match(boxes[0].label, /blocked here/, 'the box says in words why it is there');
-    assert.equal(boxes[0].after, btn);
+    assert.ok(boxes[0].after === btn, 'the box is right after the button');
     assert.equal(boxes[0].selected, true);
     assert.equal(said.length, 1);
     assert.equal(dom.get('toast').textContent, '', 'no toast for the same news');

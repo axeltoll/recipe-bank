@@ -271,6 +271,24 @@ test('editor: a save that finishes while new or edit is still showing opens the 
   assert.deepEqual(h.rb.toasts, ['Recipe saved']);
 });
 
+test('editor: a save that leaves newer typing unsaved stays in the editor', async (t) => {
+  t.after(() => { delete globalThis.confirm; delete globalThis.location; });
+  const h = editorHarness();
+  h.rb.reload = async () => {};
+  h.go('#/edit/alpha');
+  h.editors[0].dirty = true; // typed while the save was under way (recipe-editor.mjs keeps it in the form)
+  const saved = async () => {
+    document.dispatchEvent(new CustomEvent('recipe-bank:recipe-saved', { detail: { id: 'alpha', created: false } }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  await saved();
+  assert.deepEqual(h.rb.navigated, [], 'nobody asked to leave, so nothing asks "Leave without saving?"');
+  assert.deepEqual(h.rb.toasts, ['Changes saved']);
+  h.editors[0].dirty = false; // and saved as well
+  await saved();
+  assert.deepEqual(h.rb.navigated, ['#/r/alpha']);
+});
+
 test('editor: Cancel with changes asks once, not again on the way out', (t) => {
   t.after(() => { delete globalThis.confirm; delete globalThis.location; });
   const h = editorHarness();

@@ -92,7 +92,7 @@ afterEach(() => { globalThis.fetch = realFetch; });
 function mockFetch(routes) {
   const calls = [];
   globalThis.fetch = async (url, opts) => {
-    calls.push({ url, method: opts?.method });
+    calls.push({ url, method: opts?.method, signal: opts?.signal });
     const r = routes[url];
     if (!r) throw new Error(`unexpected fetch ${url}`);
     if (r === 'hang') return new Promise((_, fail) => opts.signal.addEventListener('abort', () => fail(opts.signal.reason)));
@@ -132,12 +132,17 @@ test('redirects to other hosts, other platforms, credentials, ports, http or jav
   }
 });
 
-test('a provider that never answers costs at most the three-second budget', async () => {
-  mockFetch({ 'https://pin.it/AbC': 'hang' });
-  const start = Date.now();
-  const v = await resolveShortVideo(parseVideoUrl('https://pin.it/AbC'));
-  assert.equal(v.id, null);
-  assert.ok(Date.now() - start < 4000);
+test('a provider that never answers costs at most the three-second budget', async (t) => {
+  // The budget itself is checked, not a clock: the resolver asks for one 3 s signal and gives up when it fires.
+  const budget = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => budget.signal);
+  const calls = mockFetch({ 'https://pin.it/AbC': 'hang' });
+  const pending = resolveShortVideo(parseVideoUrl('https://pin.it/AbC'));
+  assert.equal(calls.length, 1, 'the request is on its way');
+  assert.equal(calls[0].signal, budget.signal, 'and ends with the budget');
+  assert.deepEqual(timeout.mock.calls.map((c) => c.arguments), [[3000]]);
+  budget.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  assert.equal((await pending).id, null);
 });
 
 test('resolution of a non-short or null video makes no request', async () => {

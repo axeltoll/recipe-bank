@@ -208,3 +208,15 @@ test('import --write exits 1 without losing plan rows a slow pipe has not read y
   for (const [i, id] of ids.entries()) assert.ok(rows[i].includes(id), `row ${i} names ${id}`);
   assert.deepEqual(await listFiles(), before);
 });
+
+test('import never prints control characters from a pack it refuses', async () => {
+  // Wrapper keys end up in the message; ESC sequences in them could clear the screen or rewrite what it says.
+  const bad = join(dir, 'escape.json');
+  const key = `\u001b[2J\u001b]0;title\u0007\u202e${'k'.repeat(5000)}`;
+  await writeFile(bad, JSON.stringify({ format: PACK_FORMAT, version: PACK_VERSION, title: 't', recipes: [alpha], [key]: { constructor: 1 } }));
+  const r = await pack('import', bad);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /forbidden key "constructor"/);
+  assert.doesNotMatch(r.stdout + r.stderr.trimEnd(), /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/);
+  assert.ok(r.stderr.length < 400, 'and the message stays short');
+});

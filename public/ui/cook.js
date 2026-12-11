@@ -1,7 +1,7 @@
 // Cook mode: one step at a time in large type, in a full-window <dialog>, laid out for a phone held in one hand.
 // Everything pressed while cooking (ingredients, watch this step, timers, Back, Next) is at the bottom; the top
 // bar holds the two things pressed once: the "Keep screen on" switch and Exit.
-import { flattenSteps, withShownAmounts } from '/lib/catalog.mjs';
+import { flattenSteps, withShownAmounts, saveStep, resumeStep, stepNames } from '/lib/catalog.mjs';
 import { clampIndex } from '/lib/nav.mjs';
 import { esc, mmss } from '/lib/format.mjs';
 import { $, $$, store, emit, icon, timerChips, paintTimers } from './core.js';
@@ -24,7 +24,7 @@ export function openCook(recipe, opts = {}) {
   session = {
     recipe,
     steps,
-    index: clampIndex(store.get(`rb:cook:${recipe.id}`, 0), steps.length),
+    index: resumeStep(steps, store.get(`rb:cook:${recipe.id}`, null)),
     checked: opts.checked ?? new Set(),
     amounts: opts.amounts ?? new Map(),
     onCheck: opts.onCheck,
@@ -70,7 +70,7 @@ function renderShell() {
 
   dlg.innerHTML = `
     <div class="cook-bar">
-      <p class="cook-recipe">${esc(recipe.title)}</p>
+      <h2 class="cook-recipe">${esc(recipe.title)}</h2>
       <label class="switch" for="cook-wake-on">
         <input type="checkbox" role="switch" id="cook-wake-on"${wakeWanted && 'wakeLock' in navigator ? ' checked' : ''}>
         <span>Keep screen on</span>
@@ -80,7 +80,7 @@ function renderShell() {
     <p class="cook-note" id="cook-wake" role="status"></p>
     <div class="cook-body">
       <aside class="cook-ings" id="cook-ings" aria-label="Ingredients" data-open="false">${groups || '<p class="muted">No ingredients are listed.</p>'}</aside>
-      <section class="cook-stage" aria-label="Current step">
+      <section class="cook-stage" aria-label="Current step" tabindex="0">
         <div aria-live="polite" aria-atomic="true">
           <p class="cook-where" id="cook-where"></p>
           <p class="cook-text" id="cook-text"></p>
@@ -110,8 +110,8 @@ function renderStep() {
   $('#cook-where').textContent = `${multi ? `${s.component} · ` : ''}Step ${s.n} of ${s.of}`;
   $('#cook-text').textContent = s.text;
 
-  // The same keys as the recipe page (recipe id, step number across the parts): one timer, shown in both.
-  $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${s.n}`, s.text, `Step ${s.n}`);
+  // The same keys as the recipe page (recipe id, name of the step): one timer, shown in both.
+  $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${stepNames(recipe)[index]}`, s.text, `Step ${s.n}`);
   paintTimers();
 
   const watch = $('#cook-watch');
@@ -119,7 +119,7 @@ function renderStep() {
   watch.hidden = !can;
   if (can) {
     watch.innerHTML = `${icon('play')}<span>Watch step (${mmss(s.t)})</span>`;
-    watch.setAttribute('aria-label', `Watch this step in the video, from ${mmss(s.t)}`);
+    watch.setAttribute('aria-label', `Watch step (${mmss(s.t)}) in the video`); // starts with the words on it: voice control
   } else {
     watch.innerHTML = '';
     watch.removeAttribute('aria-label');
@@ -131,7 +131,7 @@ function renderStep() {
     ? `${icon('check')}<span>Done</span>`
     : `<span>Next step</span>${icon('next')}`;
   $$('.cook-group', dlg).forEach((g) => g.classList.toggle('is-current', Number(g.dataset.ci) === s.componentIndex));
-  store.set(`rb:cook:${recipe.id}`, index);
+  store.set(`rb:cook:${recipe.id}`, saveStep(steps, index));
 }
 
 function go(delta) {
@@ -140,7 +140,13 @@ function go(delta) {
   if (next === session.index) return;
   session.index = next;
   toggleIngredients(false); // a new step is shown, not hidden under the ingredient list
+  const at = document.activeElement;
+  const inside = dlg.contains(at);
   renderStep();
+  // The focused control belonged to the step before (a timer, Watch step) or is in the list that just closed (the
+  // browser lets go of it a moment later): keep focus in cook mode.
+  const gone = at?.hidden || !dlg.contains(document.activeElement) || (at?.closest?.('.cook-ings') && !at.offsetParent);
+  if (inside && gone) $('#cook-next').focus();
   $('.cook-stage', dlg).scrollTop = 0;
 }
 
@@ -185,7 +191,9 @@ if (dlg) {
     session.onCheck?.(key, e.target.checked);
   });
 
-  dlg.addEventListener('keydown', (e) => {
+  // On the document, not the dialog: after a click on the step's text, or once the focused button has gone, a key
+  // press is the page's and does not pass through the dialog.
+  document.addEventListener('keydown', (e) => {
     if (!session || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }

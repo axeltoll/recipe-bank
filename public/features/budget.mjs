@@ -1,7 +1,8 @@
-import { validateBudget, validateShop, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
+import { validateBudget, validateShop, readAmount, withAmountProblem, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday } from './shared.mjs';
+import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
+  refuseField, allowResubmit, keepTyped } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
@@ -9,6 +10,7 @@ export const defaultBudget = () => ({ period: 'week', amount: '0', currency: 'SE
 const cleanBudget = (b) => ({ period: b.period, amount: b.amount, currency: b.currency });
 const cleanShop = (s) => ({ date: s.date, total: s.total, currency: s.currency,
   ...(s.meals !== undefined ? { meals: s.meals } : {}), ...(s.note !== undefined ? { note: s.note } : {}) });
+const mealCount = (n) => `${esc(n)} ${n === 1 ? 'meal' : 'meals'}`;
 
 /** The table remains the exact-value, non-graphical alternative. */
 export function renderSpendChart(history, { locale = 'en' } = {}) {
@@ -28,10 +30,10 @@ function renderBudgetSummary(report, { locale = 'en' } = {}) {
   const money = (minor, currency = report.currency) => esc(formatMoney(minor, currency, locale));
   return `<h3>${esc(report.key)} · ${esc(report.start)} to ${esc(report.end)}</h3>
       <dl class="rb-budget-totals"><div><dt>Spent</dt><dd>${money(report.spendMinor)}</dd></div>
-      <div><dt>${report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${money(Math.abs(report.remainingMinor))}</dd></div>
+      <div><dt>${report.amountMinor && report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${report.amountMinor ? money(Math.abs(report.remainingMinor)) : 'No budget set'}</dd></div>
       <div><dt>Per recorded meal</dt><dd>${report.perMealMinor == null ? 'Not enough data' : money(report.perMealMinor)}</dd></div>
       <div><dt>Per person</dt><dd>${report.perPersonMinor == null ? 'Not enough data' : money(report.perPersonMinor)}</dd></div></dl>
-      <p>Per-meal cost uses only shops with a meal count (${esc(report.meals)} meals recorded). Per-person cost uses actual people in the current household.</p>
+      <p>Per-meal cost uses only shops with a meal count (${mealCount(report.meals)} recorded). Per-person cost uses actual people in the current household.</p>
       ${report.otherCurrencies.length ? `<p class="rb-budget-warning" role="status">Other currencies excluded from the budget: ${report.otherCurrencies.map((c) => money(c.spendMinor, c.currency)).join('; ')}.</p>` : ''}
       <h3>Spend over time</h3>
       <div class="rb-budget-scroll" tabindex="0" role="region" aria-label="Spend chart">${renderSpendChart(report.history, { locale })}</div>
@@ -49,19 +51,19 @@ export function renderBudget(budget, shops, { household, today = localToday(), l
     ${renderNotice(message, errors)}
     <form data-rb-form="budget"><fieldset><legend>Budget settings</legend><div class="rb-budget-grid">
       <label>Period<select name="period"><option value="week"${selected(budget.period, 'week')}>Week (Monday–Sunday)</option><option value="month"${selected(budget.period, 'month')}>Calendar month</option></select></label>
-      <label>Amount<input name="amount" type="number" min="0" step="any" required value="${esc(budget.amount)}"></label>
+      <label>Amount<input name="amount" type="text" inputmode="decimal" required value="${esc(budget.amount)}"></label>
       <label>Currency (ISO code)<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" required value="${esc(budget.currency)}"></label>
       </div><button type="submit">Save budget</button></fieldset></form>
     <div class="rb-budget-summary">${renderBudgetSummary(report, { locale })}</div>
     <form data-rb-form="shop"><fieldset><legend>Record a shop</legend><div class="rb-budget-grid">
       <label>Date<input name="date" type="date" required value="${esc(today)}"></label>
-      <label>Total<input name="total" type="number" min="0" step="any" required></label>
+      <label>Total<input name="total" type="text" inputmode="decimal" required></label>
       <label>Currency (ISO code)<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" required value="${esc(budget.currency)}"></label>
       <label>Meals covered (optional)<input name="meals" type="number" min="1" step="1"></label>
       <label>Short note (optional)<input name="note" maxlength="200"></label>
       </div><button type="submit">Add shop</button></fieldset></form>
     <h3 data-rb-shops tabindex="-1">Recorded shops</h3><ul class="rb-budget-shops">${shops.length ? shops.map((s, index) =>
-      `<li><span>${esc(s?.date)} · ${moneyFromShop(s, locale)}${s?.meals === undefined ? '' : ` · ${esc(s.meals)} meals`}${s?.note ? ` · ${esc(s.note)}` : ''}</span> <button type="button" data-rb-remove="${esc(index)}" aria-label="Remove shop ${esc(index + 1)} from ${esc(s?.date)}">Remove</button></li>`).join('') : '<li>No shops recorded yet.</li>'}</ul>
+      `<li><span>${esc(s?.date)} · ${moneyFromShop(s, locale)}${s?.meals === undefined ? '' : ` · ${mealCount(s.meals)}`}${s?.note ? ` · ${esc(s.note)}` : ''}</span> <button type="button" data-rb-remove="${esc(index)}" aria-label="Remove shop ${esc(index + 1)} from ${esc(s?.date)}">Remove</button></li>`).join('') : '<li>No shops recorded yet.</li>'}</ul>
     <details><summary>Export or import shops (CSV)</summary>
       <p>Copy the export as a local backup. Imports append all rows, including duplicates. Check before importing the same file twice.</p>
       <label>CSV export<textarea readonly rows="5" aria-label="Recorded shops CSV export">${esc(exportShopsCsv(shops.filter((s) => !validateShop(s).length)))}</textarea></label>
@@ -121,13 +123,7 @@ export function mount(element, options = {}) {
     storage: options.storage,
     /** Undo: `back` is undoShopRemoval or undoShopImport, filled in; `row` is the shop that is back, null for an import. */
     undo(back, row) {
-      // The reader may be filling in a form by now: what is typed survives the redraw.
-      const fields = () => [...element.querySelectorAll('form input, form select, form textarea')];
-      const typed = fields().map((f) => f.value);
-      const csvOpen = element.querySelector('details')?.open;
-      shops = back(shops); changed();
-      fields().forEach((f, i) => { f.value = typed[i]; });
-      if (csvOpen) element.querySelector('details').open = true;
+      shops = back(shops); keepTyped(element, changed); // the reader may be filling in a form by now
       if (row == null) focusCsv(); else focusShop(row);
     },
   };
@@ -153,30 +149,37 @@ export function mount(element, options = {}) {
     const form = event.target;
     if (kind === 'shops-csv') {
       try {
-        const imported = importShopsCsv(field(form, 'csv'));
+        const imported = importShopsCsv(field(form, 'csv')).map(cleanShop);
         const start = shops.length;
-        shops.push(...imported.map(cleanShop)); changed();
+        shops.push(...imported); keepTyped(element, changed, kind);
         focusCsv(); // the redraw closed the section the pressed button is in
         const count = imported.length;
-        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, count));
+        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, imported));
       } catch (error) {
         const status = element.querySelector('.rb-feature-status');
         status.textContent = error.message; status.setAttribute('role', 'alert');
       }
       return;
     }
-    const next = kind === 'budget' ? { period: field(form, 'period'), amount: field(form, 'amount'), currency: field(form, 'currency').trim().toUpperCase() } : {
-      date: field(form, 'date'), total: field(form, 'total'), currency: field(form, 'currency').trim().toUpperCase(),
+    const currency = field(form, 'currency').trim().toUpperCase();
+    const money = kind === 'budget' ? 'amount' : 'total'; // the field the amount is typed in
+    const read = readAmount(field(form, money), currency);
+    const amount = read.amount ?? field(form, money);
+    const next = kind === 'budget' ? { period: field(form, 'period'), amount, currency } : {
+      date: field(form, 'date'), total: amount, currency,
       ...(field(form, 'meals') !== '' ? { meals: numberField(form, 'meals') } : {}),
       ...(field(form, 'note') !== '' ? { note: field(form, 'note') } : {}),
     };
-    const errors = kind === 'budget' ? validateBudget(next) : validateShop(next);
+    const errors = withAmountProblem(kind === 'budget' ? validateBudget(next) : validateShop(next), money, read.problem);
     if (errors.length) {
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = errors.join('; '); status.setAttribute('role', 'alert'); return;
+      status.textContent = errors.join('; '); status.setAttribute('role', 'alert');
+      const atAmount = errors.find((e) => e.startsWith(`${money} `));
+      if (atAmount) refuseField(form.elements.namedItem(money), atAmount);
+      return;
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
-    changed();
+    keepTyped(element, changed, kind);
     // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one).
     element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
   };
@@ -185,7 +188,7 @@ export function mount(element, options = {}) {
     if (!button || !element.contains(button)) return;
     const index = Number(button.dataset.rbRemove);
     if (!Number.isInteger(index) || index < 0 || index >= shops.length) return;
-    const [shop] = shops.splice(index, 1); changed();
+    const [shop] = shops.splice(index, 1); keepTyped(element, changed);
     focusShop(index);
     offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
   };
@@ -198,14 +201,29 @@ export function mount(element, options = {}) {
       if (container) container.innerHTML = renderBudgetSummary(report, { locale: options.locale });
     } catch { /* Existing summary errors remain visible until budget data changes. */ }
   };
+  // Another tab saved the budget: show it here too, or the next change in this tab would write over it.
+  // While this tab cannot save (`available`), what the reader entered here is kept instead.
+  // The people of a household saved there count here at once, unless the page passed a household in.
+  const otherTab = (event) => {
+    if (event.key === HOUSEHOLD_KEY && !options.household) setHousehold(readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
+    if (event.key !== BUDGET_KEY || !available) return;
+    const now = readStored(storage, BUDGET_KEY, null).value;
+    if (!now) return;
+    budget = readBudget(now); shops = readShops(now); message = '';
+    keepTyped(element, render);
+  };
   const householdChange = (event) => setHousehold(event.detail.profile);
   element.addEventListener('submit', submit); element.addEventListener('click', click);
+  element.addEventListener('input', allowResubmit);
   options.householdElement?.addEventListener('recipe-bank:household-change', householdChange);
+  globalThis.addEventListener?.('storage', otherTab);
   live.add(self);
   render();
   return { setHousehold, destroy() {
     live.delete(self);
+    globalThis.removeEventListener?.('storage', otherTab);
     element.removeEventListener('submit', submit); element.removeEventListener('click', click);
+    element.removeEventListener('input', allowResubmit);
     options.householdElement?.removeEventListener('recipe-bank:household-change', householdChange);
     element.innerHTML = '';
   } };

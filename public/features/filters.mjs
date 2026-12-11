@@ -67,7 +67,7 @@ export function renderFilters(recipes, filter, { sections = SECTIONS, limit = 16
     parts.push(`
       <div class="rbf-group" data-group="nutrition">
         <h3>Nutrition</h3>
-        <p class="rbf-hint">Only ${range.stating} of ${recipes.length} recipes state their macros. Values are per serving or per piece, as the creator gives them.</p>
+        <p class="rbf-hint">Only ${range.stating} of ${recipes.length} recipes state their macros. Values are per serving, per piece or for the whole recipe, as the creator gives them.</p>
         <div class="rbf-numbers">
           <label><span>Protein at least (g)</span>
             <input type="number" inputmode="numeric" min="0" step="1" name="minProtein" placeholder="any" value="${f.minProtein ?? ''}">

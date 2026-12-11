@@ -173,7 +173,7 @@ test('the HTML parser is tolerant: attributes, entities, void and self-closing e
   assert.ok(has(body, 'data-flag') && body.attrs['data-flag'] === '');
   const svg = byTag(doc, 'svg')[0];
   assert.deepEqual(svg.children.filter((c) => c.tag).map((c) => c.tag), ['rect', 'path', 'title'], 'self-closing siblings');
-  assert.equal(byTag(doc, 'input')[0].parent, body, 'a void element does not swallow what follows');
+  assert.ok(byTag(doc, 'input')[0].parent === body, 'a void element does not swallow what follows');
   assert.ok(has(byTag(doc, 'input')[0], 'hidden'));
   assert.equal(label(byTag(doc, 'p')[1]), 'after', 'a stray closing tag is ignored');
   assert.equal(byTag(byTag(doc, 'head')[0], 'title').length, 1, 'the svg title is not in the head');

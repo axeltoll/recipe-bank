@@ -52,7 +52,8 @@ test('the route check needs the named route, not any addRoute(ROUTE', () => {
 });
 
 const staticSelectors = Object.entries(SELECTORS).filter(([, v]) => typeof v === 'string');
-const sample = { card: SELECTORS.card('gochujang-chicken-thighs'), chip: SELECTORS.chip('chicken'), timestampAt: SELECTORS.timestampAt(17) };
+const sample = { card: SELECTORS.card('gochujang-chicken-thighs'), chip: SELECTORS.chip('chicken'), timestampAt: SELECTORS.timestampAt(17),
+  editorFor: SELECTORS.editorFor('gochujang-chicken-thighs') };
 
 test('every selector the browser checks use names something the dashboard renders', () => {
   assert.ok(staticSelectors.length > 25);
@@ -75,6 +76,7 @@ test('parameterised selectors match the hashes and attributes the views write', 
   assert.equal(SELECTORS.card('a b'), '#grid .card-link[href="#/r/a%20b"]');
   assert.equal(SELECTORS.chip('chicken stock'), '#chips .chip[data-key="chicken stock"]');
   assert.equal(SELECTORS.timestampAt(17), 'button.ts[data-t="17"]');
+  assert.equal(SELECTORS.editorFor('a b'), '.feature-page:has(.back[href="#/r/a%20b"]) .re-body');
 });
 
 test('the device check measures home, a recipe and every feature route', () => {

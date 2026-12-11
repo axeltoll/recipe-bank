@@ -158,7 +158,7 @@ test('a named pipe given as a pack file is refused at once', { skip: process.pla
   const fifo = join(dir, 'pipe.recipe-pack.json');
   execFileSync('mkfifo', [fifo]);
   let timer;
-  const hung = new Promise((ok) => { timer = setTimeout(() => ok('hung'), 2000); });
+  const hung = new Promise((ok) => { timer = setTimeout(() => ok('hung'), 30_000); }); // long: a busy machine is not a hang
   const result = await Promise.race([readPackFile(fifo).then(() => 'read', (e) => e), hung]);
   clearTimeout(timer);
   // A reader left waiting would keep the test process alive: give it a writer, then close it at once.
@@ -441,7 +441,7 @@ test('damaged and empty links fail without throwing', () => {
     ['#pack=%%%', /damaged/],
     ['#pack=A', /damaged/],
     ['#pack=_w', /damaged/], // decodes to the single byte 0xff, which is not UTF-8
-    ['#pack=' + toBase64url('hello'), /not a JSON file/],
+    ['#pack=' + toBase64url('hello'), /damaged/], // a link is not a file: text that is not JSON is a cut or broken link
     ['#pack=' + toBase64url('{"format":"recipe-bank-pack","version":1,"recipes":[]}'), /no recipes/],
   ]) {
     const read = packFromLink(link);

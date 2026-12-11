@@ -1,7 +1,7 @@
 // The Add video dialog (public/ui/add.js). Closing forgets the attempt and re-enables the button.
 // The request keeps running, because the server may already have queued the video: a later 201 still
-// joins the queue and redraws the home page. It leaves a newer dialog alone, and it does not navigate
-// or toast.
+// joins the queue and the queue section of the home page. It leaves the rest of that page and a newer
+// dialog alone, and it does not navigate or toast.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
@@ -107,9 +107,12 @@ test('a cancelled attempt that later gets 201 joins the queue without navigating
   assert.equal(submit.disabled, false);
 });
 
-test('a cancelled attempt that later gets 201 redraws the home page', async () => {
+test('a cancelled attempt that later gets 201 adds to the queue on the home page and leaves the rest of it alone', async () => {
+  // The reader has moved on and may be typing in the search field: a full redraw would replace it under them.
   reset();
   location.hash = '#/';
+  dom.get('view').innerHTML = '<section id="queue-section"><div id="queue"></div></section>';
+  dom.get('queue-section').hidden = true;
   click('open-add');
   submitForm();
   click('add-cancel');
@@ -117,7 +120,9 @@ test('a cancelled attempt that later gets 201 redraws the home page', async () =
   pending.resolve({
     ok: true,
     status: 201,
-    json: async () => ({ entry: { id: 'q-home', title: 'Soup', status: 'queued' } }),
+    json: async () => ({
+      entry: { id: 'q-home', title: 'Soup', status: 'queued', video: { platform: 'youtube', id: 'abcdefghijk', url: url.value } },
+    }),
   });
   await flush();
 
@@ -125,8 +130,11 @@ test('a cancelled attempt that later gets 201 redraws the home page', async () =
   assert.equal(dialog.open, false);
   assert.equal(state.queue.length, 1);
   assert.equal(state.queue[0].id, 'q-home');
-  assert.equal(hooks.renders, 1);
+  assert.equal(hooks.renders, 0, 'the home page is not drawn again');
+  assert.equal(dom.get('queue-section').hidden, false);
+  assert.match(dom.get('queue').innerHTML, /Soup/);
   assert.equal(dom.get('toast').textContent, '');
+  dom.get('view').innerHTML = '';
 });
 
 test('a late error does not write into the dialog after it was closed', async () => {
@@ -207,4 +215,20 @@ test('a 409 for a recipe at another address navigates there and leaves the redra
 
   assert.equal(location.hash, '#/r/alpha');
   assert.equal(hooks.renders, 0);
+});
+
+test('the hint under the link is written only when it says something else, so typing does not repeat it aloud', () => {
+  reset();
+  click('open-add');
+  const hint = dom.get('add-detect');
+  const texts = [];
+  let now = hint.textContent;
+  Object.defineProperty(hint, 'textContent', { configurable: true, get: () => now, set(v) { now = v; texts.push(v); } });
+  for (const typed of ['h', 'ht', 'htt', 'https://www.youtube.com/watch?v=abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk&t=1']) {
+    url.value = typed;
+    url.dispatchEvent({ type: 'input' });
+  }
+  assert.deepEqual(texts, ['Not a supported video link yet', '✓ YouTube video']);
+  assert.equal(hint.className, 'field-hint ok');
+  dialog.close();
 });

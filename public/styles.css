@@ -176,6 +176,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--head-h) + var(--s-4));
+  /* Room for a bar stuck to the bottom (the recipe actions on a phone; the editor's save bar from tablet, below), so
+     Tab never stops on a control under it. */
+  scroll-padding-bottom: calc(var(--tap) + 2 * var(--s-5) + env(safe-area-inset-bottom, 0px));
 }
 html.sheet-open { overflow: hidden; }
 body {
@@ -311,6 +314,8 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
 }
 .nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); }
+/* Inside the link: the row scrolls sideways, so it clips a ring drawn around it on every side. */
+.nav a:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) {
   .nav a:hover { background: var(--surface-2); color: var(--ink); }
   .nav a[aria-current='page']:hover { background: var(--accent-soft); color: var(--accent-text); }
@@ -349,7 +354,7 @@ main {
   color: var(--ink-2); text-align: center;
 }
 .state .icon { width: 36px; height: 36px; color: var(--muted); }
-.state h2 { margin: 0; font: 650 var(--text-xl) / var(--lh-snug) var(--font-display); color: var(--ink); }
+.state h1, .state h2 { margin: 0; font: 650 var(--text-xl) / var(--lh-snug) var(--font-display); color: var(--ink); }
 .state p { margin: 0; max-width: 48ch; }
 .state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
 .grid > .state { grid-column: 1 / -1; }
@@ -612,7 +617,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .ing-list { margin: 0; padding: 0; list-style: none; }
 .ing-list li + li { border-top: 1px solid var(--line); }
 .ing {
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--s-3); align-items: start;
+  /* The name keeps 6.5em, so a long amount wraps in a 320px window before the name breaks letter by letter. */
+  display: grid; grid-template-columns: 24px minmax(6.5em, 1fr) auto; gap: var(--s-3); align-items: start;
   min-height: var(--tap); padding: var(--s-3) 0; cursor: pointer;
 }
 .ing input { width: 22px; height: 22px; margin: 1px 0 0; }
@@ -707,11 +713,15 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
   border-bottom: 1px solid var(--line); background: var(--surface);
 }
 .cook-recipe { flex: 1; min-width: 0; margin: 0; font: 600 var(--text-md) / var(--lh-snug) var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cook-bar .switch { flex: none; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.cook-bar .switch { font-size: var(--text-sm); font-weight: 600; }
 .cook-note { margin: 0; padding: var(--s-2) var(--gutter); background: var(--warn-soft); color: var(--ink); font-size: var(--text-sm); }
 .cook-note:empty { display: none; }
-.cook-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.cook-stage { display: grid; align-content: center; justify-items: start; gap: var(--s-4); padding: var(--s-5) var(--gutter); overflow-y: auto; overscroll-behavior: contain; }
+/* In a very low window (a laptop at 300% zoom) the step keeps 10rem and the dialog itself scrolls. */
+.cook-body { position: relative; flex: 1; min-height: 10rem; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* `safe`: a step taller than the stage starts at its top. Plain `center` pushes its first lines out where nothing scrolls. */
+.cook-stage { display: grid; align-content: center; align-content: safe center; justify-items: start; gap: var(--s-4); padding: var(--s-5) var(--gutter); overflow-y: auto; overscroll-behavior: contain; }
+/* A long step scrolls; with focus on it the arrow keys Up and Down do that. The bars would cover a ring outside it. */
+.cook-stage:focus-visible { outline-offset: -4px; box-shadow: none; }
 .cook-where { margin: 0 0 var(--s-2); color: var(--accent-text); font-weight: 700; }
 .cook-text { max-width: 30ch; margin: 0; font: 500 var(--text-cook) / 1.3 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .cook-text:focus-visible { outline: none; box-shadow: none; }
@@ -721,6 +731,9 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .cook-timers .timer .icon { width: 20px; height: 20px; }
 .cook-ings { position: absolute; inset: 0; z-index: 1; display: none; padding: var(--s-4) var(--gutter); background: var(--surface); overflow-y: auto; overscroll-behavior: contain; }
 .cook-ings[data-open='true'] { display: block; }
+/* The step lies under the open list: nothing in it takes focus there, but it is still announced. */
+.cook-ings[data-open='true'] + .cook-stage { visibility: hidden; }
+.cook-ings[data-open='true'] + .cook-stage > [aria-live] { visibility: visible; }
 .cook-ings .ing { font-size: var(--text-lg); }
 .cook-group h3 { margin: var(--s-4) 0 var(--s-1); color: var(--muted); font: 700 var(--text-md) / var(--lh-snug) var(--font-body); }
 .cook-group:first-child h3 { margin-top: 0; }
@@ -735,8 +748,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .cook-progress::-webkit-progress-value { background: var(--accent); }
 .cook-progress::-moz-progress-bar { background: var(--accent); }
 .cook-tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.cook-tools .btn { flex: 1 1 0; min-width: 0; padding: 0 var(--s-3); }
-.cook-tools .btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cook-tools .btn { flex: 1 1 0; min-width: 0; padding: 0 var(--s-3); white-space: normal; }
 .cook-tools .ing-toggle[aria-expanded='true'] { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
 .cook-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--s-2); }
 .cook-nav .btn { min-width: 0; padding: 0 var(--s-3); }
@@ -934,6 +946,8 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 
 /* ---------- tablet: 768px ---------- */
 @media (min-width: 768px) {
+  /* The editor's save bar: on a tablet held upright its status line and its buttons are two rows. */
+  html { scroll-padding-bottom: calc(2 * var(--tap) + var(--s-8) + env(safe-area-inset-bottom, 0px)); }
   .label-wide, .recipe-actions .is-copied > span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; }
   .stats { display: block; }
   .topbar-actions .btn-primary { width: auto; padding: 0 var(--s-4); }
@@ -1011,7 +1025,8 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   .home-tools .filter-toggle { display: none; }
   .filters, .filters[data-open='false'] {
     grid-column: 1; display: flex;
-    position: sticky; top: calc(var(--head-h) + var(--s-4));
+    /* The sheet's `bottom: 0` would hold a tall rail to the bottom of the window, over the page title. */
+    position: sticky; top: calc(var(--head-h) + var(--s-4)); bottom: auto;
     max-height: calc(100vh - var(--head-h) - var(--s-6)); max-height: calc(100dvh - var(--head-h) - var(--s-6));
   }
   .filters-head, .filters-foot { padding-inline: var(--s-4); }
@@ -1034,6 +1049,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   /* Cook mode: ingredients as a side pane. */
   .cook-body { grid-template-columns: 380px minmax(0, 1fr); }
   .cook-ings, .cook-ings[data-open='false'] { position: static; display: block; border-right: 1px solid var(--line); }
+  .cook-ings[data-open='true'] + .cook-stage { visibility: visible; }
   .cook-tools .ing-toggle { display: none; }
   .cook-stage { padding: var(--s-7); }
 }
@@ -1065,6 +1081,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 @media (forced-colors: active) {
   .btn, .chip, .ts, .timer, .card, .panel, .q-item { border-color: ButtonText; }
   .chip[aria-pressed='true'], .btn[aria-pressed='true'], .segmented button[aria-pressed='true'] { border: 2px solid Highlight; }
+  .nav a[aria-current='page'] { border: 2px solid Highlight; }
   .badge::before, .cook-progress { forced-color-adjust: none; }
 }
 

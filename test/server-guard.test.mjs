@@ -139,7 +139,7 @@ function send({ method = 'POST', path = '/api/queue', headers = {}, body }) {
       res.on('end', () => {
         let json = null;
         try { json = JSON.parse(text); } catch { /* not JSON */ }
-        ok({ status: res.statusCode, json });
+        ok({ status: res.statusCode, json, headers: res.headers });
       });
     });
     req.on('error', fail);
@@ -234,4 +234,13 @@ test('reads are not affected', async () => {
   const res = await send({ method: 'GET', path: '/api/recipes', headers: { origin: 'https://evil.example' } });
   assert.equal(res.status, 200, 'the answer is readable only if CORS allowed it, and it never does');
   assert.ok(Array.isArray(res.json.recipes));
+});
+
+test('another website cannot show the dashboard in a frame and have the reader click in it unawares', async () => {
+  // A click inside a framed dashboard is a same-origin request, so the checks above let it through.
+  for (const path of ['/', '/index.html', '/features/household-demo.html']) {
+    const res = await send({ method: 'GET', path, headers: { 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'iframe' } });
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers['content-security-policy'], "frame-ancestors 'self'", path);
+  }
 });
