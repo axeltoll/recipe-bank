@@ -120,6 +120,12 @@ test('what Tab brings into view stops above the bars stuck to the bottom of the 
   for (const width of [390, 768, 1280]) assert.match(styleAt(styles, 'html', 'scroll-padding-bottom', width), /safe-area-inset-bottom/);
 });
 
+test('the filter rail beside the recipes starts under the page title, not at the bottom of the window', () => {
+  assert.equal(styleAt(styles, '.filters', 'bottom'), '0', 'on a phone it is a sheet at the bottom');
+  assert.equal(styleAt(styles, '.filters', 'position', 1280), 'sticky');
+  assert.equal(styleAt(styles, '.filters', 'bottom', 1280), 'auto');
+});
+
 const steps = [{ text: 'Pat the chicken dry.', t: 17 }, { text: 'Simmer for 10 minutes.', t: 40 }];
 const dish = makeRecipe('dish', 1, { components: [{ name: 'Main', ingredients: [], steps }] });
 async function cookMarkup() {

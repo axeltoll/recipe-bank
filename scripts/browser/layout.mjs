@@ -80,10 +80,21 @@ function measure(pseudoBox) {
   const edgeSamples = [0, innerWidth - 1].flatMap((x) => [0, Math.floor(innerHeight / 2), innerHeight - 1].map((y) => ({
     x, y, painted: canvasPainted || document.elementsFromPoint(x, y).some(paints),
   })));
+  // The page title, at the start, middle and end of its first line: something drawn over it hides where you are.
+  const coveredTitles = [...document.querySelectorAll('h1')].filter(visible).flatMap((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const line = range.getClientRects()[0];
+    if (!line || line.top < 0 || line.bottom > innerHeight) return [];
+    const covers = [line.left + 2, (line.left + line.right) / 2, line.right - 2]
+      .map((x) => document.elementFromPoint(x, (line.top + line.bottom) / 2))
+      .find((top) => top && !el.contains(top) && !top.contains(el));
+    return covers ? [{ ...describe(el), by: covers.id || covers.className || covers.tagName.toLowerCase() }] : [];
+  });
   return {
     width: innerWidth, height: innerHeight,
     scrollWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-    targets, textLines, edgeSamples,
+    targets, textLines, edgeSamples, coveredTitles,
     background: { html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor },
   };
 }
@@ -106,6 +117,7 @@ export function layoutIssues(measurements, viewport = measurements.width) {
   }
   // Allow small font-metric differences around the 80-character target.
   for (const line of measurements.textLines) if (line.estimatedCharacters > 85) issues.push({ check: 'line-length', ...line });
+  for (const title of measurements.coveredTitles ?? []) issues.push({ check: 'covered-title', ...title });
   if (viewport >= 1920 - TOLERANCE) for (const edge of measurements.edgeSamples) {
     if (!edge.painted) issues.push({ check: 'unpainted-edge', ...edge });
   }

@@ -26,6 +26,13 @@ test('the phone and wide rules follow the requested viewport, with a scrollbar o
   assert.deepEqual(layoutIssues(snapshot({ ...values, width: 1905, scrollWidth: 1905 }), 1920).map((i) => i.check), ['unpainted-edge']);
   assert.deepEqual(layoutIssues(snapshot({ ...values, width: 1280, scrollWidth: 1280 }), 1280), []);
 });
+test('a page title with something drawn over it is a finding at every width', () => {
+  const coveredTitles = [{ tag: 'h1', text: 'What are we cooking?', by: 'filters' }];
+  for (const width of [390, 768, 1280, 1920]) {
+    assert.deepEqual(layoutIssues(snapshot({ width, scrollWidth: width, coveredTitles })),
+      [{ check: 'covered-title', tag: 'h1', text: 'What are we cooking?', by: 'filters' }]);
+  }
+});
 
 test('the device check measures a recipe that has steps, and names the recipes when none has', () => {
   const recipe = (id, steps) => ({ id, components: [{ steps }] });
