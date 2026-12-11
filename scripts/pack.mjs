@@ -53,8 +53,21 @@ if (command === 'export') await exportCommand();
 else if (command === 'import') await importCommand();
 else usage(command ? `unknown command ${command}` : 'missing command');
 
+/** The recipes of this bank, or null when recipes/ is there but cannot be read: then it has said so. */
+async function readBank() {
+  try {
+    return await loadRecipes(RECIPES_DIR);
+  } catch (e) {
+    console.error(`✗ recipes/ could not be read (${e.message})`);
+    process.exitCode = 1;
+    return null;
+  }
+}
+
 async function exportCommand() {
-  const { recipes } = await loadRecipes(RECIPES_DIR);
+  const bank = await readBank();
+  if (!bank) return;
+  const { recipes } = bank;
   let picked;
   if (opts.all) {
     if (opts._.length) usage('use either --all or recipe ids');
@@ -125,7 +138,9 @@ async function importCommand() {
     return;
   }
 
-  const { recipes, invalid } = await loadRecipes(RECIPES_DIR);
+  const bank = await readBank();
+  if (!bank) return;
+  const { recipes, invalid } = bank;
   const plan = planImport(read, [...recipes, ...invalid.map((i) => ({ id: i.file.slice(0, -5) }))]);
   console.log(`Pack "${plan.title}"${plan.exported ? ` (exported ${plan.exported})` : ''}: ${plan.items.length} recipe(s)`);
   for (const item of plan.items) {

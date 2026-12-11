@@ -20,6 +20,11 @@ export async function platformFixture(t) {
   await writeQueue([]);
   const recipe = JSON.parse(await readFile(new URL('recipes/banana-milk.json', root), 'utf8'));
   // handleRequest is the server's default app: it uses RECIPE_BANK_DIR, when that is set, over the folder it sits in.
+  const before = process.env.RECIPE_BANK_DIR;
+  t.after(() => {
+    if (before === undefined) delete process.env.RECIPE_BANK_DIR;
+    else process.env.RECIPE_BANK_DIR = before;
+  });
   process.env.RECIPE_BANK_DIR = dir;
   const { handleRequest } = await import(pathToFileURL(join(dir, 'server.mjs')).href);
   return { dir, recipe, handleRequest, writeJSON, writeQueue,

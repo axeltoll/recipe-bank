@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { layoutIssues, deviceRecipe, filterSheetIssues, measureLayout, pseudoBox } from '../scripts/browser/layout.mjs';
+import { layoutIssues, deviceRecipe, filterSheetIssues, largeTextIssues, measureLayout, pseudoBox } from '../scripts/browser/layout.mjs';
 
 const snapshot = (overrides = {}) => ({ width: 390, scrollWidth: 390, targets: [], textLines: [], edgeSamples: [], ...overrides });
 test('device audit fails sideways scroll, undersized mobile targets and long lines', () => {
@@ -75,6 +75,24 @@ test('the open filter sheet reports only findings the closed page did not have',
   assert.deepEqual([sheet.opened, sheet.close], [true, true]);
   const already = await filterSheetIssues(fakePage({ state: 'open', measured }), [old], 390);
   assert.equal(already.close, false, 'a sheet that was already open stays open');
+});
+
+test('large text: only the sideways scroll is reported, and the text size is put back', async () => {
+  const sizes = [];
+  const pageWith = (measured) => ({
+    async evaluate(what) {
+      const size = /fontSize = "(.*?)"/.exec(String(what));
+      if (!size) return measured();
+      sizes.push(size[1]);
+      return undefined;
+    },
+  });
+  const wide = () => snapshot({ width: 768, scrollWidth: 982, textLines: [{ estimatedCharacters: 90 }] });
+  assert.deepEqual(await largeTextIssues(pageWith(wide), 768),
+    [{ check: 'sideways-scroll', scrollWidth: 982, viewport: 768, state: 'large-text' }]);
+  assert.deepEqual(await largeTextIssues(pageWith(() => snapshot({ width: 768, scrollWidth: 768 })), 768), []);
+  await assert.rejects(largeTextIssues(pageWith(() => { throw new Error('page gone'); }), 768), /page gone/);
+  assert.deepEqual(sizes, ['24px', '', '24px', '', '24px', '']);
 });
 
 test('a pseudo-element hit box is measured from the padding box, not the border box', () => {

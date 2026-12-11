@@ -10,11 +10,14 @@ keyboard focus in the dashboard (#102). Copy buttons that say Copied, gray butto
 (#97, #106 to #109), one key per ingredient (#103), the docs (#105), caption languages (#100) and the review notes on all
 of these (#111). None of this is deployed: the live pages are still the 7 Dec versions described below.
 
-**11 Dec, in review:** three pull requests. #112: ticks, cook steps and timers stay right after a recipe is edited, the
-budget handles money amounts and two open tabs, search finds more, and the filter panel no longer covers the page title on
-wide windows. #113: corrections to the recipes, the website's text and the agent guide. A third one, on top of both, makes
-start-up and file errors readable. `npm test` with all three together runs 1337 tests: 1336 pass, 0 fail, 1 is skipped;
-`npm run validate` passes, and so do the browser smoke test, the device check and the website check. Not checked: a real
+**11 Dec, merged:** #112: ticks, cook steps and timers stay right after a recipe is edited, the budget handles money
+amounts and two open tabs, search finds more, a failed offline save leaves nothing half saved, and the filter panel no
+longer covers the page title on wide windows. #113: corrections to the recipes, the website's text and the agent guide.
+#114: start-up and file errors are readable. Not deployed either.
+
+**11 Dec, next:** the recipe editor no longer scrolls sideways on a tablet when the browser's text is set larger, with a
+check for it in `npm run device-check`, and the review notes of #112 and #114. On that branch `npm test` runs 1343 tests:
+1342 pass, 0 fail, 1 is skipped; `npm run validate`, the browser smoke test and the device check pass. Not checked: a real
 phone, a screen reader, Safari and Firefox.
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
@@ -50,10 +53,9 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Merge the three pull requests of 11 Dec: #112 and #113 first, in either order.
-2. Redeploy the website and the dashboard copy, when the owner says so.
-3. Open the live site once on a real graphics card.
-4. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
+1. Redeploy the website and the dashboard copy, when the owner says so.
+2. Open the live site once on a real graphics card.
+3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
    notched-phone inset (#20) and the hero toggle (#24). Roadmap items still planned: local prices, queueing from the
    static copy, and a community list for self-hosters.

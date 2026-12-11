@@ -10,11 +10,13 @@ export function startSettings({ host, port, defaultPort }) {
 
 /**
  * The address to open on this machine. A wildcard host is none (the dashboard's API refuses it as a host name), so it
- * becomes the loopback address; an IPv6 address gets its brackets.
+ * becomes the loopback address, in any spelling ("::", "::0", "0:0:0:0:0:0:0:0"); an IPv6 address gets its brackets.
  */
 export function pageUrl(host, port) {
-  const name = { '0.0.0.0': DEFAULT_HOST, '::': '::1' }[host] ?? host;
-  return `http://${name.includes(':') ? `[${name}]` : name}:${port}`;
+  const ipv6 = host.includes(':');
+  const wildcard = /^[0:.]+$/.test(host);
+  const name = wildcard ? (ipv6 ? '::1' : DEFAULT_HOST) : host;
+  return `http://${ipv6 ? `[${name}]` : name}:${port}`;
 }
 
 /** One line on why the server did not start, and what to change. */

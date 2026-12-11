@@ -11,10 +11,13 @@ import { ROOT } from './helpers/bank.mjs';
 
 const listenModule = () => import('../scripts/listen.mjs');
 
-/** Runs a server script that should refuse to start; one that starts after all is stopped at its first line. */
+/**
+ * Runs a server script that should refuse to start; one that starts after all is stopped at its first line. The HOST
+ * of the shell that runs the tests does not count.
+ */
 function start(script, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(ROOT, script)], { env: { ...process.env, ...env } });
+    const child = spawn(process.execPath, [join(ROOT, script)], { env: { ...process.env, HOST: undefined, ...env } });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; child.kill(); });
@@ -83,7 +86,9 @@ test('the printed address can be opened on this machine', async () => {
   assert.equal(pageUrl('fd7a::1', 4780), 'http://[fd7a::1]:4780');
   // A wildcard is no address to open: the API refuses it as a host name (allowedHosts in server.mjs).
   assert.equal(pageUrl('0.0.0.0', 4780), 'http://127.0.0.1:4780');
-  assert.equal(pageUrl('::', 4780), 'http://[::1]:4780');
+  for (const any of ['::', '::0', '0:0:0:0:0:0:0:0']) assert.equal(pageUrl(any, 4780), 'http://[::1]:4780', any);
+  assert.equal(pageUrl('::1', 4780), 'http://[::1]:4780');
+  assert.equal(pageUrl('10.0.0.1', 4780), 'http://10.0.0.1:4780');
 });
 
 test('without HOST, or with an empty one, the server really listens on 127.0.0.1 only', async (t) => {

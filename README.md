@@ -81,7 +81,8 @@ Screenshots are written under git-ignored `.smoke/`. The device audit measures t
 home page, a recipe, `#/plan`, `#/household`, `#/packs` and `#/new`, also writes
 `.smoke/device/summary.json` and `summary.txt`, and exits with an error for sideways scroll, mobile tap targets
 below 44×44 pixels, prose lines over approximately 80 characters, a page title with
-something drawn over it, unpainted wide-screen edges, or console errors. Checkbox labels count as their tap area; edge
+something drawn over it, unpainted wide-screen edges, an editor that scrolls sideways
+with very large browser text, or console errors. Checkbox labels count as their tap area; edge
 paint and line length use DOM/style measurements. Use the screenshots for visual
 review, especially with production fonts and video embeds. The selectors both
 checks use are in `scripts/browser/selectors.mjs`.

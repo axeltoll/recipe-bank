@@ -5,7 +5,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadRecipes } from '../server.mjs';
-import { measureLayout, layoutIssues, deviceRecipe, filterSheetIssues } from './browser/layout.mjs';
+import { measureLayout, layoutIssues, deviceRecipe, filterSheetIssues, largeTextIssues } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
 import { SELECTORS, PAGES } from './browser/selectors.mjs';
 
@@ -27,6 +27,7 @@ try {
       'Tap targets include rendered content below the fold and checkbox labels. Line length is an approximate glyph-width measurement with an 85-character tolerance.',
       'Edge paint checks computed backgrounds at six viewport-edge samples, including HTML/BODY canvas propagation.',
       'At 390 px the home page is measured again with the filter sheet open (Without, tags and nutrition included).',
+      'At 768 px the editor is measured again for sideways scroll with the browser text at 24 px.',
     ], pages: [] };
     await mkdir(output, { recursive: true });
     // A run that stops half way must not leave the summary of the run before it, which may say PASS.
@@ -53,6 +54,8 @@ try {
             if (sheet.opened) await page.screenshot(join(output, `home-${width}x${height}-filters.png`));
             if (sheet.close) await page.evaluate(`document.querySelector(${JSON.stringify(SELECTORS.filterToggle)})?.click()`);
           }
+          // The editor's rows have the most columns, and 768 is the narrowest window that shows them side by side.
+          if (name === 'editor' && width === 768) issues.push(...await largeTextIssues(page, width));
           const consoleErrors = page.console.slice(consoleStart).filter((entry) => entry.type === 'error');
           issues.push(...consoleErrors.map((entry) => ({ check: 'console-error', text: entry.text })),
             ...page.exceptions.slice(exceptionStart).map((text) => ({ check: 'exception', text })));
