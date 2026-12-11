@@ -332,6 +332,7 @@ test('undo: Ctrl+Z and ⌘Z work while it shows, but a text field keeps its own 
     const key = (target, more) => onPage('keydown', event(target, { key: 'z', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...more }));
     offer('Soup');
     assert.equal(key(new El('input'), { ctrlKey: true }).prevented, false);
+    assert.equal(key(Object.assign(new El('div'), { isContentEditable: true }), { ctrlKey: true }).prevented, false, 'text that can be edited in place');
     assert.equal(key(document.body, { ctrlKey: true, shiftKey: true }).prevented, false, 'Ctrl+Shift+Z is redo');
     assert.deepEqual(log, []);
     assert.equal(key(document.body, { ctrlKey: true }).prevented, true);

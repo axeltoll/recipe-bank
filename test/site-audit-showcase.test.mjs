@@ -99,7 +99,7 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const document = {
     activeElement: null,
     body,
-    createElement: () => new FakeElement(),
+    createElement: (tagName) => Object.assign(new FakeElement(), { tagName }),
     // demo-more lives inside the chip row and is replaced with it.
     getElementById: (id) => els[id] ?? [...els['demo-chips'].children, ...body.children].find((c) => c.id === id) ?? null,
   };
@@ -115,7 +115,7 @@ async function loadShowcase(t, { desktop = false } = {}) {
   const chip = (k) => els['demo-chips'].querySelectorAll('[data-key]').find((b) => b.dataset.key === k);
   // The button as it is on screen now, the text in the box after it (null without a box), and the last announcement.
   const copy = () => els['demo-detail'].querySelector('[data-copy-list]');
-  const boxText = () => els['demo-detail'].children.find((c) => c.className === 'copy-box')?.children.find((c) => c.value)?.value ?? null;
+  const boxText = () => els['demo-detail'].children.find((c) => c.className === 'copy-box')?.children.find((c) => c.tagName === 'textarea')?.value ?? null;
   const said = () => document.getElementById('copy-live')?.textContent ?? '';
   return { els, document, clipboard, click, card, chip, copy, boxText, said };
 }
