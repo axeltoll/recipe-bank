@@ -59,7 +59,7 @@ Get one with `rb.mount(name)`; it returns the element, or `null` when the curren
 |---|---|---|---|---|
 | `topbar` | `#mount-topbar` | every view (in the header; rendered once, never re-created) | Before the theme toggle | A compact status or shortcut, e.g. "Week: 3" linking to the plan |
 | `home-tools` | `#mount-home-tools` | home | In the tools row, after the Filters button | A button such as "Plan this week" |
-| `home-top` | `#mount-home-top` | home | Above the recipe grid, full width of the grid column | A strip: this week's plan, a nutrition summary |
+| `home-top` | `#mount-home-top` | home | Above the recipe grid, full width of the grid column | A strip: this week's plan, a nutrition summary. In use: the Today card (`today-feature.js`) |
 | `filter-exclude` | `#mount-filter-exclude` | home | In the filter panel, right under the ingredient chips | The "Without" ingredient filter |
 | `filter-tags` | `#mount-filter-tags` | home | In the filter panel, after `filter-exclude` | Tag chips |
 | `filter-nutrition` | `#mount-filter-nutrition` | home | In the filter panel, last group | Minimum protein, maximum calories |

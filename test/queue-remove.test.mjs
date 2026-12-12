@@ -258,3 +258,11 @@ test('Add video: cancelled while the DELETE of the same video is under way, it i
   assert.deepEqual(requests.map((r) => r.method), ['DELETE'], 'nothing was asked after Cancel');
   assert.deepEqual(ids(), ['k2']);
 });
+
+test('home: the top bar drops the queue part once the queue is empty', (t) => {
+  start(t, entry('c1'));
+  const page = home();
+  assert.equal(dom.get('stats').textContent, '0 recipes · 1 in the queue');
+  page.remove('c1');
+  assert.equal(dom.get('stats').textContent, '0 recipes');
+});

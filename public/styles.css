@@ -782,7 +782,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 /* The one place where the modules' own custom properties are mapped to the design tokens.
    `:root` in front outranks the defaults each module sets on its own root class, whatever order
    the stylesheets load in, so both themes and every token change reach the modules from here. */
-:root .rbf-week, :root .rbf-shop, :root .rbf-scale, :root .rbf-filters {
+:root .rbf-week, :root .rbf-shop, :root .rbf-scale, :root .rbf-filters, :root .rbf-today {
   --rbf-fg: var(--ink);
   --rbf-fg-2: var(--ink-2);
   --rbf-muted: var(--muted);

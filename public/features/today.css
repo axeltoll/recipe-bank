@@ -1,0 +1,45 @@
+/* The Today card on Home (public/features/today.mjs).
+   Colour, shape and spacing come from the --rbf-* properties, which the dashboard maps to its design tokens in
+   the "feature modules" block of public/styles.css; each falls back to the dashboard token, then to its light value. */
+.rbf-today {
+  --_fg: var(--rbf-fg, var(--ink, #1f1a16));
+  --_fg-2: var(--rbf-fg-2, var(--ink-2, #4a423b));
+  --_line: var(--rbf-line, var(--line-strong, #8f8378));
+  --_surface: var(--rbf-surface, var(--surface, #fff));
+  --_accent: var(--rbf-accent, var(--accent, #c2410c));
+  --_accent-strong: var(--rbf-accent-strong, var(--accent-strong, #a83a0b));
+  --_accent-ink: var(--rbf-accent-ink, var(--accent-ink, #fff));
+  --_accent-text: var(--rbf-accent-text, var(--accent-text, #a83a0b));
+  --_accent-soft: var(--rbf-accent-soft, var(--accent-soft, #fdeede));
+  --_focus: var(--rbf-focus, var(--focus, #1f1a16));
+  --_radius: var(--rbf-radius, var(--r-lg, 18px));
+  --_ctl: var(--rbf-control-radius, var(--r-md, 12px));
+  --_gap: var(--rbf-gap, var(--s-3, 12px));
+  --_tap: var(--tap, 44px);
+  display: grid; gap: calc(var(--_gap) / 2); justify-items: start; min-width: 0;
+  padding: var(--_gap); border: 1px solid var(--_accent); border-radius: var(--_radius);
+  background: var(--_accent-soft); color: var(--_fg);
+}
+.rbf-today p, .rbf-today h2 { margin: 0; min-width: 0; }
+.rbf-today .rbf-today-kicker { color: var(--_accent-text); font-size: var(--text-sm, 0.875rem); font-weight: 700; }
+.rbf-today .rbf-today-title { font: 650 var(--text-xl, 1.375rem) / 1.2 var(--font-display, Georgia, serif); overflow-wrap: anywhere; }
+.rbf-today .rbf-today-title a {
+  display: inline-flex; align-items: center; min-height: var(--_tap);
+  color: var(--_fg); text-decoration-color: var(--_line); text-underline-offset: 3px;
+}
+.rbf-today .rbf-today-more { color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); }
+.rbf-today .rbf-today-more a { display: inline-flex; align-items: center; min-height: var(--_tap); color: var(--_accent-text); }
+.rbf-today .rbf-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--_tap); padding: 0 16px;
+  border: 1px solid var(--_accent); border-radius: var(--_ctl);
+  background: var(--_accent); color: var(--_accent-ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.rbf-today .rbf-btn:focus-visible, .rbf-today a:focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
+@media (hover: hover) {
+  .rbf-today .rbf-btn:hover { background: var(--_accent-strong); border-color: var(--_accent-strong); }
+}
+@media (min-width: 768px) {
+  .rbf-today { grid-template-columns: 1fr auto; align-items: center; column-gap: var(--_gap); justify-items: start; }
+  .rbf-today > .rbf-today-kicker, .rbf-today > .rbf-today-title, .rbf-today > .rbf-today-more { grid-column: 1; }
+  .rbf-today > .rbf-btn { grid-column: 2; grid-row: 1 / span 3; }
+}

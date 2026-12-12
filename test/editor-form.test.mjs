@@ -67,14 +67,14 @@ test('a problem names the row by its number in the form, also after blank rows',
   f.press('add-step', { c: 0 }); // redraws the list now
   const texts = f.problems().map((p) => p.text);
   assert.equal(texts.length, 2, texts.join('\n'));
-  assert.match(texts[0], new RegExp(`^Main › ingredient ${row} \\(Flour\\): filter key must be`));
-  assert.match(texts[1], /^Part 3: name is required/);
+  assert.match(texts[0], new RegExp(`^Main › ingredient ${row} \\(Flour\\): add a filter key in lowercase`));
+  assert.match(texts[1], /^Part 3: give it a name/);
 });
 
 test('every problem of an empty new recipe is a button that focuses a field', (t) => {
   const f = open(t, {});
   const problems = f.problems();
-  assert.ok(problems.some((p) => p.text.startsWith('components')));
+  assert.ok(problems.some((p) => p.text === 'Add an ingredient or a step.'));
   for (const p of problems) {
     assert.equal(p.tag, 'button', p.text);
     p.el.focus();

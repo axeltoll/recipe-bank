@@ -17,5 +17,6 @@ export const features = [
   () => import('./plan-feature.js'), //      #/plan: week plan and shopping list; "Add to week"
   () => import('./household-feature.js'), // #/household: household profile and food budget
   () => import('./packs-feature.js'), //     #/packs: share and import recipe packs
+  () => import('./today-feature.js'), //    the Today card above the recipe grid on Home
   () => import('./editor-feature.js'), //    #/new, #/new/<queueId>, #/edit/<id>: the recipe editor
 ];

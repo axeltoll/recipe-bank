@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, slugify, checkDraft, parseTimestamp, formatTimestamp,
-  handleFromUrl, emptyIngredient, emptyStep, formatRecipe, today, draftIndexMap, problemField, optionalFieldProblems,
+  handleFromUrl, emptyIngredient, emptyStep, formatRecipe, today, draftIndexMap, problemField, optionalFieldProblems, describeProblem,
 } from '../lib/draft.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
 import { validateSchema } from '../lib/json-schema.mjs';
@@ -454,4 +454,49 @@ test('nutrition: a decimal typed with a comma is a number; "1,250" could be a th
   draft.nutrition = { per: 'bar', basis: 'description', calories: '1,250', protein_g: '12,5', fat_g: '8.25' };
   const { nutrition } = recipeFromDraft(draft);
   assert.deepEqual([nutrition.protein_g, nutrition.fat_g, nutrition.calories], [12.5, 8.25, '1,250']);
+});
+
+// ---------- plain words ----------
+
+const CONTRACT_WORDS = /must be|is required|\bcomponents?\b|\w\[\d+\]|\b[a-z]+\.[a-z_]+\b(?! )|kebab|JSON|array|slug|null/;
+
+test('an empty draft shows plain words: no contract path and no "must be"', () => {
+  const d = emptyDraft(undefined, { date: '2026-11-11' });
+  const shown = checkDraft(d).map((p) => describeProblem(p, d));
+  assert.ok(shown.length >= 5);
+  for (const t of shown) assert.doesNotMatch(t, CONTRACT_WORDS, t);
+  assert.ok(shown.includes('Add an ingredient or a step.'));
+  assert.ok(shown.includes('Add a title.'));
+});
+
+test('every problem a half-filled form can raise is put in plain words', () => {
+  const d = filledDraft();
+  const ing = d.components[0].ingredients[0];
+  d.components.push({ name: '', ingredients: [{ ...emptyIngredient(), item: 'Salt' }], steps: [{ ...emptyStep(), t: '5' }], extra: {} });
+  d.components[0].steps[0].t = 'soon';
+  Object.assign(ing, { amount: 'Some', basis: 'spoken' });
+  d.status = 'partial';
+  d.gaps = [];
+  d.uploaded = 'yesterday';
+  d.analyzed = '';
+  d.creator.handle = 'name';
+  d.creator.url = 'ftp://x';
+  d.tags = ['Quick'];
+  d.nutrition = { per: '', basis: '', calories: 'x', protein_g: '-4', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
+  const problems = checkDraft(d);
+  assert.ok(problems.length >= 8, problems.join('\n'));
+  for (const p of problems) {
+    const t = describeProblem(p, d);
+    assert.doesNotMatch(t, CONTRACT_WORDS, `${p} -> ${t}`);
+    assert.notEqual(t, p, `${p} is not put in plain words`);
+  }
+  const r = recipeFromDraft(d);
+  assert.equal(describeProblem('components[0].ingredients[0].key must be a lowercase filter key', d, r).includes('filter key in lowercase'), true);
+  assert.match(describeProblem('components[1].steps[0].text is required', d, r), /^Part 2 › step 1: write the step$/);
+  assert.match(describeProblem('components[1].name is required', d, r), /^Part 2: give it a name/);
+});
+
+test('describeProblem leaves the form’s own messages as they are', () => {
+  const d = filledDraft();
+  assert.equal(describeProblem('id "x" is already used by another recipe', d), 'id "x" is already used by another recipe');
 });

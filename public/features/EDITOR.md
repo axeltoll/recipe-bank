@@ -102,7 +102,7 @@ form stays.
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says
   "amount not given" is a problem to fix, as is the vague filler "some".
 - **Live problems** come from `checkDraft` (the contract plus form checks: duplicate id or video, amount/basis
-  mismatch, unreadable times, non-numeric nutrition). Each problem is a button that focuses its field. Saving is
+  mismatch, unreadable times, non-numeric nutrition). Each problem is shown in plain words by `describeProblem` (`lib/draft.mjs`): what to do in the form, never a contract path or "must be". Each problem is a button that focuses its field. Saving is
   refused while any are left.
 - **Round trip.** Fields the form doesn't show (anything outside the contract) are kept as they are, and a recipe
   saved without changes is identical to the file it came from (as data; the server writes two-space JSON, so a file

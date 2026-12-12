@@ -191,7 +191,7 @@ test('without a budget amount the summary says so, instead of calling every shop
   const shops = [{ date: today, total: '500', currency: 'SEK' }];
   const tracker = renderBudget(defaultBudget(), shops, { today });
   assert.doesNotMatch(tracker, /Over budget/);
-  assert.match(tracker, /<dt>Remaining<\/dt><dd>No budget set<\/dd>/);
+  assert.doesNotMatch(tracker, /Remaining|No budget set|Not enough data/, 'a tile without a value is left out');
   assert.match(tracker, /<dt>Spent<\/dt><dd>SEK\s*500\.00/);
   const set = (amount) => renderBudget({ period: 'week', amount, currency: 'SEK' }, shops, { today });
   assert.match(set('400'), /<dt>Over budget<\/dt><dd>SEK\s*100\.00/);
@@ -270,5 +270,15 @@ test('one meal is a meal, in the list of shops and in the summary', () => {
   assert.match(html(1), /\(1 meal recorded\)/);
   assert.match(html(1, 2), /· 2 meals<\/span>/);
   assert.match(html(1, 2), /\(3 meals recorded\)/);
-  assert.match(html(), /\(0 meals recorded\)/);
+  assert.match(renderBudget({ period: 'week', amount: '100', currency: 'SEK' }, [], { today }), /\(0 meals recorded\)/);
+});
+
+test('with no budget and no shop the summary is not drawn: no empty tiles', () => {
+  const html = renderBudget(defaultBudget(), [], { today });
+  assert.doesNotMatch(html, /No budget set|Not enough data|<dt>|rb-budget-totals|Spend over time/);
+  assert.match(html, /<div class="rb-budget-summary"><\/div>/);
+  const budgeted = renderBudget({ period: 'week', amount: '400', currency: 'SEK' }, [], { today });
+  assert.match(budgeted, /<dt>Spent<\/dt><dd>SEK\s*0\.00/);
+  assert.match(budgeted, /<dt>Remaining<\/dt>/);
+  assert.doesNotMatch(budgeted, /Not enough data/);
 });

@@ -17,7 +17,7 @@
 
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, slugify, parseTimestamp, formatRecipe,
-  emptyIngredient, emptyStep, emptyComponent, problemField, draftVideo, BASES, STATUSES,
+  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, draftVideo, BASES, STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
 import { esc } from './shared.mjs';
@@ -384,28 +384,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     return checkDraft(draft, { existingIds: bank.ids, existingVideoKeys: bank.videos });
   }
 
-  const FIELD_NAME = { item: 'ingredient', key: 'filter key', amount: 'amount', basis: 'basis', note: 'note', text: 'text', t: 'time' };
-
-  function describe(p, r) {
-    const head = p.split(' ')[0];
-    const rest = p.slice(head.length + 1);
-    // Blank rows are not in the recipe, so its indexes can differ from the numbers on the form.
-    const at = problemField(p, draft)?.split('.') ?? [];
-    const no = (i, fallback) => Number(at[i] ?? fallback) + 1;
-    let m = head.match(/^components\[(\d+)\]\.(ingredients|steps)\[(\d+)\]\.(\w+)$/);
-    if (m) {
-      const c = r.components?.[Number(m[1])];
-      const row = c?.[m[2]]?.[Number(m[3])];
-      const part = c?.name || `Part ${no(1, m[1])}`;
-      const what = m[2] === 'ingredients'
-        ? `ingredient ${no(3, m[3])}${row?.item ? ` (${row.item})` : ''}`
-        : `step ${no(3, m[3])}`;
-      return `${part} › ${what}: ${FIELD_NAME[m[4]] ?? m[4]} ${rest}`;
-    }
-    m = head.match(/^components\[(\d+)\]\.(\w+)$/);
-    if (m) return `Part ${no(1, m[1])}: ${m[2]} ${rest}`;
-    return p;
-  }
+  const describe = (p, r) => describeProblem(p, draft, r);
 
   function refresh() {
     if (destroyed) return;

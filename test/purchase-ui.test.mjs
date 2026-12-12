@@ -63,7 +63,7 @@ test('purchase list renders the household, amounts to buy, creator amounts and f
 test('purchase list empty state, and an empty pantry', () => {
   const p = purchaseList(null, [alpha], family);
   const html = ui.renderPurchaseList(p, undefined, { pantry: [] });
-  assert.match(html, /Add recipes to the week plan and the amounts to buy for your household show up here/);
+  assert.doesNotMatch(html, /show up here|rbf-empty|<h2>/, 'an empty plan says nothing about an empty list');
   assert.match(html, /For 2 adults, 1 child aged 6-10/);
   assert.match(html, /Nothing left out/);
   assert.match(html, /Pantry: empty/);

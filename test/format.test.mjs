@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, mmss, plural, formatDate, safeUrl } from '../lib/format.mjs';
+import { esc, mmss, plural, statsLine, formatDate, safeUrl } from '../lib/format.mjs';
 
 test('esc escapes the five HTML-significant characters and stringifies the rest', () => {
   assert.equal(esc(`<a href="x">&'`), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
@@ -78,4 +78,10 @@ test('safeUrl only lets absolute http(s) links through, in the form the browser 
   assert.equal(safeUrl('https://example.com/a"onmouseover="x'), 'https://example.com/a%22onmouseover=%22x');
   assert.equal(safeUrl('https://example.com/<b>'), 'https://example.com/%3Cb%3E');
   assert.doesNotMatch(esc(safeUrl("https://example.com/it's")), /['"<>]/);
+});
+
+test('statsLine: the queue part is left out when nothing is queued', () => {
+  assert.equal(statsLine(24, 0), '24 recipes');
+  assert.equal(statsLine(1, 0), '1 recipe');
+  assert.equal(statsLine(24, 3), '24 recipes · 3 in the queue');
 });
