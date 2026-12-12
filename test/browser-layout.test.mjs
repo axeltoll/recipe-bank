@@ -92,6 +92,14 @@ test('large text: only the sideways scroll is reported, and the text size is put
     [{ check: 'sideways-scroll', scrollWidth: 982, viewport: 768, state: 'large-text' }]);
   assert.deepEqual(await largeTextIssues(pageWith(() => snapshot({ width: 768, scrollWidth: 768 })), 768), []);
   await assert.rejects(largeTextIssues(pageWith(() => { throw new Error('page gone'); }), 768), /page gone/);
+  // The page died during the measurement: putting the text back fails too, and the first error is still the one reported.
+  let measured = false;
+  const dying = { async evaluate(what) {
+    if (/fontSize/.test(String(what))) { if (measured) throw new Error('target closed'); return undefined; }
+    measured = true;
+    throw new Error('measurement failed');
+  } };
+  await assert.rejects(largeTextIssues(dying, 768), /measurement failed/);
   assert.deepEqual(sizes, ['24px', '', '24px', '', '24px', '']);
 });
 
