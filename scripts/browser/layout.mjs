@@ -169,10 +169,14 @@ export async function largeTextIssues(page, viewport) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   })()`);
   await size('24px');
+  let issues;
   try {
-    return layoutIssues(await page.evaluate(measureLayout), viewport)
+    issues = layoutIssues(await page.evaluate(measureLayout), viewport)
       .filter((issue) => issue.check === 'sideways-scroll').map((issue) => ({ ...issue, state: 'large-text' }));
-  } finally {
-    await size('');
+  } catch (e) {
+    await size('').catch(() => {}); // a page that is gone fails here too: the first error is the one to report
+    throw e;
   }
+  await size('');
+  return issues;
 }

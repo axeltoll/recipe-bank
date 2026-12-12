@@ -93,7 +93,7 @@ export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURICo
         <label><span>Day</span><select name="day">${dayOptions('')}</select></label>
         <button type="submit" class="rbf-btn rbf-btn-primary">Add to week</button>
       </form>
-      ${count ? `<ol class="rbf-days">${[...DAYS, ''].map(day).join('')}</ol>` : ''}
+      ${count || showEmptyDays ? `<ol class="rbf-days">${[...DAYS, ''].map(day).join('')}</ol>` : ''}
     </section>`;
 }
 

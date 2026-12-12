@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-12. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
@@ -8,20 +8,26 @@ a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md)
 **10 Dec, merged:** a third round of audits: the scaler (#99, #101, #104), the server and recipe packs (#98, #110) and
 keyboard focus in the dashboard (#102). Copy buttons that say Copied, gray buttons that say why, and Undo for removals
 (#97, #106 to #109), one key per ingredient (#103), the docs (#105), caption languages (#100) and the review notes on all
-of these (#111). None of this is deployed: the live pages are still the 7 Dec versions described below.
+of these (#111).
 
 **11 Dec, merged:** #112: ticks, cook steps and timers stay right after a recipe is edited, the budget handles money
 amounts and two open tabs, search finds more, a failed offline save leaves nothing half saved, and the filter panel no
 longer covers the page title on wide windows. #113: corrections to the recipes, the website's text and the agent guide.
-#114: start-up and file errors are readable. Not deployed either.
+#114: start-up and file errors are readable.
 
-**11 Dec, next:** the recipe editor no longer scrolls sideways on a tablet when the browser's text is set larger, with a
-check for it in `npm run device-check`, and the review notes of #112 and #114. On that branch `npm test` runs 1343 tests:
-1342 pass, 0 fail, 1 is skipped; `npm run validate`, the browser smoke test and the device check pass. Not checked: a real
-phone, a screen reader, Safari and Firefox.
+**11 and 12 Dec, merged:** #115: the recipe editor fits a tablet, also with the browser's text set larger, and
+`npm run device-check` checks it. #116: no dead ends in the dashboard (no "0 in the queue", no empty budget tiles, no
+empty days or empty shopping-list box, plain words in the editor's list of things to fix), and Home starts with a Today
+card for the meal planned for today, with Start cooking. On `main` `npm test` runs 1362 tests: 1361 pass, 0 fail, 1 is
+skipped; `npm run validate`, the browser smoke test and the device check pass. Not checked: a real phone, a screen
+reader, Safari and Firefox.
+
+**Online, 12 Dec:** the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 4637a1a of 11 Dec, so
+everything up to #114 is live there. #115 and #116 are not online yet. The website still shows its 7 Dec version
+(658f6b2); its redeploy waits on the owner.
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
-demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2: the household
+demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2 (the copy again on 11 Dec, see above): the household
 amounts, #82 and the 7 Dec audit fixes below are live. A headless browser saw the 3D mark go live with the real
 three.js download at 1280 and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at
 both widths. That browser draws 3D in software; a look on a real graphics card is still open.
@@ -53,7 +59,7 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the website and the dashboard copy, when the owner says so.
+1. Redeploy the website, and the dashboard copy for #115 and #116, when the owner says so.
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the

@@ -203,6 +203,7 @@ self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `HOUSEHOLD.md`, 
 | `plan-feature.js` | `week-plan.mjs`, `shopping-list.mjs` | `addRoute('plan', …)` (week plan beside the combined shopping list; with a household profile, a Creator's amounts / For your household switch that turns on the list's purchase option, stored in `rb:plan-amounts`), `card-actions` and `recipe-actions` ("Add to week") |
 | `household-feature.js` | `household.mjs`, `budget.mjs` | `addRoute('household', …)` |
 | `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack |
+| `today-feature.js` | `today.mjs` | `home-top`, on `rb:view` for `name === 'home'`: the meal planned for today (else one for any day) with "Start cooking", which opens that recipe and presses its own Start cooking button; nothing when the plan has neither |
 | `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.reload()` after a save |
 
 The modules' own custom properties (`--rbf-*`, `--rb-*`, `--re-*`, `--pk-*`) are mapped to the design tokens in one
