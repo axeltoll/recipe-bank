@@ -107,8 +107,8 @@ const beta = {
 
 // ---------- tests ----------
 
-test('features/index.js lists six loaders and each module exports install()', async () => {
-  assert.equal(features.length, 6);
+test('features/index.js lists seven loaders and each module exports install()', async () => {
+  assert.equal(features.length, 7);
   for (const load of features) assert.equal(typeof (await load()).install, 'function');
 });
 

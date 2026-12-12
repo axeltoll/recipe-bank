@@ -52,6 +52,10 @@ button.addEventListener('click', () => addRecipeToWeek(r.id));
 
 `readPlan()` and `writePlan(plan)` are exported too (both safe when storage is blocked).
 
+## today.mjs
+
+The Today card at the top of Home. `mount(el, { recipes, onStart, now, storage, storageKey, css })` reads the stored week plan, picks the meal with `pickToday` (`lib/today.mjs`: the first meal planned for today; with none, the first "any day" meal, labelled as from this week's plan; with neither, the mount stays empty) and draws the recipe's title and one button, "Start cooking" (a link, "Open the recipe", when the recipe has no steps). `onStart(id)` is called by the button; in the dashboard `today-feature.js` opens `#/r/<id>` and then presses the page's own Start cooking. The card follows `rb:plan-change` and the `storage` event, and escapes every title. Returns `{ update, destroy }`.
+
 ## shopping-list.mjs
 
 ```js

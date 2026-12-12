@@ -163,7 +163,7 @@ test('reduced motion also removes delays; more contrast and forced colours are h
 // ---------- feature modules ----------
 
 test('feature stylesheets take every colour from a token: a literal is only ever a fallback inside var()', () => {
-  assert.equal(featureCss.size, 8);
+  assert.equal(featureCss.size, 9);
   for (const [file, source] of featureCss) {
     const literals = source.match(/#[0-9a-f]{3,8}\b/gi) ?? [];
     const fallbacks = source.match(/var\(--[\w-]+,\s*#[0-9a-f]{3,8}\)/gi) ?? [];

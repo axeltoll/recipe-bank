@@ -16,7 +16,7 @@
 // v6: ui/offline.js exports reloadOnNewWorker. v7: ui/press.js and lib/press.mjs are new.
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -45,6 +45,7 @@ const SHELL = [
   '/features/household-feature.js',
   '/features/packs-feature.js',
   '/features/editor-feature.js',
+  '/features/today-feature.js',
   '/features/household-target.js',
   '/features/shared.mjs',
   '/features/filters.mjs',
@@ -55,6 +56,7 @@ const SHELL = [
   '/features/budget.mjs',
   '/features/packs.mjs',
   '/features/recipe-editor.mjs',
+  '/features/today.mjs',
   '/features/filters.css',
   '/features/scale.css',
   '/features/week-plan.css',
@@ -63,6 +65,7 @@ const SHELL = [
   '/features/budget.css',
   '/features/packs.css',
   '/features/recipe-editor.css',
+  '/features/today.css',
   '/lib/video.mjs',
   '/lib/recipe.mjs',
   '/lib/format.mjs',
@@ -72,6 +75,7 @@ const SHELL = [
   '/lib/press.mjs',
   '/lib/hub.mjs',
   '/lib/plan.mjs',
+  '/lib/today.mjs',
   '/lib/scale.mjs',
   '/lib/household.mjs',
   '/lib/budget.mjs',

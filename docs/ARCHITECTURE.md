@@ -51,6 +51,7 @@ schema/         recipe.schema.json      agent/  Recipe Agent      site/  project
 | `#/q/<queueId>` | a queued video and where it is in the analysis | `ui/queue.js` |
 | `#/plan` | week plan and the shopping list for it; with a household profile, a switch to the amounts to buy | `features/plan-feature.js` |
 | `#/household` | household profile and food budget | `features/household-feature.js` |
+| Home, `home-top` mount | the Today card: today's meal from the week plan and "Start cooking" (also in the static copy) | `features/today-feature.js` |
 | `#/packs` | share and import recipe packs; `#pack=…` links land here | `features/packs-feature.js` |
 | `#/new`, `#/new/<queueId>`, `#/edit/<id>` | the recipe editor | `features/editor-feature.js` |
 
