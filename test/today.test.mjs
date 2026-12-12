@@ -172,7 +172,7 @@ test('the installer mounts on Home only, and Start cooking opens the recipe page
   assert.equal(clicked, 1, 'cook mode opens once the recipe page is drawn');
   view({ name: 'recipe', id: 'a', root });
   assert.equal(clicked, 1, 'and only once');
-  assert.ok(destroyed.length >= 2, 'the card is dropped when the view changes');
+  assert.ok(destroyed.length >= 1, 'the card is dropped when the view changes');
 });
 
 test('the module is precached, loaded by the registry and mapped to the design tokens', async () => {

@@ -253,6 +253,7 @@ const REVIEWED = {
   'public/features/editor-feature.js': ["editingId ? `#/r/${rb.esc(encodeURIComponent(editingId))}` : '#/'"],
   'public/features/shopping-list.mjs': ['esc(href(r.id))'],
   'public/features/week-plan.mjs': ['esc(href(r))'],
+  'public/features/today.mjs': ['esc(href(recipe))'],
 };
 
 test('no renderer puts a URL from data into href or src without safeUrl', async () => {

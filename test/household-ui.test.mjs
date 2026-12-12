@@ -270,7 +270,7 @@ test('one meal is a meal, in the list of shops and in the summary', () => {
   assert.match(html(1), /\(1 meal recorded\)/);
   assert.match(html(1, 2), /· 2 meals<\/span>/);
   assert.match(html(1, 2), /\(3 meals recorded\)/);
-  assert.match(html(), /\(0 meals recorded\)/);
+  assert.match(renderBudget({ period: 'week', amount: '100', currency: 'SEK' }, [], { today }), /\(0 meals recorded\)/);
 });
 
 test('with no budget and no shop the summary is not drawn: no empty tiles', () => {

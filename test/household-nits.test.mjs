@@ -64,7 +64,9 @@ function submitBudget(root) {
 test('the budget reads today at every render, so an open tab moves on to the new week', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 15, 23, 59).getTime() }); // Sunday, local time
   const root = new Element();
-  const budget = mountBudget(root, { storage: memoryStorage() });
+  const seeded = memoryStorage(); // the summary is drawn once a budget is set
+  seeded.setItem('recipe-bank:budget', JSON.stringify({ budget: { period: 'week', amount: '100', currency: 'SEK' }, shops: [] }));
+  const budget = mountBudget(root, { storage: seeded });
   assert.match(root.markup, /2026-W46 · 2026-11-09 to 2026-11-15/);
   t.mock.timers.setTime(new Date(2026, 10, 16, 0, 1).getTime()); // Monday
   submitBudget(root);
@@ -72,7 +74,9 @@ test('the budget reads today at every render, so an open tab moves on to the new
   budget.destroy();
 
   const fixed = new Element();
-  mountBudget(fixed, { storage: memoryStorage(), today: '2026-01-01' });
+  const fixedStorage = memoryStorage();
+  fixedStorage.setItem('recipe-bank:budget', JSON.stringify({ budget: { period: 'week', amount: '100', currency: 'SEK' }, shops: [] }));
+  mountBudget(fixed, { storage: fixedStorage, today: '2026-01-01' });
   t.mock.timers.setTime(new Date(2026, 5, 1).getTime());
   submitBudget(fixed);
   assert.match(fixed.markup, /2026-W01/, 'a fixed options.today stays fixed');
