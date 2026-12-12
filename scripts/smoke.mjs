@@ -59,7 +59,7 @@ export const homeReady = new Function(
  * again, so a route never waits for something the route before it also shows.
  */
 export const featureRoutes = (id) => [
-  ['#/plan', SELECTORS.weekPlan], ['#/plan', SELECTORS.shoppingList],
+  ['#/plan', SELECTORS.weekPlan], // an empty week draws no shopping list, so only the week is waited for
   ['#/household', SELECTORS.household], ['#/household', SELECTORS.budget],
   ['#/packs', SELECTORS.packs], ['#/new', SELECTORS.editor],
   [`#/edit/${encodeURIComponent(id)}`, SELECTORS.editorFor(id)],
