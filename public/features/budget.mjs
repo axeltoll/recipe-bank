@@ -25,14 +25,17 @@ export function renderSpendChart(history, { locale = 'en' } = {}) {
   </svg>`;
 }
 
-function renderBudgetSummary(report, { locale = 'en' } = {}) {
-  if (!report) return '';
+/** The summary has something to say once a budget is set or a shop is recorded. */
+export const hasBudgetData = (report, shops) => Boolean(report) && Boolean(report.amountMinor || (Array.isArray(shops) && shops.length));
+
+function renderBudgetSummary(report, { locale = 'en', shops = [] } = {}) {
+  if (!hasBudgetData(report, shops)) return '';
   const money = (minor, currency = report.currency) => esc(formatMoney(minor, currency, locale));
   return `<h3>${esc(report.key)} · ${esc(report.start)} to ${esc(report.end)}</h3>
       <dl class="rb-budget-totals"><div><dt>Spent</dt><dd>${money(report.spendMinor)}</dd></div>
-      <div><dt>${report.amountMinor && report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${report.amountMinor ? money(Math.abs(report.remainingMinor)) : 'No budget set'}</dd></div>
-      <div><dt>Per recorded meal</dt><dd>${report.perMealMinor == null ? 'Not enough data' : money(report.perMealMinor)}</dd></div>
-      <div><dt>Per person</dt><dd>${report.perPersonMinor == null ? 'Not enough data' : money(report.perPersonMinor)}</dd></div></dl>
+      ${report.amountMinor ? `<div><dt>${report.remainingMinor < 0 ? 'Over budget' : 'Remaining'}</dt><dd>${money(Math.abs(report.remainingMinor))}</dd></div>` : ''}
+      ${report.perMealMinor == null ? '' : `<div><dt>Per recorded meal</dt><dd>${money(report.perMealMinor)}</dd></div>`}
+      ${report.perPersonMinor == null ? '' : `<div><dt>Per person</dt><dd>${money(report.perPersonMinor)}</dd></div>`}</dl>
       <p>Per-meal cost uses only shops with a meal count (${mealCount(report.meals)} recorded). Per-person cost uses actual people in the current household.</p>
       ${report.otherCurrencies.length ? `<p class="rb-budget-warning" role="status">Other currencies excluded from the budget: ${report.otherCurrencies.map((c) => money(c.spendMinor, c.currency)).join('; ')}.</p>` : ''}
       <h3>Spend over time</h3>
@@ -54,7 +57,7 @@ export function renderBudget(budget, shops, { household, today = localToday(), l
       <label>Amount<input name="amount" type="text" inputmode="decimal" required value="${esc(budget.amount)}"></label>
       <label>Currency (ISO code)<input name="currency" pattern="[A-Za-z]{3}" maxlength="3" required value="${esc(budget.currency)}"></label>
       </div><button type="submit">Save budget</button></fieldset></form>
-    <div class="rb-budget-summary">${renderBudgetSummary(report, { locale })}</div>
+    <div class="rb-budget-summary">${renderBudgetSummary(report, { locale, shops })}</div>
     <form data-rb-form="shop"><fieldset><legend>Record a shop</legend><div class="rb-budget-grid">
       <label>Date<input name="date" type="date" required value="${esc(today)}"></label>
       <label>Total<input name="total" type="text" inputmode="decimal" required></label>
@@ -198,7 +201,7 @@ export function mount(element, options = {}) {
     try {
       const report = summary(budget, shops, { household, today: today() });
       const container = element.querySelector('.rb-budget-summary');
-      if (container) container.innerHTML = renderBudgetSummary(report, { locale: options.locale });
+      if (container) container.innerHTML = renderBudgetSummary(report, { locale: options.locale, shops });
     } catch { /* Existing summary errors remain visible until budget data changes. */ }
   };
   // Another tab saved the budget: show it here too, or the next change in this tab would write over it.
