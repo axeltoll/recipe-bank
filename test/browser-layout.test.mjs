@@ -95,7 +95,7 @@ test('large text: only the sideways scroll is reported, and the text size is put
   // The page died during the measurement: putting the text back fails too, and the first error is still the one reported.
   let measured = false;
   const dying = { async evaluate(what) {
-    if (/fontSize/.test(String(what))) { if (measured) throw new Error('target closed'); return undefined; }
+    if (/fontSize = "/.test(String(what))) { if (measured) throw new Error('target closed'); return undefined; }
     measured = true;
     throw new Error('measurement failed');
   } };
