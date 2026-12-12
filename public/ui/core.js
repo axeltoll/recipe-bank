@@ -1,5 +1,5 @@
 // Shared state and small DOM helpers for the dashboard views. Everything testable without a DOM lives in /lib/.
-import { esc, mmss, plural, durations } from '/lib/format.mjs';
+import { esc, mmss, statsLine, durations } from '/lib/format.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute, queueHash } from '/lib/nav.mjs';
@@ -132,7 +132,7 @@ export async function copy(text, done = 'Copied') {
 
 export function renderStats() {
   const n = waiting(state.queue).length;
-  $('#stats').textContent = `${plural(state.recipes.length, 'recipe')} · ${n} in the queue`;
+  $('#stats').textContent = statsLine(state.recipes.length, n);
 }
 
 /** Add the entry the server just queued. */
