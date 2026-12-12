@@ -481,7 +481,6 @@ test('every problem a half-filled form can raise is put in plain words', () => {
   d.analyzed = '';
   d.creator.handle = 'name';
   d.creator.url = 'ftp://x';
-  d.tags = ['Quick'];
   d.nutrition = { per: '', basis: '', calories: 'x', protein_g: '-4', carbs_g: '', fat_g: '', note: '', extra: {}, blank: {} };
   const problems = checkDraft(d);
   assert.ok(problems.length >= 8, problems.join('\n'));
@@ -491,6 +490,14 @@ test('every problem a half-filled form can raise is put in plain words', () => {
     assert.notEqual(t, p, `${p} is not put in plain words`);
   }
   const r = recipeFromDraft(d);
+  // Messages the form itself cannot cause (it lowercases tags and builds every row), but the server or a pack can.
+  assert.equal(describeProblem('tags must be lowercase strings', d, r), 'Write tags in lowercase.');
+  for (const [p, want] of [
+    ['components[0].ingredients[0] must be an object', /^Part 1 › ingredient 1: this row could not be read/],
+    ['components[1].steps[0] must be an object', /^Part 2 › step 1: this row could not be read/],
+  ]) assert.match(describeProblem(p, d, r), want, p);
+  // A typed quote inside the time is shown whole.
+  assert.match(describeProblem('components[0].steps[0].t "1" 2" is not a time: use m:ss or seconds', d, r), /: "1" 2" is not a time: write it as m:ss or seconds$/);
   assert.equal(describeProblem('components[0].ingredients[0].key must be a lowercase filter key', d, r).includes('filter key in lowercase'), true);
   assert.match(describeProblem('components[1].steps[0].text is required', d, r), /^Part 2 › step 1: write the step$/);
   assert.match(describeProblem('components[1].name is required', d, r), /^Part 2: give it a name/);
