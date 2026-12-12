@@ -158,12 +158,17 @@ test('week plan renders days, links and escapes titles', () => {
   const html = weekPlan.renderWeekPlan(plan, [alpha, evil]);
   assert.match(html, /2 meals planned/);
   assert.match(html, /href="#\/r\/alpha">Alpha<\/a>/);
-  assert.match(html, /data-day="tue">\s*<h3>Tuesday<\/h3>\s*<p class="rbf-empty">Nothing planned/);
+  assert.doesNotMatch(html, /data-day="tue"|Nothing planned<\/p>/, 'empty days are not drawn');
+  assert.match(html, /data-day="mon"/);
+  assert.match(weekPlan.renderWeekPlan(plan, [alpha, evil], { showEmptyDays: true }), /data-day="tue">\s*<h3>Tuesday<\/h3>\s*<p class="rbf-empty">Nothing planned/);
   assert.match(html, /<option value="mon" selected>Monday<\/option>/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /<img/);
   assert.doesNotMatch(weekPlan.renderWeekPlan(plan, [alpha, evil], { showEmptyDays: false }), /data-day="tue"/);
-  assert.match(weekPlan.renderWeekPlan(null, [alpha]), /Nothing planned yet/);
+  const empty = weekPlan.renderWeekPlan(null, [alpha]);
+  assert.match(empty, /Nothing planned yet/);
+  assert.match(empty, /data-add/, 'the add form stays');
+  assert.doesNotMatch(empty, /rbf-days|data-day=|Nothing planned<\/p>/, 'an empty week draws no grid');
   assert.match(weekPlan.renderWeekPlan(plan, [alpha], { href: (r) => `/recipes/${r.id}` }), /href="\/recipes\/alpha"/);
 });
 
@@ -182,7 +187,7 @@ test('shopping list renders merged items, ticks and the empty state', () => {
   assert.match(shoppingListUi.renderShoppingList(list), /data-untick hidden>Untick all</);
   // The box of a blocked copy is a <div> in this row, so the row is no <span>.
   assert.match(html, /<div class="rbf-actions">/);
-  assert.match(shoppingListUi.renderShoppingList(shoppingList([])), /Plan some recipes and their ingredients show up here/);
+  assert.equal(shoppingListUi.renderShoppingList(shoppingList([])), '', 'an empty plan draws no empty list box');
   const bad = shoppingListUi.renderShoppingList(shoppingList([evil]));
   assert.doesNotMatch(bad, /<img|<svg|<i>Pork|<script/);
 });

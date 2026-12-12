@@ -48,7 +48,7 @@ const dayOptions = (selected) =>
  * The week plan as HTML. Pure: used by mount() and by the tests.
  * `href(recipe)` makes the link for a planned recipe.
  */
-export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURIComponent(r.id)}`, showEmptyDays = true, title = 'Week plan', notice = '' } = {}) {
+export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURIComponent(r.id)}`, showEmptyDays = false, title = 'Week plan', notice = '' } = {}) {
   const byId = new Map((recipes ?? []).map((r) => [r.id, r]));
   const p = normalizePlan(plan, [...byId.keys()]);
   const byDay = planByDay(p);
@@ -93,7 +93,7 @@ export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURICo
         <label><span>Day</span><select name="day">${dayOptions('')}</select></label>
         <button type="submit" class="rbf-btn rbf-btn-primary">Add to week</button>
       </form>
-      <ol class="rbf-days">${[...DAYS, ''].map(day).join('')}</ol>
+      ${count ? `<ol class="rbf-days">${[...DAYS, ''].map(day).join('')}</ol>` : ''}
     </section>`;
 }
 

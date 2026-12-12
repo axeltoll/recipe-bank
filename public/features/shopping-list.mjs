@@ -32,14 +32,7 @@ const BASIS_LABEL = {
 
 /** The list as HTML. Pure: used by mount() and by the tests. `checked` is a Set of ingredient keys. */
 export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '' } = {}) {
-  if (!list.recipes.length) {
-    return `
-      <section class="rbf rbf-shop" aria-label="${esc(title)}">
-        <header class="rbf-head"><h2>${esc(title)}</h2></header>
-        ${renderNotice(notice)}
-        <p class="rbf-empty">Plan some recipes and their ingredients show up here, merged into one list.</p>
-      </section>`;
-  }
+  if (!list.recipes.length) return ''; // nothing planned: no empty list box
   const done = list.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
   return `
     <section class="rbf rbf-shop" aria-label="${esc(title)}">
@@ -141,12 +134,11 @@ export function renderPurchaseList(purchase, checked = new Set(), {
 } = {}) {
   const pantryHtml = renderPantry(pantry, purchase.leftOut, pantryOpen);
   if (!purchase.recipes.length) {
+    // Nothing planned: no empty list. The household line and the pantry stay, they are settings.
     return `
     <section class="rbf rbf-shop rbf-purchase" aria-label="${esc(title)}">
-      <header class="rbf-head"><h2>${esc(title)}</h2></header>
       ${renderNotice(notice)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
-      <p class="rbf-empty">Add recipes to the week plan and the amounts to buy for your household show up here.</p>
       ${pantryHtml}
     </section>`;
   }

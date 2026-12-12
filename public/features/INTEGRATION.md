@@ -34,7 +34,7 @@ const week = mount(document.querySelector('#week'), { recipes: state.recipes });
 week.update({ recipes: state.recipes });
 ```
 
-Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `true`); `title` (default `'Week plan'`); `css`; `onChange(plan)`; `undoToast(label, { undo })` (called after **Remove** and **Clear week**, to offer Undo; `rb.undoToast` in the dashboard, no Undo without it).
+Options: `recipes` (required); `plan` (start from this plan instead of the stored one); `persist` (default `true`); `storageKey` (default `'rb:week-plan'`); `href(recipe)` (link for a planned recipe, default `#/r/<id>`); `showEmptyDays` (default `false`: days with no meal are not drawn, and an empty week draws no day list at all); `title` (default `'Week plan'`); `css`; `onChange(plan)`; `undoToast(label, { undo })` (called after **Remove** and **Clear week**, to offer Undo; `rb.undoToast` in the dashboard, no Undo without it).
 
 Controller: `getPlan()`, `setPlan(plan)`, `add(recipeId, day)`, `update({ recipes, plan, … })`, `destroy()`.
 
