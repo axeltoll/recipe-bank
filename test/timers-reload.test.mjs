@@ -61,7 +61,8 @@ function makeTray() {
 
 // The document answers for the page that acts (the one just opened, or the one an event was fired at).
 let current = null;
-document.querySelectorAll = (sel) => (sel === '[data-timer-tray]' ? [current.tray] : sel === '[data-timer]' ? current.tray.chips() : []);
+const liveLine = { textContent: '' }; // cook mode's own live line
+document.querySelectorAll = (sel) => (sel === '[data-timer-tray]' ? [current.tray] : sel === '[data-timer]' ? current.tray.chips() : sel === '[data-timer-live]' ? [liveLine] : []);
 
 /** A page: a fresh instance of core.js with its own listeners, tray and recipes. */
 async function openPage(recipes) {
@@ -76,7 +77,7 @@ async function openPage(recipes) {
   page.core.state.recipes = recipes;
   page.fire = (type, event) => { current = page; for (const fn of heard[type] ?? []) fn(event); };
   // What the chip says, as it reads: the time, then the place.
-  page.texts = () => tray.chips().map((c) => [c.parts['[data-timer-text]'].textContent, c.parts['[data-timer-place]'].textContent].filter(Boolean).join(' '));
+  page.texts = () => tray.chips().map((c) => [c.parts['[data-timer-text]'].textContent, c.parts['[data-timer-place]'].textContent].join(''));
   page.states = () => tray.chips().map((c) => c.dataset.state);
   return page;
 }
@@ -189,6 +190,44 @@ test('a save that fails does not stop the timer', async (t) => {
   a.fire('click', { target: stepChip(a.core, pasta, 1) });
   t.mock.timers.tick(35 * MIN);
   assert.equal(rings, 1);
+});
+
+test('a timer that could not be saved is cleared by a tap once saving works again', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  const set = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = refuse; // the quota is full
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  assert.equal(a.core.timersRunning(), true);
+  globalThis.localStorage.setItem = set; // a smaller list fits again
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  assert.equal(a.core.timersRunning(), false);
+  assert.deepEqual(a.texts(), []);
+  t.mock.timers.tick(36 * MIN);
+  assert.equal(rings, 0);
+});
+
+test("a refused timer is also told on cook mode's live line, which the toast cannot reach", async (t) => {
+  clock(t); reset();
+  liveLine.textContent = '';
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  const el = new Element();
+  el.dataset = { timer: 'pasta-bake:far:0', seconds: String(8 * 24 * 3600), label: '8 days', where: '' };
+  el.closest = () => el;
+  a.fire('click', { target: el });
+  assert.equal(a.core.timersRunning(), false);
+  assert.match(liveLine.textContent, /too far ahead/);
+});
+
+test('the header chip keeps a space between the time and the place', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  const chip = a.tray.chips()[0];
+  assert.match(chip.parts['[data-timer-place]'].textContent, /^ · Pasta Bake/);
 });
 
 test('two tabs: one ring', async (t) => {
