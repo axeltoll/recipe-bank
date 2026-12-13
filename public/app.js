@@ -15,6 +15,8 @@ import { closeCook } from './ui/cook.js';
 import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
+import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
+import { firstAnswer, sameData, STAMP } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -23,14 +25,54 @@ let current = { name: null };
 let homeScroll = 0;
 
 // ---------- data ----------
-async function load() {
+async function fetchData() {
   const [r, q] = await Promise.all([fetch(apiPath('recipes')), fetch(apiPath('queue'))]);
   if (!r.ok || !q.ok) throw new Error('API unavailable');
   const rj = await r.json();
-  state.recipes = sortRecipes(rj.recipes);
-  state.invalid = rj.invalid ?? [];
-  state.queue = (await q.json()).queue;
+  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue };
+}
+
+function apply(data) {
+  state.recipes = sortRecipes(data.recipes);
+  state.invalid = data.invalid;
+  state.queue = data.queue;
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
+}
+
+/** The copy the worker stored, with its time, or null. Any cache will do: only the worker stores these two paths. */
+async function readSaved() {
+  if (!globalThis.caches) return null;
+  const [r, q] = await Promise.all([apiPath('recipes'), apiPath('queue')].map((p) => caches.match(p, { ignoreSearch: true })));
+  if (!r || !q) return null;
+  const rj = await r.json();
+  return {
+    value: { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue },
+    at: r.headers.get(STAMP) ?? r.headers.get('date'),
+  };
+}
+
+let loads = 0; // a reload() that finishes cancels the offer of a saved copy's newer answer
+
+/**
+ * Read recipes and queue. Only `first` (the first load of the page, boot) races the saved copy: after 3 s without an
+ * answer it draws the copy the worker stored, under a "Saved copy" line (lib/saved-copy.mjs). reload() and the
+ * editor never do: they wait for the network, so a save is never hidden behind an old copy.
+ */
+async function load({ first = false } = {}) {
+  const mine = ++loads;
+  if (!first) {
+    apply(await fetchData());
+    return;
+  }
+  const { value, copy, later } = await firstAnswer({ ask: fetchData, saved: readSaved });
+  apply(value);
+  if (!copy) return;
+  showSavedCopy(copy.at);
+  later.then((fresh) => {
+    if (mine !== loads) return;
+    if (sameData(fresh, value)) hideSavedCopy();
+    else offerNewer(() => { apply(fresh); renderStats(); route(); });
+  }, () => { /* still no signal: the line stays */ });
 }
 
 // ---------- router ----------
@@ -110,6 +152,7 @@ function route() {
 /** Re-read recipes and queue (after a feature wrote a recipe file) and update the header count. */
 async function reload() {
   await load();
+  hideSavedCopy();
   renderStats();
 }
 
@@ -178,7 +221,7 @@ async function installFeatures() {
 // ---------- boot ----------
 async function boot() {
   try {
-    await load();
+    await load({ first: !booted && !featuresInstalled && loads === 0 });
   } catch {
     renderError(() => { renderLoading(); boot(); });
     return;
