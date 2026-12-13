@@ -112,6 +112,20 @@ test('junk and wrong types in storage are dropped, and never throw', () => {
   assert.deepEqual(serializeTimers(new Map([['nope', timer(NOW)], [KEY, timer(NOW + MIN)]])).map((t) => t.key), [KEY]);
 });
 
+test('pruneTimers drops what is past its keep time and nothing else', async () => {
+  const { pruneTimers } = await import('../lib/timers.mjs');
+  const m = new Map([
+    ['a:told-fresh:0', timer(NOW - 30 * MIN, { done: true })],
+    ['a:told-old:0', timer(NOW - 61 * MIN, { done: true })],
+    ['a:late-kept:0', timer(NOW - 23 * H, { done: true, late: true })],
+    ['a:late-old:0', timer(NOW - 25 * H, { done: true, late: true })],
+    ['a:running:0', timer(NOW + 5 * MIN)],
+    ['a:far:0', timer(NOW + 8 * D)],
+  ]);
+  assert.deepEqual([...pruneTimers(m, NOW).keys()], ['a:told-fresh:0', 'a:late-kept:0', 'a:running:0']);
+  assert.equal(m.size, 6, 'a new map, the old one is not changed');
+});
+
 test('a timer that could not be saved survives a merge with what is stored', () => {
   const memory = new Map([[KEY, { ...timer(NOW + MIN), unsaved: true }], ['a:gone:0', timer(NOW + MIN)]]);
   const stored = readTimers([entry('b:x:0', NOW + MIN)], NOW);
@@ -155,6 +169,8 @@ test('the header tray, the shell, the offline wait and the rule-8 text are wired
   const html = await read('public', 'index.html');
   assert.match(html, /<div class="timer-tray head-timers" id="head-timers"[^>]*data-timer-tray[^>]*data-head-timers><\/div>/);
   const css = await read('public', 'styles.css');
+  assert.match(css, /\.head-timers \.timer:focus-visible \{[^}]*outline-offset: -2px;[^}]*box-shadow: none/, 'the scrolling row does not clip the focus ring');
+  assert.match(css.slice(css.indexOf('@media print')), /\.timer-note[^{]*\{ display: none !important/, 'print leaves the note out');
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(var\(--nav-h\) \+ var\(--tap\)/, 'the sticky header grows by the tray row');
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(64px/, 'and not at desktop, where it shares the row');
   assert.match(await read('public', 'sw.js'), /'\/lib\/timers\.mjs'/);

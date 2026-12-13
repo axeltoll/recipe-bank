@@ -39,7 +39,7 @@ function makeTray() {
     dataset: { headTimers: '' },
     html: '',
     closest: () => null,
-    contains: () => false,
+    contains: (el) => tray.chips().includes(el),
     chips() {
       if (drawn !== tray.html) {
         drawn = tray.html;
@@ -259,4 +259,82 @@ test('a header chip starts with the time, then the place, which is its own part 
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.timer-place \{[^}]*overflow: hidden; text-overflow: ellipsis; white-space: nowrap/);
   assert.match(css, /\.timer-place \{[^}]*max-width: \d+ch/);
+});
+
+test('a timer another tab cancelled does not ring here, and leaves the tray', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  const b = await openPage([pasta]);
+  b.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  b.fire('storage', { key: 'rb:timers' }); // B knows the timer
+  assert.equal(b.tray.chips().length, 1);
+  a.fire('click', { target: a.tray.chips()[0] }); // A cancels it; B hears nothing
+  assert.equal(JSON.parse(disk.get('rb:timers')).length, 0);
+  b.fire('keydown', {}); // B is the page on screen
+  t.mock.timers.tick(36 * MIN);
+  assert.equal(rings, 0, 'no ring');
+  assert.equal(dom.get('toast').textContent, '', 'no toast');
+  assert.equal(b.tray.chips().length, 0, 'and it is gone from the tray');
+  assert.equal(b.core.timersRunning(), false);
+});
+
+test('a timer that was pruned elsewhere does not ring here either, but one whose storage cannot be read does', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  disk.set('rb:timers', '[]'); // pruned by another tab
+  t.mock.timers.tick(36 * MIN);
+  assert.equal(rings, 0);
+  const b = await openPage([pasta]);
+  b.core.restoreTimers();
+  b.fire('click', { target: stepChip(b.core, pasta, 1) });
+  blocked = true; // from now on storage cannot be read
+  t.mock.timers.tick(36 * MIN);
+  assert.equal(rings, 1, 'only this page can tell');
+});
+
+test('the header chip of a done timer gets its recipe title when the route changes', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  t.mock.timers.setTime(START + 45 * MIN);
+  location.hash = '#/r/pasta-bake';
+  t.after(() => { location.hash = ''; });
+  const b = await openPage([pasta]);
+  b.core.restoreTimers();
+  assert.deepEqual(b.texts(), ['35 min done · step 2'], 'on its own page the title is left out');
+  location.hash = '#/';
+  b.core.paintTimers(); // what route() does
+  assert.deepEqual(b.texts(), ['35 min done · Pasta Bake · step 2']);
+  const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  const route = app.slice(app.indexOf('function route()'), app.indexOf('/** Re-read recipes'));
+  assert.match(route, /paintTimers\(\)/, 'route() redraws the timers');
+});
+
+test('a chip that leaves the header tray hands focus back without scrolling the page', async (t) => {
+  clock(t); reset();
+  const calls = [];
+  dom.get('view').focus = (opts) => calls.push(opts);
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  const chip = a.tray.chips()[0];
+  document.activeElement = chip;
+  a.fire('click', { target: chip }); // dismiss it
+  assert.equal(a.tray.chips().length, 0);
+  assert.equal(calls.length, 1, 'focus moved on');
+  assert.deepEqual(calls[0], { preventScroll: true });
+});
+
+test('each way a timer is refused has its own plain message', async () => {
+  const lib = await import('../lib/timers.mjs');
+  const said = ['far', 'many', 'bad'].map((r) => lib.refusalMessage?.(r));
+  assert.equal(new Set(said).size, 3, JSON.stringify(said));
+  assert.match(said[0], /far/);
+  assert.match(said[1], /20/);
+  assert.doesNotMatch(said[2], /far/);
 });
