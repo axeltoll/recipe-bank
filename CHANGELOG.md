@@ -47,6 +47,9 @@ Fixes from the review of 0.2.0.
   Saving one form keeps what is typed in the others, and budget and household follow a save in another tab.
 - **Search and filters.** "jalapeno" finds jalapeño, commas separate words, and a creator is found by handle. The × on
   a Without, tag or nutrition chip takes out that one condition, not its whole section.
+- **Search word forms.** "eggs", "lemons", "buns" and "scallions" find the singular and the other way round, and a few pairs
+  mean the same (yogurt and yoghurt, cilantro and coriander, scallion and spring onion, chili and chilli, ground beef
+  and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may

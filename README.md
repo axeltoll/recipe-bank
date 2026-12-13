@@ -12,7 +12,7 @@ Me, first: I save a lot of cooking videos and could never find the one I wanted,
 
 ## What it does
 
-- **Filter by ingredient.** Pick ingredients and switch between *Has all* and *Has any*, or search by dish or creator. *Without* hides recipes with pork, nuts or whatever you're out of (it goes by the ingredient list, so it is not an allergy check); tag chips and a minimum protein / maximum calories filter cover recipes that state their macros.
+- **Filter by ingredient.** Pick ingredients and switch between *Has all* and *Has any*, or search by dish or creator ("eggs" finds egg, "cilantro" finds coriander). *Without* hides recipes with pork, nuts or whatever you're out of (it goes by the ingredient list, so it is not an allergy check); tag chips and a minimum protein / maximum calories filter cover recipes that state their macros.
 - **Cook from the video.** Each recipe embeds the original video where the platform allows it. Most steps have a timestamp (a "play from here" button on YouTube), and you can tick off ingredients as you go.
 - **Cook mode.** One step at a time in large type, laid out for a phone in one hand: ingredients, the video and Back / Next sit at the bottom, the screen is kept awake where the browser allows it (with a switch to turn that off), and a step that states a duration gets a kitchen timer.
 - **Serving scaling.** Scale plain numbers and units (fractions, ranges, decimals); amounts given in words stay as they are, and every scaled amount is marked. With a household profile, one button scales a recipe to your household.
