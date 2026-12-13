@@ -8,6 +8,14 @@ import { makeRecipe } from './helpers/bank.mjs';
 installUiResolver();
 const dom = installBrowser(['view', 'toast', 'stats', 'cook']);
 const { document } = dom;
+// The saved timers are kept, as a browser's storage does; the other keys (the step cook mode was at) are forgotten, as before.
+const kept = new Map();
+const keeps = (k) => k === 'rb:timers';
+globalThis.localStorage = {
+  getItem: (k) => (keeps(k) ? kept.get(k) ?? null : null),
+  setItem: (k, v) => { if (keeps(k)) kept.set(k, String(v)); },
+  removeItem: (k) => kept.delete(k),
+};
 globalThis.window = globalThis;
 document.body = { contains: () => false, isConnected: true };
 document.activeElement = document.body;

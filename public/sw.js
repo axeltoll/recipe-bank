@@ -16,7 +16,8 @@
 // v6: ui/offline.js exports reloadOnNewWorker. v7: ui/press.js and lib/press.mjs are new.
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
-const VERSION = 'v10';
+// v12: lib/timers.mjs is new and ui/core.js exports restoreTimers (kitchen timers survive a reload).
+const VERSION = 'v12';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -73,6 +74,7 @@ const SHELL = [
   '/lib/filter.mjs',
   '/lib/nav.mjs',
   '/lib/press.mjs',
+  '/lib/timers.mjs',
   '/lib/hub.mjs',
   '/lib/plan.mjs',
   '/lib/today.mjs',

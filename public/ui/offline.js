@@ -82,7 +82,7 @@ const RELOADED = 'rb:sw-reloaded';
  * doing (an editor draft still asks through `beforeunload`). A page that had no worker (offline just switched on)
  * keeps running. `session` records the reload time, so a worker that keeps changing cannot reload the page in a loop:
  * a reload within `guardMs` of the last one is put off to a later route change. So is one while `busy()`: kitchen
- * timers live in memory, and a reload would end them without a word.
+ * timers survive a reload, but a reload would silence the ring until the next tap.
  */
 export function reloadOnNewWorker(container, {
   reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,

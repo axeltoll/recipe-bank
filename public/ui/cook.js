@@ -4,7 +4,7 @@
 import { flattenSteps, withShownAmounts, saveStep, resumeStep, stepNames } from '/lib/catalog.mjs';
 import { clampIndex } from '/lib/nav.mjs';
 import { esc, mmss } from '/lib/format.mjs';
-import { $, $$, store, emit, icon, timerChips, paintTimers } from './core.js';
+import { $, $$, store, emit, icon, timerChips, paintTimers, TIMER_NOTE } from './core.js';
 
 const WAKE_KEY = 'rb:wake'; // false = the reader switched "Keep screen on" off; anything else = on
 const dlg = $('#cook');
@@ -86,6 +86,7 @@ function renderShell() {
           <p class="cook-text" id="cook-text"></p>
         </div>
         <div class="cook-timers" id="cook-timers"></div>
+        <p class="timer-note" id="cook-timer-note" hidden>${TIMER_NOTE}</p>
       </section>
     </div>
     <div class="cook-foot">
@@ -112,6 +113,7 @@ function renderStep() {
 
   // The same keys as the recipe page (recipe id, name of the step): one timer, shown in both.
   $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${stepNames(recipe)[index]}`, s.text, `Step ${s.n}`);
+  $('#cook-timer-note').hidden = !$('#cook-timers').innerHTML;
   paintTimers();
 
   const watch = $('#cook-watch');
