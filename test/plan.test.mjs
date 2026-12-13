@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   DAYS, emptyPlan, normalizePlan, addToPlan, removeFromPlan, moveInPlan, isPlanned, planByDay, planRecipes,
-  aisleOf, shoppingList, shoppingListForPlan, shoppingListText, lineAmount,
+  aisleOf, shoppingList, shoppingListForPlan, shoppingListText, lineAmount, productName,
 } from '../lib/plan.mjs';
 
 const ing = (item, key, amount, basis = amount == null ? 'unstated' : 'spoken') => ({ item, key, amount, basis });
@@ -181,12 +181,12 @@ test('shoppingListText reads well, and leaves out ticked items', () => {
     'Fruit and veg:',
     '- garlic:',
     '    2 cloves, Alpha (Main)',
-    '    1 clove, Alpha (Sauce)',
+    '    Garlic, grated: 1 clove, Alpha (Sauce)',
     '',
     'Meat and fish:',
     '- chicken:',
-    '    800g, Alpha',
-    '    2 per person, Beta',
+    '    Chicken thighs: 800g, Alpha',
+    '    Chicken breast: 2 per person, Beta',
     '',
     'Oils, sauces and tins:',
     '- soy sauce: 2 tbsp, Alpha',
@@ -216,4 +216,85 @@ test('a list over every real recipe keeps every ingredient line', async () => {
   // Every key in the bank today has a real aisle; add new keys to AISLE_KEYS in lib/plan.mjs.
   const other = list.groups.find((g) => g.aisle === 'other');
   assert.equal(other, undefined, `keys without an aisle: ${other?.items.map((i) => i.key).join(', ')}`);
+});
+
+const one = (id, title, ...ingredients) => ({ id, title, components: [{ name: 'Main', steps: [], ingredients }] });
+
+test('productName: the item as written, or nothing when it adds no word to the key', () => {
+  assert.equal(productName('Chicken breasts', 'chicken'), 'Chicken breasts');
+  assert.equal(productName('Boneless chicken thighs, cut into cubes', 'chicken'), 'Boneless chicken thighs, cut into cubes');
+  assert.equal(productName('Lean chicken mince (5% fat or less)', 'chicken'), 'Lean chicken mince (5% fat or less)');
+  assert.equal(productName('Garlic', 'garlic'), '');
+  assert.equal(productName('GARLIC', 'garlic'), '');
+  assert.equal(productName('Parmesan', 'parmesan'), '');
+  assert.equal(productName('Onions', 'onion'), '');
+  assert.equal(productName('Tomatoes', 'tomato'), '');
+  assert.equal(productName('Eggs', 'egg'), '');
+  assert.equal(productName('Berries', 'berry'), '');
+  assert.equal(productName('Peaches', 'peach'), '');
+  assert.equal(productName('Crème fraîche', 'creme fraiche'), '');
+  assert.equal(productName('Garlic, grated', 'garlic'), 'Garlic, grated');
+  assert.equal(productName('Soy sauce', 'soy sauce'), '');
+  assert.equal(productName(undefined, 'garlic'), '');
+});
+
+test('shoppingListText names the product first, as written, with the amount after the colon', () => {
+  const list = shoppingList([
+    one('pasta-bake', 'Feta & Chicken Pasta Bake', ing('Chicken breasts', 'chicken', '600g'), ing('Cinnamon sticks', 'cinnamon', null)),
+    one('wraps', 'Sheet Pan Chicken Kebab Wraps', ing('Lean chicken mince (5% fat or less)', 'chicken', '1kg')),
+  ]);
+  assert.equal(shoppingListText(list), [
+    'Shopping list',
+    'For: Feta & Chicken Pasta Bake; Sheet Pan Chicken Kebab Wraps',
+    '',
+    'Meat and fish:',
+    '- chicken:',
+    '    Chicken breasts: 600g, Feta & Chicken Pasta Bake',
+    '    Lean chicken mince (5% fat or less): 1kg, Sheet Pan Chicken Kebab Wraps',
+    '',
+    'Other:',
+    '- cinnamon:',
+    '    Cinnamon sticks: amount not given, Feta & Chicken Pasta Bake',
+  ].join('\n'));
+});
+
+test('shoppingListText: an item equal to its key, or differing by a plural only, stays a plain line', () => {
+  const list = shoppingList([one('r', 'R', ing('Garlic', 'garlic', '2 cloves'), ing('Onions', 'onion', '2'))]);
+  const text = shoppingListText(list);
+  assert.match(text, /^- garlic: 2 cloves, R$/m);
+  assert.match(text, /^- onion: 2, R$/m);
+});
+
+test('shoppingListText: a product is named once per source, and a ticked key is absent', () => {
+  const list = shoppingList([
+    one('a', 'A', ing('Chicken breasts', 'chicken', '600g')),
+    one('b', 'B', ing('Chicken breasts', 'chicken', '400g')),
+  ]);
+  const text = shoppingListText(list);
+  assert.match(text, /^ {4}Chicken breasts: 600g, A\n {4}Chicken breasts: 400g, B$/m);
+  const ticked = shoppingListText(list, { checked: new Set(['chicken']) });
+  assert.doesNotMatch(ticked, /chicken/i);
+});
+
+test('over every real recipe, no copied line repeats its product inside its own amount', async () => {
+  const dir = resolve(import.meta.dirname, '..', 'recipes');
+  const recipes = [];
+  for (const f of (await readdir(dir)).filter((f) => f.endsWith('.json'))) recipes.push(JSON.parse(await readFile(join(dir, f), 'utf8')));
+  const list = shoppingList(recipes);
+  const text = shoppingListText(list).split('\n');
+  let named = 0;
+  for (const g of list.groups) {
+    for (const it of g.items) {
+      for (const l of it.lines) {
+        const name = productName(l.item, it.key);
+        if (!name) continue;
+        named += 1;
+        const prefix = `    ${name}: `;
+        const found = text.filter((t) => t.startsWith(prefix) && t.includes(`${lineAmount(l)}, ${l.title}`));
+        assert.ok(found.length >= 1, `${it.key}: ${name}`);
+        for (const t of found) assert.equal(t.toLowerCase().split(name.toLowerCase()).length - 1, 1, t);
+      }
+    }
+  }
+  assert.ok(named > 100, `only ${named} named lines`);
 });

@@ -434,10 +434,10 @@ test('purchaseListText: grouped by aisle, flags spelled out, ticked items and pa
     '- onion: ½ large',
     '',
     'Meat and fish:',
-    '- chicken: 400 g',
+    '- chicken: 400 g (Chicken thighs)',
     '',
     'Pasta, rice and baking:',
-    '- rice: ¾ cup',
+    '- rice: ¾ cup (Basmati rice)',
     '',
     'Oils, sauces and tins:',
     '- coconut milk: ½ can',
@@ -577,4 +577,66 @@ test('parseMeasure reads thousands commas with a decimal point as one number', (
   assert.equal(parseMeasure('1,500.5 g').lo, 1500.5);
   assert.equal(parseMeasure('1,500.5 g').unit, 'g');
   assert.equal(parseMeasure('1,5 dl').lo, 1.5);
+});
+
+const butter = (amountA, amountB) => [
+  recipe('a', '2', [ing('Light butter', 'butter', amountA)], 'Recipe A'),
+  recipe('b', '2', [ing('Extra butter', 'butter', amountB)], 'Recipe B'),
+];
+
+test('purchaseListText: the household list names each product that has an amount, then the ones without', () => {
+  const pasta = recipe('pasta', '4', [ing('Chicken breasts', 'chicken', '600g')], 'Feta & Chicken Pasta Bake');
+  const bowls = recipe('bowls', '4', [ing('Boneless chicken thighs, cut into cubes', 'chicken', '640g')], 'Tandoori Bowls');
+  const text = purchaseListText(purchaseList(plan('pasta', 'bowls'), [pasta, bowls], adults(2)));
+  assert.match(text, /^- chicken: 620 g\n {4}Chicken breasts: 300 g\n {4}Boneless chicken thighs, cut into cubes: 320 g$/m);
+
+  const some = purchaseListText(purchaseList(plan('a', 'b'), butter('100g', null), adults(2)));
+  assert.match(some, /^- butter: 100 g\n {4}Light butter: 100 g\n {4}amount not given: Extra butter$/m);
+  const split = purchaseListText(purchaseList(plan('a'), [
+    recipe('a', '2', [ing('Light butter', 'butter', '100g'), ing('Extra butter', 'butter', null), ing('Salted butter', 'butter', null)], 'Recipe A'),
+  ], adults(2)));
+  assert.match(split, /^ {4}amount not given: Extra butter; Salted butter$/m);
+});
+
+test('purchaseListText: one product, or none with an amount, is one line with the names behind it', () => {
+  const same = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Light butter', 'butter', '50g')], 'Recipe A'),
+    recipe('b', '2', [ing('Light butter', 'butter', '50g')], 'Recipe B'),
+  ], adults(2)));
+  assert.match(same, /^- butter: 100 g \(Light butter\)$/m);
+  assert.doesNotMatch(same, /^ {4}/m);
+
+  const none = purchaseListText(purchaseList(plan('a', 'b'), butter(null, null), adults(2)));
+  assert.match(none, /^- butter: amount not given \(Light butter; Extra butter\) \(check: amount not given\)$/m);
+
+  const plain = purchaseListText(purchaseList(plan('a'), [recipe('a', '2', [ing('Onions', 'onion', '2')], 'Recipe A')], adults(2)));
+  assert.match(plain, /^- onion: 2$/m);
+  const key = purchaseListText(purchaseList(plan('a'), [recipe('a', '2', [ing('Garlic', 'garlic', '2 cloves')], 'Recipe A')], adults(2)));
+  assert.match(key, /^- garlic: 2 cloves$/m);
+});
+
+test('purchaseListText: a ticked key stays out, with its product lines', () => {
+  const p = purchaseList(plan('a', 'b'), butter('100g', '50g'), adults(2));
+  assert.match(purchaseListText(p), /^ {4}Light butter: 100 g\n {4}Extra butter: 50 g$/m);
+  assert.doesNotMatch(purchaseListText(p, { checked: new Set(['butter']) }), /butter/i);
+});
+
+test('over every real recipe, no household line repeats its product inside its own amount', async () => {
+  const dir = resolve(import.meta.dirname, '..', 'recipes');
+  const recipes = [];
+  for (const f of (await readdir(dir)).filter((f) => f.endsWith('.json'))) recipes.push(JSON.parse(await readFile(join(dir, f), 'utf8')));
+  const p = purchaseList(plan(...recipes.map((r) => r.id)), recipes, adults(2));
+  const lines = purchaseListText(p).split('\n');
+  let named = 0;
+  for (const it of items(p)) {
+    for (const prod of it.products) {
+      if (!prod.product) continue;
+      named += 1;
+      if (prod.amount != null) assert.equal(prod.amount.toLowerCase().includes(prod.product.toLowerCase()), false, `${it.key}: ${prod.amount}`);
+      const own = lines.filter((t) => t.includes(prod.product));
+      assert.ok(own.length >= 1, `${it.key}: ${prod.product}`);
+      for (const t of own) assert.equal(t.split(prod.product).length - 1, 1, t);
+    }
+  }
+  assert.ok(named > 100, `only ${named} named products`);
 });
