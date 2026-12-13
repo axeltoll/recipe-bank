@@ -330,7 +330,9 @@ export function paintTimers(now = Date.now()) {
     const focused = tray.contains(document.activeElement) ? document.activeElement.dataset.timer : null;
     tray.innerHTML = keys.map((k) => {
       const t = timers.get(k);
-      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span></button>`;
+      // The header chip puts the time first and lets the place shorten (CSS), so the time is never the part that is cut.
+      const place = tray.dataset.headTimers !== undefined ? '<span class="timer-place" data-timer-place></span>' : '';
+      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span>${place}</button>`;
     }).join('');
     // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
     if (focused != null) {
@@ -342,12 +344,18 @@ export function paintTimers(now = Date.now()) {
     const t = timers.get(el.dataset.timer);
     const state = !t ? 'idle' : t.done ? 'done' : 'running';
     const left = t ? Math.max(0, Math.ceil((t.ends - now) / 1000)) : 0;
-    const place = el.closest('[data-timer-tray]') ? timerPlace(el.dataset.timer, el.dataset.where) : '';
-    const prefix = place ? `${place} · ` : '';
+    const tray = el.closest('[data-timer-tray]');
+    const place = tray ? timerPlace(el.dataset.timer, el.dataset.where) : '';
+    const time = state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`;
     el.dataset.state = state;
     setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state]);
-    setText(el.querySelector('[data-timer-text]'),
-      prefix + (state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`));
+    if (tray?.dataset.headTimers !== undefined) {
+      // Header: "34:56 · Pasta Bake · step 2", the place last and shortened by CSS; the text stays whole for a screen reader.
+      setText(el.querySelector('[data-timer-text]'), time);
+      setText(el.querySelector('[data-timer-place]'), place ? `· ${place.replace(/(^|· )Step /, '$1step ')}` : '');
+    } else {
+      setText(el.querySelector('[data-timer-text]'), (place ? `${place} · ` : '') + time);
+    }
   }
 }
 

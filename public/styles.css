@@ -682,6 +682,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: var(--s-2);
 }
 .head-timers .timer { flex: none; }
+/* The time comes first and always shows; a long recipe title shortens instead (the text stays whole for a screen reader). */
+.timer-place { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 :root:has(.head-timers:not(:empty)) { --head-h: calc(var(--nav-h) + var(--tap) + var(--s-2) + env(safe-area-inset-top, 0px)); }
 
 .callout { padding: var(--s-4); border-radius: var(--r-md); }

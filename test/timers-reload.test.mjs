@@ -1,6 +1,7 @@
 // Kitchen timers across a reload and across tabs (public/ui/core.js with lib/timers.mjs). A reload is a new instance of
 // the module that finds what the old one saved; a second tab is a second instance beside the first.
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
@@ -43,7 +44,7 @@ function makeTray() {
       if (drawn !== tray.html) {
         drawn = tray.html;
         chips = drawn.split('<button').slice(1).map((b) => {
-          const chip = Object.assign(new Element(), { dataset: dataOf(b), parts: { '[data-timer-say]': { textContent: '' }, '[data-timer-text]': { textContent: '' } } });
+          const chip = Object.assign(new Element(), { dataset: dataOf(b), parts: { '[data-timer-say]': { textContent: '' }, '[data-timer-text]': { textContent: '' }, '[data-timer-place]': { textContent: '' } } });
           chip.querySelector = (sel) => chip.parts[sel];
           chip.closest = (sel) => (sel === '[data-timer]' ? chip : sel === '[data-timer-tray]' ? tray : null);
           chip.focus = () => {};
@@ -73,7 +74,8 @@ async function openPage(recipes) {
   page.core = await import(`../public/ui/core.js?page=${openPage.n = (openPage.n ?? 0) + 1}`);
   page.core.state.recipes = recipes;
   page.fire = (type, event) => { current = page; for (const fn of heard[type] ?? []) fn(event); };
-  page.texts = () => tray.chips().map((c) => c.parts['[data-timer-text]'].textContent);
+  // What the chip says, as it reads: the time, then the place.
+  page.texts = () => tray.chips().map((c) => [c.parts['[data-timer-text]'].textContent, c.parts['[data-timer-place]'].textContent].filter(Boolean).join(' '));
   page.states = () => tray.chips().map((c) => c.dataset.state);
   return page;
 }
@@ -101,14 +103,14 @@ test('a reload after 10 minutes shows 25:00 and running, with the recipe title',
   a.core.restoreTimers();
   a.fire('click', { target: stepChip(a.core, pasta, 1) });
   assert.equal(a.core.timersRunning(), true);
-  assert.deepEqual(a.texts(), ['Pasta Bake · Step 2 · 35:00']);
+  assert.deepEqual(a.texts(), ['35:00 · Pasta Bake · step 2']);
   assert.ok(disk.has('rb:timers'), 'saved');
 
   t.mock.timers.setTime(START + 10 * MIN); // the page is reloaded: a new instance, the old one is gone
   const b = await openPage([pasta]);
   b.core.restoreTimers();
   assert.equal(b.core.timersRunning(), true);
-  assert.deepEqual(b.texts(), ['Pasta Bake · Step 2 · 25:00'], 'the title is there at once, because boot restores after the recipes');
+  assert.deepEqual(b.texts(), ['25:00 · Pasta Bake · step 2'], 'the title is there at once, because boot restores after the recipes');
   assert.deepEqual(b.states(), ['running']);
   assert.equal(dom.get('toast').textContent, '', 'nothing to tell');
   assert.equal(rings, 0);
@@ -152,7 +154,7 @@ test('a timer ended 3 hours ago that nobody told is told on return, with its sto
   const b = await openPage([]); // the recipe was deleted meanwhile
   b.core.restoreTimers();
   assert.equal(dom.get('toast').textContent, 'Pasta Bake, step 2: 35 min ended 3 h ago');
-  assert.deepEqual(b.texts(), ['Pasta Bake · Step 2 · 35 min done']);
+  assert.deepEqual(b.texts(), ['35 min done · Pasta Bake · step 2']);
 });
 
 test('blocked storage: the timer still runs and rings, as it did before', async (t) => {
@@ -162,7 +164,7 @@ test('blocked storage: the timer still runs and rings, as it did before', async 
   a.core.restoreTimers();
   a.fire('click', { target: stepChip(a.core, pasta, 1) });
   assert.equal(a.core.timersRunning(), true);
-  assert.deepEqual(a.texts(), ['Pasta Bake · Step 2 · 35:00']);
+  assert.deepEqual(a.texts(), ['35:00 · Pasta Bake · step 2']);
   t.mock.timers.tick(35 * MIN);
   assert.equal(rings, 1);
   assert.match(dom.get('toast').textContent, /^Timer done: 35 min/);
@@ -240,4 +242,21 @@ test('after a reload any tap arms the sound, pointerdown or click', async (t) =>
   made.length = 0;
   idle.fire('click', { target: {} });
   assert.equal(made.length, 0, 'nothing to ring: no sound is prepared');
+});
+
+test('a header chip starts with the time, then the place, which is its own part for the CSS to shorten', async (t) => {
+  clock(t); reset();
+  const long = makeRecipe('feta', 3, { title: 'Feta & Chicken Pasta Bake with a Very Long Name', components: pasta.components });
+  const a = await openPage([long]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, long, 1) });
+  t.mock.timers.tick(4_000);
+  const [chip] = a.tray.chips();
+  assert.match(chip.parts['[data-timer-text]'].textContent, /^34:56$/, 'the time alone, first');
+  assert.equal(chip.parts['[data-timer-place]'].textContent, '· Feta & Chicken Pasta Bake with a Very Long Name · step 2', 'the whole place is in the text');
+  assert.match(a.texts()[0], /^34:56 · Feta/);
+  assert.match(a.tray.html, /<span data-timer-text><\/span><span class="timer-place" data-timer-place>/, 'the time comes before the place in the markup');
+  const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.timer-place \{[^}]*overflow: hidden; text-overflow: ellipsis; white-space: nowrap/);
+  assert.match(css, /\.timer-place \{[^}]*max-width: \d+ch/);
 });
