@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { stem, wordForms, SAME } from '../lib/words.mjs';
+import { stem, wordForms, SAME, PHRASE_WORDS } from '../lib/words.mjs';
 import { matchesText, matchesSearch, searchText } from '../lib/filter.mjs';
 
 const finds = (text, q) => matchesText(text, q);
@@ -19,11 +19,15 @@ test('stem: one singular form (rule 3)', () => {
 });
 
 test('wordForms: singular words with a space at both ends, and the blanked phrases (rule 5)', () => {
-  assert.equal(wordForms('Two Eggs, fried'), ' two egg fried ');
+  assert.equal(wordForms('Two Eggs, fried'), ' two egg | fried ');
+  assert.equal(wordForms('Ground black pepper, chicken'), ' ground | chicken ');
+  assert.equal(wordForms('1.5 kg beef. Mince it'), ' 1 5 kg beef | mince it ');
   assert.equal(wordForms(''), '  ');
   assert.ok(!wordForms('1 tbsp olive oil').includes('olive'));
   assert.ok(!wordForms('black pepper and White Pepper, cayenne pepper').includes('pepper'));
   assert.ok(wordForms('red pepper flakes').includes(' pepper '));
+  assert.ok(!wordForms('olive-oil spray, black  pepper').includes('olive'));
+  assert.ok(!wordForms('olive-oil spray, black  pepper').includes('pepper'));
 });
 
 test('rule 2: whole words match in one form on both sides', () => {
@@ -80,6 +84,33 @@ test('rule 4: only whole phrases, so a part of one does not match', () => {
   assert.ok(!finds('Spring rolls', 'scallion'));
   assert.ok(!finds('Green beans', 'scallion'));
   assert.ok(!finds('Rocketship', 'arugula'));
+});
+
+test('a phrase does not run over punctuation, a blanked phrase or from one field into the next', () => {
+  assert.ok(!finds('Freshly ground black pepper, chicken breast', 'minced chicken'));
+  assert.ok(!finds('Freshly ground black pepper chicken breast', 'minced chicken'));
+  assert.ok(!finds('Cumin, ground. Beef stock', 'beef mince'));
+  const r = { title: 'Spice rub, ground', summary: '', tags: ['beef'], components: [] };
+  assert.ok(!matchesSearch(r, 'minced beef'), 'title and tag are separate fields');
+  assert.ok(matchesSearch(r, 'ground beef'), 'typed words still match one by one');
+  assert.ok(finds('Freshly ground black pepper, chicken breast', 'ground chicken'), 'rule 1 is untouched');
+});
+
+test('a typed accent counts on whole words too', () => {
+  assert.ok(!finds('cafe', 'café'));
+  assert.ok(!finds('rose water', 'rosé'));
+  assert.ok(!finds('ol', 'öl'));
+  assert.ok(finds('Café au lait', 'café'));
+  assert.ok(finds('Jalapeños', 'jalapeño'));
+  assert.ok(finds('Jalapeño', 'jalapeños'));
+  assert.ok(finds('jalapenos', 'jalapeno'));
+  assert.ok(finds('Two jalapeños', 'jalapeno'));
+});
+
+test('search tries phrases as long as the longest one in SAME', () => {
+  const longest = Math.max(...SAME.flat().map((p) => p.split(' ').length));
+  assert.equal(PHRASE_WORDS, longest);
+  assert.ok(PHRASE_WORDS >= 2);
 });
 
 test('words typed apart still match as before, also when the phrase is absent', () => {
