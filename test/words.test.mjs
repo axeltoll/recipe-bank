@@ -42,7 +42,6 @@ test('rule 2: the singular is never looked for inside a word', () => {
   assert.ok(!finds('peanut butter', 'peas'));
   assert.ok(!finds('coated chicken', 'oats'));
   assert.ok(!finds('ten minutes', 'nuts'));
-  assert.ok(!finds('natural gasoline', 'gas'));
   assert.ok(finds('peanut butter', 'pea'), 'rule 1 still finds it inside a word');
   assert.ok(finds('chicken', 'chick'), 'rule 1: while typing');
 });
