@@ -6,6 +6,7 @@
 //   /api/recipes(.json)                      network first, the cached copy or an empty list when offline (the editor
 //                                            and pack import change it, so a cached copy must never hide a save)
 //   /api/queue(.json)                        network first, the cached copy or an empty queue when offline
+//                                            Stored answers carry `x-rb-saved: <ISO time>`: a saved copy (lib/saved-copy.mjs)
 //   everything else (writes, other origins: video embeds, thumbnails, fonts)  left to the network
 //
 // Bump VERSION when the list of shell files changes.
@@ -16,7 +17,8 @@
 // v6: ui/offline.js exports reloadOnNewWorker. v7: ui/press.js and lib/press.mjs are new.
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
-const VERSION = 'v10';
+// v13: lib/saved-copy.mjs and ui/saved.js are new; stored answers carry x-rb-saved.
+const VERSION = 'v13';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -38,6 +40,7 @@ const SHELL = [
   '/ui/add.js',
   '/ui/theme.js',
   '/ui/offline.js',
+  '/ui/saved.js',
   '/features/index.js',
   '/features/filters-feature.js',
   '/features/scale-feature.js',
@@ -83,6 +86,7 @@ const SHELL = [
   '/lib/migrate.mjs',
   '/lib/draft.mjs',
   '/lib/purchase.mjs',
+  '/lib/saved-copy.mjs',
 ];
 
 // The local server serves /api/recipes; the static build serves /api/recipes.json.
@@ -107,6 +111,16 @@ function policy(method, url, origin) {
   return SHELL.includes(u.pathname) ? 'shell' : 'network';
 }
 
+// A stored answer carries the time it was stored (lib/saved-copy.mjs reads it on the page). A live answer never does.
+const STAMP = 'x-rb-saved';
+
+/** A copy of an answer for the data cache, stamped with now. The caller keeps the answer it hands to the page. */
+function stamped(res) {
+  const headers = new Headers(res.headers);
+  headers.set(STAMP, new Date().toISOString());
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
 
 /**
@@ -128,7 +142,7 @@ async function fill() {
   const data = await caches.open(DATA_CACHE);
   await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
     const res = await fetch(path).catch(() => null);
-    if (res?.ok && isJson(res)) return data.put(path, res);
+    if (res?.ok && isJson(res)) return data.put(path, stamped(res));
     // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
     const older = await caches.match(path);
     return older && data.put(path, older);
@@ -189,7 +203,7 @@ async function networkFirst(event, kind) {
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
   if (res.ok && cache) {
     try {
-      await cache.put(event.request, res.clone());
+      await cache.put(event.request, stamped(res.clone()));
     } catch { /* keep the answer; the next visit tries to cache it again */ }
   }
   return res;
