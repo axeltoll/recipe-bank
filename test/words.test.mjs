@@ -96,6 +96,15 @@ test('a phrase does not run over punctuation, a blanked phrase or from one field
   assert.ok(finds('Freshly ground black pepper, chicken breast', 'ground chicken'), 'rule 1 is untouched');
 });
 
+test('the break marker is never a word', () => {
+  assert.ok(!finds('Chicken, beef. Rice', '|'));
+  assert.ok(!finds('Chicken and beef', '|'));
+  assert.ok(!finds('Chicken, beef', 'chicken | beef'));
+  const r = { title: 'Chicken', summary: 'Beef', components: [] };
+  assert.ok(!matchesSearch(r, '|'), 'fields are joined by the marker');
+  assert.ok(matchesSearch(r, 'chicken beef'));
+});
+
 test('a typed accent counts on whole words too', () => {
   assert.ok(!finds('cafe', 'café'));
   assert.ok(!finds('rose water', 'rosé'));
