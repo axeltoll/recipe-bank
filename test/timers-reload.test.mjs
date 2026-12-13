@@ -293,7 +293,7 @@ test('a header chip starts with the time, then the place, which is its own part 
   t.mock.timers.tick(4_000);
   const [chip] = a.tray.chips();
   assert.match(chip.parts['[data-timer-text]'].textContent, /^34:56$/, 'the time alone, first');
-  assert.equal(chip.parts['[data-timer-place]'].textContent, '· Feta & Chicken Pasta Bake with a Very Long Name · step 2', 'the whole place is in the text');
+  assert.equal(chip.parts['[data-timer-place]'].textContent, ' · Feta & Chicken Pasta Bake with a Very Long Name · step 2', 'the whole place is in the text');
   assert.match(a.texts()[0], /^34:56 · Feta/);
   assert.match(a.tray.html, /<span data-timer-text><\/span><span class="timer-place" data-timer-place>/, 'the time comes before the place in the markup');
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
