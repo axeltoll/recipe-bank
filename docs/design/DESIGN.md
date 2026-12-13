@@ -241,7 +241,12 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 - The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot; a timer of another recipe names that recipe.
 - A timer belongs to what its step says, not to the step's number. When the recipe is edited it stays with its step, also when the step moves. A timer whose step was removed or changed, or now reads the same as another, goes on in the foot of cook mode and rings as usual, under the number its step had.
 - When it ends: the chip turns to the ok colours and says "done", a toast (and a live line inside cook mode, which covers the toast), three short tones, and a vibration where the device has one. The toast names the step, the recipe when another page is on screen, and every timer that ended at that moment.
-- Timers live in memory. They keep running while you move between pages and stop when the page is reloaded.
+- **A reload does not stop a timer.** Each timer is saved as the moment it ends under `rb:timers` (`lib/timers.mjs`; the key is the recipe id, what the step says and the number of the duration) and restored in `boot` once the recipes are loaded, so its recipe title and step number are known. A reload ten minutes into a 35-minute timer shows 25:00 and running. A recipe that was deleted or a step that changed keeps the label and title the timer was started with.
+- **A timer that ended while the page was closed** is always told, once, without sound: "Pasta Bake, step 2: 35 min ended 10 min ago" (toast, and the live line in cook mode). It stays in the header until it is tapped, or 24 hours after its end. A timer that rang with the page open goes one hour after its end.
+- **Limits.** At most 20 timers (a 21st is refused, with a toast) and none ending more than 7 days ahead. Storage that is blocked or damaged leaves timers in memory, as before; a failed save never stops one.
+- **Two tabs** read, change one timer and write, and follow each other through the `storage` event. Before ringing, a tab reads again: the one that writes "told" first rings, the other stays quiet.
+- **Sound** needs a tap after a reload: any `pointerdown` or `click` arms it while a timer runs. A timer rings only while the page is open on the screen, and the page says so once under the steps that have a timer and in cook mode (`.timer-note`).
+- **Header tray** `#head-timers` (`data-timer-tray data-head-timers`) lists every timer, running ones first, soonest end first, then finished ones, each as its place and time left (a recipe title is left out on that recipe's own page). It is empty, and hidden, without timers. Below desktop it is a row under the nav (`--head-h` grows by `--tap` plus `--s-2` while it is there, and the notch inset stays in it); from desktop it shares the one row and scrolls sideways. Chips are 44 px (`--tap`) tall.
 
 ## Motion
 
@@ -269,4 +274,4 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Browser storage
 
-Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:offline`, plus the feature modules' own keys (see their docs).
+Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:timers`, `rb:offline`, plus the feature modules' own keys (see their docs).

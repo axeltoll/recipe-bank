@@ -1,11 +1,11 @@
 // Recipe page (layout type: detail): video, ingredient checklist, steps with timestamps, nutrition, gaps and notes.
 import { embedUrl } from '/lib/video.mjs';
-import { esc, mmss, formatDate, safeUrl } from '/lib/format.mjs';
+import { esc, mmss, formatDate, safeUrl, durations } from '/lib/format.mjs';
 import {
   ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks, stepNames,
 } from '/lib/catalog.mjs';
 import {
-  $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers,
+  $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers, TIMER_NOTE,
 } from './core.js';
 import { copyButton, undoToast } from './press.js';
 import { renderMissing } from './states.js';
@@ -174,6 +174,7 @@ export function renderRecipe(id) {
                   : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${names[firstStep[ci] + si]}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>
               </li>`).join('')}
           </ol>` : '')).join('') : '<p class="muted">The video gives no method to follow.</p>'}
+        ${steps && r.components.some((c) => c.steps.some((s) => durations(s.text).length)) ? `<p class="timer-note">${TIMER_NOTE}</p>` : ''}
       </section>
 
       <div class="recipe-more">
