@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, sameData, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, STAMP } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -29,7 +29,8 @@ async function fetchData() {
   const [r, q] = await Promise.all([fetch(apiPath('recipes')), fetch(apiPath('queue'))]);
   if (!r.ok || !q.ok) throw new Error('API unavailable');
   const rj = await r.json();
-  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue };
+  // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
+  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, savedAt: r.headers.get(STAMP) };
 }
 
 function apply(data) {
@@ -51,6 +52,9 @@ async function readSaved() {
   };
 }
 
+/** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
+const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt) : hideSavedCopy());
+
 let loads = 0; // a reload() that finishes cancels the offer of a saved copy's newer answer
 
 /**
@@ -61,17 +65,23 @@ let loads = 0; // a reload() that finishes cancels the offer of a saved copy's n
 async function load({ first = false } = {}) {
   const mine = ++loads;
   if (!first) {
-    apply(await fetchData());
+    const data = await fetchData();
+    apply(data);
+    showLine(data.savedAt);
     return;
   }
   const { value, copy, later } = await firstAnswer({ ask: fetchData, saved: readSaved });
   apply(value);
-  if (!copy) return;
+  if (!copy) {
+    showLine(value.savedAt);
+    return;
+  }
   showSavedCopy(copy.at);
   later.then((fresh) => {
     if (mine !== loads) return;
-    if (sameData(fresh, value)) hideSavedCopy();
-    else offerNewer(() => { apply(fresh); renderStats(); route(); });
+    const action = lateAction(fresh, value);
+    if (action === 'hide') hideSavedCopy();
+    else if (action === 'offer') offerNewer(() => { apply(fresh); renderStats(); route(); });
   }, () => { /* still no signal: the line stays */ });
 }
 
@@ -152,7 +162,6 @@ function route() {
 /** Re-read recipes and queue (after a feature wrote a recipe file) and update the header count. */
 async function reload() {
   await load();
-  hideSavedCopy();
   renderStats();
 }
 

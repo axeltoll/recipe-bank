@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { firstAnswer, savedLine, sameData, STAMP, WAIT_MS } from '../lib/saved-copy.mjs';
+import { firstAnswer, lateAction, savedLine, sameData, STAMP, WAIT_MS } from '../lib/saved-copy.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -115,7 +115,7 @@ test('only the first load races; reload() and the editor wait for the network', 
   const calls = [...app.matchAll(/firstAnswer\(/g)];
   assert.equal(calls.length, 1, 'one place races');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /if \(!first\) \{\s*apply\(await fetchData\(\)\);\s*return;\s*\}\s*const \{[^}]*\} = await firstAnswer/, 'the race comes after the plain path');
+  assert.match(load, /if \(!first\) \{[^}]*return;\s*\}\s*const \{[^}]*\} = await firstAnswer/, 'the race comes after the plain path');
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.match(reload, /await load\(\);/);
   assert.doesNotMatch(reload, /first/);
@@ -135,4 +135,24 @@ test('the line is a status under the header, on every page', async () => {
   assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" hidden><\/p>\s*<main/);
   const design = await readFile(join(ROOT, 'docs', 'design', 'DESIGN.md'), 'utf8');
   assert.match(design, /\| Saved copy \|/);
+});
+
+test('a stamped late answer keeps the line and offers nothing; an unstamped equal one hides it; a different one offers', () => {
+  const shown = { recipes: [{ id: 'x' }], invalid: [], queue: [] };
+  assert.equal(lateAction({ ...shown, savedAt: '2026-12-09T10:00:00.000Z' }, shown), 'keep', 'the same copy again is not news');
+  assert.equal(lateAction({ recipes: [{ id: 'y' }], invalid: [], queue: [], savedAt: '2026-12-09T10:00:00.000Z' }, shown), 'keep', 'a stamped answer is never newer');
+  assert.equal(lateAction({ ...shown, savedAt: null }, shown), 'hide');
+  assert.equal(lateAction(shown, shown), 'hide');
+  assert.equal(lateAction({ recipes: [], invalid: [], queue: [], savedAt: null }, shown), 'offer');
+});
+
+test('every load reads the stamp: first load, reload and the late answer decide the line from it', async () => {
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(app, /savedAt: r\.headers\.get\(STAMP\)/, 'fetchData reads the stamp of the recipes answer');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
+  assert.match(load, /lateAction\(fresh, value\)/);
+  assert.match(app, /showSavedCopy\(savedAt\) : hideSavedCopy\(\)/);
+  const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
+  assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
 });
