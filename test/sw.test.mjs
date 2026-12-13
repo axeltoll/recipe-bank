@@ -17,7 +17,7 @@ function loadWorker(globals = {}) {
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
-  vm.runInNewContext(source, { self, URL, Response, ...globals });
+  vm.runInNewContext(source, { self, URL, Response, Headers, ...globals });
   return { api: self.RB_SW, listeners };
 }
 
@@ -415,4 +415,69 @@ test('a slow save the page has given up on saves nothing when it ends at last', 
   go();
   assert.equal(await answer, false);
   assert.deepEqual([...store.keys()], []);
+});
+
+/** A cache that keeps what is put in it, answers as real Responses and remembers each put. */
+function recordingCache() {
+  const entries = new Map();
+  const keyOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+  const cache = {
+    entries,
+    match: async (req) => entries.get(keyOf(req))?.clone(),
+    put: async (req, res) => { entries.set(keyOf(req), res); },
+    addAll: async () => {},
+  };
+  return { cache, caches: { has: async () => true, open: async () => cache, keys: async () => [], match: cache.match } };
+}
+const live = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+
+test('stored answers carry x-rb-saved with the time they were stored; the live answer does not', async () => {
+  for (const path of ['/api/recipes', '/api/queue.json']) {
+    const { cache, caches } = recordingCache();
+    const { listeners } = loadWorker({ fetch: async () => live({ n: 1 }), caches });
+    const before = Date.now();
+    const answer = await dispatchFetch(listeners, 'GET', path).responded;
+    assert.equal(answer.headers.get('x-rb-saved'), null, `${path}: the live answer is not a saved copy`);
+    assert.deepEqual(await answer.json(), { n: 1 });
+    const stored = cache.entries.get(path.replace('.json', '') === path ? path : path);
+    assert.ok(stored, 'stored');
+    const stamp = stored.headers.get('x-rb-saved');
+    assert.ok(Date.parse(stamp) >= before - 1000 && Date.parse(stamp) <= Date.now() + 1000, `${path}: stamp ${stamp}`);
+    assert.equal(stored.headers.get('content-type'), 'application/json', 'the other headers stay');
+    assert.deepEqual(await stored.json(), { n: 1 });
+  }
+});
+
+test('with no signal the answer is the stored copy, which carries the stamp', async () => {
+  const { cache, caches } = recordingCache();
+  let signal = true;
+  const { listeners } = loadWorker({ fetch: async () => { if (!signal) throw new TypeError('offline'); return live({ n: 2 }); }, caches });
+  await dispatchFetch(listeners, 'GET', '/api/recipes').responded;
+  signal = false;
+  const answer = await dispatchFetch(listeners, 'GET', '/api/recipes').responded;
+  assert.ok(Date.parse(answer.headers.get('x-rb-saved')), 'a saved copy is labelled');
+  assert.deepEqual(await answer.json(), { n: 2 });
+  // Nothing stored and nothing answered by the network: the empty list is not a saved copy.
+  const none = loadWorker({ fetch: async () => { throw new TypeError('offline'); }, caches: { has: async () => true, open: async () => ({ match: async () => undefined, put: async () => {} }) } });
+  assert.equal((await dispatchFetch(none.listeners, 'GET', '/api/recipes').responded).headers.get('x-rb-saved'), null);
+});
+
+test('install stores the data stamped too', async () => {
+  const stores = new Map();
+  const make = (name) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const entries = stores.get(name);
+    return { match: async (r) => entries.get(new URL(typeof r === 'string' ? r : r.url, ORIGIN).pathname), put: async (r, res) => { entries.set(new URL(typeof r === 'string' ? r : r.url, ORIGIN).pathname, res); }, addAll: async () => {} };
+  };
+  const caches = { has: async () => true, open: async (n) => make(n), match: async () => undefined, keys: async () => [] };
+  const { listeners } = loadWorker({ fetch: async () => live({ n: 3 }), caches });
+  await lifecycle(listeners, 'install');
+  const data = [...stores].find(([n]) => n.includes('-data-'))[1];
+  assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
+});
+
+test('the worker is v13 and caches the saved-copy files', () => {
+  const { api } = loadWorker();
+  assert.equal(api.VERSION, 'v13');
+  assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
 });
