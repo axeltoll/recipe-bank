@@ -297,6 +297,16 @@ test('a timer that was pruned elsewhere does not ring here either, but one whose
   assert.equal(rings, 1, 'only this page can tell');
 });
 
+test('damaged storage text cannot tell that a timer was cleared: the timer still rings', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  disk.set('rb:timers', '{not json');
+  t.mock.timers.tick(36 * MIN);
+  assert.equal(rings, 1);
+});
+
 test('the header chip of a done timer gets its recipe title when the route changes', async (t) => {
   clock(t); reset();
   const a = await openPage([pasta]);

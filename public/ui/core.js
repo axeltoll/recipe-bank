@@ -263,6 +263,18 @@ function savedTimers() {
   }
 }
 
+/** The stored list for a claim: [] when nothing is stored, null when storage is blocked or its text is damaged. */
+function claimableTimers() {
+  try {
+    const text = localStorage.getItem(TIMERS_KEY);
+    if (text == null) return [];
+    const raw = JSON.parse(text);
+    return Array.isArray(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 function saveTimers(list) {
   try {
     localStorage.setItem(TIMERS_KEY, JSON.stringify(list));
@@ -302,8 +314,8 @@ function commitTimer(key, t) {
  */
 function claimEnding(key, late) {
   if (timers.get(key)?.unsaved) return true; // it could not be saved: only this page knows it
-  const raw = savedTimers();
-  if (!Array.isArray(raw)) return true; // storage is blocked or unreadable: nobody else can tell
+  const raw = claimableTimers();
+  if (raw == null) return true; // storage is blocked or damaged: nobody else can tell
   const { list, won } = claimEnd(raw, key, Date.now(), late);
   if (won) saveTimers(list);
   else if (!readTimers(raw).has(key)) timers.delete(key); // gone elsewhere, not just told elsewhere
