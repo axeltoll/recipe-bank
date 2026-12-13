@@ -615,6 +615,42 @@ test('purchaseListText: one product, or none with an amount, is one line with th
   assert.match(key, /^- garlic: 2 cloves$/m);
 });
 
+test('purchaseListText: items that add nothing to the key are one product, whatever their case, accents or plural', () => {
+  const onions = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Onion', 'onion', '1')], 'Recipe A'),
+    recipe('b', '2', [ing('Onions', 'onion', '2')], 'Recipe B'),
+  ], adults(2)));
+  assert.match(onions, /^- onion: 3$/m);
+  assert.doesNotMatch(onions, /^ {4}/m);
+
+  const cream = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Crème fraîche', 'creme fraiche', '100g')], 'Recipe A'),
+    recipe('b', '2', [ing('Creme fraiche', 'creme fraiche', null)], 'Recipe B'),
+  ], adults(2)));
+  assert.match(cream, /^- creme fraiche: 100 g \(check: amount not given\)$/m);
+  assert.doesNotMatch(cream, /^ {4}/m);
+
+  const breasts = purchaseListText(purchaseList(plan('a', 'b', 'c'), [
+    recipe('a', '2', [ing('Chicken breasts', 'chicken', '300g')], 'Recipe A'),
+    recipe('b', '2', [ing('chicken breast', 'chicken', '200g')], 'Recipe B'),
+    recipe('c', '2', [ing('Chicken thighs', 'chicken', '100g')], 'Recipe C'),
+  ], adults(2)));
+  assert.match(breasts, /^- chicken: 600 g\n {4}Chicken breasts: 500 g\n {4}Chicken thighs: 100 g$/m);
+});
+
+test('purchaseListText: a plain item next to a named one is named too', () => {
+  const none = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Butter', 'butter', null)], 'Recipe A'),
+    recipe('b', '2', [ing('Light butter', 'butter', null)], 'Recipe B'),
+  ], adults(2)));
+  assert.match(none, /^- butter: amount not given \(Butter; Light butter\) \(check: amount not given\)$/m);
+  const some = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Butter', 'butter', '50g')], 'Recipe A'),
+    recipe('b', '2', [ing('Light butter', 'butter', '50g')], 'Recipe B'),
+  ], adults(2)));
+  assert.match(some, /^- butter: 100 g\n {4}Butter: 50 g\n {4}Light butter: 50 g$/m);
+});
+
 test('purchaseListText: a ticked key stays out, with its product lines', () => {
   const p = purchaseList(plan('a', 'b'), butter('100g', '50g'), adults(2));
   assert.match(purchaseListText(p), /^ {4}Light butter: 100 g\n {4}Extra butter: 50 g$/m);

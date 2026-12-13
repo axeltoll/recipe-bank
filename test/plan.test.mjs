@@ -229,6 +229,12 @@ test('productName: the item as written, or nothing when it adds no word to the k
   assert.equal(productName('Parmesan', 'parmesan'), '');
   assert.equal(productName('Onions', 'onion'), '');
   assert.equal(productName('Tomatoes', 'tomato'), '');
+  assert.equal(productName('Cheeses', 'cheese'), '');
+  assert.equal(productName('Chillies', 'chilli'), '');
+  assert.equal(productName('Pies', 'pie'), '');
+  assert.equal(productName('Berries', 'berry'), '');
+  assert.equal(productName('Crème fraîche', 'creme fraiche'), '');
+  assert.equal(productName('Red chillies', 'chilli'), 'Red chillies');
   assert.equal(productName('Eggs', 'egg'), '');
   assert.equal(productName('Berries', 'berry'), '');
   assert.equal(productName('Peaches', 'peach'), '');
