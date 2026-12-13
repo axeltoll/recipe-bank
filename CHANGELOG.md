@@ -10,6 +10,12 @@ Fixes from the review of 0.2.0.
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.
+- **Words on the cards.** "Partial" now means one thing: at least one part of the dish has no step that says how to
+  cook or make it, whatever the reason (the same sentence in `CLAUDE.md` and `agent/RECIPE-AGENT.md`); missing amounts,
+  heat and times are gaps. The no-bake bars and the smash burgers are full, the naan-rito is partial. The cards use
+  British words (yoghurt, chilli, spring onions, coriander, mince), "to taste" and "a little" are amounts, and the tags
+  are tidied (high protein by the 30 g rule, tex-mex, no "swedish source"; pad kra pao uses the key `thai basil`).
+  The green bean fries lose the joke in their title. Service worker v15.
 - **Security.** Recipe files may only carry `http(s)` creator and video links (`validateRecipe`), so a pack with a
   `javascript:` link is reported invalid; the dashboard and the website render every link from data through a
   `safeUrl()` helper, kept in two copies that `test/safe-url.test.mjs` holds the same: `lib/format.mjs` for the
