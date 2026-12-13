@@ -26,7 +26,7 @@
       "id": "honest-amounts",
       "status": "shipped",
       "title": "Honest amounts",
-      "text": "Amounts are the words the creator used. When a video does not say, the recipe says amount not given instead of guessing, and a recipe with a withheld method is marked partial with its gaps listed.",
+      "text": "Amounts are the words the creator used. When a video does not say, the recipe says amount not given instead of guessing, and a recipe where a part of the dish has no step is marked partial, with the missing amounts, heat and times listed as gaps.",
       "source": "README.md (What it does), CLAUDE.md, lib/recipe.mjs",
       "link": { "label": "Read the recipe format", "href": "recipe-format.html" }
     },

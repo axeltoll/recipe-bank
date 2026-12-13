@@ -107,30 +107,30 @@ test('the self-hosting page says which speech-to-text program wins and what mode
 const handWritten = (html) => text(html.replace(/<!-- gen:([\w:-]+) -->[\s\S]*?<!-- \/gen:\1 -->/g, ' '));
 const sentences = (str) => str.split(/(?<=[.!?])\s+/);
 
-test('partial means the creator withheld the method on all three pages, as agent/RECIPE-AGENT.md says', async () => {
+test('partial means a part of the dish has no step on all three pages, as agent/RECIPE-AGENT.md says', async () => {
   // The rule the pages follow.
   const agent = (await readFile(join(ROOT, 'agent/RECIPE-AGENT.md'), 'utf8')).replace(/\s+/g, ' ');
-  assert.match(agent, /`status: "partial"` means the video itself does not give the whole method \(the creator withheld part of it\)/);
-  assert.match(agent, /Material you could not access is not a reason for `partial`: record the limitation in `source\.evidence`/);
+  assert.match(agent, /Partial: at least one part that the dish needs has no step that says how to cook or make it\./);
+  assert.match(agent, /record in `source\.evidence` what you could not open/);
   assert.match(agent, /mark the queue entry `failed` with a reason/);
-  assert.match(await readFile(join(ROOT, 'CLAUDE.md'), 'utf8'), /partial = creator withheld the method/);
+  assert.match(await readFile(join(ROOT, 'CLAUDE.md'), 'utf8'), /partial = a part of the dish has no step/);
 
   for (const name of ['recipe-agent.html', 'recipe-format.html', 'how-analysis-works.html']) {
     const words = handWritten(await page(name));
-    // The old rule: unreachable material made a recipe partial.
-    assert.doesNotMatch(words, /missing or unreachable material is partial/, `${name}: unreachable material is not partial`);
-    assert.doesNotMatch(words, /or the material that would show it/, `${name}: unreachable material is not partial`);
-    assert.match(words, /partial[^.]*withheld|withheld[^.]*partial/, `${name}: partial is the withheld-method rule`);
-    assert.match(words, /could not (?:be )?reach[^.]*?,? (?:is )?not a reason for partial|could not be reached[^.]*? Not a reason for partial/, `${name}: unreachable material is not a reason for partial`);
+    assert.doesNotMatch(words, /missing or unreachable material is partial/, `${name}: unreachable material alone is not partial`);
+    assert.doesNotMatch(words, /or the material that would show it/, `${name}: unreachable material alone is not partial`);
+    assert.doesNotMatch(words, /creator withheld|creator kept back/, `${name}: the reason a step is missing does not matter`);
+    assert.match(words, /partial[^.]*no step|no step[^.]*partial/, `${name}: partial is the missing-step rule`);
+    assert.match(words, /gaps?, not partial/, `${name}: missing amounts, heat and times are gaps`);
     assert.match(words, /source\.evidence/, `${name}: the limit goes to source.evidence`);
   }
   for (const name of ['recipe-agent.html', 'recipe-format.html']) {
     assert.match(handWritten(await page(name)), /queue entry is marked failed with a reason|mark the queue entry failed with a reason/, `${name}: nothing reachable means a failed queue entry`);
   }
-  // how-analysis-works.html: the table row for unreachable material says source.evidence, not partial.
+  // how-analysis-works.html: the table row for unreachable material says source.evidence.
   const html = await page('how-analysis-works.html');
-  assert.match(row(html, 'Material that could not be reached'), /Not a reason for partial\. The limit is recorded in source\.evidence\./);
-  assert.match(row(html, 'The method itself, because the creator withheld it'), /partial/);
+  assert.match(row(html, 'Material that could not be reached'), /The limit is recorded in source\.evidence\./);
+  assert.match(row(html, 'A part of the dish with no step at all'), /partial/);
   assert.match(row(html, 'Everything useful'), /marked failed with a reason/);
 });
 

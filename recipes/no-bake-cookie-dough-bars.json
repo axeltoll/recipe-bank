@@ -1,7 +1,7 @@
 {
   "id": "no-bake-cookie-dough-bars",
   "title": "No-Bake Chocolate Chip Cookie Dough Bars",
-  "status": "partial",
+  "status": "analyzed",
   "video": {
     "platform": "youtube",
     "id": "kHQ47lqWZLc",
@@ -15,7 +15,7 @@
   "uploaded": "2026-10-24",
   "analyzed": "2026-10-29",
   "summary": "Cottage-cheese cookie dough with peanut butter, maple syrup, almond flour and dark chocolate chips, topped with melted chocolate and sea salt. No baking: the base goes in the freezer for 10 minutes, then the chocolate-topped slab goes in the fridge for 30 minutes.",
-  "serves": "12 bars in the description; 5 bars in the spoken tutorial (unresolved)",
+  "serves": "12 bars in the description; 5 bars in the spoken tutorial",
   "tags": ["dessert", "no-bake", "chocolate", "cookie dough", "cottage cheese", "peanut butter"],
   "components": [
     {
@@ -41,7 +41,7 @@
       "name": "Chocolate topping and finish",
       "ingredients": [
         { "item": "Whittaker's dark chocolate", "key": "dark chocolate", "amount": "½ block", "basis": "spoken", "note": "The weight of the block and the cocoa percentage aren't given." },
-        { "item": "Butter, for melting with the chocolate", "key": "butter", "amount": null, "basis": "unstated", "note": "The written recipe says “a little butter”." },
+        { "item": "Butter, for melting with the chocolate", "key": "butter", "amount": "a little", "basis": "description" },
         { "item": "Sea salt, to sprinkle", "key": "salt", "amount": null, "basis": "unstated" }
       ],
       "steps": [
@@ -63,13 +63,12 @@
   },
   "notes": [
     "A remake: the description credits @nora.dora99.",
-    "Louis put the bars in the freezer by mistake for the second chill, and says they would have been easier to cut otherwise.",
-    "This card is marked partial because the sources don't agree on the vanilla and on the number of bars."
+    "Louis put the bars in the freezer by mistake for the second chill, and says they would have been easier to cut otherwise."
   ],
   "gaps": [
     "How much vanilla: the automatic captions of the voiceover say 1 tsp, the written recipe says 1 tbsp.",
     "How many bars: the voiceover says 5, the written recipe says 12.",
-    "Amounts for the butter and the sea salt, and the size of the glass container, aren't given.",
+    "The amount of sea salt and the size of the glass container aren't given. The butter is only “a little”.",
     "How to melt the chocolate, how cold to chill the bars and how long they keep aren't given."
   ],
   "source": {

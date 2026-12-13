@@ -1,7 +1,7 @@
 {
   "id": "tandoori-chicken-scotch-egg-biryani-naan-rito",
   "title": "Tandoori Chicken Scotch Egg Biryani Naan-rito",
-  "status": "analyzed",
+  "status": "partial",
   "video": {
     "platform": "youtube",
     "id": "tR8XBUI_B48",
@@ -190,7 +190,7 @@
   ],
   "gaps": [
     "No amounts are given for any ingredient, including the number of eggs.",
-    "The heat and time for cooking the tandoori chicken aren't given, only the overnight marinade and the last couple of minutes with the naan.",
+    "How the tandoori chicken is cooked is missing: after the overnight marinade the video gives no step, heat or time for cooking it, only the last couple of minutes with the naan.",
     "The heat and time for frying the scotch eggs aren't given.",
     "The lamb biryani, curry sauce and slaw go in already made. The video doesn't show how to make them or say what is in them.",
     "No nutrition figures are given."
