@@ -40,6 +40,7 @@ function makeTray() {
     html: '',
     closest: () => null,
     contains: (el) => tray.chips().includes(el),
+    querySelectorAll: (sel) => (sel === '[data-timer]' ? tray.chips() : []),
     chips() {
       if (drawn !== tray.html) {
         drawn = tray.html;

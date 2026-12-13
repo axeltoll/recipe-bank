@@ -1,8 +1,8 @@
 // Shared state and small DOM helpers for the dashboard views. Everything testable without a DOM lives in /lib/.
 import { esc, mmss, statsLine, durations } from '/lib/format.mjs';
 import {
-  TIMERS_KEY, MAX_TIMERS, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
-  orderTimers, timerKept,
+  TIMERS_KEY, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
+  orderTimers, pruneTimers, refusalMessage,
 } from '/lib/timers.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
@@ -296,15 +296,17 @@ function commitTimer(key, t) {
   return null;
 }
 
-/** Write "told" for a timer's end. True for the one page that wrote it first: only that one rings. */
+/**
+ * Write "told" for a timer's end. True for the one page that wrote it first: only that one rings. A timer that is no
+ * longer in readable storage was cancelled or pruned by another tab: it does not ring, and leaves this page too.
+ */
 function claimEnding(key, late) {
-  if (timers.get(key)?.unsaved) return true;
+  if (timers.get(key)?.unsaved) return true; // it could not be saved: only this page knows it
   const raw = savedTimers();
-  if (raw == null) return true; // storage is blocked: nobody else can tell
-  // Not in storage at all (it keeps nothing, or the entry was damaged): this page is the only one that knows it.
-  if (!Array.isArray(raw) || !raw.some((e) => e?.key === key)) return true;
+  if (!Array.isArray(raw)) return true; // storage is blocked or unreadable: nobody else can tell
   const { list, won } = claimEnd(raw, key, Date.now(), late);
   if (won) saveTimers(list);
+  else if (!readTimers(raw).has(key)) timers.delete(key); // gone elsewhere, not just told elsewhere
   return won;
 }
 
@@ -336,8 +338,10 @@ export function paintTimers(now = Date.now()) {
     }).join('');
     // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
     if (focused != null) {
-      const back = tray.closest('dialog') ? $('#cook-next') : view;
-      ($$('[data-timer]', tray).find((el) => el.dataset.timer === focused) ?? back)?.focus();
+      const kept = $$('[data-timer]', tray).find((el) => el.dataset.timer === focused);
+      if (kept) kept.focus();
+      else if (tray.closest('dialog')) $('#cook-next')?.focus();
+      else view.focus({ preventScroll: true }); // a plain focus() would scroll the page to the top
     }
   }
   for (const el of $$('[data-timer]')) {
@@ -403,7 +407,8 @@ function timersDone(ended) {
 
 function tickTimers() {
   const now = Date.now();
-  for (const [k, t] of timers) if (!timerKept(t, now)) timers.delete(k);
+  const kept = pruneTimers(timers, now);
+  for (const k of [...timers.keys()]) if (!kept.has(k)) timers.delete(k);
   // Read again before ringing: of two tabs, the one that writes "told" first rings.
   const ended = lateTimers(timers, now).map((k) => [k, timers.get(k)]);
   for (const [, t] of ended) t.done = true;
@@ -480,7 +485,7 @@ document.addEventListener('click', (e) => {
     const title = state.recipes.find((r) => r.id === key.slice(0, key.indexOf(':')))?.title ?? '';
     const refused = commitTimer(key, { ends: Date.now() + seconds * 1000, label: el.dataset.label ?? '', where: el.dataset.where ?? '', title, done: false });
     if (refused) {
-      toast(refused === 'many' ? `Only ${MAX_TIMERS} timers at once. Clear one first.` : 'That is too far ahead for a timer.');
+      toast(refusalMessage(refused));
       return;
     }
     primeAudio();
