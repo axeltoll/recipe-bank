@@ -672,6 +672,17 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 }
 .timer-tray { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .timer-tray:empty { display: none; }
+.timer-note { max-width: var(--measure-text); margin: var(--s-3) 0 0; color: var(--muted); font-size: var(--text-sm); }
+.timer-note[hidden] { display: none; }
+/* Every timer, in the header (they survive a reload: rb:timers). Below desktop they are a row under the nav, which stays
+   on screen with it, so --head-h grows by that row while it is there; from desktop they share the one row. The tray
+   scrolls sideways inside its row, so a long list never makes the header taller. */
+.head-timers {
+  order: 11; flex: 1 0 100%; flex-wrap: nowrap; min-width: 0;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: var(--s-2);
+}
+.head-timers .timer { flex: none; }
+:root:has(.head-timers:not(:empty)) { --head-h: calc(var(--nav-h) + var(--tap) + var(--s-2) + env(safe-area-inset-top, 0px)); }
 
 .callout { padding: var(--s-4); border-radius: var(--r-md); }
 .callout + .callout { margin-top: var(--s-3); }
@@ -1013,6 +1024,8 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
   /* The header is one row and stays whole. */
   .topbar { top: 0; }
   .nav { order: 0; flex: 0 1 auto; min-height: 0; margin-inline: var(--s-2) 0; padding-block: 0; }
+  .head-timers { order: 0; flex: 1 1 0%; padding-bottom: 0; }
+  :root:has(.head-timers:not(:empty)) { --head-h: calc(64px + env(safe-area-inset-top, 0px)); }
 
   /* Feature pages with two parts (week plan + shopping list, household + budget) go side by side. */
   .feature-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
