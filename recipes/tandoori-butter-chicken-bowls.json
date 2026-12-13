@@ -28,13 +28,13 @@
         { "item": "Garam masala", "key": "garam masala", "amount": null, "basis": "unstated", "note": "listed in the seasoning mix" },
         { "item": "Paprika", "key": "paprika", "amount": null, "basis": "unstated", "note": "listed in the seasoning mix" },
         { "item": "Minced garlic", "key": "garlic", "amount": null, "basis": "unstated" },
-        { "item": "Low-fat yogurt", "key": "yoghurt", "amount": null, "basis": "unstated" },
+        { "item": "Low-fat yoghurt", "key": "yoghurt", "amount": null, "basis": "unstated" },
         { "item": "Lemon juice", "key": "lemon", "amount": "a squeeze", "basis": "spoken" },
         { "item": "Olive oil", "key": "olive oil", "amount": null, "basis": "unstated" }
       ],
       "steps": [
         { "text": "Cut the boneless chicken thighs into cubes.", "t": 9 },
-        { "text": "Add the seasoning mix — salt, turmeric, tandoori masala, garam masala, paprika — with minced garlic, low-fat yogurt, a squeeze of lemon juice and olive oil.", "t": 12 },
+        { "text": "Add the seasoning mix — salt, turmeric, tandoori masala, garam masala, paprika — with minced garlic, low-fat yoghurt, a squeeze of lemon juice and olive oil.", "t": 12 },
         { "text": "Mix until the colour of the chicken changes.", "t": 19 },
         { "text": "Spread the marinated chicken evenly on a large sheet pan.", "t": 62 },
         { "text": "Oven bake and grill 20 minutes at 200 °C / 400 °F, then 5–7 extra minutes on grill/broil until golden brown and juicy.", "t": 64 }
@@ -105,10 +105,10 @@
     {
       "name": "To serve",
       "ingredients": [
-        { "item": "Yogurt, to top", "key": "yoghurt", "amount": null, "basis": "unstated" }
+        { "item": "Yoghurt, to top", "key": "yoghurt", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Serve the fluffy rice with the creamy butter chicken, topped with yogurt; divide into 10 bowls.", "t": 86 }
+        { "text": "Serve the fluffy rice with the creamy butter chicken, topped with yoghurt; divide into 10 bowls.", "t": 86 }
       ]
     }
   ],
@@ -127,10 +127,10 @@
     "Pomegranate, honey, sumac and chilli flakes are only on the salad card; the voiceover skips them."
   ],
   "gaps": [
-    "Amounts for the marinade aren't given: the spices, garlic, yogurt and olive oil. The lemon juice is only “a squeeze”.",
+    "Amounts for the marinade aren't given: the spices, garlic, yoghurt and olive oil. The lemon juice is only “a squeeze”.",
     "Amounts for the rice aren't given: butter, onion, seasoning, cinnamon sticks, tomato paste and basmati rice.",
     "Amounts for the sauce aren't given: butter, onion, garlic, spices, cashews, tomatoes, evaporated milk and cream cheese.",
-    "Amounts for the salad and the yogurt topping aren't given.",
+    "Amounts for the salad and the yoghurt topping aren't given.",
     "How to cook the rice isn't shown; the video starts with cooked basmati rice.",
     "How to store or reheat the bowls isn't given, only that the salad goes in the fridge."
   ],

@@ -33,3 +33,56 @@ test('exactly these cards are partial: each has a part of the dish with no step'
 test('no card says it is partial for a reason the rule does not know', () => {
   for (const r of recipes) for (const n of r.notes ?? []) assert.doesNotMatch(n, /marked partial because/i, r.id);
 });
+
+// ---------- words on the cards ----------
+const strings = (r) => [
+  r.title, r.summary, ...(r.notes ?? []), ...(r.gaps ?? []),
+  ...r.components.flatMap((c) => [c.name, ...c.ingredients.flatMap((i) => [i.item, i.note ?? '']), ...c.steps.map((s) => s.text)]),
+].filter(Boolean);
+// A label printed on a jar is not ours to change.
+const withoutLabels = (s) => s.replaceAll('Ground Chili Garlic Sauce', '');
+
+test('British words on the cards: yoghurt, chilli, spring onions, coriander and mince', () => {
+  const american = /\b(yogurt|chili|chilies|chile|chiles|scallions?|green onions?|cilantro|ground (?:beef|pork|chicken|turkey|lamb))\b/i;
+  const found = recipes.flatMap((r) => strings(r).map(withoutLabels).filter((s) => american.test(s)).map((s) => `${r.id}: ${s.slice(0, 70)}`));
+  assert.deepEqual(found, []);
+});
+
+test('"to taste" and "a little" are the amount, not a note', () => {
+  const bad = recipes.flatMap((r) => r.components.flatMap((c) => c.ingredients
+    .filter((i) => i.amount == null && /^(to taste|a little)\b/i.test(i.note ?? ''))
+    .map((i) => `${r.id}: ${i.item}`)));
+  assert.deepEqual(bad, []);
+  const salt = recipes.find((r) => r.id === 'parmesan-green-bean-fries').components[0].ingredients;
+  for (const key of ['salt', 'black pepper']) {
+    const i = salt.find((x) => x.key === key);
+    assert.deepEqual([i.amount, i.basis, i.note], ['to taste', 'description', undefined], key);
+  }
+  const butter = recipes.find((r) => r.id === 'no-bake-cookie-dough-bars').components.flatMap((c) => c.ingredients).find((i) => i.key === 'butter');
+  assert.deepEqual([butter.amount, butter.basis, butter.note], ['a little', 'description', undefined]);
+});
+
+test('a card whose single serving has 30 g of protein or more says "high protein"', () => {
+  const missing = recipes.filter((r) => r.nutrition && !/whole|batch/.test(r.nutrition.per) && r.nutrition.protein_g >= 30 && !r.tags.includes('high protein')).map((r) => r.id);
+  assert.deepEqual(missing, []);
+  // The green bean fries give 23 g for the whole batch and the creator never calls them that.
+  assert.ok(!recipes.find((r) => r.id === 'parmesan-green-bean-fries').tags.includes('high protein'));
+});
+
+test('tags and titles after the 13 Dec decisions', () => {
+  const byId = Object.fromEntries(recipes.map((r) => [r.id, r]));
+  assert.equal(byId['parmesan-green-bean-fries'].title, 'Parmesan Green Bean Fries');
+  assert.ok(byId['high-protein-beef-burritos'].tags.includes('tex-mex'));
+  assert.ok(recipes.every((r) => !r.tags.includes('mexican') && !r.tags.includes('swedish source')));
+  const pad = byId['pad-kra-pao-pork'].components.flatMap((c) => c.ingredients).find((i) => /thai basil/i.test(i.item));
+  assert.equal(pad.key, 'thai basil');
+});
+
+test('thai basil has an aisle, and a search for basil still finds the pad kra pao', async () => {
+  const { shoppingList } = await import('../lib/plan.mjs');
+  const { matchesSearch } = await import('../lib/filter.mjs');
+  const pad = recipes.find((r) => r.id === 'pad-kra-pao-pork');
+  const { groups } = shoppingList([pad]);
+  assert.ok(groups.some((g) => g.aisle === 'produce' && g.items.some((i) => i.key === 'thai basil')));
+  assert.equal(matchesSearch(pad, 'basil'), true);
+});

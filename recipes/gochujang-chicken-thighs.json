@@ -39,14 +39,14 @@
         { "item": "Rice wine vinegar", "key": "rice wine vinegar", "amount": "a good amount", "basis": "spoken" },
         { "item": "Sugar", "key": "sugar", "amount": null, "basis": "unstated" },
         { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated" },
-        { "item": "Korean chili flakes (gochugaru)", "key": "gochugaru", "amount": null, "basis": "unstated" },
+        { "item": "Korean chilli flakes (gochugaru)", "key": "gochugaru", "amount": null, "basis": "unstated" },
         { "item": "Toasted sesame seeds", "key": "sesame seeds", "amount": null, "basis": "unstated" },
         { "item": "Spring onions, thinly sliced", "key": "spring onion", "amount": null, "basis": "unstated" }
       ],
       "steps": [
         { "text": "Ahead of time, thinly slice the cucumbers. Add a good amount of rice wine vinegar, some sugar and some salt, and mix.", "t": 83 },
         { "text": "After about 15 minutes, pour off the pickle juice that has collected and keep it for the pan sauce.", "t": 88 },
-        { "text": "Finish the cucumbers with Korean chili flakes, toasted sesame seeds and sliced spring onions.", "t": 95 }
+        { "text": "Finish the cucumbers with Korean chilli flakes, toasted sesame seeds and sliced spring onions.", "t": 95 }
       ]
     },
     {

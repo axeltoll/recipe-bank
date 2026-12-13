@@ -1,6 +1,6 @@
 {
   "id": "parmesan-green-bean-fries",
-  "title": "Parmesan Green Bean Fries (F*ck or Suck Test)",
+  "title": "Parmesan Green Bean Fries",
   "status": "analyzed",
   "video": { "platform": "youtube", "id": "kDy_y8eGm-8", "url": "https://www.youtube.com/shorts/kDy_y8eGm-8" },
   "creator": { "name": "Matt West", "handle": "@mattwest_roadtoaesthetics", "url": "https://www.youtube.com/@mattwest_roadtoaesthetics" },
@@ -8,7 +8,7 @@
   "analyzed": "2026-11-16",
   "summary": "Green beans tossed in beaten egg, grated parmesan and garlic powder, then oven-baked into crunchy “fries” with no potato, no frying and no breadcrumbs. Matt West tests the recipe, credited to @abandon.your.bad.habits, and approves it, but says the beans don't taste like french fries.",
   "serves": "1 large batch (as stated; serving count not given)",
-  "tags": ["green bean", "oven", "high protein", "quick"],
+  "tags": ["green bean", "oven", "quick"],
   "components": [
     {
       "name": "Parmesan green bean fries",
@@ -17,8 +17,8 @@
         { "item": "Egg, beaten", "key": "egg", "amount": "1 large", "basis": "description" },
         { "item": "Parmesan cheese, finely grated", "key": "parmesan", "amount": "3 tbsp (15g)", "basis": "description", "note": "The voiceover talks about a jar of grated parmesan, without an amount." },
         { "item": "Garlic powder", "key": "garlic powder", "amount": "1 tsp", "basis": "description" },
-        { "item": "Salt", "key": "salt", "amount": null, "basis": "unstated", "note": "To taste" },
-        { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated", "note": "To taste" }
+        { "item": "Salt", "key": "salt", "amount": "to taste", "basis": "description" },
+        { "item": "Black pepper", "key": "black pepper", "amount": "to taste", "basis": "description" }
       ],
       "steps": [
         { "text": "Preheat oven to 200°C and line a baking tray with baking paper. The voiceover says 400° without a unit, which may mean 400°F (about 204°C); the description says 200°C. Whether that is for a fan or a conventional oven isn't given." },

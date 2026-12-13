@@ -16,7 +16,7 @@
   "analyzed": "2026-11-16",
   "summary": "Lean minced beef cooked with white onion, bone broth, Taco Bell taco sauce, tomato paste and reduced-fat cream cheese until creamy, rolled up in eight high-protein wraps and finished with a sour cream and Frank's RedHot drizzle. Louis Howard's remake of a recipe credited to @Cookingforgains, rated 9.8/10.",
   "serves": "8 burritos",
-  "tags": ["beef", "minced beef", "burrito", "wrap", "mexican", "fakeaway", "high protein", "meal prep"],
+  "tags": ["beef", "minced beef", "burrito", "wrap", "tex-mex", "fakeaway", "high protein", "meal prep"],
   "components": [
     {
       "name": "Beef filling",
@@ -36,7 +36,7 @@
     {
       "name": "Drizzle sauce",
       "ingredients": [
-        {"item": "Light sour cream", "key": "sour cream", "amount": "120g", "basis": "description", "note": "From the written recipe. The video uses Greek yogurt and light mayo instead; see the notes."},
+        {"item": "Light sour cream", "key": "sour cream", "amount": "120g", "basis": "description", "note": "From the written recipe. The video uses Greek yoghurt and light mayo instead; see the notes."},
         {"item": "Frank's RedHot", "key": "hot sauce", "amount": "15g (about 1 tbsp)", "basis": "description", "note": "The voiceover gives a different amount; it seems to say half a teaspoon."},
         {"item": "Smoked paprika", "key": "smoked paprika", "amount": "½ tsp", "basis": "description", "note": "The voiceover only says paprika."},
         {"item": "Garlic powder", "key": "garlic powder", "amount": "½ tsp", "basis": "description"},
@@ -67,11 +67,11 @@
     "protein_g": 33,
     "carbs_g": 31,
     "fat_g": 8.25,
-    "note": "The creator's estimate, not checked. It changes with the wraps and brands you use. The voiceover says under 300 calories and 33 g of protein. The figures come with the written recipe, not with the yogurt and mayo sauce in the video."
+    "note": "The creator's estimate, not checked. It changes with the wraps and brands you use. The voiceover says under 300 calories and 33 g of protein. The figures come with the written recipe, not with the yoghurt and mayo sauce in the video."
   },
   "notes": [
     "A remake: the description credits @Cookingforgains. Louis rates it 9.8/10.",
-    "The sauce in the video is not the written one. The video uses half a cup of plain Greek yogurt, 1 tbsp of light mayo, hot sauce, paprika, garlic powder, salt, lime juice and water. This card follows the written recipe, which has light sour cream and no mayo. Louis doesn't explain the change.",
+    "The sauce in the video is not the written one. The video uses half a cup of plain Greek yoghurt, 1 tbsp of light mayo, hot sauce, paprika, garlic powder, salt, lime juice and water. This card follows the written recipe, which has light sour cream and no mayo. Louis doesn't explain the change.",
     "The video also shows eight burritos, packed two to a container."
   ],
   "gaps": [

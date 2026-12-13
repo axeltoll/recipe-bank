@@ -41,12 +41,12 @@
     {
       "name": "Jalapeño smash patties",
       "ingredients": [
-        { "item": "75/25 ground beef", "key": "minced beef", "amount": "2–3 oz per patty; 2 patties per burger", "basis": "spoken", "note": "The patty weight is from the review later in the video." },
+        { "item": "75/25 beef mince", "key": "minced beef", "amount": "2–3 oz per patty; 2 patties per burger", "basis": "spoken", "note": "The patty weight is from the review later in the video." },
         { "item": "Jalapeños, thinly sliced", "key": "jalapeno", "amount": null, "basis": "unstated" },
         { "item": "Havarti cheese", "key": "cheese", "amount": null, "basis": "unstated", "note": "The creator normally uses American cheese but picks Havarti for this version." }
       ],
       "steps": [
-        { "text": "Use 75/25 ground beef for the smash burgers. The reviewer describes the patties as 2–3 oz each later in the video.", "t": 45 },
+        { "text": "Use 75/25 beef mince for the smash burgers. The reviewer describes the patties as 2–3 oz each later in the video.", "t": 45 },
         { "text": "Place the thinly sliced jalapeños on top of the patties before smashing them down. Put any fallen jalapeño slices back on top afterward. The video gives no heat, flip point, cooking time or safe inside temperature for the patties, so this card is not a full guide to cooking them safely.", "t": 51 },
         { "text": "Top the patties with Havarti. Once the cheese has melted, take the burgers off the cooking surface. The voiceover does not specify a flip point or cooking time.", "t": 64 }
       ]
