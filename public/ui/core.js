@@ -299,6 +299,8 @@ function commitTimer(key, t) {
   const { list, refused } = changeTimers(base, key, t, now);
   if (refused) return refused;
   if (raw != null && saveTimers(list)) {
+    // A cleared timer leaves memory first: one that could not be saved before would otherwise be merged back.
+    if (t == null) timers.delete(key);
     adoptTimers(list, now);
   } else {
     const kept = readTimers(list, now).get(key);
@@ -368,7 +370,8 @@ export function paintTimers(now = Date.now()) {
     if (tray?.dataset.headTimers !== undefined) {
       // Header: "34:56 · Pasta Bake · step 2", the place last and shortened by CSS; the text stays whole for a screen reader.
       setText(el.querySelector('[data-timer-text]'), time);
-      setText(el.querySelector('[data-timer-place]'), place ? `· ${place.replace(/(^|· )Step /, '$1step ')}` : '');
+      // The leading space keeps time and place apart for a screen reader; CSS drops it at the start of the span.
+      setText(el.querySelector('[data-timer-place]'), place ? ` · ${place.replace(/(^|· )Step /, '$1step ')}` : '');
     } else {
       setText(el.querySelector('[data-timer-text]'), (place ? `${place} · ` : '') + time);
     }
@@ -497,7 +500,9 @@ document.addEventListener('click', (e) => {
     const title = state.recipes.find((r) => r.id === key.slice(0, key.indexOf(':')))?.title ?? '';
     const refused = commitTimer(key, { ends: Date.now() + seconds * 1000, label: el.dataset.label ?? '', where: el.dataset.where ?? '', title, done: false });
     if (refused) {
-      toast(refusalMessage(refused));
+      const message = refusalMessage(refused);
+      toast(message);
+      for (const live of $$('[data-timer-live]')) live.textContent = message; // cook mode covers the toast
       return;
     }
     primeAudio();
