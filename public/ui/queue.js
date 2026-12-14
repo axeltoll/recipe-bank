@@ -14,7 +14,7 @@ const EXPLAIN = {
   // The static copy has no server: a recipe shows up when the copy is built again, and nothing can be removed.
   queued: STATIC
     ? 'This video is waiting for the research agent. Its recipe shows here after it is written up, once this online copy is updated.'
-    : 'This video is waiting for the research agent. Once the recipe file lands in recipes/ it moves to your recipes automatically.',
+    : 'This video is waiting for the research agent. Once its recipe is written up, it moves to your recipes by itself.',
   analyzing: 'The research agent is writing this one up: the ingredients in the creator’s own amounts, and the steps with timestamps.',
   failed: STATIC
     ? 'The analysis could not be completed for this video. You can still watch it here, or ask again with a copied request.'

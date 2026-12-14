@@ -9,13 +9,16 @@ import { $, state, STATIC, PLATFORM, PLATFORM_LIST, toast, renderStats, addQueue
 import { copyButton, endCopied } from './press.js';
 import { renderQueue } from './home.js';
 
+// The dialog's own words for a link it cannot take, here and for the server's 400 (whose text is for API callers).
+const UNSUPPORTED = `Not a supported video link. Paste a link from ${PLATFORM_LIST}, or tick “It's a web page” for any other site.`;
+
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
   if (raw.trim() === '') return '';
   if (!video) return 'Not a supported video link yet';
   if (video.platform === 'web') return '✓ A web page: the agent checks whether it holds a recipe video';
   const label = PLATFORM[video.platform] ?? 'Video';
-  return video.id ? `✓ ${label} video` : `✓ ${label} short link (resolved when it is queued)`;
+  return video.id ? `✓ ${label} video` : `✓ ${label} short link (the full link is looked up when it is queued)`;
 }
 
 /** `rerender` redraws the current route after the queue changed; `reload` re-reads recipes and queue. */
@@ -65,7 +68,7 @@ export function setupAdd({ rerender, reload }) {
   url.addEventListener('input', showHint);
   web.addEventListener('change', showHint);
   $('#add-intro').textContent = STATIC
-    ? `Paste a video link from ${PLATFORM_LIST}. This online copy cannot queue it, so it copies a request you can pass to your analysis agent.`
+    ? `Paste a video link from ${PLATFORM_LIST}. This online copy cannot queue it, so it copies a request you can pass to your research agent.`
     : `Paste a video link from ${PLATFORM_LIST}. It joins the queue, and the research agent writes up the ingredients and steps.`;
   submit.textContent = idle;
 
@@ -78,7 +81,7 @@ export function setupAdd({ rerender, reload }) {
         attempt += 1; // a copy just before no longer closes the dialog
         endCopied(submit);
         $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
-        err.textContent = 'Not a supported video link yet';
+        err.textContent = UNSUPPORTED;
         return;
       }
       // The dialog closes once its button has read "Copied". A blocked clipboard shows the request in it instead, so
@@ -129,10 +132,11 @@ export function setupAdd({ rerender, reload }) {
         toast('That one is already in the bank');
         return;
       }
-      if (!res.ok) { err.textContent = body.error ?? 'Could not add it'; return; }
+      if (res.status === 400) { err.textContent = UNSUPPORTED; return; }
+      if (!res.ok) { err.textContent = body.error ?? 'Could not add it. Try again.'; return; }
     } catch {
       if (!current(token)) return;
-      err.textContent = 'The Recipe Bank server is not reachable. Is `npm start` running?';
+      err.textContent = 'The Recipe Bank server is not answering. Start it with npm start, then try again.';
     } finally {
       if (token === attempt) resetSubmit();
     }
