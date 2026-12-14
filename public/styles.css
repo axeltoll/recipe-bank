@@ -1109,7 +1109,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
     --shadow-1: none; --shadow-2: none; --shadow-3: none;
     color-scheme: light;
   }
-  .topbar, .footer, .skip, .toast, .recipe-top, .back, .recipe-media, .recipe-actions, .mount, .panel-tools, .cook, .modal,
+  .topbar, .footer, .skip, .toast, .saved-copy, .recipe-top, .back, .recipe-media, .recipe-actions, .mount, .panel-tools, .cook, .modal,
   .step-tools .timer, .tags, .scrim { display: none !important; }
   .print-only { display: block; }
   body { display: block; font-size: 11pt; }
