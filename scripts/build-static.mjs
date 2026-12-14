@@ -4,7 +4,7 @@
 // offer "Download JSON" instead of saving, and turns pack import off. Nothing in dist/ tries to write.
 // public/features/ is copied with the rest of public/, so the feature modules work the same in the static copy.
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { loadQueue, loadRecipes, dataPaths } from '../server.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { isMain } from './is-main.mjs';
@@ -25,6 +25,13 @@ const ROOT = resolve(import.meta.dirname, '..');
 // The tag's attributes: a quoted value may hold a ">", so the tag ends at the first ">" outside quotes. The name
 // ends at a space or ">", so a custom element such as <html-foo> is not the <html> tag.
 const HTML_TAG = /<html(?=[\s>])((?:[^>"']|"[^"]*"|'[^']*')*)>/i;
+
+/**
+ * Whether a file or folder found in public/ or lib/ belongs in the copy. Hidden names (.DS_Store, .env, an editor's
+ * .index.html.swp, which records the user, the machine and the file's full path), backups ending in "~" and temp
+ * files ending in ".tmp" are never part of the dashboard and must not be published.
+ */
+export const publishable = (path) => !/^\.|~$|\.tmp$/.test(basename(path));
 
 /**
  * `html` with data-static="1" added to its <html> tag, whatever the tag's case, quotes or other attributes.
@@ -49,8 +56,8 @@ export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT,
 
   // Built into a temporary folder and swapped in only when complete: a failed build leaves the previous dist/ as it was.
   await replaceDir(outDir, async (dir) => {
-    await cp(publicDir, dir, { recursive: true });
-    await cp(join(ROOT, 'lib'), join(dir, 'lib'), { recursive: true });
+    await cp(publicDir, dir, { recursive: true, filter: publishable });
+    await cp(join(ROOT, 'lib'), join(dir, 'lib'), { recursive: true, filter: publishable });
     await mkdir(join(dir, 'api'), { recursive: true });
     await writeFile(join(dir, 'api', 'recipes.json'), JSON.stringify({ recipes, invalid: [] }));
     await writeFile(join(dir, 'api', 'queue.json'), JSON.stringify({ queue }));
