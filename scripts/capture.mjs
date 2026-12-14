@@ -79,8 +79,22 @@ function ancestorIdentities(folder, identify) {
   }
 }
 
-const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository or the data folder (RECIPE_BANK_DIR). '
-  + 'Set RECIPE_BANK_CAPTURE_DIR outside all checkouts and the data folder.';
+const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository or the data folder (RECIPE_BANK_DIR), '
+  + 'or inside any Git repository. Set RECIPE_BANK_CAPTURE_DIR outside all checkouts, Git repositories and the data folder.';
+
+/**
+ * The nearest folder at or above `folder` that holds a `.git` folder or file (a work tree, or a linked worktree or
+ * submodule), or null when none does up to the file-system root. Reads only the file system; runs no git.
+ */
+export function enclosingRepository(folder, { exists = existsSync } = {}) {
+  let current = path.resolve(folder);
+  for (;;) {
+    if (exists(path.join(current, '.git'))) return current;
+    const next = path.dirname(current);
+    if (next === current) return null;
+    current = next;
+  }
+}
 
 /**
  * Throws unless `folder` is outside every repository root. Compared three ways: by spelling, by the
@@ -354,17 +368,22 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
     // The data folder counts as a repository: it may be a Git repository of its own, with no evidence/ ignore line.
     const data = env.RECIPE_BANK_DIR ? path.resolve(env.RECIPE_BANK_DIR) : null;
     const roots = [...await repositoryRoots(), ...(data ? [data] : [])];
+    // Any Git repository around the data folder or the capture folder counts too: a `git add .` there would commit the
+    // captures. Both spellings (as given and with links resolved) are walked up.
+    const guardRoots = (folder) => [...new Set([...roots, ...[folder, ...(data ? [data] : [])]
+      .flatMap((start) => [enclosingRepository(start), enclosingRepository(physicalPath(start))]).filter(Boolean)])];
+    const guard = (folder) => assertPrivateCaptureDir(folder, guardRoots(folder));
     const preferred = resolveCaptureDir(video, { env });
     let captureDir;
     let moved = null;
     try {
-      captureDir = assertPrivateCaptureDir(preferred, roots);
+      captureDir = guard(preferred);
     } catch (err) {
       // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
       // data folder's sibling. A folder set in RECIPE_BANK_CAPTURE_DIR is never replaced.
       if (env.RECIPE_BANK_CAPTURE_DIR || !data) throw err;
       moved = `${data}-captures`;
-      captureDir = assertPrivateCaptureDir(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: moved } }), roots);
+      captureDir = guard(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: moved } }));
     }
     if (moved) {
       log(`The default capture folder ${path.dirname(preferred)} lies inside the data folder or a Git repository, `
@@ -378,7 +397,7 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
     for (const cmd of plan.commands) log(`[${cmd.when}] ${formatCommand(cmd)}`);
     if (args.includes('--dry-run')) { log('Dry run: no directories created or capture tools executed.'); return 0; }
     if (!plan.commands.length) return 1;
-    const report = await runCapturePlan(plan, { run, repoRoots: roots });
+    const report = await runCapturePlan(plan, { run, repoRoots: guardRoots(captureDir) });
     log('Read capture-report.json and the captured evidence before writing a recipe.');
     return report.results.some((r) => r.status === 'failed') ? 1 : 0;
   } catch (err) { error(err.message); return 1; }
