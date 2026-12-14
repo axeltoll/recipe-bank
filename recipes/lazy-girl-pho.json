@@ -26,7 +26,7 @@
         { "item": "Onion", "key": "onion", "amount": null, "basis": "unstated" },
         { "item": "Ginger", "key": "ginger", "amount": null, "basis": "unstated" },
         { "item": "Fish sauce", "key": "fish sauce", "amount": null, "basis": "unstated", "note": "The bottle in the video is Three Crabs Brand." },
-        { "item": "Chicken pho soup base", "key": "pho soup base", "amount": null, "basis": "unstated", "note": "A thick paste. The jar in the video is 10 oz (283 g) and reads “Cốt Phở Gà”, chicken-flavored pho soup base; the maker's name can't be read." },
+        { "item": "Chicken pho soup base", "key": "pho soup base", "amount": null, "basis": "unstated", "note": "A thick paste. The jar in the video is 10 oz (283 g) and reads “Cốt Phở Gà”, chicken-flavoured pho soup base; the maker's name can't be read." },
         { "item": "MSG", "key": "msg", "amount": null, "basis": "unstated" },
         { "item": "Chicken bouillon", "key": "chicken bouillon", "amount": null, "basis": "unstated" },
         { "item": "Rock sugar", "key": "sugar", "amount": null, "basis": "unstated" },

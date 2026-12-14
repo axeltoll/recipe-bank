@@ -42,10 +42,16 @@ const strings = (r) => [
 // A label printed on a jar is not ours to change.
 const withoutLabels = (s) => s.replaceAll('Ground Chili Garlic Sauce', '');
 
-test('British words on the cards: yoghurt, chilli, spring onions, coriander and mince', () => {
-  const american = /\b(yogurt|chili|chilies|chile|chiles|scallions?|green onions?|cilantro|ground (?:beef|pork|chicken|turkey|lamb))\b/i;
+test('British words on the cards: yoghurt, chilli, spring onions, coriander, mince and flavour', () => {
+  const american = /\b(yogurt|chili|chilies|chile|chiles|scallions?|green onions?|cilantro|flavor(?:s|ed|ful)?|ground (?:beef|pork|chicken|turkey|lamb))\b/i;
   const found = recipes.flatMap((r) => strings(r).map(withoutLabels).filter((s) => american.test(s)).map((s) => `${r.id}: ${s.slice(0, 70)}`));
   assert.deepEqual(found, []);
+});
+
+test('a quoted "a little bit" in a note is the amount too', () => {
+  const seasoning = recipes.find((r) => r.id === 'pad-kra-pao-pork').components.flatMap((c) => c.ingredients).find((i) => i.key === 'seasoning');
+  assert.deepEqual([seasoning.amount, seasoning.basis], ['a little bit', 'spoken']);
+  assert.doesNotMatch(seasoning.note, /a little/);
 });
 
 test('"to taste" and "a little" are the amount, not a note', () => {
