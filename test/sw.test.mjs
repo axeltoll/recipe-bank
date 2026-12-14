@@ -539,3 +539,60 @@ test('an older worker does not refresh its copy from a server that ships a newer
   await Promise.all(event.waiting);
   assert.equal(puts.length, 1, 'a release with the same version is refreshed as before');
 });
+
+/** A Cache in the order the spec keeps: put removes the entry for the same URL and appends; match takes the first fit. */
+function orderedCache() {
+  const entries = [];
+  const urlOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN);
+  const fits = (a, b, ignoreSearch) => (ignoreSearch ? a.origin + a.pathname === b.origin + b.pathname : a.href === b.href);
+  const cache = {
+    entries,
+    match: async (req, { ignoreSearch = false } = {}) => entries.find(([u]) => fits(u, urlOf(req), ignoreSearch))?.[1].clone(),
+    put: async (req, res) => {
+      const u = urlOf(req);
+      const i = entries.findIndex(([v]) => v.href === u.href);
+      if (i >= 0) entries.splice(i, 1);
+      entries.push([u, res]);
+    },
+  };
+  return { cache, caches: { has: async () => true, open: async () => cache, keys: async () => [], match: cache.match } };
+}
+
+// Matching ignores the query string. Stored under its full URL, a shared link such as `/?fbclid=1` became a second
+// entry for `/`; once `/` was refreshed it moved behind that one, and the older copy was the one served from then on.
+test('a request with a query string refreshes the plain path, so an older copy cannot shadow it', async () => {
+  const shell = orderedCache();
+  await shell.cache.put('/', new Response('install'));
+  let visits = 0;
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Response(source);
+    visits += 1;
+    return new Response(`visit ${visits}`);
+  };
+  const page = loadWorker({ fetch: network, caches: shell.caches });
+  const open = async (path) => {
+    const event = dispatchFetch(page.listeners, 'GET', path);
+    const text = await (await event.responded).text();
+    await Promise.all(event.waiting);
+    return text;
+  };
+  await open('/?fbclid=1'); // served from the copy, refreshed with visit 1
+  await open('/'); // refreshed with visit 2
+  assert.equal(await open('/'), 'visit 2', 'the newest copy of / is served');
+  assert.deepEqual(shell.cache.entries.map(([u]) => u.pathname + u.search), ['/'], 'one entry per path');
+
+  const data = orderedCache();
+  let body = 'older';
+  let signal = true;
+  const api = loadWorker({
+    fetch: async () => { if (!signal) throw new TypeError('offline'); return live({ body }); },
+    caches: data.caches,
+  });
+  await dispatchFetch(api.listeners, 'GET', '/api/recipes?x=1').responded;
+  body = 'newer';
+  await dispatchFetch(api.listeners, 'GET', '/api/recipes').responded;
+  signal = false;
+  const res = await dispatchFetch(api.listeners, 'GET', '/api/recipes').responded;
+  assert.deepEqual(await res.json(), { body: 'newer' }, 'offline, the newest stored answer is given');
+});
