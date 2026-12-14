@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
@@ -10,7 +13,7 @@ import { parseVideoUrl } from '../lib/video.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
 import { buildStatic } from '../scripts/build-static.mjs';
-import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, runScript, ROOT } from './helpers/bank.mjs';
 
 async function call(handle, method, path, body) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
@@ -136,4 +139,31 @@ test('the static build leaves out dotfiles, editor backups and temp files found 
   for (const kept of ['index.html', 'app.js', 'features/today.mjs', 'lib/video.mjs', 'api/recipes.json']) assert.ok(files.includes(kept), kept);
   for (const name of stray) assert.ok(!files.includes(name), `${name} must not be published`);
   assert.deepEqual(files.filter((f) => /(^|\/)\.|~$|\.tmp$/.test(f)), [], 'nothing hidden, backed up or temporary');
+});
+
+// Audit of 14 Dec: POST /api/recipes checked for <id>.json with a readdir, then wrote with a rename, which replaces a
+// file that another writer (an analysis agent) created in between. The preload creates the file just before the
+// server links its finished temp file into place, as in that race; a write that renames never meets it.
+test('POST /api/recipes never replaces a recipe file another writer creates after its check: 409, their file kept', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const code = `
+    const { Readable } = await import('node:stream');
+    const { createHandler } = await import(${JSON.stringify(pathToFileURL(join(ROOT, 'server.mjs')).href)});
+    const handle = createHandler({ dataDir: ${JSON.stringify(dir)}, oembed: null, hosts: [], resolve: async (v) => v });
+    const req = Readable.from([${JSON.stringify(JSON.stringify(makeRecipe('raced', 1)))}]);
+    Object.assign(req, { method: 'POST', url: '/api/recipes', headers: { 'content-type': 'application/json' } });
+    const res = { setHeader() {}, writeHead(status) { this.status = status; }, end(raw) { this.body = JSON.parse(raw); } };
+    await handle(req, res);
+    console.log(JSON.stringify({ status: res.status, body: res.body }));`;
+  const preload = join(import.meta.dirname, 'helpers', 'race-create.mjs');
+  const { stdout } = await promisify(execFile)(process.execPath, ['--import', preload, '--input-type=module', '-e', code], {
+    env: { ...process.env, RACE_CREATE: '1' },
+  });
+  const { status, body } = JSON.parse(stdout);
+  assert.equal(status, 409);
+  assert.equal(body.recipeId, 'raced');
+  assert.equal(body.error, 'A recipe with the id "raced" already exists.');
+  assert.equal(await readFile(join(dir, 'recipes', 'raced.json'), 'utf8'), '{"written":"by someone else"}\n');
+  assert.deepEqual(await readdir(join(dir, 'recipes')), ['raced.json'], 'no temp file left behind');
 });
