@@ -14,7 +14,7 @@ test('the partial rule is one sentence, word for word, in CLAUDE.md and agent/RE
   const rule = 'Partial: at least one part that the dish needs has no step that says how to cook or make it. '
     + 'Missing amounts, heat or times are gaps, not partial. '
     + 'It does not matter why the step is missing: held back, or a video we could not open. '
-    + 'Things used ready-made are no missing part.';
+    + 'Things used ready-made, bought or shown already cooked are no missing part.';
   for (const f of ['CLAUDE.md', join('agent', 'RECIPE-AGENT.md')]) {
     assert.ok(flat(await readFile(join(ROOT, f), 'utf8')).includes(rule), `${f} holds the rule sentence`);
   }

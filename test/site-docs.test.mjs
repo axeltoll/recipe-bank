@@ -131,6 +131,9 @@ test('partial means a part of the dish has no step on all three pages, as agent/
   const html = await page('how-analysis-works.html');
   assert.match(row(html, 'Material that could not be reached'), /The limit is recorded in source\.evidence\./);
   assert.match(row(html, 'A part of the dish with no step at all'), /partial/);
+  assert.match(row(html, 'A detail of the method'), /gaps, not partial/);
+  assert.doesNotMatch(row(html, 'Material that could not be reached'), /not partial/);
+  assert.match(handWritten(await page('recipe-format.html')), /ready-made, bought or shown already cooked are no missing part/);
   assert.match(row(html, 'Everything useful'), /marked failed with a reason/);
 });
 
