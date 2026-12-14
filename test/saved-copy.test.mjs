@@ -245,13 +245,16 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
 
   const none = { recipes: [], invalid: [], queue: [], savedAt: null, fallback: true, standIn: { recipes: true, queue: true } };
   const kept = keep(none, shown);
-  assert.deepEqual([kept.recipes, kept.invalid, kept.queue], [shown.recipes, shown.invalid, shown.queue], 'never an empty bank');
+  assert.deepEqual([kept.recipes, kept.invalid], [shown.recipes, shown.invalid], 'never an empty bank');
+  // state.queue hides entries whose removal still awaits Undo: assigned back, they would be lost. So a kept queue is
+  // left out, and apply() leaves the page's queue as it is.
+  assert.ok(!('queue' in kept), 'the queue on screen is left alone');
   assert.equal(savedLine(kept.savedAt), 'Saved copy.');
 
   const queueOnly = { ...live, fallback: true, standIn: { recipes: false, queue: true } };
   const mixed = keep(queueOnly, shown);
   assert.deepEqual(mixed.recipes, live.recipes, 'a live recipes answer is drawn: a save just made shows');
-  assert.deepEqual(mixed.queue, shown.queue, 'the queue on screen stays');
+  assert.ok(!('queue' in mixed), 'the queue on screen stays');
   assert.ok(mixed.savedAt);
 
   const T = '2026-12-09T10:00:00.000Z';
@@ -262,4 +265,6 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.match(load, /const data = booted \? keepOnScreen\(fresh, state\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
+  const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
+  assert.match(apply, /if \('queue' in data\) state\.queue = data\.queue;/);
 });
