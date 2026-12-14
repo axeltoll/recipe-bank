@@ -8,11 +8,13 @@ const SETTINGS = [
 
 for (const name of SETTINGS) delete process.env[name];
 
-// One locale for Node in every process the tests start: npm test runs this first in the runner, which then starts each
-// test file in its own process with this environment, and those start the scripts and servers. Otherwise the order of
-// localeCompare would follow the machine. Every LC_ variable and LANGUAGE goes, and LANG is en_US.UTF-8: Node's ICU
-// then sorts as en-US, the order the tests were written against, whether or not the machine has that locale installed.
-// An LC_ variable can change that order (LC_ALL, and on some hosts LC_COLLATE: "ä" after "z"), so none is set here.
+// One locale for Node in every process the tests start. This file runs (--import) in each test file's process, so the
+// scripts and servers a test starts get this environment. Otherwise the order of their localeCompare would follow the
+// machine. Every LC_ variable and LANGUAGE goes, and LANG is en_US.UTF-8: Node's ICU then sorts as en-US, the order the
+// tests were written against, whether or not the machine has that locale installed. An LC_ variable can change that
+// order (LC_ALL, and on some hosts LC_COLLATE: "ä" after "z"), so none is set here.
+// The test file's own Intl is not changed: ICU reads the locale when a process starts, and the runner does not run
+// --import itself, so a test file starts with the shell's locale (repo-hygiene.test.mjs checks only what is certain).
 // Shell tools that sort (sort, ls, ...) read the C library's locale, which falls back to C for a locale it lacks, so
 // LANG does not make them agree across machines: a test that runs one sets LC_ALL=C on that one command itself.
 for (const name of Object.keys(process.env)) if (name.startsWith('LC_')) delete process.env[name];
