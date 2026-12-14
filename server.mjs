@@ -11,6 +11,7 @@
 
 import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -18,6 +19,7 @@ import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { validateSchema, formatSchemaErrors } from './lib/json-schema.mjs';
 import { isMain } from './scripts/is-main.mjs';
 import { startServer } from './scripts/listen.mjs';
 
@@ -114,6 +116,18 @@ async function writeJsonAtomic(file, value) {
 }
 
 const saveQueue = (queueFile, queue) => writeJsonAtomic(queueFile, queue);
+
+let recipeSchema;
+/**
+ * What schema/recipe.schema.json finds wrong with a recipe, as "schema: <path>: <message>" lines: the optional-field
+ * rules `npm run validate` applies on top of validateRecipe (a handle starts with @, serves is text, nutrition numbers
+ * are numbers). Pack imports (here and in scripts/pack.mjs) pass it to readPack, so a pack cannot add a file that
+ * makes the bank fail its own check.
+ */
+export function schemaProblems(recipe) {
+  recipeSchema ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'recipe.schema.json'), 'utf8'));
+  return formatSchemaErrors(validateSchema(recipeSchema, recipe)).map((e) => `schema: ${e}`);
+}
 
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
 // first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
@@ -433,7 +447,7 @@ export function createHandler({
     if (include != null && !(Array.isArray(include) && include.every(Number.isInteger))) {
       return json(res, 400, { error: '"include" must be a list of recipe positions in the pack.' });
     }
-    const read = readPack(body.pack);
+    const read = readPack(body.pack, { check: schemaProblems });
     if (!read.ok) return json(res, 400, { error: read.errors[0], errors: read.errors });
     return withLock(async () => {
       const { recipes, invalid } = await loadRecipes(dirs.recipesDir);

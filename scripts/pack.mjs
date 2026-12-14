@@ -13,7 +13,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadRecipes, dataPaths, createFileOnce } from '../server.mjs';
+import { loadRecipes, dataPaths, createFileOnce, schemaProblems } from '../server.mjs';
 import {
   exportPack, serializePack, packLink, packFromLink, hasPackLink, readPack, planImport, applyImport, PackError,
 } from '../lib/pack.mjs';
@@ -120,7 +120,7 @@ async function importCommand() {
   const [source] = opts._;
   let read;
   if (hasPackLink(source) && !source.toLowerCase().endsWith('.json')) {
-    read = packFromLink(source);
+    read = packFromLink(source, { check: schemaProblems });
   } else {
     let text;
     try {
@@ -130,7 +130,7 @@ async function importCommand() {
       process.exitCode = 1;
       return;
     }
-    read = readPack(text); // refuses text over MAX_PACK_CHARS
+    read = readPack(text, { check: schemaProblems }); // refuses text over MAX_PACK_CHARS
   }
   if (!read.ok) {
     console.error(`✗ ${read.errors.join(' ')}`);

@@ -24,7 +24,12 @@ server are needed to share; importing writes files, so it needs the local server
 ```
 
 Each recipe keeps its own `schema` field (missing means 1); `readPack` runs it through
-`lib/migrate.mjs` before checking it with `validateRecipe`.
+`lib/migrate.mjs` before checking it with `validateRecipe`. `readPack(input, { check })` and
+`packFromLink(link, { check })` take an optional extra check, `(recipe) => [problem, …]`: the server and the CLI
+pass `schemaProblems` (`server.mjs`), the JSON Schema rules `npm run validate` applies on top of the contract (a
+handle starts with `@`, `serves` is text, nutrition numbers are numbers). A recipe that fails it is `invalid`, so an
+import never adds a file that makes the bank fail its own check. The browser has no copy of the schema, so its
+preview can list such a recipe as new; the server then reports it as not imported, with the reason.
 
 ## Mounting the panel
 
@@ -70,7 +75,7 @@ opens such a link by itself.
 | `new` | Video and id are new to the bank | Imported as `recipes/<id>.json` |
 | `conflict` | The id is taken by a recipe with a different video | Imported under the first free `<id>-2`, `<id>-3`, … |
 | `duplicate` | Same video (`videoKey`) as a recipe in the bank, or earlier in the pack | Skipped |
-| `invalid` | Fails the contract, or the pack entry is malformed or hostile | Skipped; `problems` says why |
+| `invalid` | Fails the contract (or the `check`), or the pack entry is malformed or hostile | Skipped; `problems` says why |
 
 `applyImport(plan, { include } | { exclude })` turns the plan into `{ files, skipped }`
 (`files[i]` = `{ id, path, contents }`). The caller writes them and must never overwrite:
