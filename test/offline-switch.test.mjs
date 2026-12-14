@@ -92,7 +92,7 @@ test('two quick changes whose promises settle out of order leave switch, stored 
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false, 'stored flag');
   assert.equal(sw.ours(), 0, 'no worker is left registered behind a switch that is off');
-  assert.equal(s.note.textContent, 'Off. The saved copy was removed.');
+  assert.equal(s.note.textContent, 'Off. The offline copy was removed.');
 
   // Off, then on again: the last position wins.
   s.toggle(false);
@@ -126,7 +126,7 @@ test('a worker that ends redundant rolls the switch back and says so', async () 
   assert.equal(s.box.checked, false);
   assert.equal(s.flag(), false);
   assert.equal(sw.ours(), 0);
-  assert.equal(s.note.textContent, 'Could not change offline use. Reload the page and try again.');
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });
 
 test('a failed sync on load leaves the switch off and the stored flag off', async () => {
@@ -146,7 +146,7 @@ test('a failed sync on load while offline mode is on says so', async () => {
   const s = setup(sw, true);
   await wait(20);
   assert.equal(s.box.checked, true);
-  assert.equal(s.note.textContent, 'Could not change offline use. Reload the page and try again.');
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });
 
 test('a switch-off that fails puts the switch back on, with the flag and the worker still on', async () => {
@@ -159,7 +159,7 @@ test('a switch-off that fails puts the switch back on, with the flag and the wor
   assert.equal(s.box.checked, true);
   assert.equal(s.flag(), true);
   assert.equal(sw.ours(), 1);
-  assert.equal(s.note.textContent, 'Could not change offline use. Reload the page and try again.');
+  assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });
 
 /** A container whose controller changes on `take(worker)`, a window for route changes and a session store. */
@@ -438,7 +438,7 @@ test('only a change is announced: a page that loads with offline use on shows it
     loaded.toggle(false);
     assert.equal(loaded.note.getAttribute('aria-live'), 'polite', 'the reader changed it: live before the note is written');
     await wait(20);
-    assert.equal(loaded.note.textContent, 'Off. The saved copy was removed.');
+    assert.equal(loaded.note.textContent, 'Off. The offline copy was removed.');
 
     const other = setup(sw(), false);
     await wait(20);

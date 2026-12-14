@@ -8,7 +8,6 @@ import {
   packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
 import { matchesText } from '../../lib/filter.mjs';
-import { formatDate } from '../../lib/format.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
 export { esc };
@@ -81,7 +80,7 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
   return `
     <div class="pk-plan">
       <h3 class="pk-plan-title">${esc(plan.title)}</h3>
-      <p class="pk-sub">${plan.exported ? `Exported ${esc(formatDate(plan.exported.slice(0, 10)))} · ` : ''}${esc(summary)}</p>
+      <p class="pk-sub">${plan.exported ? `Exported ${esc(plan.exported.slice(0, 10))} · ` : ''}${esc(summary)}</p>
       <ul class="pk-items">${items}</ul>
       <div class="pk-actions">${action}</div>
     </div>`;
@@ -335,13 +334,13 @@ export function mount(element, options = {}) {
     } catch {
       state.busy = false;
       if (destroyed) return;
-      setStatus('import-status', 'The Recipe Bank server is not answering. Start it with npm start, then try again.', 'error');
+      setStatus('import-status', 'The Recipe Bank server is not reachable. Is `npm start` running?', 'error');
       return renderImport();
     }
     state.busy = false;
     if (!res.ok) {
       if (destroyed) return;
-      setStatus('import-status', body.error ?? `Import failed (error ${res.status}). Try again.`, 'error');
+      setStatus('import-status', body.error ?? `Import failed (HTTP ${res.status}).`, 'error');
       return renderImport();
     }
     const created = Array.isArray(body.created) ? body.created.map(String) : [];
