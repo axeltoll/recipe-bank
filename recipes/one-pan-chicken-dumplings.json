@@ -35,7 +35,7 @@
           "key": "chicken",
           "amount": "1 lb",
           "basis": "description",
-          "note": "The written recipe says chicken breast. The voiceover says chicken mince, and the video shows chicken mince in the bowl. Whether the creator ground the breast or bought it ground isn't said."
+          "note": "The written recipe says chicken breast. The voiceover says \u201cground chicken\u201d, and the video shows minced chicken in the bowl. Whether the creator ground the breast or bought it ground isn't said."
         },
         {
           "item": "Soy sauce",
