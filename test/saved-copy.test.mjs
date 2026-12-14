@@ -134,7 +134,7 @@ test('the stamp name is the one the worker writes', async () => {
 
 test('the line is a status under the header, on every page', async () => {
   const html = await readFile(join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" hidden><\/p>\s*<main/);
+  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" aria-live="polite"><\/p>\s*<main/);
   const design = await readFile(join(ROOT, 'docs', 'design', 'DESIGN.md'), 'utf8');
   assert.match(design, /\| Saved copy \|/);
 });
@@ -187,4 +187,22 @@ test('a stamped queue answer counts as a saved copy even when the recipes answer
   assert.equal(savedCopy.answerMarks(h({ 'x-rb-saved': T }), h()).savedAt, T);
   assert.equal(savedCopy.answerMarks(h(), h()).savedAt, null);
   assert.equal(lateAction({ recipes: [], invalid: [], queue: [], ...savedCopy.answerMarks(h(), h({ 'x-rb-saved': T })) }, { recipes: [{ id: 'x' }] }), 'keep');
+});
+
+// A live region that is hidden and shown with its text in the same turn is often not read out (VoiceOver, NVDA with
+// Firefox): it was not in the accessibility tree when the text arrived. Like #toast, the line is always there; empty,
+// it takes no room.
+test('the line stays in the accessibility tree: an empty line takes no room, its text is all that changes', async () => {
+  const html = await readFile(join(ROOT, 'public', 'index.html'), 'utf8');
+  assert.doesNotMatch(html.match(/<p class="saved-copy"[^>]*>/)[0], /hidden/, 'never hidden');
+  const ui = await readFile(join(ROOT, 'public', 'ui', 'saved.js'), 'utf8');
+  assert.doesNotMatch(ui, /\.hidden\b/, 'saved.js sets the text, never `hidden`');
+  const css = await readFile(join(ROOT, 'public', 'styles.css'), 'utf8');
+  assert.doesNotMatch(css, /\.saved-copy\[hidden\]/);
+  const screen = css.slice(0, css.indexOf('@media print'));
+  assert.doesNotMatch(screen, /\.saved-copy[^{,]*\{[^}]*display:\s*none/, 'no rule takes it out of the tree on screen');
+  const empty = screen.match(/\.saved-copy:empty\s*\{([^}]*)\}/);
+  assert.ok(empty, 'an empty line has its own rule');
+  assert.match(empty[1], /padding-block:\s*0/);
+  assert.match(empty[1], /border-bottom-width:\s*0/);
 });
