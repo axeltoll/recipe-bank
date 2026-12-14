@@ -100,7 +100,7 @@ Rules that matter more than the format:
 4. Add a `t` timestamp to each step where possible. On a YouTube recipe the dashboard turns it into a "play from here" button; other platforms show the time as text.
 5. Run `npm run validate` before committing. Once the recipe file exists, remove the matching entry from `data/queue.json`. The dashboard already hides queue entries whose video is in `recipes/`.
 
-The full field reference, optional fields included, is `schema/recipe.schema.json`; `validateRecipe` stays the enforced contract. Some rules are checked only by the schema step of `npm run validate`, not by `validateRecipe`: a handle starts with `@`, `serves` is text or null, `nutrition` has `per` and `basis` and its figures are numbers of 0 or more, and an ingredient `note` and the `source` fields are text. The editor checks them too; `POST`/`PUT /api/recipes` and pack import do not, so run `npm run validate` after an import.
+The full field reference, optional fields included, is `schema/recipe.schema.json`; `validateRecipe` stays the enforced contract. Some rules are checked only by the JSON Schema step, not by `validateRecipe`: a handle starts with `@`, `serves` is text or null, `nutrition` has `per` and `basis` and its figures are numbers of 0 or more, and an ingredient `note` and the `source` fields are text. The editor checks them too.
 
 ## Schema version and migration
 
