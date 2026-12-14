@@ -1,14 +1,20 @@
 // Audit of the command-line scripts (build, site stage, capture): each test pins one finding.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { buildStatic } from '../scripts/build-static.mjs';
-import { captureMain } from '../scripts/capture.mjs';
+import { captureMain, enclosingRepository } from '../scripts/capture.mjs';
 import { listFiles, stageSite } from '../scripts/stage-site.mjs';
 import { renderRobots, renderSitemap } from '../scripts/sync-site.mjs';
 import { makeRecipe, tempBank } from './helpers/bank.mjs';
+
+// The capture refuses a folder inside any Git repository. A stray repository above the temporary folder (a .git in
+// /tmp itself, or a home folder that is one) must not refuse every capture these tests make: Git's own
+// GIT_CEILING_DIRECTORIES stops the walk before the temporary folder.
+const CEILING = { GIT_CEILING_DIRECTORIES: realpathSync(tmpdir()) };
 
 const put = async (dir, rel, text) => {
   await mkdir(join(dir, rel, '..'), { recursive: true });
@@ -95,7 +101,7 @@ test('capture refuses a capture folder inside the RECIPE_BANK_DIR data folder, b
   const url = 'https://youtu.be/mhNQ8y5ud0A';
   const attempt = async (env) => {
     const errors = [];
-    const code = await captureMain(['--dry-run', url], { env, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
+    const code = await captureMain(['--dry-run', url], { env: { ...CEILING, ...env }, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
     return { code, errors: errors.join('\n') };
   };
   for (const inside of [join(bank, 'captures'), join(bank, 'recipes', 'x'), bank]) {
@@ -122,7 +128,7 @@ test('the default capture folder moves beside the data folder when it would lie 
   const logs = [];
   const errors = [];
   const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], {
-    env: { RECIPE_BANK_DIR: bank, XDG_DATA_HOME: home },
+    env: { ...CEILING, RECIPE_BANK_DIR: bank, XDG_DATA_HOME: home },
     lookup: () => null, run: assert.fail, log: (m) => logs.push(m), error: (m) => errors.push(m),
   });
   assert.equal(code, 0, errors.join('\n'));
@@ -147,19 +153,35 @@ test('capture refuses a capture folder inside any Git repository: around the dat
   await writeFile(join(work, 'linked', '.git'), 'gitdir: /elsewhere/.git/worktrees/linked\n');
   const attempt = async (env) => {
     const errors = [];
-    const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], { env, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
+    const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], { env: { ...CEILING, ...env }, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
     return { code, errors: errors.join('\n') };
   };
-  for (const env of [
-    { RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') },
-    { RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') },
-    { RECIPE_BANK_CAPTURE_DIR: join(work, 'linked', 'captures') },
+  for (const [env, repo] of [
+    [{ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') }, join(work, 'private')],
+    [{ RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') }, join(work, 'private')],
+    [{ RECIPE_BANK_CAPTURE_DIR: join(work, 'linked', 'captures') }, join(work, 'linked')],
   ]) {
     const { code, errors } = await attempt(env);
     assert.equal(code, 1, JSON.stringify(env));
-    assert.match(errors, /inside any Git repository/, JSON.stringify(env));
+    // The refusal names the repository it found, so a stray one higher up is easy to see.
+    assert.ok(errors.includes(`Refusing a capture directory inside the Git repository at ${repo}.`), errors);
   }
   // Beside the repository is fine, with the data folder inside it or not.
   assert.equal((await attempt({ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: join(work, 'captures') })).code, 0);
   assert.deepEqual((await readdir(work)).sort(), ['linked', 'private'], 'a dry run creates nothing');
+});
+
+// Suite run on the build server: a stray .git in /tmp itself refused every capture into a temporary folder. The walk
+// honours GIT_CEILING_DIRECTORIES as Git does: absolute folders, separated like PATH, that it stops before.
+test('enclosingRepository stops before a GIT_CEILING_DIRECTORIES folder, as Git does', () => {
+  const at = (p) => resolve(p);
+  const exists = (p) => p === join(at('/a'), '.git');
+  const find = (ceiling) => enclosingRepository(at('/a/b/c'), { exists, env: ceiling === undefined ? {} : { GIT_CEILING_DIRECTORIES: ceiling } });
+  assert.equal(find(), at('/a'), 'without a ceiling the walk reaches /a');
+  assert.equal(find(''), at('/a'), 'an empty value sets no ceiling');
+  assert.equal(find(at('/a')), null, 'the ceiling folder itself is not looked at');
+  assert.equal(find(at('/a/b')), null, 'nor anything above a ceiling');
+  assert.equal(find(['', 'a', at('/x'), at('/a/b')].join(delimiter)), null, 'any listed folder counts; empty entries are skipped');
+  assert.equal(find(['a/b', 'b'].join(delimiter)), at('/a'), 'relative entries do not count');
+  assert.equal(find(at('/a/b/c/d')), at('/a'), 'a ceiling below the start folder changes nothing');
 });
