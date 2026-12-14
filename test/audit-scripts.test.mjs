@@ -108,3 +108,27 @@ test('capture refuses a capture folder inside the RECIPE_BANK_DIR data folder, b
   assert.equal((await attempt({ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: `${bank}-captures` })).code, 0);
   assert.equal((await attempt({ RECIPE_BANK_CAPTURE_DIR: join(bank, 'captures') })).code, 0);
 });
+
+// Review R-S1: a private bank in the per-user data folder (RECIPE_BANK_DIR=~/.local/share/recipe-bank) holds the default
+// capture folder (<data home>/recipe-bank/captures), so the data-folder rule refused every capture. Without
+// RECIPE_BANK_CAPTURE_DIR the capture now takes the data folder's sibling <data folder>-captures, and says so.
+test('the default capture folder moves beside the data folder when it would lie inside it, and says where', async (t) => {
+  if (['darwin', 'win32'].includes(process.platform)) return t.skip('the default capture folder follows XDG_DATA_HOME only on Linux and other Unix systems');
+  const home = await mkdtemp(join(tmpdir(), 'recipe-bank-data-home-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const bank = join(home, 'recipe-bank');
+  await mkdir(join(bank, 'recipes'), { recursive: true });
+  await mkdir(join(bank, 'data'));
+  const logs = [];
+  const errors = [];
+  const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], {
+    env: { RECIPE_BANK_DIR: bank, XDG_DATA_HOME: home },
+    lookup: () => null, run: assert.fail, log: (m) => logs.push(m), error: (m) => errors.push(m),
+  });
+  assert.equal(code, 0, errors.join('\n'));
+  const out = logs.join('\n');
+  assert.ok(out.includes(`Capture directory: ${join(`${bank}-captures`, 'youtube-mhNQ8y5ud0A')}`), out);
+  assert.ok(out.includes(`${bank}-captures is used`), 'the message names the folder that was chosen');
+  assert.deepEqual((await readdir(home)).sort(), ['recipe-bank'], 'a dry run creates nothing');
+  assert.deepEqual((await readdir(bank)).sort(), ['data', 'recipes']);
+});
