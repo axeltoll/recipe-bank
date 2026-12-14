@@ -43,6 +43,13 @@ function chips(kind, all, selected, { limit, expanded }) {
     + (all.length > limit ? `<button type="button" class="rbf-btn rbf-btn-quiet rbf-more" data-more="${kind}">${expanded ? 'Show fewer' : `Show all ${all.length}`}</button>` : '');
 }
 
+/** How many recipes the nutrition filter can go by, worded for none, one and all. */
+function stating(n, total) {
+  if (!n) return 'No recipe states protein or calories yet.';
+  if (n === total) return total === 1 ? 'The recipe states protein or calories.' : `All ${total} recipes state protein or calories.`;
+  return `Only ${n} of ${total} recipes ${n === 1 ? 'states' : 'state'} protein or calories.`;
+}
+
 /** The filter panel as HTML. Pure: used by mount() and the tests. */
 export function renderFilters(recipes, filter, { sections = SECTIONS, limit = 16, expanded = {} } = {}) {
   const f = extraFilter(filter);
@@ -67,7 +74,7 @@ export function renderFilters(recipes, filter, { sections = SECTIONS, limit = 16
     parts.push(`
       <div class="rbf-group" data-group="nutrition">
         <h3>Nutrition</h3>
-        <p class="rbf-hint">Only ${range.stating} of ${recipes.length} recipes state their macros. Values are per serving, per piece or for the whole recipe, as the creator gives them.</p>
+        <p class="rbf-hint">${esc(stating(range.stating, recipes.length))} Values are per serving, per piece or for the whole recipe, as the creator gives them.</p>
         <div class="rbf-numbers">
           <label><span>Protein at least (g)</span>
             <input type="number" inputmode="numeric" min="0" step="1" name="minProtein" placeholder="any" value="${f.minProtein ?? ''}">
