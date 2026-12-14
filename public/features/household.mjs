@@ -1,6 +1,6 @@
 import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, validateProfile, servingsPerMeal, describeProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
-  refuseField, allowResubmit, keepTyped } from './shared.mjs';
+import { esc, selected, field, numberField, decimalField, storageFor, readStored, readStoredState, writeStored, emit, renderNotice,
+  refuseField, allowResubmit, keepTyped, DAMAGED_NOTICE } from './shared.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
@@ -46,12 +46,15 @@ export function profileFromForm(form) {
 }
 export function mount(element, options = {}) {
   const storage = storageFor(options);
-  const stored = readStored(storage, HOUSEHOLD_KEY, defaultProfile());
+  const stored = readStoredState(storage, HOUSEHOLD_KEY, defaultProfile());
   let profile = normalizeProfile(options.profile ?? stored.value);
-  let available = stored.available;
+  let available = stored.state === 'ok';
+  // Saved text that cannot be read is kept as it is: Save never writes over it, and the profile lasts for this visit.
+  const damaged = stored.state === 'damaged';
   const render = (errors = [], message) => {
     element.innerHTML = renderHousehold(profile, { errors,
-      message: message ?? (available ? 'Anonymous. Saved only on this device when you press Save.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
+      message: message ?? (damaged ? DAMAGED_NOTICE
+        : available ? 'Anonymous. Saved only on this device when you press Save.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
   };
   const submit = (event) => {
     if (event.target.dataset.rbForm !== 'household') return;
@@ -68,7 +71,7 @@ export function mount(element, options = {}) {
       return;
     }
     profile = normalizeProfile(next);
-    available = writeStored(storage, HOUSEHOLD_KEY, profile);
+    if (!damaged) available = writeStored(storage, HOUSEHOLD_KEY, profile);
     render([], available ? 'Household saved on this device.' : undefined);
     // The redraw replaced the form: keep keyboard focus on its Save button.
     element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();

@@ -108,16 +108,36 @@ export function storageFor(options) {
   return () => (Object.hasOwn(options, 'storage') ? options.storage : globalThis.localStorage);
 }
 
-/** Read JSON through a storageFor() getter: { value, available }. Never throws. */
-export function readStored(storage, key, fallback) {
+/**
+ * Read JSON through a storageFor() getter: { value, state }. Never throws. `state` is
+ *   'ok'           read (nothing stored is ok too: value is the fallback)
+ *   'unavailable'  no storage, or reading it threw (blocked, private mode)
+ *   'damaged'      stored text that is not JSON. A module must not write over it: that would destroy what was saved.
+ */
+export function readStoredState(storage, key, fallback) {
+  let text;
   try {
     const target = storage();
-    if (!target) return { value: fallback, available: false };
-    return { value: JSON.parse(target.getItem(key)) ?? fallback, available: true };
+    if (!target) return { value: fallback, state: 'unavailable' };
+    text = target.getItem(key);
   } catch {
-    return { value: fallback, available: false };
+    return { value: fallback, state: 'unavailable' };
+  }
+  try {
+    return { value: JSON.parse(text) ?? fallback, state: 'ok' };
+  } catch {
+    return { value: fallback, state: 'damaged' };
   }
 }
+
+/** Read JSON through a storageFor() getter: { value, available }; `available` is false when blocked or damaged. */
+export function readStored(storage, key, fallback) {
+  const { value, state } = readStoredState(storage, key, fallback);
+  return { value, available: state === 'ok' };
+}
+
+/** The notice for a module whose saved record could not be read (readStoredState 'damaged'). */
+export const DAMAGED_NOTICE = 'Saved data on this device could not be read and is kept as it is. Changes work for this visit only.';
 
 /** Write JSON through a storageFor() getter; false when storage is blocked or full. */
 export function writeStored(storage, key, value) {
