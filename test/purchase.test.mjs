@@ -139,6 +139,66 @@ test('counted units take the singular of search: quiches and quiche, mangoes and
   assert.match(item(p, 'mango').amount, /^3 mango/);
 });
 
+// One recipe for 2, bought for 4 adults: every amount doubles.
+const doubled = (amount, key = 'thing') => {
+  const p = purchaseList(plan('r'), [recipe('r', '2', [ing('Thing', key, amount)])], adults(4));
+  return item(p, key).amount;
+};
+
+test('a scaled count keeps the plural the creator wrote: chilies stay chilies, never chilis', () => {
+  assert.equal(doubled('2 chilies'), '4 chilies');
+  assert.equal(doubled('2 chillies'), '4 chillies');
+  assert.equal(doubled('1 chili'), '2 chilies');
+  assert.equal(doubled('1 chilli'), '2 chillies');
+  assert.equal(doubled('2 mangoes'), '4 mangoes');
+  assert.equal(doubled('2 patties'), '4 patties');
+  assert.equal(doubled('1 clove'), '2 cloves');
+  assert.equal(parseMeasure('2 chilies').one, 'chili');
+});
+
+test('a scaled unit that is an abbreviation or already plural never gains an s or es', () => {
+  assert.equal(doubled('2 pcs'), '4 pcs');
+  assert.equal(doubled('2 pc'), '4 pc');
+  assert.equal(doubled('2 qts'), '4 qts');
+  assert.equal(doubled('2 pkts'), '4 pkts');
+  assert.equal(doubled('1 pkt'), '2 pkt');
+  assert.equal(doubled('2 lbs'), '4 lb');
+  assert.equal(doubled('2 oz'), '4 oz');
+  assert.equal(doubled('200 g'), '400 g');
+  assert.equal(doubled('100 ml'), '200 ml');
+  assert.equal(doubled('2 tbsp'), '4 tbsp');
+  assert.equal(doubled('1 tsp'), '2 tsp');
+  assert.equal(doubled('1 kg'), '2 kg');
+  assert.equal(parseMeasure('2 x 400g'), null);
+  // "1 pc" and "2 pcs" are one unit and add up, as before.
+  const p = purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Thing', 'thing', '2 pcs')]),
+    recipe('b', '2', [ing('Thing', 'thing', '1 pc')]),
+  ], adults(2));
+  assert.equal(item(p, 'thing').parts.length, 1);
+  assert.equal(item(p, 'thing').amount, '3 pcs');
+});
+
+test('-ves and -zes counts: knife and knives, spritz and spritzes are one unit with the right plural', () => {
+  assert.equal(parseMeasure('2 knives').one, 'knife');
+  assert.equal(parseMeasure('2 spritzes').one, 'spritz');
+  assert.equal(parseMeasure('2 fizzes').one, 'fizz');
+  assert.equal(doubled('1 knife'), '2 knives');
+  assert.equal(doubled('1 spritz'), '2 spritzes');
+  assert.equal(doubled('1 fizz'), '2 fizzes');
+  assert.equal(doubled('1 calf'), '2 calves');
+  assert.equal(doubled('1 olive'), '2 olives');
+  assert.equal(doubled('1 sieve'), '2 sieves');
+  assert.equal(parseMeasure('2 olives').one, 'olive');
+  assert.equal(parseMeasure('2 cloves').one, 'clove');
+  const p = purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Lemon', 'lemon', '1 spritz')]),
+    recipe('b', '2', [ing('Lemon', 'lemon', '2 spritzes')]),
+  ], adults(2));
+  assert.equal(item(p, 'lemon').parts.length, 1);
+  assert.equal(item(p, 'lemon').amount, '3 spritzes');
+});
+
 test('unitKey gives the base unit a price or amount adds up in', () => {
   assert.deepEqual(unitKey('kg'), { base: 'g', size: 1000 });
   assert.deepEqual(unitKey('g'), { base: 'g', size: 1 });

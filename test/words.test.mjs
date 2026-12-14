@@ -49,6 +49,23 @@ test('rule 2: the -o, -oe, -che, -sse and -ie plurals find their singular and th
   assert.ok(!finds('coated chicken', 'oats'));
 });
 
+test('stem: the listed -ves words end in f; every other -ves word keeps its v; -zzes and -tzes lose es', () => {
+  const cases = {
+    knives: 'knife', calves: 'calf', shelves: 'shelf', halves: 'half', leaves: 'leaf', loaves: 'loaf',
+    fizzes: 'fizz', spritzes: 'spritz', blitzes: 'blitz',
+    olives: 'olive', chives: 'chive', cloves: 'clove', sieves: 'sieve', grooves: 'groove', endives: 'endive',
+    glazes: 'glaze',
+  };
+  for (const [word, one] of Object.entries(cases)) {
+    assert.equal(stem(word), one, word);
+    assert.equal(stem(one), one, `${one} stays`);
+  }
+  for (const w of ['olif', 'chif', 'clof', 'sief']) assert.notEqual(stem(w), stem(`${w.slice(0, -1)}ves`), w);
+  assert.ok(finds('Two sharp knives', 'knife'));
+  assert.ok(finds('A lemon spritz', 'spritzes'));
+  assert.ok(finds('Green olives', 'olive'));
+});
+
 test('wordForms: singular words with a space at both ends, and the blanked phrases (rule 5)', () => {
   assert.equal(wordForms('Two Eggs, fried'), ' two egg | fried ');
   assert.equal(wordForms('Ground black pepper, chicken'), ' ground | chicken ');

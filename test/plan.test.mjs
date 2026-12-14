@@ -271,11 +271,14 @@ test('productName and sameProduct use the plural rule of search (stem in lib/wor
     assert.equal(sameProduct(a, b), same, `${a} / ${b}`);
     assert.equal(productName(a, b) === '', same, `${a} under ${b}`);
   }
-  // -o words with es, and -che, -sse and -ie words with only an s, add nothing to their key.
+  // -o words with es, -che, -sse and -ie words with only an s, and the -ves and -zes words add nothing to their key.
   assert.equal(productName('Mangoes', 'mango'), '');
   assert.equal(productName('Brioches', 'brioche'), '');
   assert.equal(productName('Mousses', 'mousse'), '');
   assert.equal(productName('Hoagies', 'hoagie'), '');
+  assert.equal(productName('Knives', 'knife'), '');
+  assert.equal(productName('Spritzes', 'spritz'), '');
+  assert.equal(productName('Olives', 'olive'), '');
   // Accents and case still do not count.
   assert.equal(productName('JALAPEÑOS', 'jalapeno'), '');
   assert.equal(sameProduct('Crème fraîche', 'CREME FRAICHE'), true);
