@@ -101,6 +101,8 @@ form stays.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says
   "amount not given" is a problem to fix, as is the vague filler "some".
+- **Nutrition** is only written when something is typed in it. A panel opened with **Add nutrition** and left blank
+  is no nutrition: it is not a problem to fix and not an unsaved change.
 - **Live problems** come from `checkDraft` (the contract plus form checks: duplicate id or video, amount/basis
   mismatch, unreadable times, non-numeric nutrition). Each problem is shown in plain words by `describeProblem` (`lib/draft.mjs`): what to do in the form, never a contract path or "must be". Each problem is a button that focuses its field. Saving is
   refused while any are left.
