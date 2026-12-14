@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, emptyIngredient, emptyStep, problemField, describeProblem,
+  emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, formatRecipe, emptyIngredient, emptyStep, problemField, describeProblem,
 } from '../lib/draft.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
@@ -98,4 +98,13 @@ test('"Add nutrition" with nothing typed in it is no nutrition: no problem to fi
   // A typed figure is nutrition, with the picked source.
   f.type('nutrition.calories', '300');
   assert.deepEqual(f.editor.getRecipe().nutrition, { basis: 'description', calories: 300 });
+});
+
+// ---------- round trip ----------
+
+test('a recipe stamped with "schema" keeps it first, where npm run migrate puts it', () => {
+  const r = { schema: 1, ...makeRecipe('alpha', 1) };
+  assert.deepEqual(Object.keys(r).slice(0, 2), ['schema', 'id']);
+  // Saved unchanged, the file is the same text.
+  assert.equal(formatRecipe(recipeFromDraft(draftFromRecipe(r))), formatRecipe(r));
 });
