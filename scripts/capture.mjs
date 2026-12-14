@@ -352,8 +352,24 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
   }
   try {
     // The data folder counts as a repository: it may be a Git repository of its own, with no evidence/ ignore line.
-    const roots = [...await repositoryRoots(), ...(env.RECIPE_BANK_DIR ? [path.resolve(env.RECIPE_BANK_DIR)] : [])];
-    const captureDir = assertPrivateCaptureDir(resolveCaptureDir(video, { env }), roots);
+    const data = env.RECIPE_BANK_DIR ? path.resolve(env.RECIPE_BANK_DIR) : null;
+    const roots = [...await repositoryRoots(), ...(data ? [data] : [])];
+    const preferred = resolveCaptureDir(video, { env });
+    let captureDir;
+    let moved = null;
+    try {
+      captureDir = assertPrivateCaptureDir(preferred, roots);
+    } catch (err) {
+      // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
+      // data folder's sibling. A folder set in RECIPE_BANK_CAPTURE_DIR is never replaced.
+      if (env.RECIPE_BANK_CAPTURE_DIR || !data) throw err;
+      moved = `${data}-captures`;
+      captureDir = assertPrivateCaptureDir(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: moved } }), roots);
+    }
+    if (moved) {
+      log(`The default capture folder ${path.dirname(preferred)} lies inside the data folder or a Git repository, `
+        + `so ${moved} is used. Set RECIPE_BANK_CAPTURE_DIR to choose another.`);
+    }
     const modelPath = env.RECIPE_BANK_STT_MODEL;
     if (modelPath && (!path.isAbsolute(modelPath) || !existsSync(modelPath))) throw new Error('RECIPE_BANK_STT_MODEL must point to an existing absolute local model path.');
     const plan = buildCapturePlan({ video, captureDir, tools: detectTools(lookup), modelPath, transcribe: args.includes('--transcribe') });
