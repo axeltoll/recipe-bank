@@ -223,7 +223,11 @@ async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
   const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok && cache && (await sameVersionOnServer())) await cache.put(keyOf(event.request), res.clone());
+    if (res.ok && cache && (await sameVersionOnServer())) {
+      try {
+        await cache.put(keyOf(event.request), res.clone());
+      } catch { /* storage full: the page still gets the file, and a later visit tries to store it again */ }
+    }
     return res;
   });
   if (cached) {
