@@ -83,6 +83,7 @@ Fixes from the review of 0.2.0.
   frames. This includes a home folder that is itself a Git repository, such as a dotfiles repository: set
   `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
   folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
+  The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
