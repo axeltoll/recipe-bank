@@ -209,3 +209,24 @@ test('the line stays in the accessibility tree: an empty line takes no room, its
   assert.match(empty[1], /padding-block:\s*0/);
   assert.match(empty[1], /border-bottom-width:\s*0/);
 });
+
+// ---------- offline audit, 14 Dec ----------
+
+// Offline use on, but the worker has neither the network nor a stored copy (the data part of its save failed). Its
+// empty stand-in drawn as data showed an empty bank. Until the page has drawn its recipes once, it is a failed load
+// and the page shows "Couldn't load the recipes" with Try again. Later loads keep the saved-copy rules (lateAction).
+test('with no network and no saved copy the first load fails: the error state, not an empty bank', async () => {
+  const h = (o = {}) => new Headers(o);
+  assert.equal(typeof savedCopy.refuseStandIn, 'function');
+  assert.throws(() => savedCopy.refuseStandIn(h({ 'x-rb-fallback': '1' })), 'the recipes stand-in is no answer');
+  assert.doesNotThrow(() => savedCopy.refuseStandIn(h()), 'a live answer');
+  assert.doesNotThrow(() => savedCopy.refuseStandIn(h({ 'x-rb-saved': '2026-12-09T10:00:00.000Z' })), 'a saved copy is drawn under its line');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /if \(strict\) refuseStandIn\(r\.headers\);/, 'only the recipes answer counts: an empty queue is fine');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /const ask = \(\) => fetchData\(\{ strict: !booted \}\);/, 'until the page has drawn once: the first load and its Try again');
+  assert.match(load, /if \(!first\) \{\s*const data = await ask\(\);/);
+  assert.match(load, /await firstAnswer\(\{ ask, saved: readSaved \}\)/);
+});
