@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, formatRecipe, emptyIngredient, emptyStep, problemField, describeProblem,
+  emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, formatRecipe, slugify, emptyIngredient, emptyStep, problemField, describeProblem,
 } from '../lib/draft.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
@@ -130,4 +130,12 @@ test('every numbered row control says its visible label in its accessible name (
     checked++;
   }
   assert.ok(checked >= 8, `${checked} named controls`);
+});
+
+// ---------- ids ----------
+
+test('slugify keeps more than the first word of a long title when the next word is very long', () => {
+  // Cutting at the last dash within 60 characters left "a".
+  assert.equal(slugify(`A ${'b'.repeat(70)}`), `a-${'b'.repeat(58)}`);
+  assert.equal(slugify(`Mi ${'c'.repeat(70)} soup`), `mi-${'c'.repeat(57)}`);
 });
