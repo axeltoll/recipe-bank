@@ -59,7 +59,7 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
         <div class="feature-page">
           <header class="feature-head">
             <h1>This week</h1>
-            <p>Plan recipes for the days of the week; the shopping list merges their ingredients by key and keeps
+            <p>Plan recipes for the days of the week; the shopping list puts the same ingredients together and keeps
               every amount in the creator's own words${target ? ', or works out how much to buy for your household' : ''}.</p>
             ${target
               ? `<p class="feature-note">Your household: ${rb.esc(target.description)}, about ${rb.esc(target.servings.toFixed(1))}
