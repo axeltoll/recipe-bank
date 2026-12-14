@@ -372,8 +372,11 @@ test('in a tab left open, a timer that rang leaves the header 1 h after its end,
   a.core.restoreTimers();
   a.fire('click', { target: stepChip(a.core, rice, 0) }); // ends at 5 min
   a.fire('click', { target: stepChip(a.core, pasta, 1) }); // ends at 35 min
-  t.mock.timers.tick(35 * MIN);
-  assert.equal(rings, 2);
+  // The mock clock jumps to the end of a tick before it runs the interval, so each end gets its own tick to ring alone.
+  t.mock.timers.tick(5 * MIN);
+  assert.equal(rings, 1, 'rice rang at 5 min');
+  t.mock.timers.tick(30 * MIN);
+  assert.equal(rings, 2, 'pasta rang at 35 min');
   assert.equal(a.core.timersRunning(), false, 'nothing runs: the half-second clock has stopped');
   assert.deepEqual(a.states(), ['done', 'done']);
   t.mock.timers.tick(30 * MIN); // 1 h after rice ended
