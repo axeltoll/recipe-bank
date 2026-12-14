@@ -2,7 +2,8 @@
 // It is only registered while the reader has switched "Keep recipes for offline use" on (ui/offline.js).
 //
 // Strategy:
-//   shell (HTML, CSS, JS under / and /lib/)  cache first, refreshed in the background for the next visit
+//   shell (HTML, CSS, JS under / and /lib/)  cache first, refreshed in the background for the next visit while the
+//                                            server's sw.js still has this VERSION (sameVersionOnServer)
 //   /api/recipes(.json)                      network first, the cached copy or an empty list when offline (the editor
 //                                            and pack import change it, so a cached copy must never hide a save)
 //   /api/queue(.json)                        network first, the cached copy or an empty queue when offline
@@ -190,11 +191,28 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// The server's copy of this file names the version its shell files belong to. This worker refreshes its shell copy
+// only while that is still its own VERSION. After a release that bumps it, the files the server sends need the new
+// worker's set: refreshed here one at a time, a weak signal would leave a new module beside an old one it imports, and
+// this copy stays in charge when the new worker's install fails. Asked at most once per SERVER_CHECK_MS. No answer
+// counts as another version, so nothing is refreshed then.
+const SERVER_CHECK_MS = 30_000;
+let serverCheck = null;
+function sameVersionOnServer(now = Date.now()) {
+  if (!serverCheck || now - serverCheck.at > SERVER_CHECK_MS) {
+    const same = fetch('/sw.js', { cache: 'no-store' })
+      .then(async (res) => res.ok && /\bconst VERSION = '([^']+)'/.exec(await res.text())?.[1] === VERSION)
+      .catch(() => false);
+    serverCheck = { at: now, same };
+  }
+  return serverCheck.same;
+}
+
 async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
   const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok) await cache?.put(event.request, res.clone());
+    if (res.ok && cache && (await sameVersionOnServer())) await cache.put(event.request, res.clone());
     return res;
   });
   if (cached) {
