@@ -5,6 +5,16 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 
+/**
+ * True for a file or folder name that is on the disk but not part of the project, so a build copy never ships it:
+ * hidden names (.DS_Store, .env, editor swap files), temporary files, editor backups and the folder files
+ * Windows writes. Git ignores most of them; a copy of the folder does not.
+ */
+export function isStray(name) {
+  return name.startsWith('.') || name.endsWith('.tmp') || name.endsWith('~')
+    || ['thumbs.db', 'desktop.ini'].includes(name.toLowerCase());
+}
+
 /** Fills a new folder with `fill(dir)` and swaps it in for `target`. Returns what `fill` returned. */
 export async function replaceDir(target, fill) {
   const temp = `${target}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;

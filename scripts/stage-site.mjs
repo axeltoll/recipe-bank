@@ -8,14 +8,17 @@ import { cp, readFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { baseUrl, ogImagePath, SITE, syncChanges } from './sync-site.mjs';
 import { isMain } from './is-main.mjs';
-import { replaceDir } from './replace-dir.mjs';
+import { isStray, replaceDir } from './replace-dir.mjs';
 
 export const STAGE = resolve(import.meta.dirname, '..', 'dist-site');
 /** Paths inside site/ that are not needed by the pages. */
 export const LEFT_OUT = ['README.md', 'brand.json'];
 
-/** True for a path (relative to site/, forward slashes) that goes into the upload. */
-export const ships = (rel) => !LEFT_OUT.includes(rel);
+/**
+ * True for a path (relative to site/, forward slashes) that goes into the upload. Stray files on the disk
+ * (.DS_Store, .env, backups, temporary files; isStray in replace-dir.mjs) never do, in any folder.
+ */
+export const ships = (rel) => !LEFT_OUT.includes(rel) && !rel.split('/').some(isStray);
 
 /** Checks the publishing settings and returns the base URL. Throws when the site is not ready to publish. */
 export function checkSettings(site) {
