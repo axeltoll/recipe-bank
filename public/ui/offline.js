@@ -24,6 +24,15 @@ async function outOfRoom() {
   }
 }
 
+/**
+ * True when a failed switch-on was most likely for lack of storage: a storage error the page saw itself, or little room
+ * left while the browser is online. Offline, the network is the likelier cause, whatever the room.
+ */
+async function storageFailure(error) {
+  if (error?.name === 'QuotaExceededError') return true;
+  return navigator.onLine !== false && (await outOfRoom());
+}
+
 const newest = (reg) => reg.installing ?? reg.waiting ?? reg.active;
 
 /** True for a registration of this dashboard's worker; another app on the same origin keeps its own. */
@@ -165,10 +174,10 @@ export function setupOffline() {
       }
       done = on;
       store.set(KEY, on);
-    } catch {
+    } catch (e) {
       // Back to how it was before this attempt, not to the opposite of it: a failed sync on load changes nothing.
       store.set(KEY, done);
-      const full = on && (await outOfRoom());
+      const full = on && (await storageFailure(e));
       if (!current()) return;
       box.checked = done;
       // A silent sync on load while offline mode is off changed nothing the reader asked for: no note.
