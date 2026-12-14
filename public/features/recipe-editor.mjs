@@ -20,6 +20,7 @@ import {
   emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, draftVideo, BASES, STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
+import { STAMP, FALLBACK } from '../../lib/saved-copy.mjs';
 import { esc } from './shared.mjs';
 
 const STATIC = typeof document !== 'undefined' && document.documentElement.dataset.static === '1';
@@ -679,9 +680,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     setStatus(n ? `Downloaded ${a.download}. It still has ${n} problem${n === 1 ? '' : 's'}: npm run validate will list them.` : `Downloaded ${a.download}.`);
   }
 
-  /** The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. */
+  /**
+   * The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. Throws when
+   * the answer is the offline worker's stored copy (x-rb-saved) or its empty stand-in (x-rb-fallback): neither says
+   * what is on disk, and a copy from before another tab's save would let the PUT replace that save unseen.
+   */
   async function onDisk(id) {
     const res = await fetch('/api/recipes', { signal: aborter.signal });
+    if (res.headers?.has(STAMP) || res.headers?.has(FALLBACK)) throw new Error('no answer from the server');
     const j = await res.json().catch(() => ({}));
     const now = j.recipes?.find((x) => x.id === id);
     return now ? formatRecipe(recipeFromDraft(draftFromRecipe(now))) : null;
