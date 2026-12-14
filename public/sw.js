@@ -26,8 +26,9 @@ const VERSION = 'v17';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
-// Every file the dashboard loads: app.js and its static imports, every feature installed from
-// features/index.js with its imports, and the stylesheets the features add. test/sw.test.mjs checks this.
+// Every file the dashboard loads: what index.html links to, the manifest's icons, app.js and its static imports, every
+// feature installed from features/index.js with its imports, and the stylesheets the features add.
+// test/sw.test.mjs checks this.
 const SHELL = [
   '/',
   '/styles.css',
