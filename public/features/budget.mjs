@@ -2,7 +2,7 @@ import { validateBudget, validateShop, readAmount, withAmountProblem, summary, f
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
-  refuseField, allowResubmit, keepTyped } from './shared.mjs';
+  refuseField, allowResubmit, keepTyped, sayStatus } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
@@ -103,9 +103,10 @@ export function mount(element, options = {}) {
   // Read the date at every render: a tab left open past midnight (or a Sunday night) moves on to the
   // new period. A fixed options.today (tests) stays fixed.
   const today = () => (isDate(options.today) ? options.today : localToday());
+  const shown = () => message
+    || (available ? 'Saved only on this device when you press Save or add a shop.' : 'Storage unavailable or unreadable. Changes work for this visit only.');
   const render = () => {
-    element.innerHTML = renderBudget(budget, shops, { household, today: today(), locale: options.locale,
-      message: message || (available ? 'Saved only on this device when you press Save or add a shop.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
+    element.innerHTML = renderBudget(budget, shops, { household, today: today(), locale: options.locale, message: shown() });
   };
   const changed = () => {
     available = writeStored(storage, BUDGET_KEY, { budget, shops });
@@ -183,8 +184,10 @@ export function mount(element, options = {}) {
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
     keepTyped(element, changed, kind);
-    // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one).
+    // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one), and say what
+    // became of the save. Remove and Import say theirs with their Undo.
     element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
+    sayStatus(element, shown());
   };
   const click = (event) => {
     const button = event.target.closest?.('[data-rb-remove]');

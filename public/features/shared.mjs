@@ -160,6 +160,20 @@ export async function copyText(text) {
   }
 }
 
+/**
+ * Say `words` in the status line (renderNotice) that a redraw has just put in `element`. A live region that arrives
+ * with its words is not read out, so the line is emptied and the words go back in a moment later, as the dashboard's
+ * announce() in ui/press.js does. A line that has been drawn again or written to since keeps what it has.
+ */
+export function sayStatus(element, words) {
+  const line = element.querySelector?.('.rb-feature-status');
+  if (!line || !words) return;
+  line.textContent = '';
+  setTimeout(() => {
+    if (line.isConnected !== false && line.textContent === '') line.textContent = words;
+  }, 50);
+}
+
 /** A status line plus an optional list of errors, escaped. */
 export function renderNotice(message, errors = []) {
   return `<p class="rb-feature-status" role="status">${esc(message)}</p>${errors.length
