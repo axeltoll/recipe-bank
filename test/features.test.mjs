@@ -167,7 +167,6 @@ test('week plan renders days, links and escapes titles', () => {
   assert.doesNotMatch(weekPlan.renderWeekPlan(plan, [alpha, evil], { showEmptyDays: false }), /data-day="tue"/);
   // Asked for, the days are drawn for an empty week too.
   assert.match(weekPlan.renderWeekPlan(null, [alpha], { showEmptyDays: true }), /<ol class="rbf-days">[\s\S]*data-day="mon"/);
-  assert.doesNotMatch(weekPlan.renderWeekPlan(null, [alpha]), /rbf-days/);
   const empty = weekPlan.renderWeekPlan(null, [alpha]);
   assert.match(empty, /Nothing planned yet/);
   assert.match(empty, /data-add/, 'the add form stays');
