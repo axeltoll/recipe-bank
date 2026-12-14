@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, STAMP } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -25,9 +25,12 @@ let current = { name: null };
 let homeScroll = 0;
 
 // ---------- data ----------
-async function fetchData() {
+async function fetchData({ strict = false } = {}) {
   const [r, q] = await Promise.all([fetch(apiPath('recipes')), fetch(apiPath('queue'))]);
   if (!r.ok || !q.ok) throw new Error('API unavailable');
+  // `strict`, until the page has drawn its recipes once: the worker's empty stand-in (no network, no saved copy) is a
+  // failed load, so the page shows its load error rather than an empty bank.
+  if (strict) refuseStandIn(r.headers);
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
   // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
@@ -65,13 +68,14 @@ let loads = 0; // a reload() that finishes cancels the offer of a saved copy's n
  */
 async function load({ first = false } = {}) {
   const mine = ++loads;
+  const ask = () => fetchData({ strict: !booted });
   if (!first) {
-    const data = await fetchData();
+    const data = await ask();
     apply(data);
     showLine(data.savedAt);
     return;
   }
-  const { value, copy, later } = await firstAnswer({ ask: fetchData, saved: readSaved });
+  const { value, copy, later } = await firstAnswer({ ask, saved: readSaved });
   apply(value);
   if (!copy) {
     showLine(value.savedAt);

@@ -21,7 +21,7 @@
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
 // v13: lib/saved-copy.mjs and ui/saved.js are new; stored answers carry x-rb-saved.
 // v16: lib/saved-copy.mjs exports FALLBACK and answerMarks; the empty stand-in carries x-rb-fallback.
-// v17: /icon-maskable.svg (the manifest's maskable icon) is in the shell.
+// v17: /icon-maskable.svg (the manifest's maskable icon) is in the shell; lib/saved-copy.mjs exports refuseStandIn.
 const VERSION = 'v17';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;

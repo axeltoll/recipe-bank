@@ -222,7 +222,7 @@ Where they appear:
 
 | State | Where | Notes |
 |---|---|---|
-| Load error | fetch failed | Message (`role="alert"`), **Try again** button, which hands focus to `main`; the `npm start` hint only on the local server |
+| Load error | fetch failed; or, before the recipes were first drawn, the offline worker had neither network nor saved copy (its empty stand-in, `x-rb-fallback`, is never drawn as an empty bank) | Message (`role="alert"`), **Try again** button, which hands focus to `main`; the `npm start` hint only on the local server |
 | No JavaScript | scripts are off | `index.html` says so in a `noscript` block; the skeletons, the theme button, Add video and the offline switch are hidden, because only a script makes them work |
 | Empty bank | no recipes | Invitation to add the first video |
 | No matches | filters or search exclude everything | Says which filters are on, **Clear filters** button |
