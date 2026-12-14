@@ -136,7 +136,8 @@ test('cache first: a cached file is served at once and refreshed in the backgrou
   const puts = [];
   const fresh = { ok: true, clone() { return 'FRESH-COPY'; } };
   const { listeners } = loadWorker({
-    fetch: async () => fresh,
+    // The server still ships this version of the worker (see the audit tests at the end).
+    fetch: async (req) => (req === '/sw.js' ? new Response(source) : fresh),
     caches: { has: async () => true, open: async (name) => ({ match: async () => 'CACHED', put: async (req, res) => { puts.push([name, res]); } }) },
   });
   const event = dispatchFetch(listeners, 'GET', '/styles.css');
@@ -500,4 +501,41 @@ test('the worker is v16 and caches the saved-copy files', () => {
   const { api } = loadWorker();
   assert.equal(api.VERSION, 'v16');
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
+});
+
+// ---------- offline audit, 14 Dec ----------
+
+/** A server that answers /sw.js with `worker` (its copy of this file) and every other path with `<body> <path>`. */
+function deployed(worker, body = 'FRESH') {
+  return async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Response(worker, { headers: { 'content-type': 'text/javascript' } });
+    return new Response(`${body} ${path}`, { headers: { 'content-type': 'text/javascript' } });
+  };
+}
+
+// A release that bumps VERSION changes a module's exports. The older worker serves its copy and refreshes each file
+// in the background: refreshed one by one, a weak signal would leave a new app.js beside an old module it imports, and
+// that copy stays in charge when the new worker's install fails. The page would then not start at all offline.
+test('an older worker does not refresh its copy from a server that ships a newer version', async () => {
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(req); } }),
+  };
+  const newer = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'");
+  assert.notEqual(newer, source);
+  const old = loadWorker({ fetch: deployed(newer), caches });
+  for (const path of ['/', '/app.js', '/lib/saved-copy.mjs']) {
+    const event = dispatchFetch(old.listeners, 'GET', path);
+    assert.equal(await (await event.responded).text(), 'CACHED', `${path} comes from the copy`);
+    await Promise.all(event.waiting);
+  }
+  assert.deepEqual(puts, [], 'nothing from the newer release lands in the older copy');
+
+  const same = loadWorker({ fetch: deployed(source), caches });
+  const event = dispatchFetch(same.listeners, 'GET', '/app.js');
+  await event.responded;
+  await Promise.all(event.waiting);
+  assert.equal(puts.length, 1, 'a release with the same version is refreshed as before');
 });
