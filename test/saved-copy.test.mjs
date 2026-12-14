@@ -265,7 +265,54 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
   assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
+  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state, liveAt\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /if \('queue' in data\) state\.queue = data\.queue;/);
+});
+
+// ---------- review, 14 Dec (RR-3) ----------
+
+// After boot, a reload with no network got the worker's stored copy, even one older than what the page had just read
+// live: recipes on screen vanished under "Saved copy from <older time>". The page now notes, per part, when it last
+// read it live (nextLiveAt). A stored copy older than that keeps the screen; a newer one is drawn as before.
+test('a reload answered by a stored copy older than the screen keeps the screen; a newer copy is drawn', async () => {
+  const keep = savedCopy.keepOnScreen;
+  const next = savedCopy.nextLiveAt;
+  assert.equal(typeof next, 'function');
+  const shown = { recipes: [{ id: 'x' }, { id: 'added-at-ten' }], invalid: [], queue: [{ id: 'q' }] };
+  const TEN = '2026-12-14T10:00:00.000Z';
+  const liveAt = { recipes: Date.parse(TEN), queue: Date.parse(TEN) };
+  const NINE = '2026-12-14T09:00:00.000Z';
+  const stored = {
+    recipes: [{ id: 'x' }], invalid: [], queue: [], savedAt: NINE, fallback: false,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: NINE, queue: NINE },
+  };
+  const kept = keep(stored, shown, liveAt);
+  assert.deepEqual(kept.recipes, shown.recipes, 'nothing on screen vanishes');
+  assert.ok(!('queue' in kept), 'the queue on screen is left alone');
+  assert.equal(kept.savedAt, TEN, 'the line gives the time of what is on screen');
+
+  const ELEVEN = '2026-12-14T11:00:00.000Z';
+  const newer = { ...stored, savedAt: ELEVEN, stamps: { recipes: ELEVEN, queue: ELEVEN } };
+  assert.equal(keep(newer, shown, liveAt), newer, 'a copy newer than the screen is drawn as today');
+  assert.equal(keep(stored, shown, { recipes: null, queue: null }), stored, 'nothing known about the screen: drawn as today');
+  assert.equal(keep(stored, shown), stored, 'no times given: drawn as today');
+  const unknown = { ...stored, savedAt: 'unknown', stamps: { recipes: 'unknown', queue: null } };
+  assert.deepEqual(keep(unknown, shown, liveAt).recipes, shown.recipes, 'a copy of unknown time is older than a live read');
+
+  const asked = Date.parse(TEN) + 5000;
+  const live = { recipes: [], invalid: [], queue: [], savedAt: null, fallback: false, askedAt: asked,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: null, queue: null } };
+  assert.deepEqual(next(live, liveAt), { recipes: asked, queue: asked }, 'read live: the time it was asked');
+  assert.deepEqual(next(newer, liveAt), { recipes: Date.parse(ELEVEN), queue: Date.parse(ELEVEN) }, 'a copy drawn: its stamp');
+  assert.deepEqual(next(kept, liveAt), liveAt, 'a part kept on screen keeps its time');
+  assert.deepEqual(next({ recipes: [], invalid: [], queue: [] }, liveAt), { recipes: null, queue: null }, 'the first load\'s copy: unknown');
+  assert.deepEqual(next({ ...live, standIn: { recipes: false, queue: true } }, liveAt), { recipes: asked, queue: null }, 'an empty stand-in queue drawn before boot: unknown');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /const askedAt = Date\.now\(\);/);
+  assert.match(fetchData, /stamps: \{ recipes: r\.headers\.get\(STAMP\), queue: q\.headers\.get\(STAMP\) \}/);
+  const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
+  assert.match(apply, /liveAt = nextLiveAt\(data, liveAt\);/, 'every answer drawn updates the times');
 });
