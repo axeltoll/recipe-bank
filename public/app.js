@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -34,13 +34,20 @@ async function fetchData({ strict = false } = {}) {
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
   // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
-  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, ...answerMarks(r.headers, q.headers) };
+  return {
+    recipes: rj.recipes,
+    invalid: rj.invalid ?? [],
+    queue: (await q.json()).queue,
+    ...answerMarks(r.headers, q.headers),
+    standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
+  };
 }
 
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
-  state.queue = data.queue;
+  // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
+  if ('queue' in data) state.queue = data.queue;
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
 }
 
@@ -70,7 +77,10 @@ async function load({ first = false } = {}) {
   const mine = ++loads;
   const ask = () => fetchData({ strict: !booted });
   if (!first) {
-    const data = await ask();
+    const fresh = await ask();
+    // After boot, a part that is the worker's empty stand-in keeps what is on screen, under "Saved copy." (never an
+    // empty bank). Before, a recipes stand-in has already failed the load (strict).
+    const data = booted ? keepOnScreen(fresh, state) : fresh;
     apply(data);
     showLine(data.savedAt);
     return;
