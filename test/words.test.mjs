@@ -18,6 +18,37 @@ test('stem: one singular form (rule 3)', () => {
   for (const [word, one] of Object.entries(cases)) assert.equal(stem(word), one, word);
 });
 
+test('stem: -o words with es, and -oe, -che, -sse and -ie words with only an s, are one form with their singular', () => {
+  const cases = {
+    mangoes: 'mango', mangos: 'mango', heroes: 'hero', avocados: 'avocado', brioches: 'brioche', quiches: 'quiche',
+    ganaches: 'ganache', mousses: 'mousse', hoagies: 'hoagie', pierogies: 'pierogie', rotisseries: 'rotisserie',
+    shoes: 'shoe', toes: 'toe', sloes: 'sloe',
+  };
+  for (const [word, one] of Object.entries(cases)) {
+    assert.equal(stem(word), one, word);
+    assert.equal(stem(one), one, `${one} stays`);
+  }
+  // Still apart: a different word, a shorter word, or a spelling that is no singular.
+  const apart = [
+    ['bites', 'bit'], ['canes', 'can'], ['toes', 'to'], ['ties', 'tie'], ['peas', 'peanut'], ['oats', 'coated'],
+    ['boss', 'bos'], ['hoagies', 'hoagy'], ['brioches', 'brioch'], ['mousses', 'mouss'], ['berries', 'berrie'],
+    ['shoes', 'sho'], ['peaches', 'peache'],
+  ];
+  for (const [a, b] of apart) assert.notEqual(stem(a), stem(b), `${a} / ${b}`);
+  for (const w of ['gas', 'as', 'ties', 'boss']) assert.equal(stem(w), w, w);
+});
+
+test('rule 2: the -o, -oe, -che, -sse and -ie plurals find their singular and the other way round', () => {
+  assert.ok(finds('Two ripe mangoes', 'mango'));
+  assert.ok(finds('A mango', 'mangoes'));
+  assert.ok(finds('Brioche buns', 'brioches'));
+  assert.ok(finds('Mini quiches', 'quiche'));
+  assert.ok(finds('Chocolate mousse', 'mousses'));
+  assert.ok(finds('Philly hoagies', 'hoagie'));
+  assert.ok(!finds('peanut butter', 'peas'));
+  assert.ok(!finds('coated chicken', 'oats'));
+});
+
 test('wordForms: singular words with a space at both ends, and the blanked phrases (rule 5)', () => {
   assert.equal(wordForms('Two Eggs, fried'), ' two egg | fried ');
   assert.equal(wordForms('Ground black pepper, chicken'), ' ground | chicken ');

@@ -121,6 +121,24 @@ test('cookie and brownie drop only the s; berry and cherry keep y', () => {
   assert.equal(item(p, 'cookie').amount, '3 cookies');
 });
 
+test('counted units take the singular of search: quiches and quiche, mangoes and mango add up', () => {
+  assert.equal(parseMeasure('2 quiches').one, 'quiche');
+  assert.equal(parseMeasure('2 quiches').many, 'quiches');
+  assert.equal(parseMeasure('2 mousses').one, 'mousse');
+  assert.equal(parseMeasure('2 hoagies').one, 'hoagie');
+  assert.equal(parseMeasure('2 mangoes').one, 'mango');
+  assert.equal(unitKey('cans').base, 'can');
+  assert.equal(unitKey('brioches').base, 'brioche');
+
+  const one = recipe('one', '2', [ing('Quiche', 'quiche', '1 quiche'), ing('Mango', 'mango', '1 mango')]);
+  const two = recipe('two', '2', [ing('Quiches', 'quiche', '2 quiches'), ing('Mangoes', 'mango', '2 mangoes')]);
+  const p = purchaseList(plan('one', 'two'), [one, two], adults(2));
+  assert.equal(item(p, 'quiche').parts.length, 1);
+  assert.equal(item(p, 'quiche').amount, '3 quiches');
+  assert.equal(item(p, 'mango').parts.length, 1);
+  assert.match(item(p, 'mango').amount, /^3 mango/);
+});
+
 test('unitKey gives the base unit a price or amount adds up in', () => {
   assert.deepEqual(unitKey('kg'), { base: 'g', size: 1000 });
   assert.deepEqual(unitKey('g'), { base: 'g', size: 1 });
@@ -420,6 +438,16 @@ test('the pantry takes the plural a person types for a singular key, and the oth
   assert.deepEqual(p.leftOut, ['egg', 'olive oil', 'onion', 'pickles', 'tomato']);
   for (const key of p.leftOut) assert.equal(item(p, key), undefined, key);
   assert.ok(item(p, 'red onion') && item(p, 'sun-dried tomato'), 'only the same thing, not everything that ends in it');
+});
+
+test('the pantry uses the plural rule of search: mangoes, brioches, chilies, quiche', () => {
+  const r = recipe('r', '2', [
+    ing('Mango', 'mango', '1'), ing('Brioche buns', 'brioche', '2'), ing('Red chilies', 'chili', '2'),
+    ing('Mini quiches', 'quiches', '4'), ing('Hoagie rolls', 'hoagie', '2'), ing('Garlic', 'garlic', '1 clove'),
+  ]);
+  const p = purchaseList(plan('r'), [r], adults(2), { pantry: 'mangoes, brioches, chilies, quiche, hoagies' });
+  assert.deepEqual([...p.leftOut].sort(), ['brioche', 'chili', 'hoagie', 'mango', 'quiches']);
+  assert.ok(item(p, 'garlic'));
 });
 
 test('purchaseListText: grouped by aisle, flags spelled out, ticked items and pantry left out', () => {
