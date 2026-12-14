@@ -13,7 +13,7 @@ import { parseVideoUrl } from '../lib/video.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
 import { buildStatic } from '../scripts/build-static.mjs';
-import { makeRecipe, tempBank, runScript, ROOT } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, runScript, ROOT, recipeText } from './helpers/bank.mjs';
 
 async function call(handle, method, path, body) {
   const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
@@ -166,4 +166,28 @@ test('POST /api/recipes never replaces a recipe file another writer creates afte
   assert.equal(body.error, 'A recipe with the id "raced" already exists.');
   assert.equal(await readFile(join(dir, 'recipes', 'raced.json'), 'utf8'), '{"written":"by someone else"}\n');
   assert.deepEqual(await readdir(join(dir, 'recipes')), ['raced.json'], 'no temp file left behind');
+});
+
+// Audit of 14 Dec: POST and PUT ran validateRecipe only, so the editor could save a recipe that the JSON Schema refuses
+// and `npm run validate` then fails on (a handle without @, serves as a number, nutrition without per and basis).
+test('POST and PUT /api/recipes refuse a recipe the JSON Schema refuses, with 400 {error, problems}, and write nothing', async (t) => {
+  const saved = makeRecipe('schema-saved', 1);
+  const dir = await tempBank([saved]);
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => v });
+
+  const handleless = makeRecipe('schema-new', 2, { creator: { name: 'A creator', handle: 'creator' } });
+  const post = await call(handle, 'POST', '/api/recipes', handleless);
+  assert.equal(post.status, 400);
+  assert.equal(post.body.error, 'The recipe does not match the contract.');
+  assert.ok(post.body.problems.some((p) => /^schema: .*creator.*handle/.test(p)), post.body.problems.join('\n'));
+  assert.deepEqual(await readdir(join(dir, 'recipes')), ['schema-saved.json'], 'POST wrote nothing');
+
+  const counted = { ...saved, serves: 4, nutrition: { calories: 500 } };
+  const put = await call(handle, 'PUT', '/api/recipes/schema-saved', counted);
+  assert.equal(put.status, 400);
+  assert.equal(put.body.error, 'The recipe does not match the contract.');
+  assert.ok(put.body.problems.some((p) => /^schema: .*serves/.test(p)), put.body.problems.join('\n'));
+  assert.ok(put.body.problems.some((p) => /^schema: .*nutrition/.test(p)), put.body.problems.join('\n'));
+  assert.equal(await readFile(join(dir, 'recipes', 'schema-saved.json'), 'utf8'), recipeText(saved), 'PUT left the file alone');
 });
