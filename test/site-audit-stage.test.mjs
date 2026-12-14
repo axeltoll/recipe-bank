@@ -63,7 +63,7 @@ test('the stage refuses a symbolic link it would otherwise leave out without a w
   await assert.rejects(stageSite({ from, to }), /symbolic link.*js\/hero\.js/);
   // An editor's lock link is a leftover, not part of the site: it does not stop the stage.
   await rm(join(from, 'js', 'hero.js'));
-  await symlink('nobody@host.1234', join(from, '.#index.html'));
+  await symlink('missing-lock-target', join(from, '.#index.html'));
   assert.ok((await stageSite({ from, to })).includes('index.html'));
 });
 
@@ -73,7 +73,7 @@ test('a dotfile that ends in .html is not a page: not in the sitemap, not read b
   await put('changelog.html', '<!doctype html>');
   await put('._changelog.html', 'AppleDouble');
   try {
-    await symlink('nobody@host.1234', join(dir, '.#index.html'));
+    await symlink('missing-lock-target', join(dir, '.#index.html'));
   } catch (error) {
     if (error.code !== 'EPERM') throw error;
   }
