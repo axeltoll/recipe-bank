@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, validateProfile, normalizeProfile, servingsPerMeal, describeProfile } from '../lib/household.mjs';
+import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, validateProfile, normalizeProfile, servingsPerMeal, describeProfile, sayProfileProblem } from '../lib/household.mjs';
 
 test('default household is valid and independent on every call', () => {
   const a = defaultProfile();
@@ -79,4 +79,24 @@ test('small custom factors keep a nonzero serving target for a single person', (
   assert.deepEqual(validateProfile(p), []);
   assert.equal(servingsPerMeal(p), 0.1);
   assert.equal(describeProfile(p), '1 toddler under 2');
+});
+
+test('the household form says each problem with the field as the form labels it, and what to enter', () => {
+  const say = (change) => validateProfile({ ...defaultProfile(), ...change }).map(sayProfileProblem);
+  const people = (change) => ({ people: { ...defaultProfile().people, ...change } });
+  assert.deepEqual(say(people({ adult: -1 })), ['Adults: enter a whole number from 0 to 100.']);
+  assert.deepEqual(say(people({ teen: 101 })), ['Teens aged 14-17: enter a whole number from 0 to 100.']);
+  assert.deepEqual(say(people({ adult: 0 })), ['People: add at least one person.']);
+  assert.deepEqual(say({ portionSize: 'large' }), ['Portion size: pick light, normal or hearty.']);
+  assert.deepEqual(say({ vegetarianDays: 8 }), ['Vegetarian days per week: enter a whole number from 0 to 7.']);
+  assert.deepEqual(say({ cookingDays: 1.5 }), ['Cooking days per week: enter a whole number from 0 to 7.']);
+  const factors = (group, key, value) => ({ portionFactors: { ...defaultProfile().portionFactors, [group]: { ...DEFAULT_PORTION_FACTORS[group], [key]: value } } });
+  assert.deepEqual(say(factors('age', 'child6to10', 5)), ['Age factor, children aged 6-10: enter a number from 0.1 to 3.']);
+  assert.deepEqual(say(factors('size', 'hearty', 0)), ['Size multiplier, hearty: enter a number from 0.1 to 3.']);
+  // No field path or code word reaches the form for anything it can send.
+  for (const line of [...say(people({ adult: -1 })), ...say({ cookingDays: 9 }), ...say(factors('age', 'toddler', 9))]) {
+    assert.doesNotMatch(line, /people\.|portionFactors|vegetarianDays|cookingDays|integer|must be/, line);
+  }
+  // A line the form cannot cause (a stored profile that is not an object) is passed on as it is.
+  assert.equal(sayProfileProblem('profile must be an object'), 'profile must be an object');
 });

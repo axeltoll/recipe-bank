@@ -236,17 +236,17 @@ test('budget: an amount typed with a decimal comma or spaces is stored plain; on
 
   const { said, edit } = submitControls(root, 'shop', { date: today, total: '1,250', currency: 'SEK', meals: '', note: '' });
   assert.equal(stored().shops.length, 2, 'nothing recorded');
-  assert.match(root.status.textContent, /^total "1,250" could be/);
+  assert.equal(root.status.textContent, 'Total: "1,250" could be a thousand or a decimal: write it like 1250 or 12.50.');
   assert.equal(said.total, root.status.textContent);
   assert.equal(said.shown, 'total');
   edit('currency');
   assert.equal(said.total, '', 'any change in the form lets it be sent again');
 
   const settings = submitControls(root, 'budget', { period: 'week', amount: 'free', currency: 'SEK' });
-  assert.match(settings.said.amount, /^amount "free" is not an amount/);
+  assert.equal(settings.said.amount, 'Amount: "free" is not an amount: write it like 1250 or 12.50.');
   const currency = submitControls(root, 'shop', { date: today, total: '5', currency: 'XXX', meals: '', note: '' });
   assert.equal(currency.said.shown, undefined, 'a problem of another field is not said at the total');
-  assert.match(root.status.textContent, /^currency must/);
+  assert.equal(root.status.textContent, 'Currency: enter a three-letter currency code, like EUR or SEK.');
 });
 
 test('household: portion factors take a decimal comma; one out of range is refused at its field', () => {
@@ -259,7 +259,7 @@ test('household: portion factors take a decimal comma; one out of range is refus
   for (const bad of ['12', 'much', '1,2,3', ' ']) {
     const { said } = submitControls(root, 'household', { ...profileFields(), 'factor.age.toddler': bad });
     assert.equal(said.shown, 'factor.age.toddler', bad);
-    assert.match(root.status.textContent, /^toddlers under 2 must be a number from 0\.1 to 3$/);
+    assert.equal(root.status.textContent, 'Age factor, toddlers under 2: enter a number from 0.1 to 3.');
   }
   assert.equal(stored().portionFactors.age.toddler, 0.25);
 });
