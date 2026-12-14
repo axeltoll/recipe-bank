@@ -251,3 +251,19 @@ test('a server 400 says what is wrong on the status line, as text', async (t) =>
   assert.match(status.textContent, /; and 2 more\.$/);
   assert.doesNotMatch(status.textContent, /does not match the contract|schema:/);
 });
+
+test('a save whose recipe file was deleted meanwhile says so, offers Download JSON and creates nothing', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const writes = server(t, [], [404, { error: 'No recipe with that id.' }]); // the file is gone from the disk
+  const f = open(t, { recipe: structuredClone(mine) });
+  f.type('title', 'Alpha, kept');
+  f.press('save');
+  await tick();
+  assert.deepEqual(writes, ['PUT /api/recipes/alpha'], 'no POST re-creates it');
+  const status = f.$('.re-status').textContent;
+  assert.match(status, /recipes\/alpha\.json is gone/);
+  assert.match(status, /Download JSON/);
+  assert.equal(page.activeElement.dataset.action, 'download', 'Download JSON has the focus');
+  assert.equal(f.editor.getRecipe().title, 'Alpha, kept', 'what was typed stays');
+  assert.equal(f.editor.isDirty(), true);
+});
