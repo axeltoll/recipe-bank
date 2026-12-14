@@ -1,10 +1,11 @@
-// Audit of the command-line scripts (build, stage): each test pins one finding.
+// Audit of the command-line scripts (build, site stage, capture): each test pins one finding.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildStatic } from '../scripts/build-static.mjs';
+import { captureMain } from '../scripts/capture.mjs';
 import { listFiles, stageSite } from '../scripts/stage-site.mjs';
 import { renderRobots, renderSitemap } from '../scripts/sync-site.mjs';
 import { makeRecipe, tempBank } from './helpers/bank.mjs';
@@ -84,4 +85,26 @@ test('the site stage leaves out hidden, temporary and backup files that sit in s
   assert.deepEqual(staged, ['assets/og.png', 'data/features.json', 'data/site.json', 'index.html', 'robots.txt', 'sitemap.xml']);
   assert.deepEqual(await listFiles(to), staged);
   assert.equal(await readFile(join(to, 'index.html'), 'utf8'), '<!doctype html>');
+});
+
+// The data folder (RECIPE_BANK_DIR) may be a Git repository of its own that its owner pushes; it has no evidence/
+// ignore line. Creators' captions, audio and frames must not land there, any more than in this repository.
+test('capture refuses a capture folder inside the RECIPE_BANK_DIR data folder, before any tool runs', async (t) => {
+  const bank = await tempBank();
+  t.after(() => Promise.all([rm(bank, { recursive: true, force: true }), rm(`${bank}-captures`, { recursive: true, force: true })]));
+  const url = 'https://youtu.be/mhNQ8y5ud0A';
+  const attempt = async (env) => {
+    const errors = [];
+    const code = await captureMain(['--dry-run', url], { env, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
+    return { code, errors: errors.join('\n') };
+  };
+  for (const inside of [join(bank, 'captures'), join(bank, 'recipes', 'x'), bank]) {
+    const { code, errors } = await attempt({ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: inside });
+    assert.equal(code, 1, inside);
+    assert.match(errors, /Refusing a capture directory inside the repository or the data folder/, inside);
+  }
+  assert.deepEqual((await readdir(bank)).sort(), ['data', 'recipes'], 'nothing is created in the data folder');
+  // A folder beside the data folder is fine, and so is any folder when RECIPE_BANK_DIR is not set.
+  assert.equal((await attempt({ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: `${bank}-captures` })).code, 0);
+  assert.equal((await attempt({ RECIPE_BANK_CAPTURE_DIR: join(bank, 'captures') })).code, 0);
 });
