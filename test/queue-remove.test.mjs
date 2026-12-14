@@ -268,12 +268,13 @@ test('home: the top bar drops the queue part once the queue is empty', (t) => {
 });
 
 test('the header counts only videos still waiting: a failed one stays in the list, with Remove, but not in the count', async (t) => {
-  start(t, entry('f1'), { ...entry('f2'), status: 'analyzing' }, { ...entry('f3'), status: 'failed' });
+  // Ids of their own: core.js keeps a removed entry hidden for the whole page, and an earlier test removed f1.
+  start(t, entry('w1'), { ...entry('w2'), status: 'analyzing' }, { ...entry('w3'), status: 'failed' });
   const page = home();
   renderStats();
   assert.equal(dom.get('stats').textContent, '0 recipes · 2 in the queue');
-  assert.match(page.markup(), /data-remove="f3"/, 'the failed entry is still listed');
-  state.queue = [{ ...entry('f4'), status: 'failed' }, { ...entry('f5'), status: 'done' }];
+  assert.match(page.markup(), /data-remove="w3"/, 'the failed entry is still listed');
+  state.queue = [{ ...entry('w4'), status: 'failed' }, { ...entry('w5'), status: 'done' }];
   renderStats();
   assert.equal(dom.get('stats').textContent, '0 recipes', 'nothing is waiting');
 });
