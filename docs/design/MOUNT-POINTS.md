@@ -194,7 +194,8 @@ rb.addRoute('plan', {
 ## 5. The installed features
 
 `public/features/index.js` installs these, in this order. Each installer is a small `*-feature.js` file that mounts a
-self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `PURCHASE.md`, `HOUSEHOLD.md`, `EDITOR.md` and `PACKS.md`).
+self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `PURCHASE.md`, `HOUSEHOLD.md`, `EDITOR.md` and
+`PACKS.md`).
 
 | Installer | Module(s) | Uses |
 |---|---|---|
