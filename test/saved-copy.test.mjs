@@ -255,7 +255,8 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const mixed = keep(queueOnly, shown);
   assert.deepEqual(mixed.recipes, live.recipes, 'a live recipes answer is drawn: a save just made shows');
   assert.ok(!('queue' in mixed), 'the queue on screen stays');
-  assert.ok(mixed.savedAt);
+  // RR-2: the recipes came live, only the queue was kept: the line does not call them a saved copy.
+  assert.equal(mixed.savedAt, null, 'live recipes are not labelled a saved copy');
 
   const T = '2026-12-09T10:00:00.000Z';
   assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true } }, shown).savedAt, T, 'a known stamp is kept');
