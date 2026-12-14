@@ -110,7 +110,7 @@ test('switching off unregisters only /sw.js, not another worker on the same orig
   await wait(30);
   assert.equal(s.box.checked, true);
   s.toggle(false);
-  await wait(30);
+  await until(() => sw.ours() === 0 && !s.flag());
   assert.equal(sw.ours(), 0);
   assert.equal(sw.others(), 1, 'the other app keeps its worker');
   assert.equal(s.flag(), false);
@@ -144,7 +144,7 @@ test('a failed sync on load while offline mode is on says so', async () => {
   const sw = fakeServiceWorker({ existing: ['/sw.js'], listFails: true });
   sw.register = async () => { throw new DOMException('Failed to register', 'SecurityError'); };
   const s = setup(sw, true);
-  await wait(20);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, true);
   assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });
@@ -321,7 +321,7 @@ test('a change made in another tab shows here too: switch, note, and what a fail
   try {
     const sw = fakeServiceWorker({ existing: ['/sw.js'] });
     const s = setup(sw, true);
-    await wait(20);
+    await until(() => s.note.textContent.startsWith('On.'));
     assert.match(s.note.textContent, /^On\./);
 
     stored.set('rb:offline', 'false'); // the other tab switched it off and removed the copy
@@ -431,13 +431,13 @@ test('only a change is announced: a page that loads with offline use on shows it
   try {
     const sw = () => fakeServiceWorker({ existing: ['/sw.js'] });
     const loaded = setup(sw(), true);
-    await wait(20);
+    await until(() => loaded.note.textContent.startsWith('On.'));
     assert.match(loaded.note.textContent, /^On\./, 'the note is there to read');
     assert.equal(loaded.note.getAttribute('aria-live'), null, 'and index.html has it off');
 
     loaded.toggle(false);
     assert.equal(loaded.note.getAttribute('aria-live'), 'polite', 'the reader changed it: live before the note is written');
-    await wait(20);
+    await until(() => loaded.note.textContent.startsWith('Off.'));
     assert.equal(loaded.note.textContent, 'Off. The offline copy was removed.');
 
     const other = setup(sw(), false);
