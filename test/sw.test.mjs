@@ -596,3 +596,17 @@ test('a request with a query string refreshes the plain path, so an older copy c
   const res = await dispatchFetch(api.listeners, 'GET', '/api/recipes').responded;
   assert.deepEqual(await res.json(), { body: 'newer' }, 'offline, the newest stored answer is given');
 });
+
+// networkFirst already keeps an answer its cache refuses. cacheFirst did not: with no copy of the file, a refused put
+// (storage full) turned the network's answer into a failed request.
+test('cache first: a file missing from the copy still reaches the page when the cache will not store it', async () => {
+  const { listeners } = loadWorker({
+    fetch: deployed(source),
+    caches: {
+      has: async () => true,
+      open: async () => ({ match: async () => undefined, put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }),
+    },
+  });
+  const res = await dispatchFetch(listeners, 'GET', '/features/packs.css').responded;
+  assert.equal(await res.text(), 'FRESH /features/packs.css');
+});
