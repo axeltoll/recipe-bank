@@ -576,6 +576,7 @@ test('the pages, robots.txt and sitemap.xml are in step with the data files (npm
 test('site.json drives canonical, og:url and og:image', async () => {
   const base = baseUrl(data.site);
   assert.ok(await exists(join(SITE, data.site.ogImage)), `${data.site.ogImage} does not exist`);
+  const alts = new Set();
   eachPage((page, doc) => {
     const head = byTag(doc, 'head')[0];
     const canonical = els(head, (e) => e.tag === 'link' && e.attrs.rel === 'canonical').map((e) => e.attrs.href);
@@ -595,12 +596,18 @@ test('site.json drives canonical, og:url and og:image', async () => {
       // A published site has the 1200 x 630 PNG, so link previews show it large.
       assert.ok(data.site.ogImage.endsWith('.png'), 'ogImage is the PNG export: social platforms do not read SVG');
       assert.deepEqual(card, ['summary_large_image'], page);
+      // The large preview image has a text alternative, and it is the same on every page (one image).
+      const alt = og('og:image:alt');
+      assert.equal(alt.length, 1, `${page}: one og:image:alt`);
+      assert.ok(alt[0].startsWith(`${brand.brand_name}: `) && alt[0].length > 40, `${page}: og:image:alt describes the image`);
+      alts.add(alt[0]);
     } else {
       // Not published yet: no page may claim an address.
       assert.deepEqual([canonical, og('og:url'), og('og:image')], [[], [], []], page);
       assert.deepEqual(card, ['summary'], page);
     }
   });
+  if (base) assert.equal(alts.size, 1, 'one og:image:alt for the one image');
   if (!base) assert.ok((await read('sitemap.xml')).includes(`${PLACEHOLDER_BASE}/`));
 });
 
@@ -787,15 +794,31 @@ test('components use the tokens: type scale, spacing, radius, motion, and the he
   }
   assert.match(css, /\.p-tile \{ fill: var\(--ink\); \}/);
   assert.match(css, /\.p-accent \{ fill: var\(--accent\); \}/);
-  const main = await read('js/main.js');
-  assert.ok(main.includes(`light: '${light['--bg']}'`) && main.includes(`dark: '${dark['--bg']}'`), 'THEME_COLOR in main.js');
+  const theme = await read('js/theme.js');
+  assert.ok(theme.includes(`light: '${light['--bg']}'`) && theme.includes(`dark: '${dark['--bg']}'`), 'THEME_COLOR in theme.js');
   eachPage((page, doc) => {
     const themeColor = els(doc, (e) => e.tag === 'meta' && e.attrs.name === 'theme-color').map((e) => e.attrs.content);
     assert.deepEqual(themeColor, [light['--bg']], page);
   });
-  for (const file of ['js/theme.js', 'js/main.js']) {
-    assert.ok((await read(file)).includes(`'${brand.theme_storage_key}'`), file);
-  }
+  assert.ok(theme.includes(`'${brand.theme_storage_key}'`), 'the storage key in theme.js');
+});
+
+// The theme button is shown by js/theme.js (it removes .no-js, under which the stylesheet hides the button), so its
+// handler must be in that same classic script: a module that fails, a browser without modules or a page opened from
+// disk (file://) would otherwise show a button that does nothing.
+test('the theme button and its handler live in one classic script, and main.js does not bind it', async () => {
+  const theme = await read('js/theme.js');
+  const main = await read('js/main.js');
+  const click = theme.indexOf("addEventListener('click'");
+  assert.ok(click > 0, 'theme.js handles the click');
+  assert.ok(theme.includes("closest('#theme-toggle')"), 'theme.js finds the button from the click');
+  assert.ok(theme.includes(`localStorage.setItem('${brand.theme_storage_key}'`), 'theme.js stores the choice');
+  assert.ok(theme.includes('meta[name="theme-color"]'), 'theme.js gives the browser bar the page colour');
+  assert.ok(theme.includes("'rb:theme'"), 'theme.js tells the hero mark');
+  assert.ok(theme.lastIndexOf("classList.remove('no-js')") > click, 'the button is shown only after its handler is bound');
+  // A classic script for every browser that runs any script: no module syntax, nothing newer than the handler needs.
+  assert.doesNotMatch(theme, /^\s*(?:import|export)\b|=>|\?\.|\?\?|\b(?:const|let|class)\s/m);
+  assert.doesNotMatch(main, /theme-toggle|theme-color|rb:theme|rb-site-theme|prefers-color-scheme/, 'main.js leaves the theme to theme.js');
 });
 
 test('one layout contract: three breakpoints, mobile-first, shared by CSS and scripts', async () => {
@@ -836,6 +859,20 @@ test('the dashboard and the site share their colour tokens once the redesign is 
     if (!values.size) continue; // the dashboard does not define this one
     assert.ok(values.has(light[token].toLowerCase()), `${token}: the site's light value ${light[token]} is not a dashboard value (${[...values].join(', ')})`);
     assert.ok(values.has(dark[token].toLowerCase()), `${token}: the site's dark value ${dark[token]} is not a dashboard value (${[...values].join(', ')})`);
+  }
+});
+
+// Paper is white in both themes. Code blocks sit on the dark stage colour and badges on soft tints; the dark theme's
+// light badge text (--ok, --warn, --info) and the stage's light ink would be pale on white when the browser does not
+// print backgrounds, so the print sheet resets them to black on white too.
+test('the print sheet prints code blocks and badges dark on white, in both themes', () => {
+  const sheet = css.slice(css.indexOf('/* ---------- print ---------- */'));
+  const reset = declarations(sheet.match(/:root, :root\[data-theme='dark'\], :root:not\(\[data-theme\]\) \{([^}]*)\}/)?.[1]);
+  for (const name of ['--ink', '--ink-2', '--muted', '--stage-ink', '--ok', '--warn', '--info']) {
+    assert.equal(reset[name], '#000000', `${name} prints black`);
+  }
+  for (const name of ['--bg', '--surface', '--surface-2', '--stage', '--ok-soft', '--warn-soft', '--info-soft']) {
+    assert.equal(reset[name], '#ffffff', `${name} prints white`);
   }
 });
 
