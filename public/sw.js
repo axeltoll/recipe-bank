@@ -208,36 +208,37 @@ self.addEventListener('activate', (event) => {
 // The server's copy of this file names the version its shell files belong to. This worker refreshes its shell copy
 // only while that is still its own VERSION. After a release that bumps it, the files the server sends need the new
 // worker's set: refreshed here one at a time, a weak signal would leave a new module beside an old one it imports, and
-// this copy stays in charge when the new worker's install fails. Asked at most once per SERVER_CHECK_MS. No answer
-// counts as another version, so nothing is refreshed then.
-const SERVER_CHECK_MS = 30_000;
-let serverCheck = null;
-function sameVersionOnServer(now = Date.now()) {
-  if (!serverCheck || now - serverCheck.at > SERVER_CHECK_MS) {
+// this copy stays in charge when the new worker's install fails. No answer counts as another version, so nothing is
+// refreshed then.
+// A verdict stands only for a file whose own fetch began before the check began: a release that goes live later is
+// checked again. Files one page load fetches together share one check, started when the first of them arrives.
+let fetchesBegun = 0;
+let serverCheck = null; // { after: the number of file fetches begun when it started, same: Promise<boolean> }
+function sameVersionOnServer(ticket) {
+  if (!serverCheck || serverCheck.after < ticket) {
     const same = fetch('/sw.js', { cache: 'no-store' })
       .then(async (res) => res.ok && /\bconst VERSION = '([^']+)'/.exec(await res.text())?.[1] === VERSION)
       .catch(() => false);
-    serverCheck = { at: now, same };
+    serverCheck = { after: fetchesBegun, same };
   }
   return serverCheck.same;
 }
 
+/** The copy's file at once, else the network's. Either way the network's answer refreshes the copy in waitUntil. */
 async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
-  const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok && cache && (await sameVersionOnServer())) {
-      try {
-        await cache.put(keyOf(event.request), res.clone());
-      } catch { /* storage full: the page still gets the file, and a later visit tries to store it again */ }
-    }
-    return res;
-  });
-  if (cached) {
-    event.waitUntil(refresh.catch(() => {}));
-    return cached;
-  }
-  return refresh;
+  const ticket = ++fetchesBegun;
+  const network = fetch(event.request);
+  event.waitUntil(network.then(async (res) => {
+    if (!res.ok || !cache) return;
+    const copy = res.clone(); // before the page reads the body
+    if (!(await sameVersionOnServer(ticket))) return;
+    try {
+      await cache.put(keyOf(event.request), copy);
+    } catch { /* storage full: the page still gets the file, and a later visit tries to store it again */ }
+  }).catch(() => {}));
+  return cached ?? network;
 }
 
 const EMPTY = { recipes: '{"recipes":[],"invalid":[]}', queue: '{"queue":[]}' };
