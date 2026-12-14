@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, formatRecipe, slugify, emptyIngredient, emptyStep, problemField, describeProblem,
+  serverProblemsLine,
 } from '../lib/draft.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
@@ -177,4 +178,76 @@ test('checkDraft refuses a saved recipe exactly when the JSON Schema does, for t
     if (theirs.length) refused++;
   }
   assert.ok(refused >= 3, `${refused} cases the schema refuses and the contract takes`);
+});
+
+// The server's schema check writes "schema: <path>: <message>" (lib/json-schema.mjs formatSchemaErrors).
+const SCHEMA_SAYS = [
+  ['schema: creator.handle: must match ^@\\S+$', 'creator.handle'],
+  ['schema: serves: must be string or null', 'serves'],
+  ['schema: nutrition.per: is required', 'nutrition.per'],
+  ['schema: nutrition.calories: must be >= 0', 'nutrition.calories'],
+  ['schema: components[0].ingredients[0].key: must match ^[^\\p{Lu}\\p{Lt}]*$', 'components.0.ingredients.0.key'],
+  ['schema: components[0].ingredients[0].note: must be string', 'components.0.ingredients.0.note'],
+  ['schema: tags[0]: must match ^[^\\p{Lu}\\p{Lt}]*$', 'tags'],
+  ['schema: video.url: must match ^https://(?!(?:[a-z0-9-]+\\.)*youtube\\.com)', 'video.url'],
+  ['schema: (root): must be object', null],
+];
+
+test('problems in the schema\'s words, from a server 400, are put in plain words and point at their field', () => {
+  const d = filledDraft();
+  const r = recipeFromDraft(d);
+  for (const [p, field] of SCHEMA_SAYS) {
+    const t = describeProblem(p, d, r);
+    assert.doesNotMatch(t, /schema|must|\^|\\p\{|\(root\)|\w\[\d+\]/, `${p} -> ${t}`);
+    assert.equal(problemField(p, d), field, p);
+  }
+  assert.equal(describeProblem('schema: nutrition.calories: must be >= 0', d, r), 'Nutrition: calories has to be 0 or more.');
+  assert.match(describeProblem(SCHEMA_SAYS[4][0], d, r), /^Toast › ingredient 1 \(Bread\): add a filter key in lowercase/);
+});
+
+test('the status line after a server 400 names the first few problems in plain words, then how many more', () => {
+  const d = filledDraft();
+  const r = recipeFromDraft(d);
+  const problems = SCHEMA_SAYS.slice(0, 5).map(([p]) => p);
+  const line = serverProblemsLine(problems, d, r);
+  assert.match(line, /^Not saved\. The server found 5 problems: /);
+  for (const p of problems.slice(0, 3)) assert.ok(line.includes(describeProblem(p, d, r).replace(/\.$/, '')), p);
+  assert.ok(!line.includes(describeProblem(problems[3], d, r).replace(/\.$/, '')), 'the fourth is left for the list');
+  assert.match(line, /; and 2 more\.$/);
+  assert.doesNotMatch(line, /schema:|must/);
+  assert.equal(serverProblemsLine([problems[0]], d, r), `Not saved. The server found 1 problem: ${describeProblem(problems[0], d, r).replace(/\.$/, '')}.`);
+});
+
+/** A stand-in server: GET lists `disk`; a write gets `answer` (status, body). */
+function server(t, disk, answer) {
+  const real = globalThis.fetch;
+  const writes = [];
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (url, { method = 'GET' } = {}) => {
+    const reply = (status, data) => ({ ok: status < 300, status, json: async () => structuredClone(data) });
+    if (method === 'GET') return reply(200, { recipes: disk, invalid: [] });
+    writes.push(`${method} ${url}`);
+    return reply(...answer);
+  };
+  return writes;
+}
+const tick = (ms = 2) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('a server 400 says what is wrong on the status line, as text', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const hostile = '<img src=x onerror=alert(1)> is not allowed';
+  server(t, [mine], [400, {
+    error: 'The recipe does not match the contract.',
+    problems: [hostile, ...SCHEMA_SAYS.slice(0, 4).map(([p]) => p)],
+  }]);
+  const f = open(t, { recipe: structuredClone(mine) });
+  f.type('title', 'Alpha again');
+  f.press('save');
+  await tick();
+  const status = f.$('.re-status');
+  assert.match(status.textContent, /^Not saved\. The server found 5 problems: /);
+  assert.ok(status.textContent.includes(hostile), 'shown as it was sent');
+  assert.equal(status.querySelector('img'), null, 'and never as markup');
+  assert.match(status.textContent, /; and 2 more\.$/);
+  assert.doesNotMatch(status.textContent, /does not match the contract|schema:/);
 });
