@@ -116,7 +116,7 @@ export function setupOffline() {
   if (!box) return;
   if (!('serviceWorker' in navigator)) {
     box.disabled = true;
-    note.textContent = 'Offline use needs a browser with service workers, on https or localhost.';
+    note.textContent = 'Offline use does not work here: it needs a recent browser and an https address, or localhost on this computer.';
     return;
   }
 
@@ -146,7 +146,7 @@ export function setupOffline() {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
         await removeCopies();
-        if (current()) note.textContent = announce ? 'Off. The offline copy was removed.' : '';
+        if (current()) note.textContent = announce ? 'Off. The saved copy was removed.' : '';
       }
       done = on;
       store.set(KEY, on);
@@ -156,7 +156,7 @@ export function setupOffline() {
       if (!current()) return;
       box.checked = done;
       // A silent sync on load while offline mode is off changed nothing the reader asked for: no note.
-      if (announce || done) note.textContent = 'Could not change the offline setting.';
+      if (announce || done) note.textContent = 'Could not change offline use. Reload the page and try again.';
     }
   };
   let pending = 0;
