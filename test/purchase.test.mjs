@@ -638,6 +638,22 @@ test('purchaseListText: items that add nothing to the key are one product, whate
   assert.match(breasts, /^- chicken: 600 g\n {4}Chicken breasts: 500 g\n {4}Chicken thighs: 100 g$/m);
 });
 
+test('purchaseListText: a plural is one product by the same rule as search (leaves and leaf)', () => {
+  const plain = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Bay leaf', 'bay leaf', '1')], 'Recipe A'),
+    recipe('b', '2', [ing('Bay leaves', 'bay leaf', '2')], 'Recipe B'),
+  ], adults(2)));
+  assert.match(plain, /^- bay leaf: 3$/m);
+  assert.doesNotMatch(plain, /^ {4}/m);
+
+  const named = purchaseListText(purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Dried bay leaves', 'bay leaf', '2')], 'Recipe A'),
+    recipe('b', '2', [ing('dried bay leaf', 'bay leaf', '1')], 'Recipe B'),
+  ], adults(2)));
+  assert.match(named, /^- bay leaf: 3 \(Dried bay leaves\)$/m);
+  assert.doesNotMatch(named, /^ {4}/m);
+});
+
 test('purchaseListText: a plain item next to a named one is named too', () => {
   const none = purchaseListText(purchaseList(plan('a', 'b'), [
     recipe('a', '2', [ing('Butter', 'butter', null)], 'Recipe A'),
