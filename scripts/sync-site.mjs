@@ -20,6 +20,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { STATUSES, esc, renderGroup, renderStatusNote, validateFeatures } from '../site/js/features-core.js';
 import { isMain } from './is-main.mjs';
+import { isStray } from './replace-dir.mjs';
 
 export const SITE = resolve(import.meta.dirname, '..', 'site');
 /** Stands in for the address while site.json has no baseUrl. `.invalid` can never be a real host. */
@@ -96,9 +97,13 @@ export function demoLines(site, kind) {
  */
 export const pageUrl = (base, page) => `${base}/${page === 'index.html' ? '' : page.replace(/\.html$/, '')}`;
 
-/** The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. */
+/**
+ * The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. A stray file
+ * (isStray in replace-dir.mjs) is never a page: an editor's lock (.#page.html) or a macOS ._page.html is not
+ * published (npm run site:stage).
+ */
 export async function listPages(dir = SITE) {
-  return (await readdir(dir)).filter((f) => f.endsWith('.html')).sort();
+  return (await readdir(dir)).filter((f) => f.endsWith('.html') && !isStray(f)).sort();
 }
 
 /** Pages for the sitemap: the home page first, then the rest by name, without the not-found page. */

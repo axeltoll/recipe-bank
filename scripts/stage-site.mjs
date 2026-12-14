@@ -1,5 +1,6 @@
 // Stages the public website for upload (`npm run site:stage`): copies site/ into dist-site/ (git-ignored),
-// without the files the pages do not need (site/README.md, "What a deploy needs"). Refuses while
+// without the files the pages do not need (site/README.md, "What a deploy needs") and without system and editor
+// leftovers (dotfiles, backups). Refuses a symbolic link, which it would otherwise leave out silently, and refuses while
 // data/site.json has no baseUrl, because the pages would then have no canonical address, no og:image, and a
 // robots.txt and sitemap.xml written for a placeholder host, and while npm run site:sync would still change a
 // page, robots.txt or sitemap.xml (a stage would publish them stale). Uploads nothing: point the host at dist-site/.
@@ -15,8 +16,9 @@ export const STAGE = resolve(import.meta.dirname, '..', 'dist-site');
 export const LEFT_OUT = ['README.md', 'brand.json'];
 
 /**
- * True for a path (relative to site/, forward slashes) that goes into the upload. Stray files on the disk
- * (.DS_Store, .env, backups, temporary files; isStray in replace-dir.mjs) never do, in any folder.
+ * True for a path (relative to site/, forward slashes) that goes into the upload. Stray files on the disk never
+ * do, in any folder: isStray in replace-dir.mjs (dotfiles and dot-folders except .well-known/, ._ AppleDouble files,
+ * editor locks, backups and temporary files, Thumbs.db, desktop.ini).
  */
 export const ships = (rel) => !LEFT_OUT.includes(rel) && !rel.split('/').some(isStray);
 
@@ -29,20 +31,26 @@ export function checkSettings(site) {
   return base;
 }
 
-/** Every file in `dir`, as paths relative to it with forward slashes, sorted. */
-export async function listFiles(dir) {
+/** The entries of `dir` that pass `keep(dirent)`, as paths relative to it with forward slashes, sorted. */
+async function walk(dir, keep) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
-    if (entry.isFile()) out.push(relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'));
+    if (keep(entry)) out.push(relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'));
   }
   return out.sort();
 }
+
+/** Every file in `dir` (symbolic links are not files here), as paths relative to it with forward slashes, sorted. */
+export const listFiles = (dir) => walk(dir, (entry) => entry.isFile());
 
 /** Replaces `to` with a copy of the files of `from` that ship, only once every copy succeeded. Returns the staged paths. */
 export async function stageSite({ from = SITE, to = STAGE } = {}) {
   const site = JSON.parse(await readFile(join(from, 'data/site.json'), 'utf8'));
   checkSettings(site);
   const files = (await listFiles(from)).filter(ships);
+  // A link is neither copied nor followed (it may point outside site/), so a page would miss its target on the host.
+  const links = (await walk(from, (entry) => entry.isSymbolicLink())).filter(ships);
+  if (links.length) throw new Error(`site/ holds a symbolic link the stage would leave out (${links.join(', ')}): replace it with the file itself`);
   if (!files.includes(ogImagePath(site))) throw new Error(`${ogImagePath(site)} is missing: export it from assets/og.svg first`);
   const { changes } = await syncChanges(from);
   if (changes.length) {
@@ -58,7 +66,7 @@ export async function stageSite({ from = SITE, to = STAGE } = {}) {
 if (isMain(import.meta.url)) {
   try {
     const files = await stageSite();
-    console.log(`site: staged ${files.length} files in ${relative(process.cwd(), STAGE) || '.'}/ (left out: ${LEFT_OUT.join(', ')})`);
+    console.log(`site: staged ${files.length} files in ${relative(process.cwd(), STAGE) || '.'}/ (left out: ${LEFT_OUT.join(', ')}, dotfiles and backups)`);
     for (const file of files) console.log(`  ${file}`);
   } catch (error) {
     console.error(`FAIL: ${error.message}`);

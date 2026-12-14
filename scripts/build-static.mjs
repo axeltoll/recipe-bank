@@ -14,8 +14,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 
 /**
  * Whether a file or folder found in public/ or lib/ belongs in the copy, by its name: not a stray file (isStray in
- * replace-dir.mjs: hidden names such as .DS_Store, .env or an editor's .index.html.swp, which records the user, the
- * machine and the file's full path; backups ending in "~"; ".tmp" files; Thumbs.db, desktop.ini).
+ * replace-dir.mjs, the one rule for every upload: dotfiles such as .DS_Store, .env or an editor's .index.html.swp,
+ * which records the user, the machine and the file's full path, but not .well-known; backups and temporary copies;
+ * Thumbs.db, desktop.ini).
  */
 export const publishable = (path) => !isStray(basename(path));
 

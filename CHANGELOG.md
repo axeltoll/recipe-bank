@@ -72,10 +72,12 @@ Fixes from the review of 0.2.0.
   Forced colours mark what is on, and without JavaScript the page says what it needs.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
-- **Static build and site stage.** Hidden files, backups ending in `~`, `.tmp` files, `Thumbs.db` and `desktop.ini`
-  that sit in `public/`, `lib/` or `site/` are no longer copied into `dist/` or `dist-site/`, so neither upload
-  publishes them. A symbolic link in `public/` or `lib/` stops the build instead of being copied as a link to a path
-  on the build machine.
+- **Static build and site stage.** Stray files that sit in `public/`, `lib/` or `site/` are no longer copied into
+  `dist/` or `dist-site/`, so neither upload publishes them: dotfiles (`.DS_Store`, `.env`, `._` AppleDouble files,
+  editor swap and lock files; `.well-known/` is kept), backups (`name~`, `#name#`, `.bak`, `.orig`, `.rej`, `.swp`,
+  `.tmp`), `Thumbs.db` and `desktop.ini`. `npm run site:sync` no longer takes such a file for a page. A symbolic link
+  stops the build or the stage, named, instead of being copied as a link to a path on the build machine or left out
+  without a word.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.

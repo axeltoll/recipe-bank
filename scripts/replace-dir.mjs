@@ -5,14 +5,17 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 
+// Dotfiles and dot-folders except .well-known (which a host serves), so also ._ AppleDouble files and editor locks
+// (.#name); editor backups (name~, #name#); backup, merge, swap and temporary copies; the folder files Windows writes.
+const STRAY = /^\.(?!well-known$)|~$|^#.*#$|\.(?:bak|orig|rej|swp|tmp)$|^(?:thumbs\.db|desktop\.ini)$/i;
+
 /**
- * True for a file or folder name that is on the disk but not part of the project, so a build copy never ships it:
- * hidden names (.DS_Store, .env, editor swap files), temporary files, editor backups and the folder files
- * Windows writes. Git ignores most of them; a copy of the folder does not.
+ * True for one file or folder name that is on the disk but not part of the project, so no upload ever holds it:
+ * the one rule for npm run build (public/, lib/), npm run site:stage and the page list of npm run site:sync.
+ * Git ignores most of these; a copy of the folder does not. Host files such as _headers and _redirects are kept.
  */
 export function isStray(name) {
-  return name.startsWith('.') || name.endsWith('.tmp') || name.endsWith('~')
-    || ['thumbs.db', 'desktop.ini'].includes(name.toLowerCase());
+  return STRAY.test(name);
 }
 
 /** Fills a new folder with `fill(dir)` and swaps it in for `target`. Returns what `fill` returned. */
