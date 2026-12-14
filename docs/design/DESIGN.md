@@ -270,4 +270,4 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Browser storage
 
-Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:offline`, plus the feature modules' own keys (see their docs).
+Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:offline`, plus the feature modules' own keys (see their docs). One key is in session storage, not through `store`: `rb:sw-reloaded`, the time of the last reload for a new app version (`public/ui/offline.js`), read and written in try/catch.
