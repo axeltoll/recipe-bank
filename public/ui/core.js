@@ -2,7 +2,7 @@
 import { esc, mmss, statsLine, durations } from '/lib/format.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
-import { BREAKPOINTS, parseRoute, queueHash } from '/lib/nav.mjs';
+import { BREAKPOINTS, parseRoute } from '/lib/nav.mjs';
 import { PLATFORMS, videoKey } from '/lib/video.mjs';
 import { undoToast } from './press.js';
 
@@ -152,8 +152,10 @@ export function removeQueued(id, redraw = () => {}) {
   const putBack = (focusId) => {
     removed.delete(id);
     renderStats();
-    // Back on one of the entry's own pages meanwhile, which says it is gone: let the router draw it again.
-    if ([queueHash(id), `#/new/${encodeURIComponent(id)}`].includes(location.hash)) window.dispatchEvent(new Event('hashchange'));
+    // Back on one of the entry's own pages meanwhile, which says it is gone: let the router draw it again. Compared as a
+    // route, not as text, so a hand-typed "#/q/<id>/" or "#/q/<id>?…" counts too.
+    const at = parseRoute(location.hash, ['new']);
+    if ((at.name === 'queue' && at.id === id) || (at.name === 'new' && at.param === id)) window.dispatchEvent(new Event('hashchange'));
     else redraw(focusId);
   };
   removal.send = () => (removal.sent ??= deleteQueued(id).then((ok) => {
