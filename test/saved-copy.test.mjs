@@ -227,6 +227,39 @@ test('with no network and no saved copy the first load fails: the error state, n
   assert.match(fetchData, /if \(strict\) refuseStandIn\(r\.headers\);/, 'only the recipes answer counts: an empty queue is fine');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.match(load, /const ask = \(\) => fetchData\(\{ strict: !booted \}\);/, 'until the page has drawn once: the first load and its Try again');
-  assert.match(load, /if \(!first\) \{\s*const data = await ask\(\);/);
+  assert.match(load, /if \(!first\) \{\s*const fresh = await ask\(\);/);
   assert.match(load, /await firstAnswer\(\{ ask, saved: readSaved \}\)/);
+});
+
+// ---------- review, 14 Dec (R-O4) ----------
+
+// After boot, reload() drew whatever came back: with no network and no stored copy, the worker's empty stand-in
+// emptied the bank on screen. The part of an answer that is the stand-in now keeps what is on screen, and the line says
+// "Saved copy." (no time: nothing on screen came from the network just now).
+test('a reload answered by the stand-in keeps what is on screen and says it is a saved copy', async () => {
+  const shown = { recipes: [{ id: 'x' }], invalid: [{ file: 'bad.json' }], queue: [{ id: 'q' }] };
+  const keep = savedCopy.keepOnScreen;
+  assert.equal(typeof keep, 'function');
+  const live = { recipes: [{ id: 'y' }], invalid: [], queue: [], savedAt: null, fallback: false, standIn: { recipes: false, queue: false } };
+  assert.equal(keep(live, shown), live, 'a live answer is drawn as it is');
+
+  const none = { recipes: [], invalid: [], queue: [], savedAt: null, fallback: true, standIn: { recipes: true, queue: true } };
+  const kept = keep(none, shown);
+  assert.deepEqual([kept.recipes, kept.invalid, kept.queue], [shown.recipes, shown.invalid, shown.queue], 'never an empty bank');
+  assert.equal(savedLine(kept.savedAt), 'Saved copy.');
+
+  const queueOnly = { ...live, fallback: true, standIn: { recipes: false, queue: true } };
+  const mixed = keep(queueOnly, shown);
+  assert.deepEqual(mixed.recipes, live.recipes, 'a live recipes answer is drawn: a save just made shows');
+  assert.deepEqual(mixed.queue, shown.queue, 'the queue on screen stays');
+  assert.ok(mixed.savedAt);
+
+  const T = '2026-12-09T10:00:00.000Z';
+  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true } }, shown).savedAt, T, 'a known stamp is kept');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
 });
