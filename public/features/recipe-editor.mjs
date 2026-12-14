@@ -752,6 +752,11 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         // As text: a problem can quote the recipe. The full list is below, each one a button to its field.
         setStatus(serverProblemsLine(serverProblems, draft, r));
         $('.re-problems').focus();
+      } else if (res.status === 404 && !created) {
+        // The file was deleted or renamed since the form opened. Writing it again is the reader's call, not a POST
+        // made behind their back: Download JSON keeps the work.
+        setStatus(`Not saved: the file recipes/${draft.original.id}.json is gone. It was deleted or renamed after you opened it. Use Download JSON to keep your work.`);
+        $('[data-action="download"]').focus();
       } else if (res.status === 409 && j.recipeId) {
         setStatus(`${esc(j.error ?? 'Already in the bank.')} <a href="#/r/${encodeURIComponent(j.recipeId)}">Open ${esc(j.recipeId)}</a>`, true);
       } else {
