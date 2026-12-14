@@ -69,13 +69,13 @@ Recipe writes (local server only; the static build stays read-only): `POST /api/
   "title": "…",
   "status": "analyzed" | "partial",           // partial = creator withheld the method; gaps[] required
   "video": { "platform": "youtube|tiktok|instagram|facebook|pinterest|x|web", "id": "…", "url": "…" },
-  "creator": { "name": "…", "handle": "@…", "url": "…" },
-  "uploaded": "YYYY-MM-DD", "analyzed": "YYYY-MM-DD",
+  "creator": { "name": "…", "handle": "@…", "url": "…" },   // handle, url optional; url is http(s)
+  "uploaded": "YYYY-MM-DD", "analyzed": "YYYY-MM-DD",       // uploaded optional: omit it when unknown
   "summary": "1–2 plain sentences",
-  "serves": "as stated, or null",
-  "tags": ["lowercase", "…"],
-  "components": [                              // e.g. Chicken, Pan sauce, To serve
-    { "name": "…",
+  "serves": "as stated, or null",                           // optional
+  "tags": ["lowercase", "…"],                               // may be empty
+  "components": [                              // at least one, e.g. Chicken, Pan sauce, To serve
+    { "name": "…",                             // name, ingredients[] and steps[] required; the arrays may be empty
       "ingredients": [{ "item": "Skin-on chicken thighs", "key": "chicken",
                         "amount": "2 per person", "basis": "spoken", "note": "optional" }],
       "steps": [{ "text": "…", "t": 17 }] }   // t = seconds into the video (optional)
@@ -86,19 +86,21 @@ Recipe writes (local server only; the static build stays read-only): `POST /api/
 }
 ```
 
+`nutrition`, `notes`, `gaps` (except on `partial`) and `source` are optional too. Outside those, every field not marked optional is required, and required text may not be blank.
+
 `video.id` is null or omitted for explicitly declared HTTPS `web` pages and
 unresolved short links. Their full URL is the deduplication key; other sources
 use the parsed platform and string ID. See [PLATFORMS.md](docs/PLATFORMS.md).
 
 Rules that matter more than the format:
 
-1. **Never invent amounts.** `amount` is the creator's own words ("4", "1 can", "about 1 cup", "a good amount"). If nothing was said, set `amount: null` and `basis: "unstated"`; the UI shows "amount not given". `basis` is one of `on-screen`, `spoken`, `description` or `unstated`. Vague filler like "some" counts as unstated.
+1. **Never invent amounts.** `amount` is the creator's own words ("4", "1 can", "about 1 cup", "a good amount"). If nothing was said, set `amount: null` and `basis: "unstated"`; the UI shows "amount not given". `basis` is one of `on-screen`, `spoken`, `description` or `unstated`; `amount` is null exactly when `basis` is `unstated`. Vague filler like "some" counts as unstated (`npm run validate` warns about an amount of just "some").
 2. **Steps come from the video.** Don't fill withheld methods with generic cooking knowledge. Mark the recipe `partial` and list what's missing in `gaps`.
 3. **`key` is the shopping-level filter key**: lowercase, singular, what you'd filter by (`chicken`, not `skin-on chicken thighs`; `chicken stock` stays distinct). Reuse existing keys: `npm start`, then the chip list, or `grep -oh '"key": *"[^"]*"' recipes/*.json | sort -u`. A new key also needs an aisle in `AISLE_KEYS` (`lib/plan.mjs`); `npm run validate` warns when one is missing.
 4. Add a `t` timestamp to each step where possible. On a YouTube recipe the dashboard turns it into a "play from here" button; other platforms show the time as text.
 5. Run `npm run validate` before committing. Once the recipe file exists, remove the matching entry from `data/queue.json`. The dashboard already hides queue entries whose video is in `recipes/`.
 
-The full field reference, optional fields included, is `schema/recipe.schema.json`; `validateRecipe` stays the enforced contract, and `npm run validate` also applies the schema's optional-field rules (a handle starts with `@`, `nutrition` has `per` and `basis`, numbers are numbers).
+The full field reference, optional fields included, is `schema/recipe.schema.json`; `validateRecipe` stays the enforced contract. Some rules are checked only by the schema step of `npm run validate`, not by `validateRecipe`: a handle starts with `@`, `serves` is text or null, `nutrition` has `per` and `basis` and its figures are numbers of 0 or more, and an ingredient `note` and the `source` fields are text. The editor checks them too; `POST`/`PUT /api/recipes` and pack import do not, so run `npm run validate` after an import.
 
 ## Schema version and migration
 
