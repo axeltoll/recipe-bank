@@ -10,7 +10,7 @@ import {
   packLink, packFromLink, packParam, hasPackLink, toBase64url, fromBase64url, slugify, uniqueId,
 } from '../lib/pack.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
-import { makeRecipe, videoId, ROOT, tempBank, longLinkPackText } from './helpers/bank.mjs';
+import { makeRecipe, videoId, ROOT, tempBank, longLinkPackText, LONG_LINK_RECIPES } from './helpers/bank.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
 
 const EXPORTED = '2026-11-11T10:00:00.000Z';
@@ -520,14 +520,15 @@ test('packSource gives back the pack as supplied, which stays under the limit wh
   assert.ok(text.length < MAX_PACK_CHARS);
   const read = readPack(text);
   assert.equal(read.ok, true);
-  assert.deepEqual(read.entries[0].problems, []);
-  assert.ok(read.entries[0].recipe.video.url.length > MAX_PACK_CHARS, 'the canonical link is percent-encoded');
+  assert.equal(read.entries.length, LONG_LINK_RECIPES);
+  assert.ok(read.entries.every((e) => e.problems.length === 0 && e.recipe));
+  assert.ok(JSON.stringify(packFromRead(read)).length > MAX_PACK_CHARS, 'the canonical links are percent-encoded');
   // The cleaned copy no longer fits, which is why import must not send it.
   assert.equal(readPack(packFromRead(read)).ok, false);
   assert.equal(packSource(read), text);
   const again = readPack(packSource(read));
   assert.equal(again.ok, true);
-  assert.equal(applyImport(planImport(again, [])).files.length, 1);
+  assert.equal(applyImport(planImport(again, [])).files.length, LONG_LINK_RECIPES);
 
   const pack = wrap([makeRecipe('alpha', 1)]);
   assert.equal(packSource(readPack(pack)), pack, 'a parsed pack is given back as the same value');

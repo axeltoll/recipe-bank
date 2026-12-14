@@ -1,16 +1,18 @@
 // Audit of recipe packs as an untrusted boundary (14 Dec): a pack recipe that passes validateRecipe but not the
-// JSON Schema that `npm run validate` and `npm test` apply, and bidi marks that made the previewed title differ
-// from the saved one.
+// JSON Schema that `npm run validate` and `npm test` apply, bidi marks that made the previewed title differ
+// from the saved one, one recipe larger than the editor can save (F3), queue entries the CLI import left behind (F5),
+// and the server's chosen positions scanned as a list (F6).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PACK_FORMAT, PACK_VERSION, exportPack, planImport, readPack, serializePack } from '../lib/pack.mjs';
+import { PACK_FORMAT, PACK_VERSION, exportPack, packFromRead, planImport, readPack, serializePack } from '../lib/pack.mjs';
+import * as packLib from '../lib/pack.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
 import { validateSchema } from '../lib/json-schema.mjs';
 import { createApp } from '../server.mjs';
-import { makeRecipe, tempBank, runScript, ROOT } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, runScript, ROOT, longLinkPackText, LONG_LINK_RECIPES } from './helpers/bank.mjs';
 
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'schema', 'recipe.schema.json'), 'utf8'));
 const wrap = (recipes, extra = {}) => ({ format: PACK_FORMAT, version: PACK_VERSION, title: 'T', recipes, ...extra });
@@ -96,4 +98,125 @@ test('the previewed title is the saved title when it holds bidi marks (LRM, RLM,
   assert.equal(item.recipe.title, item.title, 'file title is the previewed title');
   assert.equal(item.title, 'Safe title end');
   assert.doesNotMatch(readPack(wrap([raw], { title: 'P‏ack' })).title, /[؜‎‏]/);
+});
+
+// ---------- F3: one recipe is capped at the editor's save limit ----------
+
+const CAP = 500_000;
+
+test('F3: one imported recipe is capped at the editor\'s save limit, the constant the server uses for a recipe write', () => {
+  assert.equal(packLib.MAX_RECIPE_BYTES, CAP);
+  assert.match(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /const RECIPE_BODY_LIMIT = MAX_RECIPE_BYTES;/);
+  // Same id length and video id length, so only the summary changes the size.
+  const sized = (id, n, chars) => makeRecipe(id, n, { summary: 'x'.repeat(chars) });
+  const probe = readPack(wrap([sized('cap-a', 1, 1)])).entries[0].recipe;
+  const overhead = Buffer.byteLength(JSON.stringify(probe)) - 1;
+  const read = readPack(wrap([sized('cap-b', 2, CAP - overhead), sized('cap-c', 3, CAP - overhead + 1)]));
+  const [at, over] = read.entries;
+  assert.equal(Buffer.byteLength(JSON.stringify(at.recipe)), CAP, 'exactly at the cap');
+  assert.deepEqual(at.problems, []);
+  assert.equal(over.recipe, null, 'one byte over the cap');
+  assert.match(over.problems[0], /too large/);
+  assert.deepEqual(planImport(read).items.map((i) => i.status), ['new', 'invalid']);
+  // Bytes, not characters: 200,000 three-byte characters are 600,000 bytes.
+  const wide = readPack(wrap([makeRecipe('cap-wide', 4, { summary: '盐'.repeat(200_000) })])).entries[0];
+  assert.equal(wide.recipe, null);
+  assert.match(wide.problems[0], /too large/);
+});
+
+test('F3: API: an oversized pack recipe is skipped with a plain reason, and the others are imported', async () => {
+  const dir = await tempBank();
+  try {
+    await withServer(dir, async (post) => {
+      const big = makeRecipe('cap-big', 5, { summary: '盐'.repeat(200_000) });
+      const res = await post({ pack: exportPack([big, makeRecipe('cap-small', 6)]) });
+      assert.equal(res.status, 201);
+      const body = await res.json();
+      assert.deepEqual(body.created, ['cap-small']);
+      assert.equal(body.counts.invalid, 1);
+      assert.match(body.skipped[0].reason, /^not a valid recipe: the recipe is too large/);
+      assert.deepEqual(await readdir(join(dir, 'recipes')), ['cap-small.json']);
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('F3: the long-link fixture keeps each recipe under the cap, and the canonical pack over the pack limit', () => {
+  const read = readPack(longLinkPackText());
+  assert.equal(read.entries.length, LONG_LINK_RECIPES);
+  for (const e of read.entries) {
+    assert.deepEqual(e.problems, []);
+    assert.ok(Buffer.byteLength(JSON.stringify(e.recipe)) < packLib.MAX_RECIPE_BYTES, e.id);
+  }
+  assert.ok(JSON.stringify(packFromRead(read)).length > packLib.MAX_PACK_CHARS);
+});
+
+// ---------- F5: the CLI import clears the queue as the server's import does ----------
+
+const queueRow = (id, n) => ({ id, video: makeRecipe('x', n).video, addedAt: '2026-11-01T00:00:00.000Z', status: 'queued' });
+const queueIds = async (file) => JSON.parse(await readFile(file, 'utf8')).map((q) => q.id);
+
+test('F5: CLI: import --write removes the queue entries of the imported videos and of in-bank duplicates; the dry run changes nothing', async () => {
+  const dir = await tempBank([makeRecipe('alpha', 1)]);
+  try {
+    const env = { RECIPE_BANK_DIR: dir };
+    const queueFile = join(dir, 'data', 'queue.json');
+    const queueText = JSON.stringify([queueRow('q-new', 40), queueRow('q-dup', 1), queueRow('q-keep', 41)], null, 2) + '\n';
+    await writeFile(queueFile, queueText);
+    const file = join(dir, 'queue-pack.json');
+    await writeFile(file, serializePack(exportPack([makeRecipe('imported', 40), makeRecipe('alpha-copy', 1)])));
+
+    const dry = await runScript('pack.mjs', ['import', file], env);
+    assert.equal(dry.code, 0, dry.stderr);
+    assert.equal(await readFile(queueFile, 'utf8'), queueText, 'the dry run leaves the queue alone');
+    assert.deepEqual(await readdir(join(dir, 'data')), ['queue.json']);
+
+    const write = await runScript('pack.mjs', ['import', file, '--write'], env);
+    assert.equal(write.code, 0, write.stderr);
+    assert.match(write.stdout, /removed 2 entries .*\(q-new, q-dup\)/);
+    assert.deepEqual(await queueIds(queueFile), ['q-keep']);
+    assert.deepEqual(await readdir(join(dir, 'data')), ['queue.json'], 'no lock file is left behind');
+
+    // A rerun finds only duplicates and nothing to remove: the queue file is not rewritten.
+    const after = await readFile(queueFile, 'utf8');
+    const again = await runScript('pack.mjs', ['import', file, '--write'], env);
+    assert.equal(again.code, 1, 'nothing new to create');
+    assert.equal(await readFile(queueFile, 'utf8'), after);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('F5: CLI: a queue another helper holds is left alone, and a rerun finishes the cleanup', async () => {
+  const dir = await tempBank();
+  try {
+    const env = { RECIPE_BANK_DIR: dir };
+    const queueFile = join(dir, 'data', 'queue.json');
+    await writeFile(queueFile, JSON.stringify([queueRow('q-locked', 50)], null, 2) + '\n');
+    const lock = `${queueFile}.agent.tmp`; // scripts/queue.mjs updateQueueFile's lock
+    await writeFile(lock, '');
+    const file = join(dir, 'locked-pack.json');
+    await writeFile(file, serializePack(exportPack([makeRecipe('locked-import', 50)])));
+
+    const first = await runScript('pack.mjs', ['import', file, '--write'], env);
+    assert.equal(first.code, 1, 'the queue could not be updated');
+    assert.match(first.stdout, /✓ recipes\/locked-import\.json/);
+    assert.match(first.stderr, /queue\.json could not be updated[\s\S]*EEXIST/);
+    assert.deepEqual(await queueIds(queueFile), ['q-locked']);
+
+    await rm(lock);
+    const retry = await runScript('pack.mjs', ['import', file, '--write'], env);
+    assert.equal(retry.code, 1, 'nothing new to create');
+    assert.match(retry.stdout, /removed 1 entry .*\(q-locked\)/);
+    assert.deepEqual(await queueIds(queueFile), []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------- F6 ----------
+
+test('F6: the server looks chosen positions up in a Set, not in a list scanned once per recipe', () => {
+  assert.doesNotMatch(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /include\.includes\(/);
 });
