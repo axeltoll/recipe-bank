@@ -83,8 +83,9 @@ export async function loadRecipes(dir = DEFAULT.recipesDir) {
   return { recipes, invalid };
 }
 
-// A queue file that is not a JSON list (a hand edit gone wrong) is reported, never read as empty: the next write
-// would replace it. The status makes the server answer with this message instead of a bare "Server error".
+// A queue file that is not a JSON list of entries (a hand edit gone wrong) is reported, never read as empty: the next
+// write would replace it. The status makes the server answer with this message instead of a bare "Server error". An
+// entry that is not an object (a stray null) is the same mistake: every route reads q.video or q.id from it.
 export async function loadQueue(file = DEFAULT.queueFile) {
   let queue;
   try {
@@ -93,8 +94,9 @@ export async function loadQueue(file = DEFAULT.queueFile) {
     if (e.code === 'ENOENT') return [];
     if (!(e instanceof SyntaxError)) throw e;
   }
-  if (!Array.isArray(queue)) {
-    throw Object.assign(new Error('data/queue.json must be a JSON list. Fix the file; npm run validate shows the problem.'), { status: 409 });
+  const entry = (q) => q !== null && typeof q === 'object' && !Array.isArray(q);
+  if (!Array.isArray(queue) || !queue.every(entry)) {
+    throw Object.assign(new Error('data/queue.json must be a JSON list of queue entries. Fix the file; npm run validate shows the problem.'), { status: 409 });
   }
   return queue;
 }
