@@ -11,6 +11,7 @@
 
 import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -18,6 +19,7 @@ import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { validateSchema, formatSchemaErrors } from './lib/json-schema.mjs';
 import { isMain } from './scripts/is-main.mjs';
 import { startServer } from './scripts/listen.mjs';
 
@@ -116,6 +118,18 @@ async function writeJsonAtomic(file, value) {
 }
 
 const saveQueue = (queueFile, queue) => writeJsonAtomic(queueFile, queue);
+
+let recipeSchema;
+/**
+ * What schema/recipe.schema.json finds wrong with a recipe, as "schema: <path>: <message>" lines: the optional-field
+ * rules `npm run validate` applies on top of validateRecipe (a handle starts with @, serves is text, nutrition numbers
+ * are numbers). Pack imports (here and in scripts/pack.mjs) pass it to readPack, so a pack cannot add a file that
+ * makes the bank fail its own check.
+ */
+export function schemaProblems(recipe) {
+  recipeSchema ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'recipe.schema.json'), 'utf8'));
+  return formatSchemaErrors(validateSchema(recipeSchema, recipe)).map((e) => `schema: ${e}`);
+}
 
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
 // first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
@@ -386,6 +400,8 @@ export function createHandler({
     // Packs refuse prototype keys, so a recipe holding one could be saved but never shared.
     const forbidden = body && typeof body === 'object' ? forbiddenKey(body) : null;
     if (forbidden) problems = [...problems, `the recipe contains ${forbidden}`];
+    // The schema repeats the contract's rules, so, as in `npm run validate`, it is only asked once the contract passes.
+    if (!problems.length) problems = schemaProblems(body);
     return withLock(async () => {
       const files = new Set(await recipeFiles(dirs.recipesDir));
       if (id && !files.has(`${id}.json`)) return json(res, 404, { error: 'No recipe with that id.' });
