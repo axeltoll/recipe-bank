@@ -6,6 +6,35 @@ import {
 } from '../lib/draft.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
+import { installTreeDom } from './helpers/tree-dom.mjs';
+
+// The editor's markup on the small element tree of helpers/tree-dom.mjs, as in test/editor-form.test.mjs.
+const page = installTreeDom();
+const { mount } = await import('../public/features/recipe-editor.mjs');
+
+function open(t, options) {
+  const host = page.createElement('div');
+  page.body.append(host);
+  const editor = mount(host, { recipes: [], ...options });
+  t.after(() => { editor.destroy(); host.remove(); });
+  const $ = (sel) => host.querySelector(sel);
+  return {
+    host, editor, $,
+    press(action, data = {}) {
+      const btn = $(`[data-action="${action}"]${Object.entries(data).map(([k, v]) => `[data-${k}="${v}"]`).join('')}`);
+      assert.ok(btn && !btn.disabled, `${action} can be pressed`);
+      btn.focus();
+      btn.dispatchEvent(new Event('click', { bubbles: true }));
+    },
+    type(path, value) {
+      const el = $(`[data-path="${path}"]`);
+      el.focus();
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    problems: () => host.querySelectorAll('.re-problem').map((el) => el.textContent),
+  };
+}
 
 // A small valid draft, built the way the form builds one.
 function filledDraft() {
@@ -54,4 +83,19 @@ test('after a save that moved a recipe to another video, its old video is not a 
   // Another recipe's video still is one.
   d.video.url = makeRecipe('beta', 3).video.url;
   assert.deepEqual(checkDraft(d, bank), ['video is already in the bank as "beta"']);
+});
+
+// ---------- nutrition ----------
+
+test('"Add nutrition" with nothing typed in it is no nutrition: no problem to fix and no unsaved change', (t) => {
+  const f = open(t, { recipe: makeRecipe('alpha', 1) });
+  assert.deepEqual(f.problems(), []);
+  f.press('add-nutrition');
+  // The panel opens with a source picked; that alone says nothing about the food.
+  assert.equal(f.editor.getRecipe().nutrition, undefined);
+  assert.deepEqual(f.problems(), []);
+  assert.equal(f.editor.isDirty(), false);
+  // A typed figure is nutrition, with the picked source.
+  f.type('nutrition.calories', '300');
+  assert.deepEqual(f.editor.getRecipe().nutrition, { basis: 'description', calories: 300 });
 });
