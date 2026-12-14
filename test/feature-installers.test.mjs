@@ -235,22 +235,22 @@ test('scaling: kept amounts are marked not scaled on the recipe page and in cook
   assert.equal(page[0].dataset.scaled, 'true');
   assert.equal(kept(page[1])?.textContent, 'not scaled (given in words)');
   assert.equal(kept(page[1])?.className, 'rbf-orig');
-  assert.equal(kept(page[2]), null, 'an unstated amount is not a kept amount');
+  assert.equal(kept(page[2]) === null, true, 'an unstated amount is not a kept amount');
   assert.equal(page[1].text.textContent, 'a pinch');
 
   rb.emit('cook', { recipe: alpha, open: true, root: cookRoot });
   assert.equal(kept(cook[1])?.textContent, 'not scaled (given in words)');
-  assert.equal(kept(cook[0]), null, 'a scaled amount is not also marked not scaled');
+  assert.equal(kept(cook[0]) === null, true, 'a scaled amount is not also marked not scaled');
 
   const rate = [amtSpan(0, 1, '2 per person')];
   applyAmounts({ querySelectorAll: () => rate }, scaleRecipe(beta, 2));
   assert.equal(rate[0].querySelector('[data-not-scaled]')?.textContent, 'not scaled (already per person or per item)');
   applyAmounts({ querySelectorAll: () => rate }, null);
-  assert.equal(rate[0].querySelector('[data-not-scaled]'), null);
+  assert.equal(rate[0].querySelector('[data-not-scaled]') === null, true);
 
   inner.listeners.click({ target: { closest: (sel) => (sel === '[data-reset]' ? {} : null) } });
-  assert.equal(kept(page[1]), null);
-  assert.equal(kept(cook[1]), null);
+  assert.equal(kept(page[1]) === null, true);
+  assert.equal(kept(cook[1]) === null, true);
   assert.equal(page[0].dataset.scaled, undefined);
   assert.equal(page[0].text.textContent, '800g');
 });

@@ -159,7 +159,7 @@ test('the installer mounts on Home only, and Start cooking opens the recipe page
   assert.equal(mounted.length, 0);
   view({ name: 'home' });
   assert.equal(mounted.length, 1);
-  assert.equal(mounted[0][0], slot);
+  assert.ok(mounted[0][0] === slot, 'mounted in the home-top slot');
 
   onStart('a');
   assert.deepEqual([...navigated], ['#/r/a']);
