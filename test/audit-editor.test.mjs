@@ -5,6 +5,9 @@ import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, formatRecipe, slugify, emptyIngredient, emptyStep, problemField, describeProblem,
 } from '../lib/draft.mjs';
 import { videoKey } from '../lib/video.mjs';
+import { validateRecipe } from '../lib/recipe.mjs';
+import { validateSchema } from '../lib/json-schema.mjs';
+import { readFileSync } from 'node:fs';
 import { makeRecipe } from './helpers/bank.mjs';
 import { installTreeDom } from './helpers/tree-dom.mjs';
 
@@ -35,6 +38,8 @@ function open(t, options) {
     problems: () => host.querySelectorAll('.re-problem').map((el) => el.textContent),
   };
 }
+
+const schema = JSON.parse(readFileSync(new URL('../schema/recipe.schema.json', import.meta.url), 'utf8'));
 
 // A small valid draft, built the way the form builds one.
 function filledDraft() {
@@ -138,4 +143,38 @@ test('slugify keeps more than the first word of a long title when the next word 
   // Cutting at the last dash within 60 characters left "a".
   assert.equal(slugify(`A ${'b'.repeat(70)}`), `a-${'b'.repeat(58)}`);
   assert.equal(slugify(`Mi ${'c'.repeat(70)} soup`), `mi-${'c'.repeat(57)}`);
+});
+
+// ---------- second task: the schema rules the server applies to saves ----------
+
+// The dashboard cannot load schema/recipe.schema.json (the server serves public/ and /lib/ only), so checkDraft holds
+// the schema's extra rules by hand. Each case is a recipe the contract takes; whatever the form makes of it, the
+// form must refuse it exactly when the schema refuses it, or the save ends in a server 400.
+test('checkDraft refuses a saved recipe exactly when the JSON Schema does, for the rules the schema adds', () => {
+  const web = (url) => (r) => { r.video = { platform: 'web', id: null, url }; };
+  const cases = {
+    'as built': () => {},
+    'tag in lowercase with an accent': (r) => { r.tags = ['café', 'air fryer']; },
+    'tag that is a capital with no small form': (r) => { r.tags = ['\u2102'] },
+    'key that is a capital with no small form': (r) => { r.components[0].ingredients[0].key = '\u211d'; },
+    'web page': web('https://cooking.example.com/recipes/42'),
+    'web page, host with a trailing dot': web('https://example.com./recipe'),
+    'web page, international host': web('https://caf\u00e9.example/recipe'),
+    'web page, host with an underscore': web('https://my_site.example.com/recipe'),
+    'web page, last host name starting with a digit': web('https://cooking.example.1a/recipe'),
+  };
+  let refused = 0;
+  for (const [name, change] of Object.entries(cases)) {
+    const r = recipeFromDraft(filledDraft());
+    change(r);
+    if (validateRecipe(r).length) continue; // only the schema's own rules are in question here
+    const d = draftFromRecipe(r);
+    const saved = recipeFromDraft(d);
+    const theirs = validateSchema(schema, saved);
+    const ours = checkDraft(d);
+    assert.equal(ours.length > 0, theirs.length > 0, `${name}: ours ${JSON.stringify(ours)}, schema ${JSON.stringify(theirs)}`);
+    for (const p of ours) assert.ok(problemField(p, d), `${name}: "${p}" points at a field`);
+    if (theirs.length) refused++;
+  }
+  assert.ok(refused >= 3, `${refused} cases the schema refuses and the contract takes`);
 });
