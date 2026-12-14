@@ -450,3 +450,34 @@ test('only a change is announced: a page that loads with offline use on shows it
     globalThis.addEventListener = before;
   }
 });
+
+// ---------- offline audit, 14 Dec ----------
+
+// A save that hits the storage limit failed with the general sentence, which gives the reader nothing to do.
+test('a switch-on that fails on a device out of storage says so in plain words', async () => {
+  const sw = fakeServiceWorker({ outcome: 'redundant' });
+  const s = setup(sw);
+  navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+  try {
+    await wait(5);
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.box.checked, false);
+    assert.equal(s.flag(), false);
+    assert.equal(s.note.textContent, 'There is not enough storage on this device for the offline copy. Free some space, then try again.');
+
+    navigator.storage.estimate = async () => ({ usage: 1_000_000, quota: 100_000_000 });
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.note.textContent, 'Could not change the offline setting.', 'room enough: the general sentence');
+
+    navigator.storage.estimate = async () => { throw new Error('not allowed'); };
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.note.textContent, 'Could not change the offline setting.', 'no estimate: the general sentence');
+  } finally {
+    delete navigator.storage;
+  }
+});
