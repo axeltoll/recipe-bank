@@ -96,9 +96,12 @@ export function demoLines(site, kind) {
  */
 export const pageUrl = (base, page) => `${base}/${page === 'index.html' ? '' : page.replace(/\.html$/, '')}`;
 
-/** The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. */
+/**
+ * The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. A dotfile
+ * is never a page: an editor's lock (.#page.html) or a macOS ._page.html is not published (npm run site:stage).
+ */
 export async function listPages(dir = SITE) {
-  return (await readdir(dir)).filter((f) => f.endsWith('.html')).sort();
+  return (await readdir(dir)).filter((f) => f.endsWith('.html') && !f.startsWith('.')).sort();
 }
 
 /** Pages for the sitemap: the home page first, then the rest by name, without the not-found page. */
