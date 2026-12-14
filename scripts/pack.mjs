@@ -6,20 +6,24 @@
 //
 // export prints the pack (or writes it to --out; --link prints a #pack= link instead).
 // import is a dry run unless --write, and only ever creates new recipe files. --write exits 1 when it
-// creates fewer files than planned, including none at all (every recipe a duplicate or invalid).
+// creates fewer files than planned, including none at all (every recipe a duplicate or invalid). Like the server's
+// import, --write then removes the queue entries of the videos now in the bank (the recipes it created, and those it
+// skipped because the bank holds their video), through scripts/queue.mjs's locked update. A dry run writes nothing.
 // RECIPE_BANK_DIR points at another data folder (one holding recipes/), e.g. for tests.
 // Failures set process.exitCode and return instead of calling process.exit(1): exit can drop stdout that a slow pipe
 // has not taken yet, such as the rows of a long plan.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadRecipes, dataPaths, createFileOnce, schemaProblems } from '../server.mjs';
+import { loadRecipes, loadQueue, dataPaths, createFileOnce, schemaProblems } from '../server.mjs';
+import { videoKey } from '../lib/video.mjs';
+import { updateQueueFile } from './queue.mjs';
 import {
   exportPack, serializePack, packLink, packFromLink, hasPackLink, readPack, planImport, applyImport, PackError,
 } from '../lib/pack.mjs';
 import { readPackFile } from './pack-file.mjs';
 
-const { recipesDir: RECIPES_DIR } = dataPaths();
+const { recipesDir: RECIPES_DIR, queueFile: QUEUE_FILE } = dataPaths();
 const USAGE = `Usage:
   node scripts/pack.mjs export <id…> [--title "…"] [--out file.json] [--link] [--base URL]
   node scripts/pack.mjs export --all [--out file.json]
@@ -163,12 +167,13 @@ async function importCommand() {
   // --write fails (exit 1) unless it created every planned file: a pack that leaves the bank unchanged
   // (all duplicates or invalid) or a file another writer took first is not a success for a script.
   if (!files.length) {
+    await dequeue(plan, read, []); // a rerun after a failed queue update finishes the cleanup
     const { invalid, duplicate } = plan.counts;
     console.error(`✗ Nothing to import: no recipe in this pack can be imported (${invalid} invalid, ${duplicate} duplicate).`);
     process.exitCode = 1;
     return;
   }
-  let created = 0;
+  const createdFiles = [];
   // A fresh data folder may have no recipes/ yet (the server's import makes it the same way).
   try {
     await mkdir(RECIPES_DIR, { recursive: true });
@@ -180,7 +185,7 @@ async function importCommand() {
   for (const f of files) {
     try {
       await createFileOnce(join(RECIPES_DIR, `${f.id}.json`), f.contents);
-      created++;
+      createdFiles.push(f);
       console.log(`✓ recipes/${f.id}.json`);
     } catch (e) {
       // A pack is untrusted: an id the contract accepts can still be too long for the file system. Like the server's
@@ -197,9 +202,44 @@ async function importCommand() {
       console.error(`! recipes/${f.id}.json already exists; left untouched`);
     }
   }
+  const created = createdFiles.length;
   if (created) console.log(`${created} recipe file(s) created. Run npm run validate, then commit them.`);
+  await dequeue(plan, read, createdFiles);
   if (created < files.length) {
     console.error(`✗ ${files.length - created} of ${files.length} planned recipe file(s) were not created.`);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * Removes the queue entries this import completed, as POST /api/packs/import does: the videos of the recipes just
+ * created, and of the recipes skipped because the bank already holds their video. The write goes through
+ * updateQueueFile (scripts/queue.mjs), the lock every queue helper takes; it also aborts when the file changed while it
+ * was read. The server's own queue lock is in its memory, so a running dashboard is not locked out: as with
+ * scripts/queue.mjs, stop it first (agent/QUEUE.md). When nothing matches, the file is not rewritten.
+ */
+async function dequeue(plan, read, createdFiles) {
+  const keys = new Set(createdFiles.map((f) => videoKey(f.recipe.video)));
+  for (const item of plan.items) {
+    if (item.status !== 'duplicate' || !item.inBank) continue;
+    const entry = read.entries.find((e) => e.index === item.index);
+    if (entry?.recipe) keys.add(videoKey(entry.recipe.video));
+  }
+  if (!keys.size) return;
+  const done = (q) => keys.has(videoKey(q?.video));
+  try {
+    if (!(await loadQueue(QUEUE_FILE)).some(done)) return; // also a bank with no queue file
+    let removed = [];
+    await updateQueueFile(QUEUE_FILE, (queue) => {
+      if (!Array.isArray(queue)) throw new Error('data/queue.json must be a JSON list');
+      removed = queue.filter(done).map((q) => q.id);
+      return queue.filter((q) => !done(q));
+    });
+    if (removed.length) {
+      console.log(`✓ data/queue.json: removed ${removed.length} ${removed.length === 1 ? 'entry' : 'entries'} now in the bank (${removed.join(', ')})`);
+    }
+  } catch (e) {
+    console.error(`✗ data/queue.json could not be updated (${e.message}). Run the import again with --write to finish the cleanup.`);
     process.exitCode = 1;
   }
 }

@@ -18,7 +18,7 @@ import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
-import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES, MAX_RECIPE_BYTES } from './lib/pack.mjs';
 import { validateSchema, formatSchemaErrors } from './lib/json-schema.mjs';
 import { isMain } from './scripts/is-main.mjs';
 import { startServer } from './scripts/listen.mjs';
@@ -32,7 +32,7 @@ export function defaultDataDir(env = process.env) {
 
 const DATA_ROOT = defaultDataDir();
 const QUEUE_BODY_LIMIT = 10_000;
-const RECIPE_BODY_LIMIT = 500_000;
+const RECIPE_BODY_LIMIT = MAX_RECIPE_BYTES;
 
 const STATIC = { '/': join(ROOT, 'public'), '/lib/': join(ROOT, 'lib') };
 const TYPES = {
@@ -478,8 +478,9 @@ export function createHandler({
       // An imported recipe completes its video's queue entry, as a saved one does. So does a selected recipe whose
       // video is already in the bank, so a retry after a failed queue write finishes the cleanup.
       const keys = new Set(files.filter((f) => created.includes(f.id)).map((f) => videoKey(f.recipe.video)));
+      const chosen = include ? new Set(include) : null;
       for (const item of plan.items) {
-        if (item.status !== 'duplicate' || !item.inBank || (include && !include.includes(item.index))) continue;
+        if (item.status !== 'duplicate' || !item.inBank || (chosen && !chosen.has(item.index))) continue;
         const entry = read.entries.find((e) => e.index === item.index);
         if (entry?.recipe) keys.add(videoKey(entry.recipe.video));
       }

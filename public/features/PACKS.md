@@ -116,6 +116,10 @@ node scripts/pack.mjs import 'http://127.0.0.1:4780/#pack=…'
 
 After `--write`, run `npm run validate` and commit the new files. `--write` exits with status 1 when it creates fewer files than the plan lists, including none at all (every recipe already in the bank or invalid), so a script can tell that the bank did not change as planned.
 
+Like the server's import, `--write` then removes the queue entries of the videos now in the bank: the recipes it created, and the ones it skipped because the bank already holds their video, so a rerun finishes a cleanup that failed. It writes `data/queue.json` through `updateQueueFile` in `scripts/queue.mjs`, the lock every queue helper takes, and leaves the file untouched when no entry matches. The server's queue lock lives in its memory, so stop a running dashboard first, as `agent/QUEUE.md` says for the queue helper. If the queue cannot be updated, `--write` says so and exits 1; the recipe files it created stay. A dry run writes nothing.
+
+One recipe may be at most `MAX_RECIPE_BYTES` (500,000 bytes as compact JSON), the most a recipe write to the server accepts, so the editor can always save an imported recipe again. A larger one is `invalid`.
+
 ## Links
 
 `packLink(pack, base)` returns `base#pack=<base64url of the pack JSON>` (UTF-8, no padding).
@@ -129,7 +133,7 @@ limit, and reports a damaged link instead of throwing.
 
 A pack is untrusted input from someone else.
 
-- **Size:** pack files over `MAX_PACK_CHARS` (2,000,000 characters) and packs with more than `MAX_PACK_RECIPES` (200) recipes are refused; nesting deeper than 32 levels is refused.
+- **Size:** pack files over `MAX_PACK_CHARS` (2,000,000 characters) and packs with more than `MAX_PACK_RECIPES` (200) recipes are refused; nesting deeper than 32 levels is refused; one recipe over `MAX_RECIPE_BYTES` (500,000 bytes) is invalid.
 - **Prototype pollution:** any `__proto__`, `constructor` or `prototype` key, anywhere, is refused (the whole pack if it is in the wrapper, the one recipe if it is inside a recipe). Plans use `Set`/`Map`, never objects keyed by pack data. Only objects created by `readPack` count as read results.
 - **Ids and paths:** every file is re-checked with `validateRecipe(recipe, id)` right before it is returned, so its id is a kebab-case slug and the path is always `recipes/<slug>.json`.
 - **HTML:** titles and problems keep their text (control and bidi-override characters become spaces, titles are capped at 120 characters). The panel escapes every string with `esc()`; any other renderer must do the same.
