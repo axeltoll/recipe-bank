@@ -236,18 +236,19 @@ test('network first: a cache that refuses to store the answer does not hide it',
   }
 });
 
-/** A small CacheStorage that fetches with `fetchFn`; each answer it gives says which cache it came from. */
+/**
+ * A small CacheStorage that fetches with `fetchFn`; each plain answer it gives says which cache it came from. A real
+ * Response is given back as a clone, as a browser does.
+ */
 function fakeCacheStorage(fetchFn) {
   const store = new Map();
   const keyOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+  const answer = (hit, name) => (hit instanceof Response ? hit.clone() : hit && { ...hit, from: name });
   const open = async (name) => {
     if (!store.has(name)) store.set(name, new Map());
     const entries = store.get(name);
     return {
-      match: async (req) => {
-        const hit = entries.get(keyOf(req));
-        return hit && { ...hit, from: name };
-      },
+      match: async (req) => answer(entries.get(keyOf(req)), name),
       put: async (req, res) => { entries.set(keyOf(req), res); },
       addAll: async (paths) => {
         for (const path of paths) entries.set(keyOf(path), await fetchFn(path));
@@ -262,7 +263,7 @@ function fakeCacheStorage(fetchFn) {
       has: async (name) => store.has(name),
       delete: async (name) => store.delete(name),
       match: async (req) => {
-        for (const [name, entries] of store) if (entries.has(keyOf(req))) return { ...entries.get(keyOf(req)), from: name };
+        for (const [name, entries] of store) if (entries.has(keyOf(req))) return answer(entries.get(keyOf(req)), name);
         return undefined;
       },
     },
@@ -303,8 +304,12 @@ async function lifecycle(listeners, type) {
   await Promise.all(waits);
 }
 
-test('an update whose signal drops after the app files keeps the recipes the older worker had saved', async () => {
+// A worker older than the stamp saved its copies without x-rb-saved. Kept as they were, the page would take them for
+// live answers: the copy is stamped with its own date header, or 'unknown' (the line then says "Saved copy.").
+test('an update whose signal drops after the app files keeps the recipes the older worker had saved, as a saved copy', async () => {
   const SAVED = { '/api/recipes.json': 'saved recipes', '/api/queue.json': 'saved queue' };
+  const DATE = { '/api/recipes.json': 'Wed, 09 Dec 2026 10:00:00 GMT' };
+  const STAMPED = { '/api/recipes.json': '2026-12-09T10:00:00.000Z', '/api/queue.json': 'unknown' };
   for (const dataAnswer of ['no signal', 'server error']) {
     let offline = false;
     const network = async (req) => {
@@ -315,14 +320,18 @@ test('an update whose signal drops after the app files keeps the recipes the old
     };
     const { store, caches } = fakeCacheStorage(network);
     const { listeners } = loadWorker({ fetch: network, caches });
-    store.set('recipe-bank-data-v4', new Map(Object.entries(SAVED).map(([path, body]) => [path, { ok: true, body }])));
+    store.set('recipe-bank-data-v4', new Map(Object.entries(SAVED).map(([path, body]) => [path,
+      new Response(body, { headers: { 'content-type': 'application/json', ...(DATE[path] && { date: DATE[path] }) } })])));
 
     await lifecycle(listeners, 'install');
     await lifecycle(listeners, 'activate');
     offline = true;
     assert.ok(!store.has('recipe-bank-data-v4'), 'the old cache is still cleaned up');
     for (const [path, body] of Object.entries(SAVED)) {
-      assert.equal((await dispatchFetch(listeners, 'GET', path).responded).body, body, `${path}, ${dataAnswer}`);
+      const res = await dispatchFetch(listeners, 'GET', path).responded;
+      assert.equal(await res.text(), body, `${path}, ${dataAnswer}`);
+      assert.equal(res.headers.get('x-rb-saved'), STAMPED[path], `${path}, ${dataAnswer}: a saved copy`);
+      assert.equal(res.headers.get('content-type'), 'application/json', 'the other headers stay');
     }
   }
 });
