@@ -210,7 +210,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           <h4 id="${uid}-c${c}">Part ${c + 1}${comp.name.trim() ? `: ${esc(comp.name)}` : ''}</h4>
           ${tools('component', c, c, n, label)}
         </div>
-        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part ${c + 1} name" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
+        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part name, part ${c + 1}" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
         <h5>Ingredients</h5>
         <ol class="re-list">${comp.ingredients.map((x, i) => ingredientView(x, c, i, comp.ingredients.length)).join('')}</ol>
         <button type="button" class="re-btn re-quiet re-add" data-action="add-ingredient" data-c="${c}">Add an ingredient</button>
