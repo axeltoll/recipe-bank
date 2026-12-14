@@ -405,9 +405,18 @@ export function createHandler({
       if (other) return json(res, 409, { error: 'That video is already in the bank.', recipeId: other.id });
 
       if (!retried) {
+        const file = join(dirs.recipesDir, `${body.id}.json`);
         try {
-          await writeJsonAtomic(join(dirs.recipesDir, `${body.id}.json`), body);
+          if (id) {
+            await writeJsonAtomic(file, body);
+          } else {
+            // The check above only covers this server's requests. createFileOnce never replaces a file another writer
+            // (an analysis agent) created since, as a rename would.
+            await mkdir(dirs.recipesDir, { recursive: true });
+            await createFileOnce(file, JSON.stringify(body, null, 2) + '\n');
+          }
         } catch (e) {
+          if (e.code === 'EEXIST') return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
           if (e.code !== 'ENAMETOOLONG') throw e;
           return json(res, 400, { error: 'The recipe does not match the contract.', problems: ['id is too long for a file name'] });
         }
