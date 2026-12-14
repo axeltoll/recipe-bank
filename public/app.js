@@ -16,16 +16,19 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
 let featuresInstalled = false;
 let current = { name: null };
 let homeScroll = 0;
+// When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
+let liveAt = { recipes: null, queue: null };
 
 // ---------- data ----------
 async function fetchData({ strict = false } = {}) {
+  const askedAt = Date.now();
   const [r, q] = await Promise.all([fetch(apiPath('recipes')), fetch(apiPath('queue'))]);
   if (!r.ok || !q.ok) throw new Error('API unavailable');
   // `strict`, until the page has drawn its recipes once: the worker's empty stand-in (no network, no saved copy) is a
@@ -40,6 +43,8 @@ async function fetchData({ strict = false } = {}) {
     queue: (await q.json()).queue,
     ...answerMarks(r.headers, q.headers),
     standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
+    stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
+    askedAt,
   };
 }
 
@@ -48,6 +53,7 @@ function apply(data) {
   state.invalid = data.invalid;
   // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
   if ('queue' in data) state.queue = data.queue;
+  liveAt = nextLiveAt(data, liveAt);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
 }
 
@@ -78,9 +84,10 @@ async function load({ first = false } = {}) {
   const ask = () => fetchData({ strict: !booted });
   if (!first) {
     const fresh = await ask();
-    // After boot, a part that is the worker's empty stand-in keeps what is on screen, under "Saved copy." (never an
-    // empty bank). Before, a recipes stand-in has already failed the load (strict).
-    const data = booted ? keepOnScreen(fresh, state) : fresh;
+    // After boot, a part that is the worker's empty stand-in, or a stored copy older than what is on screen, keeps
+    // what is on screen, under the saved-copy line (never an empty bank, never rolled back). Before boot, a recipes
+    // stand-in has already failed the load (strict).
+    const data = booted ? keepOnScreen(fresh, state, liveAt) : fresh;
     apply(data);
     showLine(data.savedAt);
     return;
