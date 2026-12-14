@@ -231,7 +231,7 @@ Where they appear:
 | Amount not given | `basis: "unstated"` | Italic muted text in the amount column, on the recipe page, in cook mode and in the shopping list alike; never an invented number |
 | Thumbnail missing | no stable thumbnail, offline, or image error | Drawn placeholder with the platform name |
 | Queue | `queued`, `analyzing`, `failed`, `done` | Labelled badge and a three-step progress line on the queue page |
-| Saved copy | first load, no answer from the network after 3 s, offline use on | `.saved-copy` under the header on every page, `role="status"`: "Saved copy from 9 December." ("from today, 14:05" for today; no date for a copy without a stamp). When the network answers: the same content, the line goes; different, "Newer recipes have arrived." with a **Show** button, and the list is never redrawn under the reader's hands. Only the first load races: `reload()` and the editor always wait for the network. The worker stamps what it stores with `x-rb-saved` |
+| Saved copy | offline use on, and either the first load has no answer from the network after 3 s, or any load gets the worker's stored copy because the network failed | `.saved-copy` under the header on every page, `role="status"`: "Saved copy from 9 December." ("from today, 14:05" for today; no date for a copy without a stamp). When the network answers: the same content, the line goes; different, "Newer recipes have arrived." with a **Show** button, and the list is never redrawn under the reader's hands. Only the first load races: `reload()` and the editor always wait for the network. The worker stamps what it stores with `x-rb-saved` |
 | Ticked | an ingredient or a shopping item | Struck through in `--muted` |
 
 ## Kitchen timers
