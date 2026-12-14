@@ -61,6 +61,10 @@ test('print: timestamps stay on the sheet as text, only the timers are left out'
   assert.match(block(print, '.ts'), /border:\s*0/, 'a printed timestamp is text, not a pill');
 });
 
+test('print: the saved-copy line and its Show button stay off the sheet', () => {
+  assert.ok(hidden(block(css, '@media print')).includes('.saved-copy'));
+});
+
 test('withShownAmounts: scaled amounts replace the file\'s, the file is untouched, unstated stays unstated', async () => {
   const { withShownAmounts, shoppingList } = await import('../lib/catalog.mjs');
   const r = {

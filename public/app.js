@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, STAMP } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -30,7 +30,8 @@ async function fetchData() {
   if (!r.ok || !q.ok) throw new Error('API unavailable');
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
-  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, savedAt: r.headers.get(STAMP) };
+  // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
+  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, ...answerMarks(r.headers, q.headers) };
 }
 
 function apply(data) {
