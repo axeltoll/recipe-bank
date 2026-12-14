@@ -2,12 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
 import { parseVideoUrl } from '../lib/video.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
+import { buildStatic } from '../scripts/build-static.mjs';
 import { makeRecipe, tempBank, runScript } from './helpers/bank.mjs';
 
 async function call(handle, method, path, body) {
@@ -93,4 +95,45 @@ test('packs import reads a pack file saved with a UTF-8 byte order mark, as the 
   const { code, stdout } = await runScript('pack.mjs', ['import', file], { RECIPE_BANK_DIR: dir });
   assert.equal(code, 0);
   assert.match(stdout, /\+ new {8}alpha/);
+});
+
+// Audit of 14 Dec: a null left in data/queue.json by a hand edit broke every queue route with a bare "Server error";
+// a queue that is not a list already got a message that names the file.
+test('a queue file holding an entry that is not an object gives the clear queue error, not a server error', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const broken = '[null]\n';
+  await writeFile(join(dir, 'data', 'queue.json'), broken);
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => v });
+  for (const [method, path, body] of [
+    ['GET', '/api/queue'],
+    ['POST', '/api/queue', { url: 'https://youtu.be/testvideo05' }],
+    ['DELETE', '/api/queue/some-entry'],
+  ]) {
+    const res = await call(handle, method, path, body);
+    assert.equal(res.status, 409, `${method} ${path}`);
+    assert.match(res.body.error, /queue\.json must be a JSON list/, `${method} ${path}`);
+  }
+  assert.equal(await readFile(join(dir, 'data', 'queue.json'), 'utf8'), broken, 'the file is left for the person to fix');
+});
+
+// Audit of 14 Dec: the build copied public/ and lib/ whole, so an editor's swap file (which holds the user name, the
+// machine name and the file's full path), a backup or a .env next to the dashboard files went out with `npm run deploy`.
+test('the static build leaves out dotfiles, editor backups and temp files found in the dashboard folder', async (t) => {
+  const bank = await tempBank([makeRecipe('stray-files', 1)]);
+  const work = await mkdtemp(join(tmpdir(), 'recipe-bank-stray-'));
+  t.after(() => Promise.all([rm(bank, { recursive: true, force: true }), rm(work, { recursive: true, force: true })]));
+  const pub = join(work, 'public');
+  await mkdir(join(pub, 'features'), { recursive: true });
+  await writeFile(join(pub, 'index.html'), '<!doctype html>\n<html lang="en"><body></body></html>\n');
+  await writeFile(join(pub, 'app.js'), '');
+  await writeFile(join(pub, 'features', 'today.mjs'), '');
+  const stray = ['.index.html.swp', '.DS_Store', '.env', 'app.js~', 'app.js.4242.tmp', 'features/.notes', 'features/today.mjs~'];
+  for (const name of stray) await writeFile(join(pub, name), 'private');
+  const out = join(work, 'dist');
+  await buildStatic({ outDir: out, dataDir: bank, publicDir: pub });
+  const files = (await readdir(out, { recursive: true })).map((f) => f.split(sep).join('/'));
+  for (const kept of ['index.html', 'app.js', 'features/today.mjs', 'lib/video.mjs', 'api/recipes.json']) assert.ok(files.includes(kept), kept);
+  for (const name of stray) assert.ok(!files.includes(name), `${name} must not be published`);
+  assert.deepEqual(files.filter((f) => /(^|\/)\.|~$|\.tmp$/.test(f)), [], 'nothing hidden, backed up or temporary');
 });
