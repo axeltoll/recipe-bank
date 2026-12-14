@@ -8,6 +8,7 @@ import {
   packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
 import { matchesText } from '../../lib/filter.mjs';
+import { formatDate } from '../../lib/format.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
 export { esc };
@@ -76,11 +77,11 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
   }).join('');
   const action = canImport
     ? `<button type="button" class="pk-btn pk-primary" data-act="import" ${chosen && !busy ? '' : 'disabled'}>${busy ? 'Importing…' : `Import ${plural(chosen, 'recipe')}`}</button>`
-    : `<p class="pk-note">This copy can’t save recipes. To import, run Recipe Bank locally (<code>npm start</code>) or use <code>node scripts/pack.mjs import &lt;file&gt; --write</code>.</p>`;
+    : `<p class="pk-note">This online copy can’t save recipes. To import them, open the pack in a Recipe Bank on a computer of your own.</p>`;
   return `
     <div class="pk-plan">
       <h3 class="pk-plan-title">${esc(plan.title)}</h3>
-      <p class="pk-sub">${plan.exported ? `Exported ${esc(plan.exported.slice(0, 10))} · ` : ''}${esc(summary)}</p>
+      <p class="pk-sub">${plan.exported ? `Exported ${esc(formatDate(plan.exported.slice(0, 10)))} · ` : ''}${esc(summary)}</p>
       <ul class="pk-items">${items}</ul>
       <div class="pk-actions">${action}</div>
     </div>`;
@@ -334,13 +335,13 @@ export function mount(element, options = {}) {
     } catch {
       state.busy = false;
       if (destroyed) return;
-      setStatus('import-status', 'The Recipe Bank server is not reachable. Is `npm start` running?', 'error');
+      setStatus('import-status', 'The Recipe Bank server is not answering. Start it with npm start, then try again.', 'error');
       return renderImport();
     }
     state.busy = false;
     if (!res.ok) {
       if (destroyed) return;
-      setStatus('import-status', body.error ?? `Import failed (HTTP ${res.status}).`, 'error');
+      setStatus('import-status', body.error ?? `Import failed (error ${res.status}). Try again.`, 'error');
       return renderImport();
     }
     const created = Array.isArray(body.created) ? body.created.map(String) : [];
@@ -399,7 +400,7 @@ export function mount(element, options = {}) {
     } else if (t === $('file')) {
       const file = t.files?.[0];
       t.value = ''; // so choosing the same file again (fixed on disk, or a retry) fires change again
-      openFile(file).catch(() => { if (!destroyed) setStatus('import-status', 'Couldn’t read that file.', 'error'); });
+      openFile(file).catch(() => { if (!destroyed) setStatus('import-status', 'Couldn’t read that file. Choose a pack file made with Download pack.', 'error'); });
     }
   });
   on(element, 'click', (e) => {
@@ -426,7 +427,7 @@ export function mount(element, options = {}) {
   ensureRecipes()
     .then(() => { if (!destroyed) renderShare(); })
     .catch(() => {
-      if (!destroyed) $('pick').innerHTML = '<li class="pk-empty">Couldn’t load the recipes.</li>';
+      if (!destroyed) $('pick').innerHTML = '<li class="pk-empty">Couldn’t load the recipes. Reload the page to try again.</li>';
     });
   fromHash();
 

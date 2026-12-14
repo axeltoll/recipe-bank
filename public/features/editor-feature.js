@@ -103,7 +103,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     render(root, param) {
       if (!enter(root)) return;
       const recipe = rb.recipe(param);
-      if (!recipe) return missing(root, 'There is no recipe with that id');
+      if (!recipe) return missing(root, "That recipe isn't in the bank");
       editingId = recipe.id;
       const el = page(root, { title: `Edit: ${recipe.title}`, intro: '' });
       opened(root, mountEditor(el, { recipe, recipes: rb.recipes(), readOnly: rb.isStatic, explainDisabled: rb.explainDisabled, copyButton: rb.copyButton }));
@@ -128,7 +128,7 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     try {
       await rb.reload();
     } catch {
-      rb.toast('Saved, but the list could not be reloaded');
+      rb.toast('Saved, but the list could not be reloaded. Reload the page to see it.');
       return;
     }
     rb.toast(created ? 'Recipe saved' : 'Changes saved');

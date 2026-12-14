@@ -587,7 +587,7 @@ test('editor: #/new and #/edit routes, a "New recipe" button, and the save and c
 
   const root = { innerHTML: '' };
   rb.routes.get('edit').render(root, 'no-such-recipe', rb);
-  assert.match(root.innerHTML, /There is no recipe with that id/);
+  assert.match(root.innerHTML, /That recipe isn(?:'|&#39;)t in the bank/);
   rb.routes.get('new').render(root, 'gone-queue-id', rb);
   assert.match(root.innerHTML, /no longer in the queue/);
 
