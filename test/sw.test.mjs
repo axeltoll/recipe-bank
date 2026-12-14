@@ -337,6 +337,28 @@ test('an update whose signal drops after the app files keeps the recipes the old
   }
 });
 
+// A copy that already has a stamp keeps it: its own date header (here a later one) must not replace the time it was
+// saved, and a stamp must never fall back to 'unknown'.
+test('an update keeps the stamp of a copy that already has one', async () => {
+  const SAVED_AT = '2026-12-08T08:00:00.000Z';
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path.startsWith('/api/')) throw new TypeError('Failed to fetch');
+    return { ok: true, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { listeners } = loadWorker({ fetch: network, caches });
+  store.set('recipe-bank-data-v4', new Map([['/api/recipes.json', new Response('saved recipes', { headers: {
+    'content-type': 'application/json', date: 'Thu, 10 Dec 2026 12:00:00 GMT', 'x-rb-saved': SAVED_AT,
+  } })]]));
+
+  await lifecycle(listeners, 'install');
+  await lifecycle(listeners, 'activate');
+  const res = await dispatchFetch(listeners, 'GET', '/api/recipes.json').responded;
+  assert.equal(await res.text(), 'saved recipes');
+  assert.equal(res.headers.get('x-rb-saved'), SAVED_AT, 'the stamp it was saved with, not its date header');
+});
+
 test('after the offline switch is off, a page the old worker still controls saves nothing again', async () => {
   const network = async () => ({ ok: true, body: 'live', headers: { get: () => 'application/json' }, clone() { return this; } });
   const { store, caches } = fakeCacheStorage(network);
