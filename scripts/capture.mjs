@@ -79,7 +79,8 @@ function ancestorIdentities(folder, identify) {
   }
 }
 
-const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository. Set RECIPE_BANK_CAPTURE_DIR outside all checkouts.';
+const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository or the data folder (RECIPE_BANK_DIR). '
+  + 'Set RECIPE_BANK_CAPTURE_DIR outside all checkouts and the data folder.';
 
 /**
  * Throws unless `folder` is outside every repository root. Compared three ways: by spelling, by the
@@ -350,7 +351,8 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
     return 1;
   }
   try {
-    const roots = await repositoryRoots();
+    // The data folder counts as a repository: it may be a Git repository of its own, with no evidence/ ignore line.
+    const roots = [...await repositoryRoots(), ...(env.RECIPE_BANK_DIR ? [path.resolve(env.RECIPE_BANK_DIR)] : [])];
     const captureDir = assertPrivateCaptureDir(resolveCaptureDir(video, { env }), roots);
     const modelPath = env.RECIPE_BANK_STT_MODEL;
     if (modelPath && (!path.isAbsolute(modelPath) || !existsSync(modelPath))) throw new Error('RECIPE_BANK_STT_MODEL must point to an existing absolute local model path.');
