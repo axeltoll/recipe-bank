@@ -182,6 +182,36 @@ test('feature stylesheets never dim text with opacity (only disabled controls an
   }
 });
 
+/** A colour as six lower-case hex digits: #fff and #ffffff are the same colour. */
+const hex6 = (value) => {
+  const h = value.trim().toLowerCase();
+  return /^#[0-9a-f]{3}$/.test(h) ? `#${[...h.slice(1)].map((c) => c + c).join('')}` : h;
+};
+
+test('a feature stylesheet falls back to the dashboard token values: light outside its dark block, dark inside it', () => {
+  const dark = new Map([...light, ...darkSystem]);
+  const DARK = '@media (prefers-color-scheme: dark) {';
+  let checked = 0;
+  for (const [file, source] of featureCss) {
+    // The dark set a module carries for a page without the dashboard (recipe-editor.css), cut out of the rest.
+    const parts = [[source, light, 'light']];
+    for (let at = source.indexOf(DARK); at >= 0; at = parts[0][0].indexOf(DARK)) {
+      const rest = parts[0][0];
+      const inner = block(rest.slice(at), '@media (prefers-color-scheme: dark)');
+      parts.push([inner, dark, 'dark']);
+      parts[0][0] = rest.slice(0, at) + rest.slice(at + DARK.length + inner.length + 1);
+    }
+    for (const [text, theme, name] of parts) {
+      for (const [, token, fallback] of text.matchAll(/var\((--[a-z0-9-]+),\s*(#[0-9a-fA-F]{3,6})\s*\)/g)) {
+        if (!theme.has(token)) continue; // a module's own property, not a dashboard token
+        checked++;
+        assert.equal(hex6(fallback), hex6(theme.get(token)), `${file}: var(${token}, ${fallback}) in the ${name} palette`);
+      }
+    }
+  }
+  assert.ok(checked > 80, `only ${checked} fallbacks were found`);
+});
+
 test('feature stylesheets are mobile-first on the contract breakpoints', () => {
   const allowed = Object.values(BREAKPOINTS);
   for (const [file, source] of featureCss) {
