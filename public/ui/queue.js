@@ -8,7 +8,7 @@ import { renderMissing } from './states.js';
 import { player } from './recipe.js';
 import { renderQueue } from './home.js';
 
-const STAGES = ['Queued', 'Being analyzed', 'Recipe ready'];
+const STAGES = ['Queued', 'Being analysed', 'Recipe ready'];
 
 const EXPLAIN = {
   // The static copy has no server: a recipe shows up when the copy is built again, and nothing can be removed.
@@ -54,7 +54,7 @@ export function renderQueued(id) {
       </div>
 
       <section class="panel queue-panel" aria-labelledby="queue-panel-h">
-        <h2 id="queue-panel-h">${x.status === 'done' ? 'The recipe is ready' : failed ? 'This one could not be analyzed' : 'Ingredients and steps are on the way'}</h2>
+        <h2 id="queue-panel-h">${x.status === 'done' ? 'The recipe is ready' : failed ? 'This one could not be analysed' : 'Ingredients and steps are on the way'}</h2>
         <ol class="progress">
           ${STAGES.map((label, i) => `<li data-state="${stageState(i)}">${i === 1 && failed ? 'Analysis failed' : label}<span class="sr-only"> (${stageNote[stageState(i)]})</span></li>`).join('')}
         </ol>
