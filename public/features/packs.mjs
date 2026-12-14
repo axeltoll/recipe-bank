@@ -79,7 +79,7 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
     : `<p class="pk-note">This copy can’t save recipes. To import, run Recipe Bank locally (<code>npm start</code>) or use <code>node scripts/pack.mjs import &lt;file&gt; --write</code>.</p>`;
   return `
     <div class="pk-plan">
-      <h3 class="pk-plan-title">${esc(plan.title)}</h3>
+      <h3 class="pk-plan-title" tabindex="-1">${esc(plan.title)}</h3>
       <p class="pk-sub">${plan.exported ? `Exported ${esc(plan.exported.slice(0, 10))} · ` : ''}${esc(summary)}</p>
       <ul class="pk-items">${items}</ul>
       <div class="pk-actions">${action}</div>
@@ -315,6 +315,17 @@ export function mount(element, options = {}) {
     if (destroyed) return;
     await showRead(readPack(text));
   }
+  /**
+   * Import redraws the plan (and keeps the button `disabled` while it runs), which takes keyboard focus away with the
+   * pressed button. Focus that went with it comes back to the Import button, or to the pack's title when that button
+   * cannot take it. Focus the reader has moved on to meanwhile stays where it is.
+   */
+  function regainFocus() {
+    const at = doc.activeElement;
+    if (at && at !== doc.body) return;
+    const btn = element.querySelector('[data-act="import"]');
+    (btn && !btn.disabled ? btn : element.querySelector('.pk-plan-title'))?.focus?.();
+  }
   async function doImport() {
     if (!state.read || state.busy || destroyed) return;
     state.busy = true;
@@ -335,13 +346,15 @@ export function mount(element, options = {}) {
       state.busy = false;
       if (destroyed) return;
       setStatus('import-status', 'The Recipe Bank server is not reachable. Is `npm start` running?', 'error');
-      return renderImport();
+      renderImport();
+      return regainFocus();
     }
     state.busy = false;
     if (!res.ok) {
       if (destroyed) return;
       setStatus('import-status', body.error ?? `Import failed (HTTP ${res.status}).`, 'error');
-      return renderImport();
+      renderImport();
+      return regainFocus();
     }
     const created = Array.isArray(body.created) ? body.created.map(String) : [];
     const [message, kind] = importMessage(body);
@@ -371,6 +384,7 @@ export function mount(element, options = {}) {
     showPlan(state.read, bank); // a pack opened meanwhile stays open
     // What was imported and what was not, and why.
     setStatus('import-status', message, kind);
+    regainFocus();
   }
   function fromHash() {
     if (options.readHash === false || !hasPackLink(win.location.hash)) return;
