@@ -19,7 +19,8 @@
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
 // v13: lib/saved-copy.mjs and ui/saved.js are new; stored answers carry x-rb-saved.
-const VERSION = 'v13';
+// v16: lib/saved-copy.mjs exports FALLBACK and answerMarks; the empty stand-in carries x-rb-fallback.
+const VERSION = 'v16';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

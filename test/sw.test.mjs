@@ -496,8 +496,8 @@ test('install stores the data stamped too', async () => {
   assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
 });
 
-test('the worker is v13 and caches the saved-copy files', () => {
+test('the worker is v16 and caches the saved-copy files', () => {
   const { api } = loadWorker();
-  assert.equal(api.VERSION, 'v13');
+  assert.equal(api.VERSION, 'v16');
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
 });
