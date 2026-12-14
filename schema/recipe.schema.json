@@ -135,7 +135,7 @@
             "required": ["id"],
             "properties": {
               "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
-              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:reels?|p|tv)/[A-Za-z0-9_-]+(?:[/?#]\\S*)?$" }
+              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:[A-Za-z0-9._]{1,30}/)?(?:reels/(?!audio(?:[/?#]|$))|reel/|p/|tv/)[A-Za-z0-9_-]+(?:[/?#]\\S*)?$" }
             }
           }
         },
@@ -169,7 +169,7 @@
                 "required": ["id"],
                 "properties": {
                   "id": { "type": "string", "pattern": "^\\d+$" },
-                  "url": { "pattern": "^https?://(?:(?:www|[a-z]{2})\\.)?pinterest\\.(?:com|at|be|ca|ch|cl|co\\.kr|co\\.uk|com\\.au|com\\.mx|de|dk|es|fr|ie|in|it|jp|nz|ph|pt|ru|se)/pin/\\d+(?:/sent)?/?(?:[?#]\\S*)?$" }
+                  "url": { "pattern": "^https?://(?:(?:www|[a-z]{2})\\.)?pinterest\\.(?:com|at|be|ca|ch|cl|co\\.kr|co\\.uk|com\\.au|com\\.mx|de|dk|es|fr|ie|in|it|jp|nz|ph|pt|ru|se)/pin/(?:[^/?#\\s]*--)?\\d+(?:/sent)?/?(?:[?#]\\S*)?$" }
                 }
               },
               {
