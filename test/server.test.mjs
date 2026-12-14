@@ -97,7 +97,7 @@ test('POST /api/queue adds a video with the looked-up title and a trimmed note',
 test('POST /api/queue: the same video again (any URL form) is a 409', async () => {
   const r = await call('POST', '/api/queue', { url: 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=3' });
   assert.equal(r.status, 409);
-  assert.equal(r.json.error, 'Already waiting for analysis.');
+  assert.equal(r.json.error, 'Already in the queue.');
   assert.equal((await readQueue()).length, 3);
 });
 
