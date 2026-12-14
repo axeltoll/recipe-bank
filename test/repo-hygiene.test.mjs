@@ -43,7 +43,8 @@ test('settings', () => assert.deepEqual(${JSON.stringify([...read])}.filter((nam
   assert.match(stdout, /pass 1\b/, stdout);
 });
 
-// Sorting follows the locale: localeCompare in the test files and the scripts they start, and shell tools like sort.
+// localeCompare follows the locale, in the test files and in the scripts they start. (A test that runs a shell tool
+// that sorts sets LC_ALL=C on that command itself: agent-docs.test.mjs.)
 test('npm test runs every test process in one fixed locale, whatever the shell has', async (t) => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
   const dir = await mkdtemp(join(tmpdir(), 'recipe-clean-locale-'));
@@ -51,15 +52,11 @@ test('npm test runs every test process in one fixed locale, whatever the shell h
   const probe = join(dir, 'probe.test.mjs');
   await writeFile(probe, `import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 test('locale', () => {
   const env = ['LC_ALL', 'LC_MESSAGES', 'LANG', 'LC_COLLATE', 'LC_CTYPE', 'LANGUAGE'].map((name) => process.env[name]);
-  assert.deepEqual(env, [undefined, undefined, 'en_US.UTF-8', 'C.UTF-8', 'C.UTF-8', undefined]);
+  assert.deepEqual(env, [undefined, undefined, 'en_US.UTF-8', undefined, undefined, undefined]);
   assert.ok('ä'.localeCompare('z') < 0, 'a with umlaut sorts with a, as in en-US, not after z as in Swedish');
   assert.ok('a'.localeCompare('B') < 0, 'and case does not come first, as in en-US');
-  if (process.platform !== 'win32') {
-    assert.equal(execFileSync('sort', { input: 'z\\nä\\na\\nB\\n', encoding: 'utf8' }), 'B\\na\\nz\\nä\\n', 'sort: code point order');
-  }
 });
 `);
   const args = pkg.scripts.test.replace('"test/*.test.mjs"', '').trim().split(/\s+/).slice(1);
