@@ -3,8 +3,8 @@
 // fields such as nutrition and source), and checks data/queue.json entries: a supported
 // link, the declared platform and the matching (or null) video id.
 // Exit code 1 on any problem. Warnings (no failure): queue entries that are already
-// recipes, ingredient keys the shopping list can't place in an aisle (AISLE_KEYS in lib/plan.mjs), and keys or
-// tags with whitespace at either end, which the filters never find.
+// recipes, ingredient keys the shopping list can't place in an aisle (AISLE_KEYS in lib/plan.mjs), keys or
+// tags with whitespace at either end, which the filters never find, and an amount that is only "some" (filler).
 //
 //   node scripts/validate.mjs          human-readable output
 //   node scripts/validate.mjs --json   one JSON report on stdout: { ok, recipes, queue, problems, warnings }
@@ -86,6 +86,15 @@ for (const f of files) {
   }
   for (const t of Array.isArray(r.tags) ? r.tags : []) {
     if (padded(t)) warn(f, `tag ${JSON.stringify(t)} starts or ends with whitespace, so the tag filter never finds it`);
+  }
+  // CLAUDE.md, rule 1: vague filler like "some" counts as unstated. Only the bare word: "a little bit", "a good
+  // amount" and "to taste" are the creator's own words. Names are shown as JSON when they are not text.
+  const label = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+  for (const c of Array.isArray(r.components) ? r.components : []) {
+    for (const i of Array.isArray(c?.ingredients) ? c.ingredients : []) {
+      if (typeof i?.amount !== 'string' || i.amount.trim().toLowerCase() !== 'some' || i.basis === 'unstated') continue;
+      warn(f, `${label(c.name)} / ${label(i.item)}: amount ${JSON.stringify(i.amount)} is filler; use amount null and basis "unstated"`);
+    }
   }
 }
 
