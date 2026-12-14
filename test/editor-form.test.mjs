@@ -212,3 +212,43 @@ test('the open video player stays while rows are added, moved, removed and resto
   f.press('add-step', { c: 0 });
   assert.ok(f.$('[data-player]') !== player, 'a closed player is drawn anew with the rest');
 });
+
+// ---------- offline audit, 14 Dec ----------
+
+// With offline use on, a GET of /api/recipes that gets no network answer is given the copy the worker stored
+// (x-rb-saved) or its empty stand-in (x-rb-fallback). Neither says what is on disk now. Taken for the disk, a copy
+// from before another tab's save matched what this editor opened, and the PUT replaced that save unseen.
+test('a saved copy from the offline worker is not taken for the recipe on disk', async (t) => {
+  for (const [label, headers, listed] of [
+    ['a stored copy', { 'x-rb-saved': '2026-12-14T08:00:00.000Z' }, (mine) => [mine]],
+    ['the empty stand-in', { 'x-rb-fallback': '1' }, () => []],
+  ]) {
+    const mine = makeRecipe('alpha', 1);
+    const disk = new Map([['alpha', { ...structuredClone(mine), summary: 'Saved in another tab.' }]]);
+    const writes = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
+      if (method === 'GET') {
+        return new Response(JSON.stringify({ recipes: listed(structuredClone(mine)), invalid: [] }), {
+          headers: { 'content-type': 'application/json', ...headers },
+        });
+      }
+      writes.push(`${method} ${url}`);
+      const r = JSON.parse(body);
+      disk.set(r.id, r);
+      return new Response(JSON.stringify({ recipe: r, dequeued: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    try {
+      const f = open(t, { recipe: structuredClone(mine) });
+      f.type('title', 'My title');
+      f.press('save');
+      await tick(10);
+      assert.deepEqual(writes, [], `${label}: nothing is written`);
+      assert.equal(disk.get('alpha').summary, 'Saved in another tab.', label);
+      assert.match(f.$('.re-status').textContent, /not reachable/, label);
+      assert.equal(f.editor.getRecipe().title, 'My title', `${label}: what was typed stays`);
+    } finally {
+      globalThis.fetch = real;
+    }
+  }
+});
