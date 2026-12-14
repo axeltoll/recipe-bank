@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { durations, mmss } from '../lib/format.mjs';
 import { parseRoute, recipeHash } from '../lib/nav.mjs';
-import { flattenSteps, stepNames, saveStep, resumeStep } from '../lib/catalog.mjs';
+import { flattenSteps, stepNames, saveStep, resumeStep, waiting } from '../lib/catalog.mjs';
 
 test('durations: "1-1/2 hours" is one and a half hours, not a range from 1 down to 1/2', () => {
   // Before: { seconds: 1800, label: '1–1/2 h' }, a timer that ends an hour early under a wrong label.
@@ -80,4 +80,12 @@ test('resumeStep: after an edit the cook goes back to the first step that change
   assert.equal(resumeStep(flattenSteps(cookable(['Main', 'A', 'B'])), saved), 1, 'the recipe got shorter: its last step');
   assert.equal(resumeStep(flattenSteps(cookable(['Sauce', 'A', 'B', 'C', 'D'])), saved), 0, 'another part is another step');
   for (const old of [3, '3', null, undefined, {}, [1, 2]]) assert.equal(resumeStep(before, old), 0, JSON.stringify(old));
+});
+
+test('waiting: the queue list keeps failed entries; the count of videos still to analyze leaves them out', () => {
+  const queue = [{ status: 'queued' }, { status: 'analyzing' }, { status: 'failed' }, { status: 'done' }, { status: 'odd' }];
+  assert.deepEqual(waiting(queue).map((x) => x.status), ['queued', 'analyzing', 'failed', 'odd'], 'the list, as before');
+  // An unknown status reads as queued (queueState), so it counts.
+  assert.deepEqual(waiting(queue, { failed: false }).map((x) => x.status), ['queued', 'analyzing', 'odd']);
+  assert.deepEqual(waiting(undefined, { failed: false }), []);
 });

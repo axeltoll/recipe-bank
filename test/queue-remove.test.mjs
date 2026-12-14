@@ -12,7 +12,7 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const bar = installUndoBar(dom);
-const { state, finishRemoval } = await import('../public/ui/core.js');
+const { state, finishRemoval, renderStats } = await import('../public/ui/core.js');
 const { renderQueued } = await import('../public/ui/queue.js');
 const { renderHome, renderQueue } = await import('../public/ui/home.js');
 const { setupAdd } = await import('../public/ui/add.js');
@@ -265,4 +265,15 @@ test('home: the top bar drops the queue part once the queue is empty', (t) => {
   assert.equal(dom.get('stats').textContent, '0 recipes · 1 in the queue');
   page.remove('c1');
   assert.equal(dom.get('stats').textContent, '0 recipes');
+});
+
+test('the header counts only videos still waiting: a failed one stays in the list, with Remove, but not in the count', async (t) => {
+  start(t, entry('f1'), { ...entry('f2'), status: 'analyzing' }, { ...entry('f3'), status: 'failed' });
+  const page = home();
+  renderStats();
+  assert.equal(dom.get('stats').textContent, '0 recipes · 2 in the queue');
+  assert.match(page.markup(), /data-remove="f3"/, 'the failed entry is still listed');
+  state.queue = [{ ...entry('f4'), status: 'failed' }, { ...entry('f5'), status: 'done' }];
+  renderStats();
+  assert.equal(dom.get('stats').textContent, '0 recipes', 'nothing is waiting');
 });
