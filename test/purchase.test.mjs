@@ -169,6 +169,9 @@ test('a scaled unit that is an abbreviation or already plural never gains an s o
   assert.equal(doubled('2 tbsp'), '4 tbsp');
   assert.equal(doubled('1 tsp'), '2 tsp');
   assert.equal(doubled('1 kg'), '2 kg');
+  // Accented vowels are vowels: "pâté" is a word, not an abbreviation.
+  assert.equal(doubled('1 pâté'), '2 pâtés');
+  assert.equal(doubled('2 pâtés'), '4 pâtés');
   assert.equal(parseMeasure('2 x 400g'), null);
   // "1 pc" and "2 pcs" are one unit and add up, as before.
   const p = purchaseList(plan('a', 'b'), [
@@ -189,6 +192,7 @@ test('-ves and -zes counts: knife and knives, spritz and spritzes are one unit w
   assert.equal(doubled('1 calf'), '2 calves');
   assert.equal(doubled('1 olive'), '2 olives');
   assert.equal(doubled('1 sieve'), '2 sieves');
+  assert.equal(parseMeasure('2 joes').one, 'joe');
   assert.equal(parseMeasure('2 olives').one, 'olive');
   assert.equal(parseMeasure('2 cloves').one, 'clove');
   const p = purchaseList(plan('a', 'b'), [
@@ -498,6 +502,13 @@ test('the pantry takes the plural a person types for a singular key, and the oth
   assert.deepEqual(p.leftOut, ['egg', 'olive oil', 'onion', 'pickles', 'tomato']);
   for (const key of p.leftOut) assert.equal(item(p, key), undefined, key);
   assert.ok(item(p, 'red onion') && item(p, 'sun-dried tomato'), 'only the same thing, not everything that ends in it');
+});
+
+test('the pantry takes "sloppy joes" for the key sloppy joe', () => {
+  const r = recipe('r', '2', [ing('Sloppy joe mix', 'sloppy joe', '1 packet'), ing('Garlic', 'garlic', '1 clove')]);
+  const p = purchaseList(plan('r'), [r], adults(2), { pantry: 'sloppy joes' });
+  assert.deepEqual(p.leftOut, ['sloppy joe']);
+  assert.ok(item(p, 'garlic'));
 });
 
 test('the pantry uses the plural rule of search: mangoes, brioches, chilies, quiche', () => {

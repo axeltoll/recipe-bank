@@ -279,6 +279,8 @@ test('productName and sameProduct use the plural rule of search (stem in lib/wor
   assert.equal(productName('Knives', 'knife'), '');
   assert.equal(productName('Spritzes', 'spritz'), '');
   assert.equal(productName('Olives', 'olive'), '');
+  assert.equal(productName('Sloppy Joes', 'sloppy joe'), '');
+  assert.equal(sameProduct('Sloppy joes', 'Sloppy joe'), true);
   // Accents and case still do not count.
   assert.equal(productName('JALAPEÑOS', 'jalapeno'), '');
   assert.equal(sameProduct('Crème fraîche', 'CREME FRAICHE'), true);

@@ -66,6 +66,17 @@ test('stem: the listed -ves words end in f; every other -ves word keeps its v; -
   assert.ok(finds('Green olives', 'olive'));
 });
 
+test('stem: -oe words not on a list keep their e; -o words with es still lose it', () => {
+  const cases = {
+    joes: 'joe', woes: 'woe', does: 'doe', throes: 'throe', mistletoes: 'mistletoe', snowshoes: 'snowshoe',
+    pekoes: 'pekoe', toes: 'toe', shoes: 'shoe',
+    mangoes: 'mango', heroes: 'hero', echoes: 'echo', tomatoes: 'tomato', potatoes: 'potato',
+  };
+  for (const [word, one] of Object.entries(cases)) assert.equal(stem(word), one, word);
+  assert.ok(finds('Sloppy Joe sliders', 'joes'));
+  assert.ok(finds('Sloppy joes', 'joe'));
+});
+
 test('wordForms: singular words with a space at both ends, and the blanked phrases (rule 5)', () => {
   assert.equal(wordForms('Two Eggs, fried'), ' two egg | fried ');
   assert.equal(wordForms('Ground black pepper, chicken'), ' ground | chicken ');
