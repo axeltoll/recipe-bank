@@ -626,3 +626,68 @@ test('cache first: a file missing from the copy still reaches the page when the 
   const res = await dispatchFetch(listeners, 'GET', '/features/packs.css').responded;
   assert.equal(await res.text(), 'FRESH /features/packs.css');
 });
+
+// ---------- review, 14 Dec (R-O1, R-O3) ----------
+
+// A verdict on the server's version may only stand for a file whose own fetch began before that check began. Reused
+// for a fixed time, a release that went live in between was stored in the older copy. Files one page load fetches
+// together still share one check.
+test('a version check is reused only for files fetched before it began', async () => {
+  let worker = source;
+  let checks = 0;
+  let gate = null;
+  const started = [];
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') { checks += 1; return new Response(worker); }
+    started.push(path);
+    await gate;
+    return new Response(`FRESH ${path}`);
+  };
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(new URL(req).pathname); } }),
+  };
+  const { listeners } = loadWorker({ fetch: network, caches });
+  const open = async (path) => {
+    const event = dispatchFetch(listeners, 'GET', path);
+    await event.responded;
+    await Promise.all(event.waiting);
+  };
+
+  await open('/app.js');
+  assert.deepEqual(puts, ['/app.js']);
+  worker = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'"); // a release goes live
+  await open('/ui/core.js');
+  assert.deepEqual(puts, ['/app.js'], 'the file fetched after the release is not stored in the older copy');
+  assert.equal(checks, 2, 'it was checked again');
+
+  worker = source;
+  let release;
+  gate = new Promise((resolve) => { release = resolve; });
+  const batch = [dispatchFetch(listeners, 'GET', '/lib/video.mjs'), dispatchFetch(listeners, 'GET', '/lib/nav.mjs')];
+  while (started.length < 4) await new Promise((resolve) => setImmediate(resolve));
+  release();
+  for (const event of batch) { await event.responded; await Promise.all(event.waiting); }
+  assert.deepEqual(puts.slice(1).sort(), ['/lib/nav.mjs', '/lib/video.mjs']);
+  assert.equal(checks, 3, 'files fetched together share one check');
+});
+
+// A file missing from the copy is the page's answer. It must not wait for the version check, which has no time limit.
+test('a file missing from the copy reaches the page at once, even while the version check hangs', async () => {
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Promise(() => {}); // the signal holds this one forever
+    return new Response(`FRESH ${path}`);
+  };
+  const { listeners } = loadWorker({
+    fetch: network,
+    caches: { has: async () => true, open: async () => ({ match: async () => undefined, put: async () => {} }) },
+  });
+  const event = dispatchFetch(listeners, 'GET', '/features/today.css');
+  const answer = await Promise.race([event.responded, new Promise((resolve) => setTimeout(resolve, 500, 'still waiting'))]);
+  assert.notEqual(answer, 'still waiting');
+  assert.equal(await answer.text(), 'FRESH /features/today.css');
+  assert.equal(event.waiting.length, 1, 'the check and the store go on in waitUntil');
+});
