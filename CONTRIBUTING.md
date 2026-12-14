@@ -64,7 +64,8 @@ Everything that knows about platforms reads the `PLATFORMS` table in `lib/video.
    `agent/RECIPE-AGENT.md` and the analysis skill (`test/agent-docs.test.mjs` checks the agent docs).
 
 The dashboard labels, the Add dialog copy, the server's error message and the capture script's message are built
-from `PLATFORMS`, so they need no change.
+from `PLATFORMS`, so they need no change. The website's showcase keeps its own label list (`PLATFORM` in
+`site/js/showcase-core.js`), because the website does not load `lib/`: add the label there too.
 
 ## Add a dashboard feature
 
