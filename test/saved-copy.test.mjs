@@ -124,7 +124,10 @@ test('only the first load races; reload() and the editor wait for the network', 
   assert.match(app, /load\(\{ first: !booted && !featuresInstalled && loads === 0 \}\)/, 'boot is the one caller that asks for it');
   assert.equal([...app.matchAll(/await load\(\{/g)].length, 1);
   const editor = await readFile(join(ROOT, 'public', 'features', 'recipe-editor.mjs'), 'utf8');
-  assert.doesNotMatch(editor, /saved-copy|firstAnswer|x-rb-saved|caches\./, 'the editor never reads the saved copy');
+  assert.doesNotMatch(editor, /firstAnswer|readSaved|caches\./, 'the editor never reads the saved copy');
+  // It only refuses one: the marks tell it an answer is not the disk (onDisk, test/editor-form.test.mjs).
+  const imports = [...editor.matchAll(/import \{([^}]*)\} from '[^']*saved-copy\.mjs'/g)].map((m) => m[1].trim());
+  assert.deepEqual(imports, ['STAMP, FALLBACK'], 'from lib/saved-copy.mjs the editor takes only the two marks');
 });
 
 test('the stamp name is the one the worker writes', async () => {
