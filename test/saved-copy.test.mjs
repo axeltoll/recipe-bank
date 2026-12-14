@@ -177,3 +177,14 @@ test('the stand-in mark is the one the worker writes', async () => {
   const sw = await readFile(join(ROOT, 'public', 'sw.js'), 'utf8');
   assert.match(sw, /const FALLBACK = 'x-rb-fallback'/);
 });
+
+// The recipes answer came from the network but the queue answer is the worker's stored copy: the page shows a saved copy.
+test('a stamped queue answer counts as a saved copy even when the recipes answer was live', () => {
+  const h = (o = {}) => new Headers(o);
+  const T = '2026-12-09T10:00:00.000Z';
+  assert.deepEqual(savedCopy.answerMarks(h(), h({ 'x-rb-saved': T })), { savedAt: T, fallback: false });
+  assert.equal(savedCopy.answerMarks(h({ 'x-rb-saved': T }), h({ 'x-rb-saved': '2026-12-01T10:00:00.000Z' })).savedAt, T, 'the recipes stamp first');
+  assert.equal(savedCopy.answerMarks(h({ 'x-rb-saved': T }), h()).savedAt, T);
+  assert.equal(savedCopy.answerMarks(h(), h()).savedAt, null);
+  assert.equal(lateAction({ recipes: [], invalid: [], queue: [], ...savedCopy.answerMarks(h(), h({ 'x-rb-saved': T })) }, { recipes: [{ id: 'x' }] }), 'keep');
+});
