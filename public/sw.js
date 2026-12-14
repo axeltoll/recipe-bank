@@ -117,11 +117,22 @@ const STAMP = 'x-rb-saved';
 // The empty stand-in, given with no network and no stored copy, says so: the page never offers it as newer recipes.
 const FALLBACK = 'x-rb-fallback';
 
-/** A copy of an answer for the data cache, stamped with now. The caller keeps the answer it hands to the page. */
-function stamped(res) {
+/** A copy of an answer for the data cache, stamped with `at` (now). The caller keeps the answer it hands to the page. */
+function stamped(res, at = new Date().toISOString()) {
   const headers = new Headers(res.headers);
-  headers.set(STAMP, new Date().toISOString());
+  headers.set(STAMP, at);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/**
+ * A stored copy, stamped. A worker older than the stamp stored its copies without one: such a copy gets the time of its
+ * own `date` header, or 'unknown' (the page then says "Saved copy." with no date). Without a stamp the page would take
+ * it for a live answer.
+ */
+function restamped(res) {
+  if (res.headers.get(STAMP)) return res;
+  const at = Date.parse(res.headers.get('date') ?? '');
+  return stamped(res, Number.isNaN(at) ? 'unknown' : new Date(at).toISOString());
 }
 
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
@@ -148,7 +159,7 @@ async function fill() {
     if (res?.ok && isJson(res)) return data.put(path, stamped(res));
     // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
     const older = await caches.match(path);
-    return older && data.put(path, older);
+    return older && data.put(path, restamped(older));
   }));
 }
 
