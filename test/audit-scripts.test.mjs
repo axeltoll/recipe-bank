@@ -132,3 +132,34 @@ test('the default capture folder moves beside the data folder when it would lie 
   assert.deepEqual((await readdir(home)).sort(), ['recipe-bank'], 'a dry run creates nothing');
   assert.deepEqual((await readdir(bank)).sort(), ['data', 'recipes']);
 });
+
+// Review R-S2: the rule covered the data folder itself, not a Git repository around it (or around the capture folder).
+// A `git add .` there would commit the captions, audio and frames. A .git folder or a .git file (a linked worktree)
+// marks a repository; nothing runs git.
+test('capture refuses a capture folder inside any Git repository: around the data folder or around itself', async (t) => {
+  const work = await mkdtemp(join(tmpdir(), 'recipe-bank-git-around-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  await mkdir(join(work, 'private', '.git'), { recursive: true });
+  const bank = join(work, 'private', 'bank');
+  await mkdir(join(bank, 'recipes'), { recursive: true });
+  await mkdir(join(bank, 'data'));
+  await mkdir(join(work, 'linked'));
+  await writeFile(join(work, 'linked', '.git'), 'gitdir: /elsewhere/.git/worktrees/linked\n');
+  const attempt = async (env) => {
+    const errors = [];
+    const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], { env, lookup: () => null, run: assert.fail, log() {}, error: (m) => errors.push(m) });
+    return { code, errors: errors.join('\n') };
+  };
+  for (const env of [
+    { RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') },
+    { RECIPE_BANK_CAPTURE_DIR: join(work, 'private', 'captures') },
+    { RECIPE_BANK_CAPTURE_DIR: join(work, 'linked', 'captures') },
+  ]) {
+    const { code, errors } = await attempt(env);
+    assert.equal(code, 1, JSON.stringify(env));
+    assert.match(errors, /inside any Git repository/, JSON.stringify(env));
+  }
+  // Beside the repository is fine, with the data folder inside it or not.
+  assert.equal((await attempt({ RECIPE_BANK_DIR: bank, RECIPE_BANK_CAPTURE_DIR: join(work, 'captures') })).code, 0);
+  assert.deepEqual((await readdir(work)).sort(), ['linked', 'private'], 'a dry run creates nothing');
+});
