@@ -75,6 +75,9 @@ Fixes from the review of 0.2.0.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
+- **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
+  `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step
+  lists, which fields are optional, and which rules only the JSON Schema checks.
 
 ## 0.2.0 (2026-11-11)
 
