@@ -5,13 +5,26 @@ was put together.
 
 ## Unreleased
 
-Fixes from the review of 0.2.0.
+Fixes from the review of 0.2.0, and what was added since.
 
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
   the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never
   redrawn under the reader's hands. The worker stamps what it stores with `x-rb-saved`. Saving and reloading still wait
   for the network. The web fonts no longer block drawing.
+- **Today on Home.** When the week plan has a meal for today (else one for any day), Home starts with a Today card
+  that names it, with Start cooking. No dead ends: the header shows the queue count only when something is queued, the
+  week plan draws no empty days and no empty shopping list, the budget summary appears once there is something to
+  show, and the editor's list of things to fix uses plain words.
+- **Amounts for your household.** With a household profile set up, a switch above the shopping list on the Plan page
+  shows how much to buy for everyone at the table: amounts are scaled and added up where the units match, amounts
+  given only in words stay as words and are flagged, and the pantry (salt, black pepper and cooking oil unless you
+  change it) is left out.
+- **Recipe editor on a tablet.** No sideways scrolling, also with the browser's text set larger;
+  `npm run device-check` measures it.
+- **Serving scaling.** More amount shapes from real recipes scale: a number with thousands commas, a pack size with a
+  bracket after it, a measure beside an "each", whole garlic bulbs. The gray − says what the recipe makes ("Already
+  at 1 large batch").
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.
