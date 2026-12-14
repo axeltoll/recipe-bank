@@ -51,13 +51,20 @@ test('npm test runs every test process in one fixed locale, whatever the shell h
   const probe = join(dir, 'probe.test.mjs');
   await writeFile(probe, `import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 test('locale', () => {
-  assert.deepEqual([process.env.LC_ALL, process.env.LANG, process.env.LANGUAGE], ['C.UTF-8', 'C.UTF-8', undefined]);
+  const env = ['LC_ALL', 'LC_MESSAGES', 'LANG', 'LC_COLLATE', 'LC_CTYPE', 'LANGUAGE'].map((name) => process.env[name]);
+  assert.deepEqual(env, [undefined, undefined, 'en_US.UTF-8', 'C.UTF-8', 'C.UTF-8', undefined]);
   assert.ok('ä'.localeCompare('z') < 0, 'a with umlaut sorts with a, as in en-US, not after z as in Swedish');
+  assert.ok('a'.localeCompare('B') < 0, 'and case does not come first, as in en-US');
+  if (process.platform !== 'win32') {
+    assert.equal(execFileSync('sort', { input: 'z\\nä\\na\\nB\\n', encoding: 'utf8' }), 'B\\na\\nz\\nä\\n', 'sort: code point order');
+  }
 });
 `);
   const args = pkg.scripts.test.replace('"test/*.test.mjs"', '').trim().split(/\s+/).slice(1);
-  const env = { ...process.env, LC_ALL: 'sv_SE.UTF-8', LANG: 'sv_SE.UTF-8', LANGUAGE: 'sv' };
+  const sv = 'sv_SE.UTF-8';
+  const env = { ...process.env, LC_ALL: sv, LC_MESSAGES: sv, LANG: sv, LC_COLLATE: sv, LC_CTYPE: sv, LANGUAGE: 'sv' };
   delete env.NODE_TEST_CONTEXT; // set by the runner of this test; with it the inner run would report nothing
   const { stdout } = await promisify(execFile)(process.execPath, [...args, probe], { cwd: ROOT, env }).catch((e) => e);
   assert.match(stdout, /pass 1\b/, stdout);
