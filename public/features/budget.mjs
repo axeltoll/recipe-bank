@@ -1,5 +1,5 @@
 import { validateBudget, validateShop, readAmount, withAmountProblem, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
-  undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
+  undoShopRemoval, undoShopImport, sayBudgetProblem } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
   refuseField, allowResubmit, keepTyped } from './shared.mjs';
@@ -176,9 +176,9 @@ export function mount(element, options = {}) {
     const errors = withAmountProblem(kind === 'budget' ? validateBudget(next) : validateShop(next), money, read.problem);
     if (errors.length) {
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = errors.join('; '); status.setAttribute('role', 'alert');
+      status.textContent = errors.map(sayBudgetProblem).join(' '); status.setAttribute('role', 'alert');
       const atAmount = errors.find((e) => e.startsWith(`${money} `));
-      if (atAmount) refuseField(form.elements.namedItem(money), atAmount);
+      if (atAmount) refuseField(form.elements.namedItem(money), sayBudgetProblem(atAmount));
       return;
     }
     if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));

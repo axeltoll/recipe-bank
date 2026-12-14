@@ -2,6 +2,8 @@ import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, 
 import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
   refuseField, allowResubmit, keepTyped } from './shared.mjs';
 
+import { sayProfileProblem } from '../../lib/household.mjs';
+
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
 
@@ -60,9 +62,9 @@ export function mount(element, options = {}) {
     const errors = validateProfile(next);
     if (errors.length) {
       // Keep the form values so they can be corrected; render errors without replacing inputs.
-      const said = errors.map((e) => e.replace(/^portionFactors\.(age|size)\.(\w+)/, (_, group, key) => factorLabel(group, key)));
+      const said = errors.map(sayProfileProblem);
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = said.join('; '); status.setAttribute('role', 'alert');
+      status.textContent = said.join(' '); status.setAttribute('role', 'alert');
       const at = errors.findIndex((e) => e.startsWith('portionFactors.'));
       if (at !== -1) refuseField(event.target.elements.namedItem(errors[at].split(' ')[0].replace('portionFactors', 'factor')), said[at]);
       return;
