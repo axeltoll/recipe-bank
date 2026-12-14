@@ -137,6 +137,17 @@ function restamped(res) {
   return stamped(res, Number.isNaN(at) ? 'unknown' : new Date(at).toISOString());
 }
 
+/**
+ * The key an answer is stored under: its URL without the query string. Matching ignores the query (ignoreSearch), so
+ * with two keys for one path it is left to the order of the entries which copy is found: a shared link such as
+ * `/?fbclid=…` would shadow every later refresh of `/`.
+ */
+function keyOf(request) {
+  const url = new URL(request.url);
+  url.search = '';
+  return url.href;
+}
+
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
 
 /**
@@ -212,7 +223,7 @@ async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
   const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok && cache && (await sameVersionOnServer())) await cache.put(event.request, res.clone());
+    if (res.ok && cache && (await sameVersionOnServer())) await cache.put(keyOf(event.request), res.clone());
     return res;
   });
   if (cached) {
@@ -236,7 +247,7 @@ async function networkFirst(event, kind) {
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
   if (res.ok && cache) {
     try {
-      await cache.put(event.request, stamped(res.clone()));
+      await cache.put(keyOf(event.request), stamped(res.clone()));
     } catch { /* keep the answer; the next visit tries to cache it again */ }
   }
   return res;
