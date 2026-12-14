@@ -41,11 +41,25 @@ const strings = (r) => [
 ].filter(Boolean);
 // A label printed on a jar is not ours to change.
 const withoutLabels = (s) => s.replaceAll('Ground Chili Garlic Sauce', '');
+// Words the creator said are quoted as said, whatever the spelling.
+const withoutQuotes = (s) => s.replace(/\u201c[^\u201d]*\u201d|"[^"]*"/g, '');
+const american = /\b(yogurt|chili|chilies|chile|chiles|scallions?|green onions?|cilantro|flavor(?:s|ed|ful)?|ground (?:beef|pork|chicken|turkey|lamb))\b/i;
 
 test('British words on the cards: yoghurt, chilli, spring onions, coriander, mince and flavour', () => {
-  const american = /\b(yogurt|chili|chilies|chile|chiles|scallions?|green onions?|cilantro|flavor(?:s|ed|ful)?|ground (?:beef|pork|chicken|turkey|lamb))\b/i;
-  const found = recipes.flatMap((r) => strings(r).map(withoutLabels).filter((s) => american.test(s)).map((s) => `${r.id}: ${s.slice(0, 70)}`));
+  const found = recipes.flatMap((r) => strings(r).map(withoutLabels).map(withoutQuotes).filter((s) => american.test(s)).map((s) => `${r.id}: ${s.slice(0, 70)}`));
   assert.deepEqual(found, []);
+});
+
+test('a quoted American word is allowed, an unquoted one is not', () => {
+  assert.doesNotMatch(withoutQuotes('The voiceover says \u201cground chicken\u201d in the bowl.'), american);
+  assert.doesNotMatch(withoutQuotes('The voiceover says "ground chicken" in the bowl.'), american);
+  assert.match(withoutQuotes('Add ground chicken to the bowl.'), american);
+  assert.match(withoutQuotes('He says \u201chello\u201d and adds cilantro.'), american);
+});
+
+test('the dumplings note keeps the creator\u2019s words: \u201cground chicken\u201d', () => {
+  const note = recipes.find((r) => r.id === 'one-pan-chicken-dumplings').components.flatMap((c) => c.ingredients).map((i) => i.note ?? '').join(' ');
+  assert.match(note, /voiceover says \u201cground chicken\u201d/);
 });
 
 test('a quoted "a little bit" in a note is the amount too', () => {
