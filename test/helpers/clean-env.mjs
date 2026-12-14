@@ -7,3 +7,10 @@ const SETTINGS = [
 ];
 
 for (const name of SETTINGS) delete process.env[name];
+
+// One locale for every process the tests start: the test files (npm test runs each in its own process, which takes
+// this environment), the scripts and servers they start, and shell tools such as sort. Otherwise the order of
+// localeCompare and of sort would follow the machine. C.UTF-8 keeps UTF-8 text whole, and shell tools sort it by code
+// point. Node reads the C locale as en-US.
+for (const name of ['LC_ALL', 'LANG']) process.env[name] = 'C.UTF-8';
+delete process.env.LANGUAGE;

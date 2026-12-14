@@ -43,6 +43,26 @@ test('settings', () => assert.deepEqual(${JSON.stringify([...read])}.filter((nam
   assert.match(stdout, /pass 1\b/, stdout);
 });
 
+// Sorting follows the locale: localeCompare in the test files and the scripts they start, and shell tools like sort.
+test('npm test runs every test process in one fixed locale, whatever the shell has', async (t) => {
+  const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-clean-locale-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const probe = join(dir, 'probe.test.mjs');
+  await writeFile(probe, `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('locale', () => {
+  assert.deepEqual([process.env.LC_ALL, process.env.LANG, process.env.LANGUAGE], ['C.UTF-8', 'C.UTF-8', undefined]);
+  assert.ok('ä'.localeCompare('z') < 0, 'a with umlaut sorts with a, as in en-US, not after z as in Swedish');
+});
+`);
+  const args = pkg.scripts.test.replace('"test/*.test.mjs"', '').trim().split(/\s+/).slice(1);
+  const env = { ...process.env, LC_ALL: 'sv_SE.UTF-8', LANG: 'sv_SE.UTF-8', LANGUAGE: 'sv' };
+  delete env.NODE_TEST_CONTEXT; // set by the runner of this test; with it the inner run would report nothing
+  const { stdout } = await promisify(execFile)(process.execPath, [...args, probe], { cwd: ROOT, env }).catch((e) => e);
+  assert.match(stdout, /pass 1\b/, stdout);
+});
+
 test('CI pins every action to a full commit SHA, keeps no token in .git/config and tests the Node floor', async () => {
   const ci = await readFile(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   const uses = [...ci.matchAll(/uses:\s*(\S+)(.*)$/gm)];
