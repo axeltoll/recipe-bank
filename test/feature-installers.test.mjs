@@ -338,29 +338,6 @@ test('scaling: with a saved household, the household button is offered for servi
   }
 });
 
-test('scaling and #/plan say the household\'s servings without ".0": "about 2 servings per meal", "Scale to 2"', () => {
-  const slotFor = (profile) => withHousehold(profile, () => {
-    const slot = fakeElement({ querySelector: (sel) => (sel === '[data-scale]' ? fakeElement() : null) });
-    const recipe = { ...alpha, serves: '4' };
-    const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
-    installScale(rb);
-    rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
-    return slot.innerHTML.replace(/\s+/g, ' ');
-  });
-  const two = slotFor({ people: { adult: 2 } });
-  assert.match(two, /Your household eats about 2 servings per meal\./);
-  assert.match(two, />Scale to 2<\/button>/);
-  const one = slotFor({ people: { adult: 1 } });
-  assert.match(one, /about 1 serving per meal\./);
-  const family2 = { people: { adult: 2, child6to10: 1 } }; // the family profile below, written out: its const comes later in this file
-  assert.match(slotFor(family2), /about 2\.6 servings per meal\. .*>Scale to 2\.6<\/button>/);
-
-  const note = (profile) => planPage({ household: profile }).root.innerHTML.replace(/\s+/g, ' ');
-  assert.match(note({ people: { adult: 2 } }), /about 2 adult-equivalent servings per meal\./);
-  assert.match(note(family2), /about 2\.6 adult-equivalent servings per meal\./);
-  assert.doesNotMatch(note({ people: { adult: 2 } }), /2\.0/);
-});
-
 test('household target: servings per meal from the saved profile, null without one', () => {
   const storage = (value) => () => ({ getItem: (k) => (k === 'recipe-bank:household' ? JSON.stringify(value) : null) });
   const t = householdTarget(storage({ people: { adult: 2, child6to10: 1 } }));
@@ -635,4 +612,28 @@ test('editor: #/new and #/edit routes, a "New recipe" button, and the save and c
   } finally {
     delete globalThis.confirm;
   }
+});
+
+// Last in the file: every installPlan() adds a document click listener for "Add to week", and one added earlier
+// would add to the plan before the week plan test's own listener could.
+test('scaling and #/plan say the household\'s servings without ".0": "about 2 servings per meal", "Scale to 2"', () => {
+  const slotFor = (profile) => withHousehold(profile, () => {
+    const slot = fakeElement({ querySelector: (sel) => (sel === '[data-scale]' ? fakeElement() : null) });
+    const recipe = { ...alpha, serves: '4' };
+    const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
+    installScale(rb);
+    rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
+    return slot.innerHTML.replace(/\s+/g, ' ');
+  });
+  const two = slotFor({ people: { adult: 2 } });
+  assert.match(two, /Your household eats about 2 servings per meal\./);
+  assert.match(two, />Scale to 2<\/button>/);
+  const one = slotFor({ people: { adult: 1 } });
+  assert.match(one, /about 1 serving per meal\./);
+  assert.match(slotFor(family), /about 2\.6 servings per meal\. .*>Scale to 2\.6<\/button>/);
+
+  const note = (profile) => planPage({ household: profile }).root.innerHTML.replace(/\s+/g, ' ');
+  assert.match(note({ people: { adult: 2 } }), /about 2 adult-equivalent servings per meal\./);
+  assert.match(note(family), /about 2\.6 adult-equivalent servings per meal\./);
+  assert.doesNotMatch(note({ people: { adult: 2 } }), /2\.0/);
 });

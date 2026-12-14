@@ -72,7 +72,7 @@ test('household mount saves, emits exact serving interface, validates, reloads a
   detail.profile.people.adult = 90;
   assert.equal(JSON.parse(storage.getItem(HOUSEHOLD_KEY)).people.adult, 2);
   const fresh = new Element(); mountHousehold(fresh, { storage }); assert.match(fresh.innerHTML, /2 adults/);
-  submit(root, 'household', { ...values, 'people.adult': '' }); assert.match(root.status.textContent, /people.adult/);
+  submit(root, 'household', { ...values, 'people.adult': '' }); assert.equal(root.status.textContent, 'Adults: enter a whole number from 0 to 100.');
   mounted.destroy(); assert.equal(root.innerHTML, '');
   submit(root, 'household', values); assert.equal(root.innerHTML, '');
 });
@@ -115,7 +115,8 @@ test('budget forms, currency flags, event details, household updates, remove and
   const click = new Event('click'); Object.defineProperty(click, 'target', { value: { closest: () => button } });
   root.dispatchEvent(click); assert.equal(detail.shops.length, 1); assert.equal(detail.shops[0].total, '10');
   const fresh = new Element(); mountBudget(fresh, { storage, today }); assert.match(fresh.innerHTML, /pantry/);
-  submit(root, 'budget', { period: 'year', amount: '-1', currency: 'BAD' }); assert.match(root.status.textContent, /period must/);
+  submit(root, 'budget', { period: 'year', amount: '-1', currency: 'BAD' });
+  assert.equal(root.status.textContent, 'Amount: "-1" is not an amount: write it like 1250 or 12.50. Period: pick week or month. Currency: enter a three-letter currency code, like EUR or SEK.');
   submit(root, 'shop', { date: '2026-02-30', total: '2', currency: 'SEK' }); assert.match(root.status.textContent, /real YYYY/);
   mounted.destroy();
   h.dispatchEvent(new CustomEvent('recipe-bank:household-change', { detail: { profile: p } }));
