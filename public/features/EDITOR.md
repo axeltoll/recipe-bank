@@ -97,7 +97,9 @@ form stays.
   `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
   recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The `400` problems include the JSON Schema's
   (`schema: <path>: <message>`). The editor shows server problems in plain words: the first three on the status line,
-  then how many more, and all of them in its problem list. On a 409 it links to the existing recipe. The form keeps what was typed on every error, and what is
+  then how many more, and all of them in its problem list. On a 409 it links to the existing recipe. A `404` on PUT
+  means the file was deleted or renamed after the form opened: the status line says so and moves the focus to
+  **Download JSON**; nothing re-creates the file by itself. The form keeps what was typed on every error, and what is
   typed while a save is under way stays as an unsaved change.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says
