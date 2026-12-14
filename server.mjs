@@ -11,6 +11,7 @@
 
 import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -18,6 +19,7 @@ import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { validateSchema, formatSchemaErrors } from './lib/json-schema.mjs';
 import { isMain } from './scripts/is-main.mjs';
 import { startServer } from './scripts/listen.mjs';
 
@@ -83,8 +85,9 @@ export async function loadRecipes(dir = DEFAULT.recipesDir) {
   return { recipes, invalid };
 }
 
-// A queue file that is not a JSON list (a hand edit gone wrong) is reported, never read as empty: the next write
-// would replace it. The status makes the server answer with this message instead of a bare "Server error".
+// A queue file that is not a JSON list of entries (a hand edit gone wrong) is reported, never read as empty: the next
+// write would replace it. The status makes the server answer with this message instead of a bare "Server error". An
+// entry that is not an object (a stray null) is the same mistake: every route reads q.video or q.id from it.
 export async function loadQueue(file = DEFAULT.queueFile) {
   let queue;
   try {
@@ -93,8 +96,9 @@ export async function loadQueue(file = DEFAULT.queueFile) {
     if (e.code === 'ENOENT') return [];
     if (!(e instanceof SyntaxError)) throw e;
   }
-  if (!Array.isArray(queue)) {
-    throw Object.assign(new Error('data/queue.json must be a JSON list. Fix the file; npm run validate shows the problem.'), { status: 409 });
+  const entry = (q) => q !== null && typeof q === 'object' && !Array.isArray(q);
+  if (!Array.isArray(queue) || !queue.every(entry)) {
+    throw Object.assign(new Error('data/queue.json must be a JSON list of queue entries. Fix the file; npm run validate shows the problem.'), { status: 409 });
   }
   return queue;
 }
@@ -114,6 +118,18 @@ async function writeJsonAtomic(file, value) {
 }
 
 const saveQueue = (queueFile, queue) => writeJsonAtomic(queueFile, queue);
+
+let recipeSchema;
+/**
+ * What schema/recipe.schema.json finds wrong with a recipe, as "schema: <path>: <message>" lines: the optional-field
+ * rules `npm run validate` applies on top of validateRecipe (a handle starts with @, serves is text, nutrition numbers
+ * are numbers). Pack imports (here and in scripts/pack.mjs) pass it to readPack, so a pack cannot add a file that
+ * makes the bank fail its own check.
+ */
+export function schemaProblems(recipe) {
+  recipeSchema ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'recipe.schema.json'), 'utf8'));
+  return formatSchemaErrors(validateSchema(recipeSchema, recipe)).map((e) => `schema: ${e}`);
+}
 
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
 // first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
@@ -384,6 +400,8 @@ export function createHandler({
     // Packs refuse prototype keys, so a recipe holding one could be saved but never shared.
     const forbidden = body && typeof body === 'object' ? forbiddenKey(body) : null;
     if (forbidden) problems = [...problems, `the recipe contains ${forbidden}`];
+    // The schema repeats the contract's rules, so, as in `npm run validate`, it is only asked once the contract passes.
+    if (!problems.length) problems = schemaProblems(body);
     return withLock(async () => {
       const files = new Set(await recipeFiles(dirs.recipesDir));
       if (id && !files.has(`${id}.json`)) return json(res, 404, { error: 'No recipe with that id.' });
@@ -403,9 +421,18 @@ export function createHandler({
       if (other) return json(res, 409, { error: 'That video is already in the bank.', recipeId: other.id });
 
       if (!retried) {
+        const file = join(dirs.recipesDir, `${body.id}.json`);
         try {
-          await writeJsonAtomic(join(dirs.recipesDir, `${body.id}.json`), body);
+          if (id) {
+            await writeJsonAtomic(file, body);
+          } else {
+            // The check above only covers this server's requests. createFileOnce never replaces a file another writer
+            // (an analysis agent) created since, as a rename would.
+            await mkdir(dirs.recipesDir, { recursive: true });
+            await createFileOnce(file, JSON.stringify(body, null, 2) + '\n');
+          }
         } catch (e) {
+          if (e.code === 'EEXIST') return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
           if (e.code !== 'ENAMETOOLONG') throw e;
           return json(res, 400, { error: 'The recipe does not match the contract.', problems: ['id is too long for a file name'] });
         }

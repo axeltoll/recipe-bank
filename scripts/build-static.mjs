@@ -12,11 +12,18 @@ import { isStray, replaceDir } from './replace-dir.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-// cp() takes the folder as it is on the disk. A stray file (.DS_Store, .env, a backup) is left out, and a symbolic
-// link is refused: cp would copy it as a link to an absolute path on this machine, and the upload would follow it.
+/**
+ * Whether a file or folder found in public/ or lib/ belongs in the copy, by its name: not a stray file (isStray in
+ * replace-dir.mjs: hidden names such as .DS_Store, .env or an editor's .index.html.swp, which records the user, the
+ * machine and the file's full path; backups ending in "~"; ".tmp" files; Thumbs.db, desktop.ini).
+ */
+export const publishable = (path) => !isStray(basename(path));
+
+// cp() takes the folder as it is on the disk. A stray file is left out (publishable), and a symbolic link is
+// refused: cp would copy it as a link to an absolute path on this machine, and the upload would follow it.
 const projectFilesOf = (root) => async (src) => {
   if (src === root) return true;
-  if (isStray(basename(src))) return false;
+  if (!publishable(src)) return false;
   if ((await lstat(src)).isSymbolicLink()) {
     throw new Error(`${join(basename(root), relative(root, src))} is a symbolic link; the static copy takes regular files and folders only.`);
   }

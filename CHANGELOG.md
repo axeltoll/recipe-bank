@@ -72,6 +72,11 @@ Fixes from the review of 0.2.0.
   Forced colours mark what is on, and without JavaScript the page says what it needs.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
+- **Static build.** Hidden files, backups ending in `~` and `.tmp` files that sit in `public/` or `lib/` are no longer
+  copied into `dist/`, so `npm run deploy` does not publish them.
+- **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
+  runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
+  `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
 
 ## 0.2.0 (2026-11-11)
