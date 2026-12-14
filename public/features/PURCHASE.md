@@ -28,7 +28,7 @@ With `household: true` the module:
 - shows, per ingredient, the amount to buy, a **check** badge when part of it could not be scaled, and under it every creator amount it came from (`800g → 520g`, or the creator's words);
 - lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)");
 - leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, the list says once when a change was not kept, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
-- copies the purchase list as text (grouped by aisle, flags spelled out) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
+- copies the purchase list as text (grouped by aisle, flags spelled out; each line names the product when the item says more than the key: one product is `- chicken: 620 g (Chicken breasts)`, several are the total followed by one indented line per product that has an amount, then `amount not given: …`; with creator sources on, each source line starts with its product) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
 
 Without the option nothing changes: the module renders and copies the plain shopping list, and it does not read the household or pantry keys (`test/purchase-ui.test.mjs` checks this).
 
@@ -57,6 +57,7 @@ The result keeps everything the UI needs to show where a number came from:
     key: 'chicken', amount: '520 g + 2 per person', flags: ['serves-unstated'], flagged: true,
     parts: [{ kind: 'total', unit: 'g', lo: 520, hi: 520, approx: false, text: '520 g', sources: [0] },
             { kind: 'text', unit: null, text: '2 per person', flag: 'serves-unstated', sources: [1] }],
+    products: [{ name: 'Chicken thighs', product: 'Chicken thighs', amount: '520 g' }],  // per distinct item; product '' when the item adds nothing to the key
     sources: [{ recipeId, title, item, original: '800g', amount: '520g', status: 'added', factor: 0.65, times: 1, … }, …],
   }] }],
   leftOut: ['salt'], itemCount, flaggedCount,

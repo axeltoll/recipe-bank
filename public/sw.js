@@ -17,6 +17,7 @@
 // v8: ui/core.js exports addQueued, finishRemoval and timersRunning; lib/plan.mjs and lib/budget.mjs export undo helpers.
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
 // v11: lib/words.mjs is new (search compares singular word forms) and lib/filter.mjs imports it.
+// v11: lib/plan.mjs exports productName, which lib/purchase.mjs imports. (Both open PRs used v11; renumbered at merge.)
 const VERSION = 'v11';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
