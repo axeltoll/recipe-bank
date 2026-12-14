@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, validateProfile, normalizeProfile, servingsPerMeal, describeProfile, sayProfileProblem } from '../lib/household.mjs';
+import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, validateProfile, normalizeProfile, servingsPerMeal, describeProfile, sayProfileProblem, formatServings } from '../lib/household.mjs';
 
 test('default household is valid and independent on every call', () => {
   const a = defaultProfile();
@@ -99,4 +99,15 @@ test('the household form says each problem with the field as the form labels it,
   }
   // A line the form cannot cause (a stored profile that is not an object) is passed on as it is.
   assert.equal(sayProfileProblem('profile must be an object'), 'profile must be an object');
+});
+
+test('servings read as a cook writes them: no ".0" on a whole number, one decimal at most, and one serving', () => {
+  assert.equal(formatServings(2), '2 servings');
+  assert.equal(formatServings(1), '1 serving');
+  assert.equal(formatServings(2.6), '2.6 servings');
+  assert.equal(formatServings(0.1), '0.1 servings');
+  assert.equal(formatServings(2.04), '2 servings');
+  assert.equal(formatServings(1.96), '2 servings');
+  assert.equal(formatServings(1, 'adult-equivalent serving'), '1 adult-equivalent serving');
+  assert.equal(formatServings(servingsPerMeal(defaultProfile()), 'adult-equivalent serving'), '2 adult-equivalent servings');
 });

@@ -45,7 +45,8 @@ test('pure renderers escape all user strings including hostile shop notes and er
   assert.ok(html.includes(esc(attack))); assert.ok(!html.includes('<img'));
   assert.ok(renderHousehold(defaultProfile(), { message: attack, errors: [attack] }).includes(esc(attack)));
   assert.match(renderBudget(defaultBudget(), [], { today }), /No shops recorded yet/);
-  assert.match(renderHousehold(defaultProfile()), /2.0 adult-equivalent/);
+  assert.match(renderHousehold(defaultProfile()), /<br>2 adult-equivalent servings per meal \(estimate\)/);
+  assert.doesNotMatch(renderHousehold(defaultProfile()), /2\.0/);
 });
 
 test('storage helpers handle disabled storage, thrown getters, corrupt JSON and write failures', () => {
