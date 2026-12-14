@@ -108,3 +108,9 @@ test('a recipe stamped with "schema" keeps it first, where npm run migrate puts 
   // Saved unchanged, the file is the same text.
   assert.equal(formatRecipe(recipeFromDraft(draftFromRecipe(r))), formatRecipe(r));
 });
+
+test('nutrition figures that print in exponent form survive the round trip and open without problems', () => {
+  const r = makeRecipe('alpha', 1, { nutrition: { per: 'serving', basis: 'description', calories: 1e21, protein_g: 1e-7 } });
+  assert.deepEqual(recipeFromDraft(draftFromRecipe(r)), r);
+  assert.deepEqual(checkDraft(draftFromRecipe(r)), []);
+});
