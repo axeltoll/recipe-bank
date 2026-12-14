@@ -809,6 +809,9 @@ html:has(body.has-sticky) { scroll-padding-bottom: calc(var(--s-8) + var(--s-3) 
   :root, :root[data-theme='dark'], :root:not([data-theme]) {
     --bg: #ffffff; --surface: #ffffff; --surface-2: #ffffff; --ink: #000000; --ink-2: #000000; --muted: #000000;
     --line: #000000; --line-strong: #000000; --accent-text: #000000; --shadow-1: none; --shadow-2: none;
+    /* Code blocks and badges too: the stage's light ink and the dark theme's light badge text are pale on white paper. */
+    --stage: #ffffff; --stage-ink: #000000; --stage-line: #000000;
+    --ok: #000000; --ok-soft: #ffffff; --warn: #000000; --warn-soft: #ffffff; --info: #000000; --info-soft: #ffffff;
   }
   .site-header, .site-footer, .sticky-cta, .skip-link, .doc-side, .toc, .no-print, .hero-slot, .stage { display: none !important; }
   .band { padding-block: var(--s-3); }
