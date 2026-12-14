@@ -117,7 +117,7 @@ test('budget forms, currency flags, event details, household updates, remove and
   const fresh = new Element(); mountBudget(fresh, { storage, today }); assert.match(fresh.innerHTML, /pantry/);
   submit(root, 'budget', { period: 'year', amount: '-1', currency: 'BAD' });
   assert.equal(root.status.textContent, 'Amount: "-1" is not an amount: write it like 1250 or 12.50. Period: pick week or month. Currency: enter a three-letter currency code, like EUR or SEK.');
-  submit(root, 'shop', { date: '2026-02-30', total: '2', currency: 'SEK' }); assert.match(root.status.textContent, /real YYYY/);
+  submit(root, 'shop', { date: '2026-02-30', total: '2', currency: 'SEK' }); assert.equal(root.status.textContent, 'Date: pick a real date.');
   mounted.destroy();
   h.dispatchEvent(new CustomEvent('recipe-bank:household-change', { detail: { profile: p } }));
   root.dispatchEvent(click); assert.equal(root.innerHTML, '');
