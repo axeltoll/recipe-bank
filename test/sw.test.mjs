@@ -448,7 +448,7 @@ test('stored answers carry x-rb-saved with the time they were stored; the live a
     const answer = await dispatchFetch(listeners, 'GET', path).responded;
     assert.equal(answer.headers.get('x-rb-saved'), null, `${path}: the live answer is not a saved copy`);
     assert.deepEqual(await answer.json(), { n: 1 });
-    const stored = cache.entries.get(path.replace('.json', '') === path ? path : path);
+    const stored = cache.entries.get(path);
     assert.ok(stored, 'stored');
     const stamp = stored.headers.get('x-rb-saved');
     assert.ok(Date.parse(stamp) >= before - 1000 && Date.parse(stamp) <= Date.now() + 1000, `${path}: stamp ${stamp}`);
