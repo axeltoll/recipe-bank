@@ -481,3 +481,37 @@ test('a switch-on that fails on a device out of storage says so in plain words',
     delete navigator.storage;
   }
 });
+
+// ---------- review, 14 Dec (R-O5) ----------
+
+// Low free room alone does not make a failure a storage failure: switched on with no network, the install fails on the
+// network. Only a storage error, or a failure while the browser is online with little room left, gets the storage note.
+test('the storage note only for a storage error, or for a failure while online with little room', async () => {
+  const FULL = 'There is not enough storage on this device for the offline copy. Free some space, then try again.';
+  const FAILED = 'Could not change the offline setting.';
+  const tryOn = async (s) => {
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    return s.note.textContent;
+  };
+  const sw = fakeServiceWorker({ outcome: 'redundant' });
+  const s = setup(sw);
+  try {
+    navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+    navigator.onLine = false;
+    await wait(5);
+    assert.equal(await tryOn(s), FAILED, 'offline: the network was the cause');
+    navigator.onLine = true;
+    assert.equal(await tryOn(s), FULL, 'online with little room');
+
+    navigator.storage.estimate = async () => ({ usage: 1_000_000, quota: 100_000_000 });
+    sw.register = async () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+    assert.equal(await tryOn(s), FULL, 'a storage error, whatever the estimate');
+    navigator.onLine = false;
+    assert.equal(await tryOn(s), FULL, 'a storage error, also offline');
+  } finally {
+    delete navigator.storage;
+    delete navigator.onLine;
+  }
+});
