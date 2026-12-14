@@ -20,7 +20,7 @@
     },
     "title": { "description": "Dish name.", "$ref": "#/$defs/text" },
     "status": {
-      "description": "analyzed: the video gives the method. partial: the creator withheld part of it (or it could not be checked); gaps must say what is missing.",
+      "description": "analyzed: the video gives the method. partial: the creator withheld part of it; gaps must say what is missing. Material that could not be reached is not a reason for partial: say so in source.evidence.",
       "enum": ["analyzed", "partial"]
     },
     "video": { "$ref": "#/$defs/video" },
