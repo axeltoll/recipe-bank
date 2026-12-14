@@ -78,6 +78,11 @@ Fixes from the review of 0.2.0.
   `.tmp`), `Thumbs.db` and `desktop.ini`. `npm run site:sync` no longer takes such a file for a page. A symbolic link
   stops the build or the stage, named, instead of being copied as a link to a path on the build machine or left out
   without a word.
+- **Capture folder.** The capture script (`scripts/capture.mjs`) refuses a capture folder inside the data folder
+  (`RECIPE_BANK_DIR`) or inside any Git repository, so a `git add .` there cannot commit creators' captions, audio or
+  frames. This includes a home folder that is itself a Git repository, such as a dotfiles repository: set
+  `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
+  folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
