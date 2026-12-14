@@ -95,8 +95,9 @@ form stays.
 - **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that
   recipe is already on disk (a retry after a failed queue write: nothing is written, the queue entry is removed);
   `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
-  recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The editor shows server problems in its
-  problem list and links to the existing recipe on a 409. The form keeps what was typed on every error, and what is
+  recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The `400` problems include the JSON Schema's
+  (`schema: <path>: <message>`). The editor shows server problems in plain words: the first three on the status line,
+  then how many more, and all of them in its problem list. On a 409 it links to the existing recipe. The form keeps what was typed on every error, and what is
   typed while a save is under way stays as an unsaved change.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says

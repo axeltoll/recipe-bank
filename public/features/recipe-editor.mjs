@@ -17,7 +17,8 @@
 
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, slugify, parseTimestamp, formatRecipe,
-  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, draftVideo, BASES, STATUSES,
+  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, serverProblemsLine, draftVideo, BASES,
+  STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
 import { esc } from './shared.mjs';
@@ -747,8 +748,9 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         return;
       }
       if (res.status === 400 && Array.isArray(j.problems)) {
-        serverProblems = j.problems;
-        setStatus(j.error ?? 'The server found problems.');
+        serverProblems = j.problems.map(String);
+        // As text: a problem can quote the recipe. The full list is below, each one a button to its field.
+        setStatus(serverProblemsLine(serverProblems, draft, r));
         $('.re-problems').focus();
       } else if (res.status === 409 && j.recipeId) {
         setStatus(`${esc(j.error ?? 'Already in the bank.')} <a href="#/r/${encodeURIComponent(j.recipeId)}">Open ${esc(j.recipeId)}</a>`, true);
