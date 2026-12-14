@@ -131,7 +131,7 @@ export async function copy(text, done = 'Copied') {
 }
 
 export function renderStats() {
-  const n = waiting(state.queue).length;
+  const n = waiting(state.queue, { failed: false }).length; // a failed video stays in the list, but is not waiting
   $('#stats').textContent = statsLine(state.recipes.length, n);
 }
 
