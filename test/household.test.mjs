@@ -109,5 +109,7 @@ test('servings read as a cook writes them: no ".0" on a whole number, one decima
   assert.equal(formatServings(2.04), '2 servings');
   assert.equal(formatServings(1.96), '2 servings');
   assert.equal(formatServings(1, 'adult-equivalent serving'), '1 adult-equivalent serving');
+  assert.equal(formatServings(2.04, null), '2');
+  assert.equal(formatServings(2.6, null), '2.6');
   assert.equal(formatServings(servingsPerMeal(defaultProfile()), 'adult-equivalent serving'), '2 adult-equivalent servings');
 });

@@ -2,7 +2,7 @@ import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, 
 import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
   refuseField, allowResubmit, keepTyped } from './shared.mjs';
 
-import { sayProfileProblem } from '../../lib/household.mjs';
+import { sayProfileProblem, formatServings } from '../../lib/household.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
@@ -31,7 +31,7 @@ export function renderHousehold(profile, { message = 'Anonymous. Saved only on t
             <input name="factor.${esc(group)}.${esc(key)}" type="text" inputmode="decimal" required value="${esc(value)}"></label>`).join('')}
           </div></fieldset>`).join('')}
       </details>
-      <p><strong>${esc(describeProfile(p))}</strong><br>${esc(servingsPerMeal(p).toFixed(1))} adult-equivalent servings per meal (estimate).</p>
+      <p><strong>${esc(describeProfile(p))}</strong><br>${esc(formatServings(servingsPerMeal(p), 'adult-equivalent serving'))} per meal (estimate).</p>
       <button type="submit">Save household</button>
     </form>
   </section>`;
