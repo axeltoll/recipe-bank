@@ -114,3 +114,20 @@ test('nutrition figures that print in exponent form survive the round trip and o
   assert.deepEqual(recipeFromDraft(draftFromRecipe(r)), r);
   assert.deepEqual(checkDraft(draftFromRecipe(r)), []);
 });
+
+// ---------- labels ----------
+
+test('every numbered row control says its visible label in its accessible name (label in name)', (t) => {
+  const f = open(t, { recipe: makeRecipe('alpha', 1) });
+  let checked = 0;
+  for (const field of f.host.querySelectorAll('.re-field')) {
+    const control = field.querySelector('[data-path]');
+    const name = control?.attrs['aria-label'];
+    if (!name) continue;
+    // "Note (optional)" is said as "note": the part in brackets is a hint.
+    const visible = field.querySelector('.re-label').textContent.replace(/\s*\(.*\)\s*$/, '').trim();
+    assert.ok(name.toLowerCase().includes(visible.toLowerCase()), `"${name}" does not say "${visible}"`);
+    checked++;
+  }
+  assert.ok(checked >= 8, `${checked} named controls`);
+});
