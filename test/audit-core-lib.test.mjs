@@ -1,9 +1,11 @@
 // Audit of the DOM-free dashboard logic: kitchen-timer durations and mmss (lib/format.mjs), and hash routes
-// (lib/nav.mjs). Each test pins one defect the audit found.
+// (lib/nav.mjs). Each test pins one defect the audit found; the last two cover cook-mode step names and resume,
+// which had no unit test, and pass as the code is.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { durations, mmss } from '../lib/format.mjs';
 import { parseRoute, recipeHash } from '../lib/nav.mjs';
+import { flattenSteps, stepNames, saveStep, resumeStep } from '../lib/catalog.mjs';
 
 test('durations: "1-1/2 hours" is one and a half hours, not a range from 1 down to 1/2', () => {
   // Before: { seconds: 1800, label: '1–1/2 h' }, a timer that ends an hour early under a wrong label.
@@ -52,4 +54,30 @@ test('parseRoute: a trailing slash or a query after the route does not change it
   assert.deepEqual(parseRoute(recipeHash('a/')), { name: 'recipe', id: 'a/' });
   assert.deepEqual(parseRoute(recipeHash('a?b')), { name: 'recipe', id: 'a?b' });
   assert.deepEqual(parseRoute(recipeHash('a b/c')), { name: 'recipe', id: 'a b/c' });
+});
+
+const cookable = (...parts) => ({ components: parts.map(([name, ...steps]) => ({ name, steps: steps.map((text) => ({ text })) })) });
+
+test('stepNames: two steps that read the same get different timer keys, and only an unchanged recipe keeps them', () => {
+  const r = cookable(['Main', 'Boil water.', 'Stir.', 'Add pasta.', 'Stir.']);
+  const names = stepNames(r);
+  assert.equal(new Set(names).size, 4, 'every step has its own name');
+  assert.deepEqual(stepNames(cookable(['Main', 'Boil water.', 'Stir.', 'Add pasta.', 'Stir.'])), names, 'same recipe, same names');
+  const edited = stepNames(cookable(['Main', 'Boil water.', 'Stir.', 'Add the pasta.', 'Stir.']));
+  assert.equal(edited[0], names[0], 'a step that reads the same keeps its name');
+  assert.ok(!edited.includes(names[1]) && !edited.includes(names[3]), 'a twin step never lends its timer to another');
+  const twoParts = stepNames(cookable(['Sauce', 'Stir.'], ['Pasta', 'Stir.']));
+  assert.notEqual(twoParts[0], twoParts[1], 'the same words in two parts are two steps');
+});
+
+test('resumeStep: after an edit the cook goes back to the first step that changed, never past it', () => {
+  const before = flattenSteps(cookable(['Main', 'A', 'B', 'C', 'D']));
+  const saved = saveStep(before, 3); // on "D"
+  assert.equal(resumeStep(before, saved), 3);
+  assert.equal(resumeStep(flattenSteps(cookable(['Main', 'A', 'X', 'B', 'C', 'D'])), saved), 1, 'a step put in: start there');
+  assert.equal(resumeStep(flattenSteps(cookable(['Main', 'A', 'B2', 'C', 'D'])), saved), 1, 'a step reworded: start there');
+  assert.equal(resumeStep(flattenSteps(cookable(['Main', 'B', 'C', 'D'])), saved), 0, 'the first step removed: from the top');
+  assert.equal(resumeStep(flattenSteps(cookable(['Main', 'A', 'B'])), saved), 1, 'the recipe got shorter: its last step');
+  assert.equal(resumeStep(flattenSteps(cookable(['Sauce', 'A', 'B', 'C', 'D'])), saved), 0, 'another part is another step');
+  for (const old of [3, '3', null, undefined, {}, [1, 2]]) assert.equal(resumeStep(before, old), 0, JSON.stringify(old));
 });
