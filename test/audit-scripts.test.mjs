@@ -1,0 +1,87 @@
+// Audit of the command-line scripts (build, stage): each test pins one finding.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildStatic } from '../scripts/build-static.mjs';
+import { listFiles, stageSite } from '../scripts/stage-site.mjs';
+import { renderRobots, renderSitemap } from '../scripts/sync-site.mjs';
+import { makeRecipe, tempBank } from './helpers/bank.mjs';
+
+const put = async (dir, rel, text) => {
+  await mkdir(join(dir, rel, '..'), { recursive: true });
+  await writeFile(join(dir, rel), text);
+};
+
+// Files that sit on a disk but are not part of the project: Finder and Explorer folder files, a secrets file,
+// an editor backup and a temporary file. Git ignores most of them, but the build and the stage copy the folder.
+const STRAY = ['.DS_Store', 'features/.DS_Store', '.env', 'app.js~', 'ui/view.js.123.tmp', 'Thumbs.db'];
+
+async function dashboardBuild(t) {
+  const bank = await tempBank([makeRecipe('stray-recipe', 1)]);
+  const parent = await mkdtemp(join(tmpdir(), 'recipe-bank-stray-'));
+  t.after(() => Promise.all([rm(bank, { recursive: true, force: true }), rm(parent, { recursive: true, force: true })]));
+  const publicDir = join(parent, 'public');
+  await put(publicDir, 'index.html', '<!doctype html><html lang="en"><body></body></html>');
+  await put(publicDir, 'app.js', '');
+  await put(publicDir, 'features/index.js', '');
+  return { parent, publicDir, out: join(parent, 'dist'), options: { recipesDir: join(bank, 'recipes'), queueFile: join(bank, 'data', 'queue.json') } };
+}
+
+async function walk(dir, prefix = '') {
+  const files = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const rel = prefix + e.name;
+    if (e.isDirectory()) files.push(...(await walk(join(dir, e.name), `${rel}/`)));
+    else files.push(rel);
+  }
+  return files.sort();
+}
+
+test('the static build leaves out hidden, temporary and backup files that sit in public/', async (t) => {
+  const { publicDir, out, options } = await dashboardBuild(t);
+  for (const rel of STRAY) await put(publicDir, rel, 'not part of the project');
+  await buildStatic({ ...options, publicDir, outDir: out });
+  const files = await walk(out);
+  for (const rel of STRAY) assert.ok(!files.includes(rel), `${rel} is not published`);
+  for (const rel of ['index.html', 'app.js', 'features/index.js', 'lib/video.mjs', 'api/recipes.json', '_headers']) {
+    assert.ok(files.includes(rel), `${rel} is in the copy`);
+  }
+});
+
+test('the static build refuses a symbolic link in public/ and keeps the previous dist/', async (t) => {
+  const { parent, publicDir, out, options } = await dashboardBuild(t);
+  await put(out, 'previous.txt', 'previous build');
+  await put(parent, 'private/notes.txt', 'private');
+  try {
+    await symlink(join(parent, 'private'), join(publicDir, 'linked'), 'dir');
+  } catch (error) {
+    if (error.code === 'EPERM') return t.skip('this account may not create symbolic links');
+    throw error;
+  }
+  // fs.cp would copy the link as a link to an absolute path on this machine, and an upload follows it.
+  await assert.rejects(buildStatic({ ...options, publicDir, outDir: out }), /linked.*symbolic link/);
+  assert.deepEqual(await readdir(out), ['previous.txt']);
+  assert.deepEqual((await readdir(parent)).sort(), ['dist', 'private', 'public'], 'no temporary folder is left');
+});
+
+test('the site stage leaves out hidden, temporary and backup files that sit in site/', async (t) => {
+  const site = { baseUrl: 'https://recipes.example', ogImage: 'assets/og.png' };
+  const from = await mkdtemp(join(tmpdir(), 'recipe-bank-stray-site-'));
+  const to = `${from}-out`;
+  t.after(() => Promise.all([rm(from, { recursive: true, force: true }), rm(to, { recursive: true, force: true })]));
+  await put(from, 'index.html', '<!doctype html>');
+  await put(from, 'assets/og.png', 'png');
+  await put(from, 'data/site.json', JSON.stringify(site));
+  await put(from, 'data/features.json', JSON.stringify({ features: [] }));
+  await put(from, 'robots.txt', renderRobots(site));
+  await put(from, 'sitemap.xml', renderSitemap(site, ['index.html']));
+  for (const rel of ['.DS_Store', 'assets/.DS_Store', '.env', 'index.html~', 'js/main.js.tmp', 'assets/Thumbs.db']) {
+    await put(from, rel, 'not part of the site');
+  }
+  const staged = await stageSite({ from, to });
+  assert.deepEqual(staged, ['assets/og.png', 'data/features.json', 'data/site.json', 'index.html', 'robots.txt', 'sitemap.xml']);
+  assert.deepEqual(await listFiles(to), staged);
+  assert.equal(await readFile(join(to, 'index.html'), 'utf8'), '<!doctype html>');
+});
