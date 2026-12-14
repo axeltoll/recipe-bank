@@ -213,6 +213,23 @@ test('Undo on a page of the entry itself lets the router draw that page again', 
   }
 });
 
+test('Undo on a page of the entry itself re-routes also on a hand-typed address with a slash or a query', (t) => {
+  // Before: the address was compared as text, so "#/q/m1/" took the redraw branch and the page kept saying "gone".
+  for (const hash of ['#/q/m1/', '#/q/m1?from=x', '#/new/m1/', '#/q/m1x']) {
+    start(t, entry('m1'));
+    home().remove('m1');
+    location.hash = hash;
+    let routed = 0;
+    const onHash = () => { routed += 1; };
+    window.addEventListener('hashchange', onHash);
+    bar.press();
+    window.removeEventListener('hashchange', onHash);
+    assert.equal(routed, hash === '#/q/m1x' ? 0 : 1, hash);
+    assert.deepEqual(ids(), ['m1']);
+    t.mock.timers.reset();
+  }
+});
+
 test('Add video: the same video waits for its DELETE, then is queued again', async (t) => {
   const old = entry('i1');
   const { requests, answer } = start(t, old, entry('i2'));

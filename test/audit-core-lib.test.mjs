@@ -8,14 +8,35 @@ import { parseRoute, recipeHash } from '../lib/nav.mjs';
 import { flattenSteps, stepNames, saveStep, resumeStep, waiting } from '../lib/catalog.mjs';
 
 test('durations: "1-1/2 hours" is one and a half hours, not a range from 1 down to 1/2', () => {
-  // Before: { seconds: 1800, label: '1–1/2 h' }, a timer that ends an hour early under a wrong label.
-  assert.deepEqual(durations('Braise 1-1/2 hours'), [{ seconds: 5400, label: '1-1/2 h' }]);
-  assert.deepEqual(durations('Chill 1-½ hours'), [{ seconds: 5400, label: '1-½ h' }]);
-  assert.deepEqual(durations('Braise 1-1/2 to 2 hours'), [{ seconds: 5400, label: '1-1/2–2 h' }]);
-  assert.deepEqual(durations('Simmer 2-3/4 minutes'), [{ seconds: 165, label: '2-3/4 min' }]);
+  // Before: { seconds: 1800, label: '1–1/2 h' }, a timer that ends an hour early under a wrong label. The label writes
+  // the mixed number with a space, so it never reads like a range.
+  assert.deepEqual(durations('Braise 1-1/2 hours'), [{ seconds: 5400, label: '1 1/2 h' }]);
+  assert.deepEqual(durations('Chill 1-½ hours'), [{ seconds: 5400, label: '1 ½ h' }]);
+  assert.deepEqual(durations('Braise 1-1/2 to 2 hours'), [{ seconds: 5400, label: '1 1/2–2 h' }]);
+  assert.deepEqual(durations('Simmer 2-3/4 minutes'), [{ seconds: 165, label: '2 3/4 min' }]);
   // Plain ranges and fraction ranges are still ranges.
   assert.deepEqual(durations('Cook 3-4 mins per side'), [{ seconds: 180, label: '3–4 min' }]);
   assert.deepEqual(durations('Rest 1/2-3/4 hour'), [{ seconds: 1800, label: '1/2–3/4 h' }]);
+});
+
+test('durations: whatever the dash, a whole number, a dash and a fraction under 1 is one mixed number', () => {
+  // Before: "1–1/2 hours" (en dash, as this bank writes ranges) was still a 30 min range "1–1/2 h".
+  for (const dash of ['-', '–', '—']) {
+    assert.deepEqual(durations(`Braise 1${dash}1/2 hours`), [{ seconds: 5400, label: '1 1/2 h' }], dash);
+    assert.deepEqual(durations(`Chill 1${dash}½ hours`), [{ seconds: 5400, label: '1 ½ h' }], dash);
+    assert.deepEqual(durations(`Simmer 2${dash}3/4 minutes`), [{ seconds: 165, label: '2 3/4 min' }], dash);
+  }
+  assert.deepEqual(durations('Braise 1–1/2 to 2 hours'), [{ seconds: 5400, label: '1 1/2–2 h' }]);
+  assert.deepEqual(durations('Cook 1–3/2 hours'), [], 'a fraction of 1 or more after the dash is no mixed number');
+});
+
+test('durations: a range never runs downwards; real ranges stay ranges', () => {
+  assert.deepEqual(durations('Cook 10–5 minutes'), [], 'upper below lower: no timer');
+  assert.deepEqual(durations('Rest 1 – 1/2 hours'), [], 'spaced, it is a range, and it runs downwards');
+  assert.deepEqual(durations('Cook 1–2 minutes'), [{ seconds: 60, label: '1–2 min' }]);
+  assert.deepEqual(durations('Bake 20–25 min'), [{ seconds: 1200, label: '20–25 min' }]);
+  assert.deepEqual(durations('Cook 5–5 minutes'), [{ seconds: 300, label: '5–5 min' }], 'equal ends are fine');
+  assert.deepEqual(durations('Cook 10–5 minutes, then 2 minutes'), [{ seconds: 120, label: '2 min' }], 'the rest still counts');
 });
 
 test('durations: a figure is read whole, never from its middle ("2,5 minutes", ".5 hours")', () => {
