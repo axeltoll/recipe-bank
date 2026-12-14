@@ -2,7 +2,7 @@
 import { esc, mmss, statsLine, durations } from '/lib/format.mjs';
 import {
   TIMERS_KEY, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
-  orderTimers, pruneTimers, refusalMessage,
+  orderTimers, pruneTimers, nextPrune, refusalMessage,
 } from '/lib/timers.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
@@ -211,6 +211,7 @@ export function finishRemoval(video) {
 // Every chip with the same key shows the same timer, so the recipe page and cook mode stay in step.
 const timers = new Map(); // key → { ends, label, where, title, done, late, unsaved? }
 let timerTick = null;
+let pruneLater = null; // the one timeout for the next finished timer to leave, while the half-second clock is off
 let audio = null;
 let restored = false;
 
@@ -328,8 +329,15 @@ function setText(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
 
+/** Forget the timers past their keep time (1 h after a ring, 24 h after a late one). */
+function dropExpired(now) {
+  const kept = pruneTimers(timers, now);
+  for (const k of [...timers.keys()]) if (!kept.has(k)) timers.delete(k);
+}
+
 /** Bring every timer chip on the page in line with the running timers. Views call it after they render chips. */
 export function paintTimers(now = Date.now()) {
+  dropExpired(now); // a tab left open, or a phone that slept through the timeout, shows no expired chip
   // A tray lists the timers whose own chip is not on screen with it (another step in cook mode; the page
   // under the cook dialog does not count).
   for (const tray of $$('[data-timer-tray]')) {
@@ -422,8 +430,7 @@ function timersDone(ended) {
 
 function tickTimers() {
   const now = Date.now();
-  const kept = pruneTimers(timers, now);
-  for (const k of [...timers.keys()]) if (!kept.has(k)) timers.delete(k);
+  dropExpired(now);
   // Read again before ringing: of two tabs, the one that writes "told" first rings.
   const ended = lateTimers(timers, now).map((k) => [k, timers.get(k)]);
   for (const [, t] of ended) t.done = true;
@@ -436,6 +443,12 @@ function tickTimers() {
     clearInterval(timerTick);
     timerTick = null;
   }
+  // With nothing running there is no clock: one timeout takes the next finished timer away on time. Every change
+  // comes through here, so it is cleared and set again each time.
+  if (pruneLater != null) clearTimeout(pruneLater);
+  pruneLater = null;
+  const at = running ? null : nextPrune(timers);
+  if (at != null) pruneLater = setTimeout(() => { pruneLater = null; tickTimers(); }, Math.max(0, at - now));
 }
 
 /** "Step 3" reads "step 3" after a recipe title; a part's name ("Sauce, step 3") stays as it is. */
