@@ -7,6 +7,7 @@
 //                                            and pack import change it, so a cached copy must never hide a save)
 //   /api/queue(.json)                        network first, the cached copy or an empty queue when offline
 //                                            Stored answers carry `x-rb-saved: <ISO time>`: a saved copy (lib/saved-copy.mjs)
+//                                            The empty list or queue carries `x-rb-fallback: 1`
 //   everything else (writes, other origins: video embeds, thumbnails, fonts)  left to the network
 //
 // Bump VERSION when the list of shell files changes.
@@ -113,6 +114,8 @@ function policy(method, url, origin) {
 
 // A stored answer carries the time it was stored (lib/saved-copy.mjs reads it on the page). A live answer never does.
 const STAMP = 'x-rb-saved';
+// The empty stand-in, given with no network and no stored copy, says so: the page never offers it as newer recipes.
+const FALLBACK = 'x-rb-fallback';
 
 /** A copy of an answer for the data cache, stamped with now. The caller keeps the answer it hands to the page. */
 function stamped(res) {
@@ -198,7 +201,7 @@ async function networkFirst(event, kind) {
     res = await fetch(event.request);
   } catch {
     const cached = await cache?.match(event.request, { ignoreSearch: true });
-    return cached ?? new Response(EMPTY[kind], { headers: { 'content-type': 'application/json; charset=utf-8' } });
+    return cached ?? new Response(EMPTY[kind], { headers: { 'content-type': 'application/json; charset=utf-8', [FALLBACK]: '1' } });
   }
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
   if (res.ok && cache) {
