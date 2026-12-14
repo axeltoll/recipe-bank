@@ -8,6 +8,21 @@ const SHELL_PREFIX = `${CACHE_PREFIX}shell-`;
 const SCRIPT = '/sw.js';
 // The worker asks the network for recipes first and keeps a copy for offline use (public/sw.js).
 const ON = 'On. Recipes open without a connection once they have loaded. Videos still need one.';
+const FAILED = 'Could not change the offline setting.';
+const FULL = 'There is not enough storage on this device for the offline copy. Free some space, then try again.';
+// The worker's own error does not reach the page (a failed install only ends `redundant`), so a failed save asks the
+// browser how much room is left. The app files and the data take well under this; less free room is the likely cause.
+const ROOM_NEEDED = 10 * 1024 * 1024;
+
+/** True when the browser says less than ROOM_NEEDED is free for this site. No estimate counts as room enough. */
+async function outOfRoom() {
+  try {
+    const { usage, quota } = await navigator.storage.estimate();
+    return Number.isFinite(usage) && Number.isFinite(quota) && quota - usage < ROOM_NEEDED;
+  } catch {
+    return false;
+  }
+}
 
 const newest = (reg) => reg.installing ?? reg.waiting ?? reg.active;
 
@@ -153,10 +168,11 @@ export function setupOffline() {
     } catch {
       // Back to how it was before this attempt, not to the opposite of it: a failed sync on load changes nothing.
       store.set(KEY, done);
+      const full = on && (await outOfRoom());
       if (!current()) return;
       box.checked = done;
       // A silent sync on load while offline mode is off changed nothing the reader asked for: no note.
-      if (announce || done) note.textContent = 'Could not change the offline setting.';
+      if (announce || done) note.textContent = full ? FULL : FAILED;
     }
   };
   let pending = 0;
