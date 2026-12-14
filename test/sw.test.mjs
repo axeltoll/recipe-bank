@@ -462,6 +462,17 @@ test('with no signal the answer is the stored copy, which carries the stamp', as
   assert.equal((await dispatchFetch(none.listeners, 'GET', '/api/recipes').responded).headers.get('x-rb-saved'), null);
 });
 
+test('with the caches gone and no signal, the empty stand-in is marked as such and carries no stamp', async () => {
+  for (const [path, body] of [['/api/recipes', { recipes: [], invalid: [] }], ['/api/queue.json', { queue: [] }]]) {
+    // ui/offline.js deleted the caches (offline use switched off) while a page the worker controls was loading.
+    const { listeners } = loadWorker({ fetch: async () => { throw new TypeError('offline'); }, caches: { has: async () => false } });
+    const res = await dispatchFetch(listeners, 'GET', path).responded;
+    assert.equal(res.headers.get('x-rb-fallback'), '1', `${path} says it is the stand-in`);
+    assert.equal(res.headers.get('x-rb-saved'), null, `${path} is not a saved copy`);
+    assert.deepEqual(await res.json(), body);
+  }
+});
+
 test('install stores the data stamped too', async () => {
   const stores = new Map();
   const make = (name) => {

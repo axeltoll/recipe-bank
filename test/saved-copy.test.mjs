@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { firstAnswer, lateAction, savedLine, sameData, STAMP, WAIT_MS } from '../lib/saved-copy.mjs';
+// Exports added after the first release of the saved copy are read from here, so a missing one fails only its own test.
+import * as savedCopy from '../lib/saved-copy.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -148,11 +150,30 @@ test('a stamped late answer keeps the line and offers nothing; an unstamped equa
 
 test('every load reads the stamp: first load, reload and the late answer decide the line from it', async () => {
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
-  assert.match(app, /savedAt: r\.headers\.get\(STAMP\)/, 'fetchData reads the stamp of the recipes answer');
+  assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
   assert.match(load, /lateAction\(fresh, value\)/);
   assert.match(app, /showSavedCopy\(savedAt\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
+});
+
+// Offline use switched off while a weak-signal first load hangs: the worker has no cache and no network, and answers
+// with its empty stand-in. That answer is not newer recipes: offering it would let Show empty the list.
+test('the worker\'s empty stand-in is never offered as newer recipes', () => {
+  const shown = { recipes: [{ id: 'x' }], invalid: [], queue: [] };
+  const h = (o = {}) => new Headers(o);
+  assert.equal(savedCopy.FALLBACK, 'x-rb-fallback');
+  const marks = savedCopy.answerMarks(h({ 'x-rb-fallback': '1' }), h({ 'x-rb-fallback': '1' }));
+  assert.deepEqual(marks, { savedAt: null, fallback: true });
+  assert.equal(lateAction({ recipes: [], invalid: [], queue: [], ...marks }, shown), 'keep', 'Show can never empty the list');
+  assert.equal(savedCopy.answerMarks(h(), h({ 'x-rb-fallback': '1' })).fallback, true, 'one stand-in is enough');
+  assert.deepEqual(savedCopy.answerMarks(h(), h()), { savedAt: null, fallback: false }, 'two live answers');
+  assert.equal(lateAction({ recipes: [], invalid: [], queue: [], savedAt: null, fallback: false }, shown), 'offer', 'a live empty list is news');
+});
+
+test('the stand-in mark is the one the worker writes', async () => {
+  const sw = await readFile(join(ROOT, 'public', 'sw.js'), 'utf8');
+  assert.match(sw, /const FALLBACK = 'x-rb-fallback'/);
 });
