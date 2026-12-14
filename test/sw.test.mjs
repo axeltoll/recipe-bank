@@ -497,10 +497,26 @@ test('install stores the data stamped too', async () => {
   assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
 });
 
-test('the worker is v16 and caches the saved-copy files', () => {
+test('the worker is v17 and caches the saved-copy files and the maskable icon', () => {
   const { api } = loadWorker();
-  assert.equal(api.VERSION, 'v16');
+  assert.equal(api.VERSION, 'v17');
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
+  assert.ok(api.SHELL.includes('/icon-maskable.svg'));
+});
+
+// The module crawls start at app.js and features/index.js. The page itself also loads what index.html links to, and
+// the browser reads the manifest's icons: /icon-maskable.svg was missing from SHELL that way.
+test('every same-origin file index.html links to, and every manifest icon, is precached', async () => {
+  const { api } = loadWorker();
+  const shell = new Set(api.SHELL);
+  const html = (await readFile(fileFor('/'), 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+  const linked = [...html.matchAll(/<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  const local = linked.filter((href) => href.startsWith('/') && !href.startsWith('//'));
+  assert.ok(local.includes('/styles.css') && local.includes('/manifest.json') && local.includes('/app.js'), 'the crawl found the links');
+  const manifest = JSON.parse(await readFile(fileFor('/manifest.json'), 'utf8'));
+  const icons = manifest.icons.map((icon) => new URL(icon.src, `${ORIGIN}/manifest.json`).pathname);
+  assert.ok(icons.length > 0);
+  for (const path of [...local, ...icons]) assert.ok(shell.has(path), `${path} is loaded by the page but not in SHELL`);
 });
 
 // ---------- offline audit, 14 Dec ----------
