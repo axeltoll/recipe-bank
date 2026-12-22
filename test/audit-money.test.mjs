@@ -9,22 +9,22 @@ const header = { id: 'shop-a', name: 'Shop A', currency: 'SEK', lastUpdated: '20
 test('a price unit that holds a number is refused, not read as one whole unit', () => {
   // Each of these used to be read as "kg", "l" or "can" with the number dropped, so 2000 for half a kilo
   // priced a whole kilo at 2000.
-  const units = ['1/2 kg', '½ kg', '1⁄2 kg', '-2 kg', '– 2 l', 'to 3 cans', '2 kg'];
+  const units = ['1/2 kg', '½ kg', '1⁄2 kg', '-2 kg', '– 2 l', 'to 3 cans', '2 kg', '(half) kg', 'kg (half)'];
   const { snapshot, problems } = normalizeSnapshot({ ...header, prices: units.map((unit, i) => ({ key: `item ${i}`, unit, minor: 2000 })) });
   assert.deepEqual(snapshot.prices, []);
   assert.equal(problems.length, units.length);
   problems.forEach((p, i) => assert.match(p, new RegExp(`^prices\\[${i}\\]\\.unit `), units[i]));
 
   const shop = snapshotProvider({ ...header, prices: [{ key: 'rice', unit: 'kg', minor: 3000 }] });
-  for (const unit of ['½ kg', '1/2 kg', '-2 kg']) assert.equal(shop.priceFor('rice', unit), null, unit);
+  for (const unit of ['½ kg', '1/2 kg', '-2 kg', '(half) kg']) assert.equal(shop.priceFor('rice', unit), null, unit);
   assert.deepEqual(shop.priceFor('rice', 'kg'), { minor: 3000, currency: 'SEK', per: 1000, unit: 'g', offer: null });
 
   // Units without a number still read as before.
-  const plain = normalizeSnapshot({ ...header, prices: ['kg', 'fl oz', 'cans', 'each', 'large onions', 'tomatoes', 'tortillas']
+  const plain = normalizeSnapshot({ ...header, prices: ['kg', 'fl oz', 'cans', 'each', 'large onions', 'tomatoes', 'tortillas', 'to-go box']
     .map((unit, i) => ({ key: `item ${i}`, unit, minor: 100 })) });
   assert.deepEqual(plain.problems, []);
   assert.deepEqual(plain.snapshot.prices.map((p) => [p.unit, p.per]),
-    [['g', 1000], ['fl oz', 1], ['can', 1], ['', 1], ['large onion', 1], ['tomato', 1], ['tortilla', 1]]);
+    [['g', 1000], ['fl oz', 1], ['can', 1], ['', 1], ['large onion', 1], ['tomato', 1], ['tortilla', 1], ['to-go box', 1]]);
 });
 
 test('a price date that is not on the calendar is refused, not rolled over into the next month', () => {
