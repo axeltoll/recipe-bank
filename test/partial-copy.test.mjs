@@ -12,13 +12,15 @@ test('partial-recipe UI copy does not blame the creator for missing details', as
   }
 });
 
-// One meaning (owner decision 7): partial = the video gives no step for part of the recipe.
+// One meaning: partial = part of the dish has no steps on the card. Not "the video gives no step": on a card whose
+// video could not be opened nobody knows what the video gives.
 test('the recipe badge says what partial means, and promises no more than steps for every part', async () => {
-  const partial = 'Partial recipe: the video gives no step for part of this recipe';
+  const partial = 'Partial recipe: part of the dish has no steps here';
   const full = 'Full recipe: every part has steps from the video';
   for (const f of ['../public/ui/recipe.js', '../site/js/showcase-core.js']) {
     const src = await readFile(new URL(f, import.meta.url), 'utf8');
     assert.ok(src.includes(partial), `${f} says: ${partial}`);
+    assert.doesNotMatch(src, /the video gives no step/, f);
     assert.ok(src.includes(full), `${f} says: ${full}`);
     assert.doesNotMatch(src, /some details are missing|Full recipe from the video/, f);
   }
