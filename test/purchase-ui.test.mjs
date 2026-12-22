@@ -41,7 +41,7 @@ test('purchase list renders the household, amounts to buy, creator amounts and f
   assert.match(html, /Meals: <a href="#\/r\/alpha">Alpha<\/a>, <a href="#\/r\/beta">Beta<\/a>/);
   assert.match(html, /1 of 3 ticked/);
   assert.match(html, /<li class="rbf-item rbf-done">\s*<label>\s*<input type="checkbox" data-key="pork" checked>/);
-  assert.match(html, /<span class="rbf-amt rbf-buy">520 g \+ 2 per person<\/span>/);
+  assert.match(html, /<span class="rbf-amt rbf-buy"><span aria-hidden="true">520 g \+ 2 per person<\/span><span class="rbf-said">520 grams \+ 2 per person<\/span><\/span>/);
   assert.match(html, /<span class="rbf-check">check<\/span>\s*<\/label>/, 'mixed sources: the reason is on its line');
   assert.match(html, /<span class="rbf-check">check<\/span>\s*<span class="rbf-flag-note">given in words, shown as written<\/span>/);
   assert.match(html, />800g → 520g<\/span>/);

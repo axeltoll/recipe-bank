@@ -380,8 +380,8 @@ test('every amount scaled with your number says so; the note says what really ha
   // One item's markup: the chunk between two item starts that holds its checkbox.
   const itemHtml = (key) => html.split('<li class="rbf-item').find((chunk) => chunk.includes(`data-key="${key}"`)) ?? '';
   const chicken = itemHtml('chicken');
-  assert.match(chicken, /<span class="rbf-amt rbf-buy">340 g<\/span>\s*<span class="rbf-yours">uses your number<\/span>/, 'a quiet mark on the item');
-  assert.match(chicken, />680g → 340g<\/span>\s*<span class="rbf-yours">\(your number\)<\/span>/, 'and on the source line');
+  assert.match(chicken, /<span class="rbf-amt rbf-buy"><span aria-hidden="true">340 g<\/span><span class="rbf-said">340 grams<\/span><\/span>\s*<span class="rbf-yours">uses your number<\/span>/, 'a quiet mark on the item');
+  assert.match(chicken, />680g → 340g<\/span><span class="rbf-said">680 grams → 340 grams<\/span><\/span>\s*<span class="rbf-yours">\(your number\)<\/span>/, 'and on the source line');
   assert.doesNotMatch(chicken, /rbf-check/, 'it is not a check');
   const pastaItem = itemHtml('pasta');
   assert.doesNotMatch(pastaItem, /your number/, 'the creator\'s own serving count: no mark');
