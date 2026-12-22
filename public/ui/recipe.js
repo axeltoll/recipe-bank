@@ -113,7 +113,7 @@ export function renderRecipe(id) {
           <div><dt>Makes</dt><dd>${esc(r.serves ?? 'not stated')}</dd></div>
           <div><dt>Ingredients</dt><dd>${ingredientKeys(r).length}</dd></div>
           <div><dt>Steps</dt><dd>${steps}</dd></div>
-          <div><dt>Analyzed</dt><dd>${esc(formatDate(r.analyzed))}</dd></div>
+          <div><dt>Analysed</dt><dd>${esc(formatDate(r.analyzed))}</dd></div>
         </dl>
         ${partial && hasGaps ? gapsCallout(r, 'h2') : ''}
       </header>

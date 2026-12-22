@@ -53,7 +53,7 @@ export function renderMissing(kind = 'recipe') {
     page: true,
     title: kind === 'queue' ? "That video isn't in the queue" : "That recipe isn't in the bank",
     text: kind === 'queue'
-      ? 'It may have been analyzed already, or removed.'
+      ? 'It may have been analysed already, or removed.'
       : 'The link may be old, or the recipe was renamed.',
     actions: '<a class="btn btn-primary" href="#/">All recipes</a>',
   });

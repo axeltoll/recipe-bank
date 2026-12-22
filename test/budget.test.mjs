@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   currencyDigits, toMinor, readAmount, formatMoney, validateBudget, validateShop, periodOf, summary, isDate, exportShopsCsv, importShopsCsv,
+  withAmountProblem, sayBudgetProblem,
 } from '../lib/budget.mjs';
 import { defaultProfile } from '../lib/household.mjs';
 const budget = { period: 'week', amount: '100.00', currency: 'SEK' };
@@ -163,4 +164,27 @@ test('readAmount: an amount as people type it, never guessing between a thousand
   for (const text of ['-5', 'kr 250', '12 50', '1 25', '12,', '1..2', 'Infinity', '0x10']) assert.match(readAmount(text, 'SEK').problem, /is not an amount/, text);
   assert.equal(readAmount('  ', 'SEK').problem, 'is missing');
   assert.equal(amount('12,50', 'not a currency'), '12.50');
+});
+
+test('the budget form says each problem with the field as the form labels it, and what to enter; imports keep the technical line', () => {
+  const sayBudget = (change) => validateBudget({ ...budget, ...change }).map(sayBudgetProblem);
+  const sayShop = (change) => validateShop({ ...shop, ...change }).map(sayBudgetProblem);
+  assert.deepEqual(sayBudget({ period: 'year' }), ['Period: pick week or month.']);
+  assert.deepEqual(sayBudget({ currency: 'XXX' }), ['Currency: enter a three-letter currency code, like EUR or SEK.']);
+  assert.deepEqual(sayBudget({ amount: '-5' }), ['Amount: enter an amount of 0 or more. Very large amounts cannot be kept.']);
+  assert.deepEqual(sayShop({ total: '-5' }), ['Total: enter an amount of 0 or more. Very large amounts cannot be kept.']);
+  assert.deepEqual(sayShop({ date: '2026-02-30' }), ['Date: pick a real date.']);
+  assert.deepEqual(sayShop({ meals: 0 }), ['Meals covered: enter a whole number, 1 or more, or leave it empty.']);
+  assert.deepEqual(sayShop({ note: 'a\nb' }), ['Short note: write one line of at most 200 characters.']);
+  // What readAmount says about a typed amount keeps its example, behind the field's label.
+  const typed = (text) => withAmountProblem(validateShop({ ...shop, total: text }), 'total', readAmount(text, 'SEK').problem).map(sayBudgetProblem);
+  assert.deepEqual(typed('1,250'), ['Total: "1,250" could be a thousand or a decimal: write it like 1250 or 12.50.']);
+  assert.deepEqual(typed('kr 250'), ['Total: "kr 250" is not an amount: write it like 1250 or 12.50.']);
+  assert.deepEqual(typed('  '), ['Total: enter an amount.']);
+  for (const line of [...sayBudget({ currency: 'XXX', amount: '-1' }), ...sayShop({ meals: 0, date: '' })]) {
+    assert.doesNotMatch(line, /ISO 4217|minor-unit|safe integer|YYYY-MM-DD|must be/, line);
+  }
+  // The technical line stays for files: validateShop and the CSV import still say it.
+  assert.deepEqual(validateShop({ ...shop, meals: 0 }), ['meals must be a positive safe integer']);
+  assert.equal(sayBudgetProblem('shop must be an object'), 'shop must be an object');
 });

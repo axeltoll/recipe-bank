@@ -7,6 +7,7 @@
 import { mount as realMountWeek, addRecipeToWeek, readPlan } from './week-plan.mjs';
 import { mount as realMountShop } from './shopping-list.mjs';
 import { householdTarget } from './household-target.js';
+import { formatServings } from '../../lib/household.mjs';
 
 const ROUTE = 'plan';
 // Which amounts the shopping list shows when a household is set up: 'creator' (the default) or 'household'.
@@ -72,11 +73,11 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
         <div class="feature-page">
           <header class="feature-head">
             <h1>This week</h1>
-            <p>Plan recipes for the days of the week; the shopping list merges their ingredients by key and keeps
+            <p>Plan recipes for the days of the week; the shopping list puts the same ingredients together and keeps
               every amount in the creator's own words${target ? ', or works out how much to buy for your household' : ''}.</p>
             ${target
-              ? `<p class="feature-note">Your household: ${rb.esc(target.description)}, about ${rb.esc(target.servings.toFixed(1))}
-                  adult-equivalent servings per meal. <a href="#/household">Change</a></p>`
+              ? `<p class="feature-note">Your household: ${rb.esc(target.description)}, about ${rb.esc(formatServings(target.servings, 'adult-equivalent serving'))}
+                  per meal. <a href="#/household">Change</a></p>`
               : '<p class="feature-note">Tip: set up your <a href="#/household">household</a> to see how many servings a meal needs and how much to buy.</p>'}
           </header>
           <div class="feature-cols">

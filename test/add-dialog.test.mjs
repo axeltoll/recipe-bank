@@ -232,3 +232,32 @@ test('the hint under the link is written only when it says something else, so ty
   assert.equal(hint.className, 'field-hint ok');
   dialog.close();
 });
+
+test('a link the server refuses is explained in the words of the dialog, not of the API: what to paste, or the web page box', async () => {
+  reset();
+  url.value = 'https://example.com/a-recipe';
+  click('open-add');
+  submitForm();
+  pending.resolve({
+    ok: false,
+    status: 400,
+    json: async () => ({ error: 'Paste a video link from YouTube or X. For another HTTPS page, set allowWeb: true.' }),
+  });
+  await flush();
+
+  assert.doesNotMatch(error.textContent, /allowWeb/);
+  assert.match(error.textContent, /^Not a supported video link\. Paste a link from YouTube, .+ or X, or tick “It's a web page” for any other site\.$/);
+  assert.equal(dialog.open, true);
+});
+
+test('a server that does not answer is named with the command that starts it, without code marks, and what to do then', async () => {
+  reset();
+  click('open-add');
+  submitForm();
+  pending.reject(new TypeError('Failed to fetch'));
+  await flush();
+
+  assert.doesNotMatch(error.textContent, /`/);
+  assert.equal(error.textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.');
+  assert.equal(submit.disabled, false);
+});

@@ -140,7 +140,7 @@ export function setupOffline() {
   if (!box) return;
   if (!('serviceWorker' in navigator)) {
     box.disabled = true;
-    note.textContent = 'Offline use needs a browser with service workers, on https or localhost.';
+    note.textContent = 'Offline use does not work here: it needs a recent browser and an https address, or localhost on this computer.';
     return;
   }
 

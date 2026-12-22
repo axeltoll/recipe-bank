@@ -59,7 +59,8 @@ test('renderPlan: import button state and the static-copy note', () => {
   assert.match(renderPlan(plan, { include: new Set([0]), canImport: true, busy: true }), /disabled>Importing…/);
   const staticHtml = renderPlan(plan, { include: new Set([0, 1]), canImport: false });
   assert.ok(!staticHtml.includes('data-act="import"'));
-  assert.match(staticHtml, /scripts\/pack\.mjs import &lt;file&gt; --write/);
+  assert.ok(staticHtml.includes('<p class="pk-note">This online copy can’t save recipes. To import them, open the pack in a Recipe Bank on a computer of your own.</p>'), staticHtml);
+  assert.doesNotMatch(staticHtml, /npm start|scripts\/pack\.mjs/, 'no commands for a visitor to the online copy');
 });
 
 test('renderPlan shows wrapper errors escaped', () => {
