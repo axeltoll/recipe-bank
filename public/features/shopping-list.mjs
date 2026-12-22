@@ -341,7 +341,7 @@ export function mount(el, options = {}) {
     purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
     el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
     // A redraw (another tab, the household) leaves the error at its field, but only the first draw is an alert.
-    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id) ? { ...estimateError, told: true } : null;
+    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id && needsServesEstimate(r)) ? { ...estimateError, told: true } : null;
   };
   // The numbers to change: what storage holds now (another tab may have written), unless storage has not kept ours.
   const currentEstimates = () => (loadPurchaseState(), opts.persist && !lost.has('estimates') ? readEstimates(estimatesAt()) : estimates);
@@ -666,11 +666,15 @@ export function mount(el, options = {}) {
     getPantry: () => (loadPurchaseState(), [...pantry]), // purchase option
     setPantry, // purchase option
     getEstimates: () => ({ ...(loadPurchaseState(), estimates) }), // purchase option
-    setServesEstimate: (recipeId, value) => setEstimates(setEstimate(currentEstimates(), recipeId, value)), // purchase option
+    setServesEstimate(recipeId, value) { // purchase option
+      if (estimateError?.id === recipeId) estimateError = null; // what was typed in its field is overtaken
+      setEstimates(setEstimate(currentEstimates(), recipeId, value));
+    },
     update(next = {}) {
       // purchase option: storage events are only followed while it is on, so turning it on again reads the stored
       // household and pantry afresh (a profile or pantry passed in is kept).
       const turningOn = next.household && !opts.household;
+      if (turningOn) estimateError = null; // the field starts afresh
       opts = { ...opts, ...next };
       if (turningOn) {
         if (followHousehold) profile = null;
