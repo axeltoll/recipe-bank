@@ -1,11 +1,12 @@
 import { validateBudget, validateShop, readAmount, withAmountProblem, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, storageFor, readStored, readStoredState, writeStored, emit, renderNotice, localToday,
-  refuseField, allowResubmit, keepTyped, sayStatus, DAMAGED_NOTICE } from './shared.mjs';
+import { esc, selected, field, numberField, storageFor, readStored, writeStored, openRecord, emit, renderNotice, renderDamaged,
+  startAgain, localToday, refuseField, allowResubmit, keepTyped, sayStatus, DAMAGED_NOTICE, UNKEPT_NOTICE } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
+const NEWER = 'Another tab had saved a newer budget. It is shown now, with the shops you added here. Make any other change again.';
 export const defaultBudget = () => ({ period: 'week', amount: '0', currency: 'SEK' });
 const cleanBudget = (b) => ({ period: b.period, amount: b.amount, currency: b.currency });
 const cleanShop = (s) => ({ date: s.date, total: s.total, currency: s.currency,
@@ -45,13 +46,14 @@ function renderBudgetSummary(report, { locale = 'en', shops = [] } = {}) {
       <tbody>${report.history.map((p) => `<tr><th scope="row">${esc(p.key)}</th><td>${money(p.spendMinor)}</td><td>${p.perMealMinor == null ? '—' : money(p.perMealMinor)}</td><td>${p.perPersonMinor == null ? '—' : money(p.perPersonMinor)}</td><td>${p.otherCurrencies.length ? p.otherCurrencies.map((c) => money(c.spendMinor, c.currency)).join('; ') : '—'}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
-export function renderBudget(budget, shops, { household, today = localToday(), locale = 'en', message = 'Saved only on this device.', errors = [] } = {}) {
+/** `damaged`: the saved text when it could not be read, shown with its Start again button. */
+export function renderBudget(budget, shops, { household, today = localToday(), locale = 'en', message = 'Saved only on this device.', errors = [], damaged = null } = {}) {
   let report;
   try { report = summary(budget, shops, { household, today }); }
   catch (error) { errors = [...errors, error.message]; }
   return `<section class="rb-budget" aria-label="Food budget">
     <h2>Food budget</h2><p>Record actual shops. Currency totals are never converted.</p>
-    ${renderNotice(message, errors)}
+    ${renderNotice(message, errors)}${renderDamaged([{ key: BUDGET_KEY, what: 'food budget', text: damaged }])}
     <form data-rb-form="budget"><fieldset><legend>Budget settings</legend><div class="rb-budget-grid">
       <label>Period<select name="period"><option value="week"${selected(budget.period, 'week')}>Week (Monday–Sunday)</option><option value="month"${selected(budget.period, 'month')}>Calendar month</option></select></label>
       <label>Amount<input name="amount" type="text" inputmode="decimal" required value="${esc(budget.amount)}"></label>
@@ -92,27 +94,44 @@ const live = new Set(); // the mounted budgets: an undo can come after the one i
  */
 export function mount(element, options = {}) {
   const storage = storageFor(options);
-  const stored = readStoredState(storage, BUDGET_KEY, { budget: defaultBudget(), shops: [] });
+  const record = openRecord(storage, BUDGET_KEY);
+  const stored = record.read({ budget: defaultBudget(), shops: [] });
   const input = stored.value;
   let budget = readBudget(input);
   let shops = readShops(input);
   let household = normalizeProfile(options.household ?? readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
   let available = stored.state === 'ok';
-  // Saved text that cannot be read is kept as it is: nothing is written over it, and changes last for this visit.
-  const damaged = stored.state === 'damaged';
+  let pending = false; // a change made here is not in storage
+  let replaced = false; // the last change met a newer record of another tab, which was loaded
+  const unsaved = new Set(); // the shops added here that are not in storage: they go into a newer record too
+  // Saved text that cannot be read is kept as it is: nothing is written over it until the reader starts again.
+  const damaged = () => record.store.damaged(BUDGET_KEY);
   const repaired = validateBudget(input?.budget).length || !Array.isArray(input?.shops) || shops.length !== input.shops.length;
   let message = repaired ? 'Some saved data was invalid and was skipped. Review your settings before saving.' : '';
   // Read the date at every render: a tab left open past midnight (or a Sunday night) moves on to the
   // new period. A fixed options.today (tests) stays fixed.
   const today = () => (isDate(options.today) ? options.today : localToday());
-  const shown = () => message || (damaged ? DAMAGED_NOTICE
-    : available ? 'Saved only on this device when you press Save or add a shop.' : 'Storage unavailable or unreadable. Changes work for this visit only.');
+  const shown = () => message || (damaged() !== null ? DAMAGED_NOTICE
+    : available ? 'Saved only on this device when you press Save or add a shop.' : UNKEPT_NOTICE);
   const render = () => {
-    element.innerHTML = renderBudget(budget, shops, { household, today: today(), locale: options.locale, message: shown() });
+    element.innerHTML = renderBudget(budget, shops, { household, today: today(), locale: options.locale, message: shown(), damaged: damaged() });
+  };
+  /** Show a stored record, and with it the shops added here that it does not have. */
+  const load = (value) => {
+    budget = readBudget(value);
+    shops = [...readShops(value), ...shops.filter((s) => unsaved.has(s))];
   };
   const changed = () => {
-    if (!damaged) available = writeStored(storage, BUDGET_KEY, { budget, shops });
-    message = available ? 'Saved on this device.' : '';
+    let result = record.write({ budget, shops });
+    replaced = result === 'newer';
+    if (replaced) {
+      load(record.read(null).value);
+      result = record.write({ budget, shops });
+    }
+    available = result === 'saved';
+    pending = !available;
+    if (available) unsaved.clear();
+    message = !available ? '' : replaced ? NEWER : 'Saved on this device.';
     render();
     let report = null;
     try { report = summary(budget, shops, { household, today: today() }); } catch { /* The rendered error explains overflow. */ }
@@ -129,7 +148,9 @@ export function mount(element, options = {}) {
     storage: options.storage,
     /** Undo: `back` is undoShopRemoval or undoShopImport, filled in; `row` is the shop that is back, null for an import. */
     undo(back, row) {
-      shops = back(shops); keepTyped(element, changed); // the reader may be filling in a form by now
+      const next = back(shops);
+      for (const s of next) if (!shops.includes(s)) unsaved.add(s);
+      shops = next; keepTyped(element, changed); // the reader may be filling in a form by now
       if (row == null) focusCsv(); else focusShop(row);
     },
   };
@@ -148,6 +169,8 @@ export function mount(element, options = {}) {
       emit(document, 'recipe-bank:budget-change', { ...next, summary: report });
     } });
   };
+  // Remove and Import are said by their Undo toast; without one, or when storage did not take the change, here.
+  const sayUnlessUndo = () => { if (replaced || !available || !options.undoToast) sayStatus(element, shown()); };
   const submit = (event) => {
     const kind = event.target.dataset.rbForm;
     if (!['budget', 'shop', 'shops-csv'].includes(kind)) return;
@@ -156,11 +179,15 @@ export function mount(element, options = {}) {
     if (kind === 'shops-csv') {
       try {
         const imported = importShopsCsv(field(form, 'csv')).map(cleanShop);
-        const start = shops.length;
-        shops.push(...imported); keepTyped(element, changed, kind);
-        focusCsv(); // the redraw closed the section the pressed button is in
         const count = imported.length;
-        if (count) offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, imported));
+        if (!count) throw new Error('No shops in that CSV.');
+        shops.push(...imported);
+        for (const s of imported) unsaved.add(s);
+        keepTyped(element, changed, kind);
+        focusCsv(); // the redraw closed the section the pressed button is in
+        const start = shops.indexOf(imported[0]);
+        sayUnlessUndo();
+        offerUndo(`${count} ${count === 1 ? 'shop' : 'shops'} imported`, (now) => undoShopImport(now, start, imported));
       } catch (error) {
         const status = element.querySelector('.rb-feature-status');
         status.textContent = error.message; status.setAttribute('role', 'alert');
@@ -184,21 +211,37 @@ export function mount(element, options = {}) {
       if (atAmount) refuseField(form.elements.namedItem(money), atAmount);
       return;
     }
-    if (kind === 'budget') budget = cleanBudget(next); else shops.push(cleanShop(next));
+    if (kind === 'budget') budget = cleanBudget(next);
+    else { const added = cleanShop(next); shops.push(added); unsaved.add(added); }
     keepTyped(element, changed, kind);
     // The redraw replaced the form: keep keyboard focus on its button (Add shop, ready for the next one), and say what
-    // became of the save. Remove and Import say theirs with their Undo.
+    // became of the save.
     element.querySelector(`[data-rb-form="${kind}"] button[type="submit"]`)?.focus();
+    sayStatus(element, shown());
+  };
+  const restart = () => {
+    if (!startAgain(record.store, BUDGET_KEY, 'food budget', options.confirm)) return;
+    if (pending) keepTyped(element, changed); // what was entered since the page opened is saved now
+    else {
+      const now = record.read(null);
+      available = now.state === 'ok';
+      load(now.value); // empty, or what another tab saved after it started again first
+      message = now.value ? '' : 'Started again. Nothing is saved yet.';
+      keepTyped(element, render);
+    }
+    element.querySelector('[data-rb-form="budget"] button[type="submit"]')?.focus();
     sayStatus(element, shown());
   };
   const click = (event) => {
     const button = event.target.closest?.('[data-rb-remove]');
-    if (!button || !element.contains(button)) return;
+    if (!button) { if (event.target.closest?.('[data-rb-restart]')?.dataset.rbRestart === BUDGET_KEY) restart(); return; }
+    if (!element.contains(button)) return;
     const index = Number(button.dataset.rbRemove);
     if (!Number.isInteger(index) || index < 0 || index >= shops.length) return;
     const [shop] = shops.splice(index, 1); keepTyped(element, changed);
     focusShop(index);
-    offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
+    sayUnlessUndo();
+    if (!replaced) offerUndo(`Shop removed: ${shop.date}`, (now) => undoShopRemoval(now, shop, index), index);
   };
   const setHousehold = (profile) => {
     household = normalizeProfile(profile);
@@ -210,14 +253,15 @@ export function mount(element, options = {}) {
     } catch { /* Existing summary errors remain visible until budget data changes. */ }
   };
   // Another tab saved the budget: show it here too, or the next change in this tab would write over it.
-  // While this tab cannot save (`available`), what the reader entered here is kept instead.
+  // While something entered here is not saved (`pending`), it stays; the next change brings the two together.
   // The people of a household saved there count here at once, unless the page passed a household in.
   const otherTab = (event) => {
     if (event.key === HOUSEHOLD_KEY && !options.household) setHousehold(readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
-    if (event.key !== BUDGET_KEY || !available) return;
-    const now = readStored(storage, BUDGET_KEY, null).value;
+    if (event.key !== BUDGET_KEY || pending) return;
+    const now = record.read(null).value;
     if (!now) return;
-    budget = readBudget(now); shops = readShops(now); message = '';
+    available = true;
+    load(now); message = '';
     keepTyped(element, render);
   };
   const householdChange = (event) => setHousehold(event.detail.profile);
