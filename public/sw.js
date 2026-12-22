@@ -23,7 +23,8 @@
 // v17: lib/words.mjs is new (search compares singular word forms) and lib/filter.mjs imports it.
 // v18: lib/plan.mjs exports productName and sameProduct, which lib/purchase.mjs imports.
 // v19: lib/timers.mjs is new and ui/core.js exports restoreTimers and TIMER_NOTE (kitchen timers survive a reload).
-const VERSION = 'v19';
+// v20: lib/timers.mjs exports nextPrune; lib/words.mjs exports unitStem and IRREGULAR, which lib/purchase.mjs imports.
+const VERSION = 'v20';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

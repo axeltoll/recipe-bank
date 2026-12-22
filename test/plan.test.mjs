@@ -4,8 +4,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   DAYS, emptyPlan, normalizePlan, addToPlan, removeFromPlan, moveInPlan, isPlanned, planByDay, planRecipes,
-  aisleOf, shoppingList, shoppingListForPlan, shoppingListText, lineAmount, productName,
+  aisleOf, shoppingList, shoppingListForPlan, shoppingListText, lineAmount, productName, sameProduct,
 } from '../lib/plan.mjs';
+import { stem } from '../lib/words.mjs';
 
 const ing = (item, key, amount, basis = amount == null ? 'unstated' : 'spoken') => ({ item, key, amount, basis });
 const alpha = {
@@ -242,6 +243,47 @@ test('productName: the item as written, or nothing when it adds no word to the k
   assert.equal(productName('Garlic, grated', 'garlic'), 'Garlic, grated');
   assert.equal(productName('Soy sauce', 'soy sauce'), '');
   assert.equal(productName(undefined, 'garlic'), '');
+});
+
+test('productName and sameProduct use the plural rule of search (stem in lib/words.mjs)', () => {
+  // The same word for search, so the same word in the copied lists: an f that becomes ves.
+  assert.equal(productName('Basil leaves', 'basil leaf'), '');
+  assert.equal(productName('Bay leaves', 'bay leaf'), '');
+  assert.equal(productName('Loaves', 'loaf'), '');
+  assert.equal(productName('Halves', 'half'), '');
+  assert.equal(sameProduct('Bay leaves', 'bay leaf'), true);
+  assert.equal(sameProduct('Cherry tomato halves', 'cherry tomato half'), true);
+  // Different words for search, so different products: "bites" is not "bit" with an es, "canes" is not "can".
+  assert.equal(sameProduct('Chocolate bits', 'Chocolate bites'), false);
+  assert.equal(sameProduct('Bacon bits', 'Bacon bites'), false);
+  assert.equal(sameProduct('Cans', 'Canes'), false);
+  assert.equal(productName('Candy canes', 'candy can'), 'Candy canes');
+  // Every pair: the lists say "same product" exactly when search says "same word".
+  const pairs = [
+    ['leaves', 'leaf'], ['loaves', 'loaf'], ['halves', 'half'], ['bits', 'bites'], ['cans', 'canes'], ['bites', 'bit'],
+    ['mangoes', 'mango'], ['brioches', 'brioche'], ['mousses', 'mousse'], ['hoagies', 'hoagie'],
+    ['peaches', 'peach'], ['tomatoes', 'tomato'], ['potatoes', 'potato'], ['cheeses', 'cheese'], ['chillies', 'chilli'],
+    ['chilies', 'chili'], ['chilies', 'chilli'], ['berries', 'berry'], ['pies', 'pie'], ['cookies', 'cookie'],
+    ['eggs', 'egg'], ['glasses', 'glass'], ['jalapenos', 'jalapeno'],
+  ];
+  for (const [a, b] of pairs) {
+    const same = stem(a) === stem(b);
+    assert.equal(sameProduct(a, b), same, `${a} / ${b}`);
+    assert.equal(productName(a, b) === '', same, `${a} under ${b}`);
+  }
+  // -o words with es, -che, -sse and -ie words with only an s, and the -ves and -zes words add nothing to their key.
+  assert.equal(productName('Mangoes', 'mango'), '');
+  assert.equal(productName('Brioches', 'brioche'), '');
+  assert.equal(productName('Mousses', 'mousse'), '');
+  assert.equal(productName('Hoagies', 'hoagie'), '');
+  assert.equal(productName('Knives', 'knife'), '');
+  assert.equal(productName('Spritzes', 'spritz'), '');
+  assert.equal(productName('Olives', 'olive'), '');
+  assert.equal(productName('Sloppy Joes', 'sloppy joe'), '');
+  assert.equal(sameProduct('Sloppy joes', 'Sloppy joe'), true);
+  // Accents and case still do not count.
+  assert.equal(productName('JALAPEÑOS', 'jalapeno'), '');
+  assert.equal(sameProduct('Crème fraîche', 'CREME FRAICHE'), true);
 });
 
 test('shoppingListText names the product first, as written, with the amount after the colon', () => {

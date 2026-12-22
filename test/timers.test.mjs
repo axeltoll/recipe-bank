@@ -126,6 +126,20 @@ test('pruneTimers drops what is past its keep time and nothing else', async () =
   assert.equal(m.size, 6, 'a new map, the old one is not changed');
 });
 
+test('nextPrune is the first moment a timer is past its keep time: 1 h after a ring, 24 h after a late one', async () => {
+  const { nextPrune, pruneTimers } = await import('../lib/timers.mjs');
+  assert.equal(nextPrune(new Map()), null, 'nothing kept, nothing to wait for');
+  const told = timer(NOW - 30 * MIN, { done: true });
+  const late = timer(NOW - 10 * MIN, { done: true, late: true });
+  assert.equal(nextPrune(new Map([['a:told:0', told]])), told.ends + H + 1);
+  assert.equal(nextPrune(new Map([['a:late:0', late]])), late.ends + D + 1);
+  assert.equal(nextPrune(new Map([['a:late:0', late], ['a:told:0', told]])), told.ends + H + 1, 'the earliest one');
+  const m = new Map([['a:told:0', told]]);
+  const at = nextPrune(m);
+  assert.equal(pruneTimers(m, at - 1).size, 1, 'still kept a moment before');
+  assert.equal(pruneTimers(m, at).size, 0, 'gone at that moment');
+});
+
 test('a timer that could not be saved survives a merge with what is stored', () => {
   const memory = new Map([[KEY, { ...timer(NOW + MIN), unsaved: true }], ['a:gone:0', timer(NOW + MIN)]]);
   const stored = readTimers([entry('b:x:0', NOW + MIN)], NOW);

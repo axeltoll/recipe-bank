@@ -694,8 +694,10 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .head-timers .timer { flex: none; }
 /* The row scrolls sideways, so it clips a ring drawn outside a chip: inside, as the nav links do. */
 .head-timers .timer:focus-visible { outline-offset: -2px; box-shadow: none; }
-/* The time comes first and always shows; a long recipe title shortens instead (the text stays whole for a screen reader). */
+/* The time comes first and always shows; a long recipe title shortens instead (the text stays whole for a screen reader).
+   A chip with no place leaves no gap after the time. */
 .timer-place { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.timer-place:empty { display: none; }
 :root:has(.head-timers:not(:empty)) { --head-h: calc(var(--nav-h) + var(--tap) + var(--s-2) + env(safe-area-inset-top, 0px)); }
 
 .callout { padding: var(--s-4); border-radius: var(--r-md); }

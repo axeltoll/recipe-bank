@@ -365,6 +365,60 @@ test('the header chip of a done timer gets its recipe title when the route chang
   assert.match(route, /paintTimers\(\)/, 'route() redraws the timers');
 });
 
+test('in a tab left open, a timer that rang leaves the header 1 h after its end, with no other event', async (t) => {
+  clock(t); reset();
+  const rice = makeRecipe('rice', 2, { title: 'Plain rice', components: [{ name: 'Main', ingredients: [], steps: [{ text: 'Rest for 5 minutes.' }] }] });
+  const a = await openPage([pasta, rice]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, rice, 0) }); // ends at 5 min
+  a.fire('click', { target: stepChip(a.core, pasta, 1) }); // ends at 35 min
+  // The mock clock jumps to the end of a tick before it runs the interval, so each end gets its own tick to ring alone.
+  t.mock.timers.tick(5 * MIN);
+  assert.equal(rings, 1, 'rice rang at 5 min');
+  t.mock.timers.tick(30 * MIN);
+  assert.equal(rings, 2, 'pasta rang at 35 min');
+  assert.equal(a.core.timersRunning(), false, 'nothing runs: the half-second clock has stopped');
+  assert.deepEqual(a.states(), ['done', 'done']);
+  t.mock.timers.tick(30 * MIN); // 1 h after rice ended
+  assert.equal(a.tray.chips().length, 2, 'kept for the full hour');
+  t.mock.timers.tick(1);
+  assert.deepEqual(a.texts(), ['35 min done · Pasta Bake · step 2'], 'rice is gone on time');
+  t.mock.timers.tick(30 * MIN - 1); // 1 h after pasta ended
+  assert.equal(a.tray.chips().length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(a.tray.chips().length, 0, 'pasta is gone on time too');
+});
+
+test('in a tab left open, a timer told late leaves the header 24 h after its end, with no other event', async (t) => {
+  clock(t); reset();
+  const key = `pasta-bake:${page0.stepNames(pasta)[1]}:0`;
+  disk.set('rb:timers', JSON.stringify([{ key, ends: START - 10 * MIN, label: '35 min', where: 'Step 2', title: 'Pasta Bake', done: false }]));
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  assert.equal(dom.get('toast').textContent, 'Pasta Bake, step 2: 35 min ended 10 min ago');
+  t.mock.timers.tick(24 * 60 * MIN - 10 * MIN); // 24 h after its end
+  assert.equal(a.tray.chips().length, 1, 'kept for the full day');
+  t.mock.timers.tick(1);
+  assert.equal(a.tray.chips().length, 0, 'gone on time');
+});
+
+test('a redraw drops a timer past its keep time, even before its timeout runs', async (t) => {
+  clock(t); reset();
+  const a = await openPage([pasta]);
+  a.core.restoreTimers();
+  a.fire('click', { target: stepChip(a.core, pasta, 1) });
+  t.mock.timers.tick(35 * MIN);
+  assert.equal(a.tray.chips().length, 1);
+  t.mock.timers.setTime(START + 35 * MIN + 61 * MIN); // the phone slept: no timeout has run yet
+  a.core.paintTimers(); // what route() does
+  assert.equal(a.tray.chips().length, 0);
+});
+
+test('an empty place leaves no gap in the header chip', async () => {
+  const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.timer-place:empty \{ display: none; \}/);
+});
+
 test('a chip that leaves the header tray hands focus back without scrolling the page', async (t) => {
   clock(t); reset();
   const calls = [];

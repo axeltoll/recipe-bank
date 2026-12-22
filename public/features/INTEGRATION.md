@@ -70,7 +70,7 @@ Options: `recipes` (required); `plan`; `household` (default `false`: purchase am
 
 Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`), `getText()`, `update({ recipes, plan })`, `destroy()`.
 
-**Copied text.** A line whose ingredient says more than its key (`Chicken breasts` under `chicken`) names the product first, as the creator wrote it, then the amount: `    Chicken breasts: 600g, Feta & Chicken Pasta Bake`. `productName(item, key)` in `lib/plan.mjs` gives '' when the item has no word the key lacks (case, accents and a plural s/es are ignored). Only the copied text changes, not the page.
+**Copied text.** A line whose ingredient says more than its key (`Chicken breasts` under `chicken`) names the product first, as the creator wrote it, then the amount: `    Chicken breasts: 600g, Feta & Chicken Pasta Bake`. `productName(item, key)` in `lib/plan.mjs` gives '' when the item has no word the key lacks (case, accents and a plural are ignored; the plural rule is search's `stem()` in `lib/words.mjs`, so `Bay leaves` under `bay leaf` adds nothing). Only the copied text changes, not the page.
 
 Events: `rb:shopping-check`, `detail: { checked: [keys] }`; `rb:shopping-copy`, `detail: { text, copied }`. Without `copyButton`, the list shows the text in a read-only box of its own when the clipboard is blocked.
 
