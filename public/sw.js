@@ -28,7 +28,7 @@
 // v22: lib/plan.mjs exports the meal-id and tick helpers (mealId, tickedKeys, setTick ...) that shopping-list.mjs imports.
 // v23: lib/purchase.mjs exports the estimate helpers (parseEstimate, setEstimate, pruneEstimates ...); features/shared.mjs
 //      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
-// v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE and sayStatus; lib/draft.mjs exports serverProblemsLine;
+// v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE, sayStatus and the damaged-record helpers (openRecord ...); lib/draft.mjs exports serverProblemsLine;
 //      lib/today.mjs exports msUntilMidnight.
 const VERSION = 'v24';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
