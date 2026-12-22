@@ -71,7 +71,10 @@ Fixes from the review of 0.2.0.
   `facebook.com/share/r|v/`) are stored over `https` without the share query or a trailing slash, each in the form
   `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts
   are understood; web pages need a public host name; `pin.it` links resolve through Pinterest's shortener; X oEmbed
-  uses `publish.twitter.com`.
+  uses `publish.twitter.com`. Instagram links with the user name first and Pinterest pins with a title slug are
+  understood, and a sound page on Instagram is no longer taken for a post. One web page pasted twice is one source:
+  its key drops a trailing host dot, an empty `?` or `#`, a text fragment and click-tracking pairs (`utm_*`,
+  `fbclid`, `gclid`, `msclkid`), and upper-cases escapes; every other parameter and the fragment still count.
 - **Browser checks.** Chrome is killed and its profile removed on every way out (crash, unhandled rejection,
   `process.exit()`, a second Ctrl-C); CI actions are pinned to commit SHAs and the tests also run on Node 24.
 - **Budget.** Formatters are made once, the currency list works without `Intl.supportedValuesOf` and refuses
