@@ -24,7 +24,8 @@
 // v18: lib/plan.mjs exports productName and sameProduct, which lib/purchase.mjs imports.
 // v19: lib/timers.mjs is new and ui/core.js exports restoreTimers (kitchen timers survive a reload).
 // v20: lib/timers.mjs exports nextPrune; lib/words.mjs exports unitStem and IRREGULAR, which lib/purchase.mjs imports.
-const VERSION = 'v20';
+// v21: the editor's Partial hint and the recipe page's badge are reworded.
+const VERSION = 'v21';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
