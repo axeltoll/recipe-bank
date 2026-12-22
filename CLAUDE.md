@@ -75,7 +75,7 @@ Recipe writes (local server only; the static build stays read-only): `POST /api/
   "status": "analyzed" | "partial",           // partial = a part of the dish has no step (rule 2); gaps[] required
   "video": { "platform": "youtube|tiktok|instagram|facebook|pinterest|x|web", "id": "…", "url": "…" },
   "creator": { "name": "…", "handle": "@…", "url": "…" },   // handle, url optional; url is http(s)
-  "uploaded": "YYYY-MM-DD", "analyzed": "YYYY-MM-DD",       // uploaded optional: omit it when unknown
+  "uploaded": "YYYY-MM-DD", "analyzed": "YYYY-MM-DD",       // real calendar dates; uploaded optional: omit it when unknown
   "summary": "1–2 plain sentences",
   "serves": "as stated, or null",                           // optional
   "tags": ["lowercase", "…"],                               // may be empty

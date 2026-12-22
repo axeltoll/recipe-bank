@@ -15,6 +15,8 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Amounts a cook can measure.** A scaled count, package, spoon or cup reads to the nearest quarter with "about":
   `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights and metric volumes stay exact, and the
   shopping list still adds the exact numbers. The recipe page, cook mode and the lists say the same.
+- **Dates have to exist.** A recipe dated `2026-02-30` or `2026-13-45` is refused, and the editor says so in a plain
+  sentence. The recipe format has the same version as before: the field always meant a date.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
   the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never

@@ -26,12 +26,12 @@
     "video": { "$ref": "#/$defs/video" },
     "creator": { "$ref": "#/$defs/creator" },
     "uploaded": {
-      "description": "Date the video was posted, YYYY-MM-DD.",
+      "description": "Date the video was posted, YYYY-MM-DD. It has to be on the calendar: validateRecipe checks that, a pattern cannot.",
       "type": ["string", "null"],
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
     "analyzed": {
-      "description": "Date the recipe file was written, YYYY-MM-DD.",
+      "description": "Date the recipe file was written, YYYY-MM-DD. It has to be on the calendar: validateRecipe checks that, a pattern cannot.",
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
