@@ -110,3 +110,56 @@ test('an ingredient key or tag with whitespace at either end is a warning that n
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+// CLAUDE.md, rule 1: vague filler like "some" counts as unstated. Only the bare word is flagged: "a little bit",
+// "a good amount" and "to taste" are creators' own words and stay. A warning, not a problem: the file stays valid.
+test('an amount that is only "some", with a stated basis, is a warning that names the ingredient', async () => {
+  const filler = makeRecipe('filler', 1);
+  filler.components[0].ingredients.push(
+    { item: 'Butter', key: 'butter', amount: 'some', basis: 'spoken' },
+    { item: 'Parsley', key: 'parsley', amount: ' Some ', basis: 'on-screen' },
+    { item: 'Olive oil', key: 'olive oil', amount: 'some olive oil', basis: 'spoken' },
+    { item: 'Black pepper', key: 'black pepper', amount: 'to taste', basis: 'spoken' },
+  );
+  filler.components.push({
+    name: 'To serve',
+    ingredients: [
+      { item: 'Butter', key: 'butter', amount: 'a little bit', basis: 'spoken' },
+      { item: 'Salt', key: 'salt', amount: 'a good amount', basis: 'description' },
+      { item: 'Lemon', key: 'lemon', amount: 'SOME', basis: 'description' },
+    ],
+    steps: [{ text: 'Serve.' }],
+  });
+  const dir = await tempBank([filler, makeRecipe('clean', 2)]);
+  try {
+    const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).warnings, [
+      { where: 'filler.json', message: 'Main / Butter: amount "some" is filler; use amount null and basis "unstated"' },
+      { where: 'filler.json', message: 'Main / Parsley: amount " Some " is filler; use amount null and basis "unstated"' },
+      { where: 'filler.json', message: 'To serve / Lemon: amount "SOME" is filler; use amount null and basis "unstated"' },
+    ]);
+    const text = await runScript('validate.mjs', [], { RECIPE_BANK_DIR: dir });
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stderr, /! filler\.json: Main \/ Butter: amount "some" is filler/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('the filler warning walks a malformed file without throwing; the contract still reports it', async () => {
+  const dir = await tempBank([makeRecipe('good-one', 1)]);
+  const bad = { ...makeRecipe('bad-one', 2), components: [null, { name: { toString: 1 }, ingredients: [null, { item: 7, amount: 'some', basis: 'spoken' }] }] };
+  await writeFile(join(dir, 'recipes', 'bad-one.json'), JSON.stringify(bad));
+  try {
+    const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
+    assert.equal(r.code, 1, r.stderr);
+    const report = JSON.parse(r.stdout);
+    assert.ok(report.problems.some((p) => p.where === 'bad-one.json'), JSON.stringify(report.problems));
+    assert.deepEqual(report.warnings.filter((w) => /filler/.test(w.message)), [
+      { where: 'bad-one.json', message: '{"toString":1} / 7: amount "some" is filler; use amount null and basis "unstated"' },
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
