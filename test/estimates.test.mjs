@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   purchaseList, purchaseListText, needsServesEstimate, parseEstimate, formatEstimate, normalizeEstimates, setEstimate,
-  MAX_ESTIMATE, MAX_ESTIMATES, undoEstimate, scalableAmounts, estimateChangesLittle, pruneEstimates,
+  MAX_ESTIMATE, MAX_ESTIMATES, undoEstimate, scalableAmounts, estimateChangesLittle, pruneEstimates, householdFactor,
 } from '../lib/purchase.mjs';
 import { defaultProfile } from '../lib/household.mjs';
 
@@ -203,4 +203,14 @@ test('pruneEstimates keeps only the numbers of recipes that are in the bank', ()
   assert.deepEqual(pruneEstimates({ wraps: 3, gone: 2, nuggets: 6 }, ['wraps', 'nuggets', 'pasta']), { wraps: 3, nuggets: 6 });
   assert.deepEqual(pruneEstimates(JSON.parse('{"__proto__":2,"wraps":"x","nuggets":4}'), ['nuggets']), { nuggets: 4 });
   assert.deepEqual(pruneEstimates({ wraps: 3 }, null), {});
+});
+
+test('householdFactor: the creator\'s number wins, then the reader\'s own, else nothing to scale by', () => {
+  assert.deepEqual(householdFactor(pasta, 2, { pasta: 10 }), { factor: 0.5, estimate: null });
+  assert.deepEqual(householdFactor(wraps, 2, { wraps: 8 }), { factor: 0.25, estimate: 8 });
+  assert.deepEqual(householdFactor(nuggets, 3, { nuggets: '1,5' }), { factor: 2, estimate: 1.5 }, 'items, not servings');
+  assert.equal(householdFactor(wraps, 2, {}), null);
+  for (const junk of [null, 'x', [], { wraps: 'lots' }, { wraps: 0 }, { wraps: 1e9 }]) assert.equal(householdFactor(wraps, 2, junk), null, JSON.stringify(junk));
+  assert.equal(householdFactor({ ...wraps, id: 'constructor' }, 2, {}), null, 'no number comes from the prototype');
+  assert.equal(householdFactor(wraps, 0, { wraps: 8 }), null);
 });
