@@ -36,8 +36,8 @@ test('articles stay words, rates stay rates, and a size written first scales onl
   assert.equal(scaleAmount('2/head', 2).reason, 'per-unit');
   assert.equal(scaleAmount('1 / serving', 2).reason, 'per-unit');
 
-  assert.equal(scaleAmount('1.2 cups', 2).amount, '2.4 cups');
-  assert.equal(scaleAmount('1,2 cups', 2).amount, '2,4 cups');
+  assert.equal(scaleAmount('1.2 cups', 2).amount, 'about 2.5 cups');
+  assert.equal(scaleAmount('1,2 cups', 2).amount, 'about 2,5 cups');
   assert.equal(scaleAmount('400g x 2 tins', 2).amount, '400g x 4 tins');
 
   const slash = `1${String.fromCodePoint(0x2215)}2 cup`;

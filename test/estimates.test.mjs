@@ -119,8 +119,8 @@ test('Beefy 5-Layer Burritos: 2 adults and 2 children of 6 to 10, feeds 7', asyn
   assert.equal(p.recipes[0].estimate, true);
   assert.equal(p.recipes[0].servesCount, 7);
   assert.equal(item(p, 'minced beef').amount, '0.91 lb');
-  assert.equal(item(p, 'tortilla').amount, '3.2 (buy 4)');
-  assert.equal(item(p, 'refried beans').amount, '0.46 can (buy 1)');
+  assert.equal(item(p, 'tortilla').amount, 'about 3¼ (buy 4)');
+  assert.equal(item(p, 'refried beans').amount, 'about ½ can (buy 1)');
   assert.equal(item(p, 'greek yoghurt').amount, '128 g', 'no hint on grams');
   const text = purchaseListText(p);
   assert.match(text, /^Meals: High-Protein Beefy 5-Layer Burritos \(feeds 7, your number\)$/m);

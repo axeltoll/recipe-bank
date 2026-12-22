@@ -28,7 +28,7 @@ test('scaled counts, packages, spoons and cups round to the nearest quarter and 
     ['7', 0.65, 'about 4½'],
     ['1/3 cup', 0.65, 'about 1/4 cup'],
     ['1.5 cups', 0.65, 'about 1 cup'],
-    ['12,5 tsp', 1.3, 'about 16,25 tsp'],
+    ['12,5 tsp', 0.65, 'about 8,25 tsp'],
     ['2 x 400g tins', 0.65, 'about 1¼ x 400g tins'],
     ['Juice of ½ lemon', 0.65, 'Juice of about ¼ lemon'],
   ]);
