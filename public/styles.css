@@ -309,11 +309,17 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   scrollbar-width: none;
 }
 .nav a {
+  position: relative;
   display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3);
   border-radius: var(--r-md); color: var(--ink-2); font-weight: 600; text-decoration: none; white-space: nowrap;
   transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
 }
 .nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); }
+/* More than a pale fill: a bar, inside the link because the row clips what sticks out. */
+.nav a[aria-current='page']::after {
+  content: ''; position: absolute; inset-inline: var(--s-3); bottom: var(--s-1); height: 3px;
+  border-radius: var(--r-pill); background: var(--accent-text);
+}
 /* Inside the link: the row scrolls sideways, so it clips a ring drawn around it on every side. */
 .nav a:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) {

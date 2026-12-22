@@ -129,7 +129,7 @@ One shell for every route, at every width:
   - **Desktop and wide:** one row, sticky as a whole, nav inline after the brand.
 - `main#view`: the content pane. It caps content with padding, not with a width: `padding-inline: max(var(--gutter), (100% - var(--content-max)) / 2)`.
 - `footer.footer`: full-bleed; holds the offline switch.
-- **Navigation:** one pattern at all widths, the `nav#nav` in the header. It is hidden while "Recipes" is the only destination and appears when a feature registers a route. Below desktop it scrolls sideways inside itself if the sections do not fit.
+- **Navigation:** one pattern at all widths, the `nav#nav` in the header. The current section has the `--accent-soft` fill and a 3 px bar in `--accent-text` under its name, inside the link so that the scrolling row does not clip it. It is hidden while "Recipes" is the only destination and appears when a feature registers a route. Below desktop it scrolls sideways inside itself if the sections do not fit.
 - Anything sticky under the header is offset by `--head-h`, never by `--bar-h`.
 - `html` has `scroll-padding` at the top (the header) and the bottom (a tap target plus 48 px for the recipe page's action bar on a phone; two tap targets plus 64 px from tablet, for the editor's save bar in two rows), so a control that Tab scrolls to is never under a bar.
 - Safe areas: the viewport meta has `viewport-fit=cover`; the header, footer, sticky bars, sheet, cook mode and toast pad with `env(safe-area-inset-*)`.
