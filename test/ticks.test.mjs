@@ -317,6 +317,11 @@ const pressUntick = (el) => {
   Object.defineProperty(click, 'target', { value: { closest: (sel) => (sel === '[data-untick]' ? {} : null) } });
   el.dispatchEvent(click);
 };
+/** The stored week as another tab leaves it: written, then the storage event. */
+const planElsewhere = (storage, ...items) => {
+  writePlan({ items }, { storage });
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: 'rb:week-plan' }));
+};
 /** A mounted list that keeps what it offers to undo. */
 const offering = (storage, options = {}) => {
   const el = element();
@@ -350,7 +355,7 @@ test('Untick all in the week\'s list keeps the ticks of a cleared week and of an
   const { el, offers, shop } = offering(storage);
   pressUntick(el);
   assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
-  writePlan({ items: [{ recipe: 'milk', day: 'tue', id: 'b2' }, { recipe: 'pasta', day: 'mon', id: 'a1' }] }, { storage });
+  planElsewhere(storage, { recipe: 'milk', day: 'tue', id: 'b2' }, { recipe: 'pasta', day: 'mon', id: 'a1' });
   assert.equal(isTicked(el, 'chicken'), true, 'Undo of Clear week: ticked again');
   assert.equal(isTicked(el, 'banana'), false);
   offers[0]();
@@ -367,7 +372,9 @@ test('a stale click on Untick all with nothing ticked changes nothing and offers
   assert.equal(offers.length, 0);
   assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
   // Bought for one of two meals: the key shows open, so there is nothing to untick either.
-  writePlan({ items: [{ recipe: 'pasta', day: 'mon', id: 'a1' }, { recipe: 'nuggets', day: 'tue', id: 'z9' }] }, { storage });
+  planElsewhere(storage, { recipe: 'pasta', day: 'mon', id: 'a1' }, { recipe: 'nuggets', day: 'tue', id: 'z9' });
+  assert.match(el.innerHTML, /data-key="bread"/, 'the second meal is on the list');
+  assert.equal(isTicked(el, 'chicken'), false);
   pressUntick(el);
   assert.equal(offers.length, 0);
   assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
