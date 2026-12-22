@@ -737,6 +737,14 @@ test('purchaseListText: items that add nothing to the key are one product, whate
   assert.match(breasts, /^- chicken: 600 g\n {4}Chicken breasts: 500 g\n {4}Chicken thighs: 100 g$/m);
 });
 
+test('purchaseListText: with several products, the one scaled with the reader\'s number says so', () => {
+  const p = purchaseList(plan('a', 'b'), [
+    recipe('a', '4', [ing('Chicken breasts', 'chicken', '600g')], 'Pasta'),
+    recipe('b', 'about 12 nuggets', [ing('Chicken thighs', 'chicken', '680g')], 'Nuggets'),
+  ], adults(2), { servesOverride: { b: 4 } });
+  assert.match(purchaseListText(p), /^- chicken: 640 g \(uses your number\)\n {4}Chicken breasts: 300 g\n {4}Chicken thighs: 340 g \(your number\)$/m);
+});
+
 test('purchaseListText: a product with some amounts not given says so on its own line', () => {
   const text = purchaseListText(purchaseList(plan('a', 'b', 'c'), [
     recipe('a', '2', [ing('Light butter', 'butter', '100g')], 'Recipe A'),

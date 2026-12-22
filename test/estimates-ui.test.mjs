@@ -187,8 +187,18 @@ test('a number that is not valid shows an error at the field, and the last good 
   }
   assert.deepEqual(heard, [], 'the error is at the field, not in the status line');
   assert.match(p.el.innerHTML, /\(feeds 4, your number\)/);
-  shop.update({});
-  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'the error goes with the next redraw');
+  // Another tab changes something: the reader is still reading the error, so it stays, but it is not said again.
+  storage.setItem(ui.ESTIMATES_KEY, '{"nuggets":4,"soup":3}');
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: ui.ESTIMATES_KEY }));
+  assert.match(p.el.innerHTML, /\(feeds 3, your number\)/, 'the list was drawn again');
+  assert.match(p.el.innerHTML, /<input id="rbf-serves-nuggets"[^>]*value="4 people"[^>]*aria-invalid="true"/);
+  assert.match(p.el.innerHTML, /<p class="rbf-serves-error" id="rbf-serves-nuggets-error">Type a number/, 'no second alert');
+  p.type('nuggets', '5');
+  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'the error goes when the number is saved');
+  p.type('nuggets', 'lots');
+  shop.update({ plan: plan('pasta') });
+  shop.update({ plan: plan('nuggets') });
+  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'or when its recipe leaves the plan');
   shop.destroy();
 });
 
