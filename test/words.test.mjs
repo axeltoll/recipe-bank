@@ -13,7 +13,7 @@ test('stem: one singular form (rule 3)', () => {
     chillies: 'chilli', chilies: 'chili', peaches: 'peach', dishes: 'dish', boxes: 'box', glasses: 'glass',
     cookies: 'cookie', brownies: 'brownie', pies: 'pie', smoothies: 'smoothie', veggies: 'veggie', calories: 'calorie',
     berries: 'berry', cherries: 'cherry', peas: 'pea', oats: 'oat', hummus: 'hummu', couscous: 'couscou',
-    asparagus: 'asparagu', gas: 'gas', as: 'as', ties: 'ties', boss: 'boss', egg: 'egg',
+    asparagus: 'asparagu', gas: 'gas', as: 'as', ties: 'tie', boss: 'boss', egg: 'egg',
   };
   for (const [word, one] of Object.entries(cases)) assert.equal(stem(word), one, word);
 });
@@ -23,7 +23,7 @@ test('stem: -o words with es, and -oe, -che, -sse and -ie words with only an s, 
     mangoes: 'mango', mangos: 'mango', heroes: 'hero', avocados: 'avocado', brioches: 'brioche', quiches: 'quiche',
     ganaches: 'ganache', mousses: 'mousse', hoagies: 'hoagie', pierogies: 'pierogie', rotisseries: 'rotisserie',
     shoes: 'shoe', toes: 'toe', sloes: 'sloe', hoes: 'hoe', roes: 'roe', foes: 'foe', mezzes: 'mezze', ceviches: 'ceviche',
-    blondies: 'blondie', bries: 'brie', toasties: 'toastie', bouillabaisses: 'bouillabaisse',
+    blondies: 'blondie', bries: 'brie', toasties: 'toastie', sarnies: 'sarnie', bouillabaisses: 'bouillabaisse',
     'p\u00e2tisseries': 'p\u00e2tisserie', 'cr\u00e8ches': 'cr\u00e8che',
   };
   for (const [word, one] of Object.entries(cases)) {
@@ -32,12 +32,12 @@ test('stem: -o words with es, and -oe, -che, -sse and -ie words with only an s, 
   }
   // Still apart: a different word, a shorter word, or a spelling that is no singular.
   const apart = [
-    ['bites', 'bit'], ['canes', 'can'], ['toes', 'to'], ['ties', 'tie'], ['peas', 'peanut'], ['oats', 'coated'],
+    ['bites', 'bit'], ['canes', 'can'], ['toes', 'to'], ['ties', 'ty'], ['peas', 'peanut'], ['oats', 'coated'],
     ['boss', 'bos'], ['hoagies', 'hoagy'], ['brioches', 'brioch'], ['mousses', 'mouss'], ['berries', 'berrie'],
     ['shoes', 'sho'], ['peaches', 'peache'],
   ];
   for (const [a, b] of apart) assert.notEqual(stem(a), stem(b), `${a} / ${b}`);
-  for (const w of ['gas', 'as', 'ties', 'boss']) assert.equal(stem(w), w, w);
+  for (const w of ['gas', 'as', 'boss']) assert.equal(stem(w), w, w);
 });
 
 test('rule 2: the -o, -oe, -che, -sse and -ie plurals find their singular and the other way round', () => {
