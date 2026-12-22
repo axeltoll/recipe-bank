@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { oembed } from '../server.mjs';
-import { parseVideoUrl } from '../lib/video.mjs';
+import { parseVideoUrl, PLATFORMS, TITLE_LOOKUP } from '../lib/video.mjs';
 
 // Replace fetch for every test; no call can reach a third-party service.
 const sources = [
@@ -86,4 +86,16 @@ test('oEmbed keeps only plain text and an http(s) creator link from the provider
 test('oEmbed tolerates an absent title (common on X) and missing author fields', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('{}'));
   assert.deepEqual(await oembed(parseVideoUrl(sources[3][0])), { title: null, creator: null, creatorUrl: null });
+});
+
+// The Add dialog says "Looking up the title…" from this list, without asking the server.
+test('TITLE_LOOKUP is exactly the platforms the server looks a title up for', async (t) => {
+  const asked = [];
+  let now;
+  t.mock.method(globalThis, 'fetch', async () => { asked.push(now); return new Response('{}'); });
+  for (const { id } of PLATFORMS) {
+    now = id;
+    await oembed({ platform: id, id: '12345', url: 'https://example.com/12345' });
+  }
+  assert.deepEqual([...TITLE_LOOKUP].sort(), asked.sort());
 });
