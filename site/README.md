@@ -220,7 +220,7 @@ The site is live. The host is Cloudflare Pages, the address https://recipe-bank-
 ### Each upload
 
 1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
-2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.
+2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and without stray files on the disk: dotfiles (`.DS_Store`, `.env`, `._` AppleDouble files, editor swap and lock files; `.well-known/` is kept), backups (`name~`, `#name#`, `.bak`, `.orig`, `.rej`, `.swp`, `.tmp`), `Thumbs.db` and `desktop.ini`. It refuses a symbolic link in `site/`, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.
 3. **Upload** to the existing project: in the Cloudflare dashboard, open `recipe-bank-site` and create a new deployment with the `dist-site` folder. Or from a machine logged in with Wrangler: `wrangler pages deploy dist-site --project-name=recipe-bank-site --branch=main`.
 4. **Look at the live address.** Open a page that changed, and run the unticked checks above for the parts that changed.
 

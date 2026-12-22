@@ -110,6 +110,21 @@ Fixes from the review of 0.2.0.
   Forced colours mark what is on, and without JavaScript the page says what it needs.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
+- **Static build and site stage.** Stray files that sit in `public/`, `lib/` or `site/` are no longer copied into
+  `dist/` or `dist-site/`, so neither upload publishes them: dotfiles (`.DS_Store`, `.env`, `._` AppleDouble files,
+  editor swap and lock files; `.well-known/` is kept), backups (`name~`, `#name#`, `.bak`, `.orig`, `.rej`, `.swp`,
+  `.tmp`), `Thumbs.db` and `desktop.ini`. `npm run site:sync` no longer takes such a file for a page. A symbolic link
+  stops the build or the stage, named, instead of being copied as a link to a path on the build machine or left out
+  without a word.
+- **Capture folder.** The capture script (`scripts/capture.mjs`) refuses a capture folder inside the data folder
+  (`RECIPE_BANK_DIR`) or inside any Git repository, so a `git add .` there cannot commit creators' captions, audio or
+  frames. This includes a home folder that is itself a Git repository, such as a dotfiles repository: set
+  `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
+  folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
+  The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
+- **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
+  runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
+  `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step

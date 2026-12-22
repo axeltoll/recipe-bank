@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readdir, readFile, rm, utimes, lutimes, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import {
   buildCapturePlan, captureMain, captureKey, formatCommand, hasCaptionText, runCapturePlan,
@@ -9,6 +10,10 @@ import {
 } from '../scripts/capture.mjs';
 import { runCommand, findExecutable } from '../scripts/local-tools.mjs';
 import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
+
+// The capture refuses a folder inside any Git repository; a stray one above the temporary folder (a .git in /tmp, a
+// home folder that is one) must not refuse these tests' captures. GIT_CEILING_DIRECTORIES stops the walk there, as in Git.
+const CEILING = { GIT_CEILING_DIRECTORIES: realpathSync(tmpdir()) };
 
 const video = parseVideoUrl('https://www.youtube.com/shorts/mhNQ8y5ud0A');
 const tools = Object.fromEntries(['yt-dlp', 'ffmpeg', 'whisper-ctranslate2', 'whisper', 'tesseract'].map((name) => [name, name]));
@@ -546,7 +551,7 @@ test('dry run emits a plan without writing or invoking capture tools', async (t)
   const before = await readdir(dir);
   const logs = [];
   const code = await captureMain(['--dry-run', video.url], {
-    env: { RECIPE_BANK_CAPTURE_DIR: path.join(dir, 'not-created') },
+    env: { ...CEILING, RECIPE_BANK_CAPTURE_DIR: path.join(dir, 'not-created') },
     lookup: (name) => name === 'yt-dlp' ? name : null,
     run: assert.fail,
     log: (line) => logs.push(line), error: assert.fail,
@@ -570,7 +575,7 @@ test('the new platforms reach the capture plan', async (t) => {
   for (const url of ['https://www.facebook.com/reel/12345', 'https://www.pinterest.com/pin/12345/', 'https://x.com/kitchen/status/12345']) {
     const logs = [];
     const code = await captureMain(['--dry-run', url], {
-      env: { RECIPE_BANK_CAPTURE_DIR: path.join(dir, 'captures') },
+      env: { ...CEILING, RECIPE_BANK_CAPTURE_DIR: path.join(dir, 'captures') },
       lookup: (name) => name === 'yt-dlp' ? name : null,
       run: assert.fail,
       log: (line) => logs.push(line), error: assert.fail,
