@@ -145,6 +145,40 @@ for (const [themeName, theme] of [['light', light], ['dark', new Map([...light, 
   });
 }
 
+test('the current section has a bar in the strong accent, inside its link', () => {
+  const link = declarations(block(css, '.nav a'));
+  assert.equal(link.get('position'), 'relative', 'the bar is placed in the link');
+  const bar = declarations(block(css, ".nav a[aria-current='page']::after"));
+  assert.equal(bar.get('content'), "''");
+  assert.equal(bar.get('position'), 'absolute');
+  assert.equal(bar.get('height'), '3px');
+  assert.equal(bar.get('background'), 'var(--accent-text)');
+  // The row scrolls sideways and clips what sticks out of a link, so the bar sits on or above the link's lower edge.
+  assert.match(bar.get('bottom') ?? '', /^(?:0|var\(--s-\d\)|\d+px)$/);
+  for (const theme of [light, new Map([...light, ...darkChosen])]) {
+    assert.ok(contrast(theme.get('--accent-text'), theme.get('--accent-soft')) >= 3, 'the bar shows on the fill');
+  }
+  const forced = block(css, '@media (forced-colors: active)');
+  assert.match(forced, /\.nav a\[aria-current='page'\] \{ border: 2px solid Highlight; \}/);
+});
+
+test('a gray button stays readable: its own colours at full strength, in both themes', () => {
+  const body = block(css, ".btn:disabled, .btn[aria-disabled='true']");
+  const gray = declarations(body);
+  assert.deepEqual([...gray], [
+    ['border-color', 'var(--line)'], ['background', 'var(--surface-2)'], ['color', 'var(--muted)'], ['cursor', 'not-allowed'],
+  ]);
+  for (const [name, theme] of [['light', light], ['dark', new Map([...light, ...darkChosen])]]) {
+    const ratio = contrast(theme.get('--muted'), theme.get('--surface-2'));
+    assert.ok(ratio >= 4.5, `${name}: ${ratio.toFixed(2)}:1`);
+  }
+  // Same weight as the variants, so it must come after them to win over primary, danger and a pressed button.
+  const at = css.indexOf(".btn:disabled, .btn[aria-disabled='true'] {");
+  for (const other of ['.btn-primary {', '.btn-quiet {', '.btn-danger {', ".btn[aria-pressed='true'] {"]) assert.ok(css.indexOf(other) < at, other);
+  assert.match(block(css, '@media (forced-colors: active)'), /\.btn:disabled, \.btn\[aria-disabled='true'\] \{ border-color: GrayText; color: GrayText; \}/,
+    'without the fills, gray is a system colour');
+});
+
 // ---------- layout contract ----------
 
 test('the stylesheet is mobile-first with exactly the contract breakpoints', () => {
