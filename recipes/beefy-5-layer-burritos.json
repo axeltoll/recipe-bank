@@ -21,7 +21,7 @@
     {
       "name": "Beef & bean filling",
       "ingredients": [
-        { "item": "Lean minced beef", "key": "minced beef", "amount": "2 lb (~907 g)", "basis": "spoken" },
+        { "item": "Lean minced beef", "key": "minced beef", "amount": "2 lb", "basis": "spoken", "note": "About 907 g. The gram figure is our conversion, not the creator's." },
         { "item": "Taco Bell taco seasoning", "key": "taco seasoning", "amount": "2 packets", "basis": "spoken" },
         { "item": "Refried beans", "key": "refried beans", "amount": "1 can", "basis": "spoken" },
         { "item": "Fat-free shredded cheese", "key": "cheese", "amount": "1 bag", "basis": "spoken" }

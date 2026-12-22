@@ -24,7 +24,7 @@
         { "item": "Cottage cheese", "key": "cottage cheese", "amount": "½ cup (about 110 g)", "basis": "spoken", "note": "The voiceover and the written recipe say ½ cup; Louis describes the amount in the video as about 110 g." },
         { "item": "Peanut butter", "key": "peanut butter", "amount": "4 tbsp", "basis": "spoken" },
         { "item": "Maple syrup", "key": "maple syrup", "amount": "2 tbsp (30 ml)", "basis": "spoken" },
-        { "item": "Vanilla extract — conflicting quantity", "key": "vanilla", "amount": "1 tsp spoken / 1 tbsp in description", "basis": "spoken" },
+        { "item": "Vanilla extract", "key": "vanilla", "amount": "1 tsp", "basis": "spoken", "note": "1 tsp is the voiceover, as the automatic captions have it. The written recipe in the description says 1 tbsp. The two differ." },
         { "item": "Almond flour", "key": "almond flour", "amount": "1½ cups", "basis": "spoken" },
         { "item": "Dark chocolate chips", "key": "dark chocolate", "amount": "about 50 g", "basis": "description", "note": "The voiceover only says “some”." }
       ],
