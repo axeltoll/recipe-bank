@@ -9,6 +9,9 @@ Fixes from the review of 0.2.0, and what was added since.
 
 - **Beefy 5-layer burritos.** The nutrition note says that the grams add up to about 542 kcal, not 454. The figures stay
   as the creator gave them.
+- **Three amounts scaled right.** `1–1/2 cups` and `1-½ cups` are one and a half cups with any dash; doubled, 3 cups.
+  `1 cup and a half` stays in the creator's words. In `2 1-inch-thick steaks` only the 2 scales. A range that goes
+  down, such as `3–2 cups`, stays as written.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
   the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never
