@@ -111,7 +111,9 @@ test('the API table lists 403 on every route and 413 on every route that reads a
   // readBody answers 413 over its limit; the queue, recipe and pack routes all read a body.
   assert.match(server, /if \(size > max\) throw Object\.assign\(new Error\('Body too large'\), \{ status: 413 \}\)/);
   assert.match(server, /QUEUE_BODY_LIMIT = 10_000;/);
-  assert.match(server, /RECIPE_BODY_LIMIT = 500_000;/);
+  // The recipe limit is the editor's save limit, shared with pack import (lib/pack.mjs).
+  assert.match(server, /RECIPE_BODY_LIMIT = MAX_RECIPE_BYTES;/);
+  assert.match(await read('lib/pack.mjs'), /MAX_RECIPE_BYTES = 500_000;/);
   const architecture = await read('docs/ARCHITECTURE.md');
   const rows = architecture.split('\n').filter((l) => /^\| `(?:GET|POST|PUT|DELETE) \/api\//.test(l));
   assert.equal(rows.length, 7, 'seven API rows');

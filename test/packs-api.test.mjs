@@ -6,7 +6,7 @@ import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportPack } from '../lib/pack.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
-import { makeRecipe, tempBank, writeRecipe, recipeText, longLinkPackText } from './helpers/bank.mjs';
+import { makeRecipe, tempBank, writeRecipe, recipeText, longLinkPackText, LONG_LINK_RECIPES } from './helpers/bank.mjs';
 
 const alpha = makeRecipe('alpha', 1);
 let dir;
@@ -175,12 +175,19 @@ test('a retry after a failed queue write removes the queue entry of the recipe t
 
 test('a pack sent as its JSON text imports when only its canonical links are over the size limit', async () => {
   const pack = longLinkPackText('long-link-api', 70);
+  const ids = Array.from({ length: LONG_LINK_RECIPES }, (_, i) => `long-link-api-${i + 1}`);
   const res = await post({ pack });
   assert.equal(res.status, 201);
   const body = await res.json();
-  assert.deepEqual(body.created, ['long-link-api']);
-  const saved = JSON.parse(await read('long-link-api.json'));
-  assert.deepEqual(validateRecipe(saved, 'long-link-api'), []);
-  assert.match(saved.video.url, /^https:\/\/example\.com\/(%E4%B8%AD){230000}$/);
-  await rm(join(dir, 'recipes', 'long-link-api.json'));
+  assert.deepEqual(body.created, ids);
+  let canonical = 0;
+  for (const [i, id] of ids.entries()) {
+    const text = await read(`${id}.json`);
+    const saved = JSON.parse(text);
+    assert.deepEqual(validateRecipe(saved, id), []);
+    assert.match(saved.video.url, new RegExp(`^https://example\\.com/${i}/(%E4%B8%AD){50000}$`));
+    canonical += saved.video.url.length;
+    await rm(join(dir, 'recipes', `${id}.json`));
+  }
+  assert.ok(canonical > 2_000_000, 'together the canonical links are over the pack limit');
 });
