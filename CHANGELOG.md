@@ -13,7 +13,8 @@ Fixes from the review of 0.2.0, and what was added since.
   redrawn under the reader's hands. The worker stamps what it stores with `x-rb-saved`. Saving and reloading still wait
   for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
   printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
-  offered as newer recipes, so Show cannot empty the list.
+  offered as newer recipes, so Show cannot empty the list. A video added or removed while the first answer is still
+  under way stays added or removed when Show is pressed, and is no reason to offer newer recipes.
 - **Today on Home.** When the week plan has a meal for today (else one for any day), Home starts with a Today card
   that names it, with Start cooking. No dead ends: the header shows the queue count only when something is queued, the
   week plan draws no empty days and no empty shopping list, the budget summary appears once there is something to

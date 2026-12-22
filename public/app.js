@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, withAdded, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -72,7 +72,8 @@ async function readSaved() {
 /** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
 const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt) : hideSavedCopy());
 
-let loads = 0; // a reload() that finishes cancels the offer of a saved copy's newer answer
+let loads = 0; // a reload() makes a first answer that is still under way too old to offer
+let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
 
 /**
  * Read recipes and queue. Only `first` (the first load of the page, boot) races the saved copy: after 3 s without an
@@ -81,6 +82,10 @@ let loads = 0; // a reload() that finishes cancels the offer of a saved copy's n
  */
 async function load({ first = false } = {}) {
   const mine = ++loads;
+  // A reload follows a save or an import, which the answer on offer does not have: it is taken back, also when the
+  // reload then fails.
+  withdrawOffer();
+  withdrawOffer = () => {};
   const ask = () => fetchData({ strict: !booted });
   if (!first) {
     const fresh = await ask();
@@ -101,9 +106,16 @@ async function load({ first = false } = {}) {
   showSavedCopy(copy.at);
   later.then((fresh) => {
     if (mine !== loads) return;
-    const action = lateAction(fresh, value);
+    const action = lateAction(fresh, value, state.queue);
     if (action === 'hide') hideSavedCopy();
-    else if (action === 'offer') offerNewer(() => { apply(fresh); renderStats(); route(); });
+    if (action !== 'offer') return;
+    withdrawOffer = () => showSavedCopy(copy.at);
+    offerNewer(() => {
+      apply(withAdded(fresh, value.queue, state.queue));
+      withdrawOffer = () => {};
+      renderStats();
+      route();
+    });
   }, () => { /* still no signal: the line stays */ });
 }
 
