@@ -9,8 +9,8 @@
   --_accent: var(--rbf-accent, var(--accent, #c2410c));
   --_accent-strong: var(--rbf-accent-strong, var(--accent-strong, #a83a0b));
   --_accent-ink: var(--rbf-accent-ink, var(--accent-ink, #fff));
-  --_accent-text: var(--rbf-accent-text, var(--accent-text, #a83a0b));
-  --_accent-soft: var(--rbf-accent-soft, var(--accent-soft, #fdeede));
+  --_accent-text: var(--rbf-accent-text, var(--accent-text, #9a3412));
+  --_accent-soft: var(--rbf-accent-soft, var(--accent-soft, #fde8d7));
   --_focus: var(--rbf-focus, var(--focus, #1f1a16));
   --_radius: var(--rbf-radius, var(--r-lg, 18px));
   --_ctl: var(--rbf-control-radius, var(--r-md, 12px));

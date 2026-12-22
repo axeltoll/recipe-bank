@@ -1,6 +1,6 @@
 import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, validateProfile, servingsPerMeal, describeProfile } from '../../lib/household.mjs';
 import { esc, selected, field, numberField, decimalField, storageFor, readStored, readStoredState, writeStored, emit, renderNotice,
-  refuseField, allowResubmit, keepTyped, DAMAGED_NOTICE } from './shared.mjs';
+  refuseField, allowResubmit, keepTyped, sayStatus, DAMAGED_NOTICE } from './shared.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
@@ -51,10 +51,10 @@ export function mount(element, options = {}) {
   let available = stored.state === 'ok';
   // Saved text that cannot be read is kept as it is: Save never writes over it, and the profile lasts for this visit.
   const damaged = stored.state === 'damaged';
+  const note = (message) => message ?? (damaged ? DAMAGED_NOTICE
+    : available ? 'Anonymous. Saved only on this device when you press Save.' : 'Storage unavailable or unreadable. Changes work for this visit only.');
   const render = (errors = [], message) => {
-    element.innerHTML = renderHousehold(profile, { errors,
-      message: message ?? (damaged ? DAMAGED_NOTICE
-        : available ? 'Anonymous. Saved only on this device when you press Save.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
+    element.innerHTML = renderHousehold(profile, { errors, message: note(message) });
   };
   const submit = (event) => {
     if (event.target.dataset.rbForm !== 'household') return;
@@ -72,9 +72,11 @@ export function mount(element, options = {}) {
     }
     profile = normalizeProfile(next);
     if (!damaged) available = writeStored(storage, HOUSEHOLD_KEY, profile);
-    render([], available ? 'Household saved on this device.' : undefined);
-    // The redraw replaced the form: keep keyboard focus on its Save button.
+    const said = note(available ? 'Household saved on this device.' : undefined);
+    render([], said);
+    // The redraw replaced the form: keep keyboard focus on its Save button, and say what became of the save.
     element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();
+    sayStatus(element, said);
     emit(element, 'recipe-bank:household-change', { profile: normalizeProfile(profile), servingsPerMeal: servingsPerMeal(profile) });
   };
   // Another tab saved the household: show it here too, or the next Save in this tab would put the old one back.

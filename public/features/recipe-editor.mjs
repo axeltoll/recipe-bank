@@ -437,7 +437,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     const v = draftVideo(draft);
     const src = v && embedUrl(v, { start, autoplay });
     box.innerHTML = src
-      ? `<iframe src="${esc(src)}" title="Recipe video" loading="lazy"
+      ? `<iframe src="${esc(src)}" title="${esc(`Video: ${draft.title.trim() || 'the recipe you are writing up'}`)}" loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
       : `<p class="re-hint">${v ? 'This link can\'t be embedded.' : 'Add a supported video link first.'}</p>`;

@@ -10,7 +10,7 @@ import {
   DAYS, DAY_LABELS, ANY_DAY_LABEL, emptyPlan, normalizePlan, addToPlan, removeFromPlan, moveInPlan, planByDay,
   undoPlanChange,
 } from '../../lib/plan.mjs';
-import { esc, makeStore, ensureStylesheet, emit, renderNotice } from './shared.mjs';
+import { esc, makeStore, ensureStylesheet, emit, renderNotice, sayStatus } from './shared.mjs';
 
 export const PLAN_KEY = 'rb:week-plan';
 export const PLAN_EVENT = 'rb:plan-change';
@@ -126,6 +126,7 @@ export function mount(el, options = {}) {
     if (opts.persist && !writePlan(candidate, { key: opts.storageKey, storage: opts.storage })) {
       render(UNSAVED_NOTICE);
       refocus?.(false);
+      sayStatus(el, UNSAVED_NOTICE); // the line came with the redraw: read out only once its words change
       return false;
     }
     plan = candidate;
