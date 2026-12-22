@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
-import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
+import { parseVideoUrl, videoKey, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES, MAX_RECIPE_BYTES } from './lib/pack.mjs';
@@ -360,7 +360,7 @@ export function createHandler({
     const body = await readBody(req);
     const parsed = parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true });
     const video = await resolveVideo(parsed);
-    if (!video) return json(res, 400, { error: BAD_LINK });
+    if (!video) return json(res, 400, { error: isInstagramShare(body?.url) ? INSTAGRAM_SHARE : BAD_LINK });
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     const meta = (lookup ? await lookup(video) : null) ?? {};
     return withLock(async () => {
