@@ -260,4 +260,7 @@ test('existing routes answer as before', async () => {
   const lib = await fetch(`${base}/lib/draft.mjs`);
   assert.equal(lib.status, 200);
   assert.match(lib.headers.get('content-type'), /javascript/);
+  const icon = await fetch(`${base}/apple-touch-icon.png`);
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
 });

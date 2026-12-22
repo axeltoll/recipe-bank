@@ -52,6 +52,20 @@ test('buildStatic builds another folder only when it is passed explicitly', asyn
   assert.deepEqual(await builtIds(out), ['private-recipe']);
 });
 
+// iPhones ignore the manifest's SVG icons: the home screen takes the picture this link names. It must have no
+// transparency, or iOS fills that with black.
+test('the iPhone home-screen icon is a 180x180 picture, linked by the page and part of the static build', async (t) => {
+  const { dir, out } = await privateBank(t);
+  await buildStatic({ outDir: out, dataDir: dir });
+  const icon = await readFile(join(ROOT, 'public', 'apple-touch-icon.png'));
+  assert.equal(icon.subarray(0, 8).toString('latin1'), '\x89PNG\r\n\x1a\n');
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [180, 180]);
+  assert.equal(icon[25], 2, 'colour type RGB: no alpha channel');
+  assert.equal(icon.includes('tRNS'), false, 'no transparent colour either');
+  assert.match(await readFile(join(out, 'index.html'), 'utf8'), /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png">/);
+  assert.deepEqual(await readFile(join(out, 'apple-touch-icon.png')), icon);
+});
+
 // `npm run deploy` publishes dist/, so a build that fails part way must leave the previous dist/ as it was, and a
 // build that succeeds must leave nothing but the new dist/ behind (no temporary or set-aside folder).
 async function previousBuild(t) {
