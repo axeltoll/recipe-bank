@@ -14,6 +14,7 @@ test('the repository validates, in --json mode too', async () => {
   assert.equal(report.ok, true);
   assert.ok(report.recipes > 0);
   assert.deepEqual(report.problems, []);
+  assert.deepEqual(report.warnings.filter((w) => /is filler/.test(JSON.stringify(w))), [], 'no card has an amount that is only "some"');
 });
 
 test('schema problems are reported once the contract passes; --json lists everything', async () => {

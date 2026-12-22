@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-10-21",
   "analyzed": "2026-10-25",
-  "summary": "Minced pork stir-fried in a charcoal-fired wok with pounded garlic and red chillies, seasoned with dark soy, oyster sauce and fish sauce, then finished with Thai basil and served over rice under a fried egg. No amounts are given.",
+  "summary": "Minced pork stir-fried in a charcoal-fired wok with pounded garlic and red chillies, seasoned with dark soy, oyster sauce and fish sauce, then finished with Thai basil and served over rice under a fried egg. The only amount given is “a little bit” of the seasoning.",
   "serves": null,
   "tags": ["pork", "thai", "stir-fry", "quick", "rice bowl"],
   "components": [
@@ -61,11 +61,11 @@
     "Cooked outdoors in a well-seasoned wok over charcoal, with open flame late in the cook."
   ],
   "gaps": [
-    "No amounts are given for any ingredient: not spoken, not on screen and not in the caption.",
+    "Only the seasoning has an amount, “a little bit”. No other amount is spoken, on screen or in the caption.",
     "The fried egg and the rice only appear already cooked; how to make them isn't shown."
   ],
   "source": {
     "evidence": "The spoken words, the video caption and frames from the whole video.",
-    "quantity_basis": "None given. The ingredients are named in the voiceover and shown in the video."
+    "quantity_basis": "“A little bit” of the seasoning is spoken; no other amount is given. The ingredients are named in the voiceover and shown in the video."
   }
 }
