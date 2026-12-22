@@ -163,7 +163,7 @@ function renderEstimates(purchase, { recipes = [], error = null } = {}) {
                   <button type="submit" class="rbf-btn" data-serves-save="${id}" aria-label="Save your number for ${title}">Save</button>
                   ${r.estimate ? `<button type="button" class="rbf-btn rbf-btn-quiet" data-serves-forget="${id}" aria-label="Forget your number for ${title}">Forget</button>` : ''}
                 </span>
-                ${wrong ? `<p class="rbf-serves-error" id="${base}-error" role="alert">${esc(error.message ?? ESTIMATE_ERROR)}</p>` : ''}
+                ${wrong ? `<p class="rbf-serves-error" id="${base}-error"${error.told ? '' : ' role="alert"'}>${esc(error.message ?? ESTIMATE_ERROR)}</p>` : ''}
               </form>
             </li>`;
           }).join('')}
@@ -328,7 +328,7 @@ export function mount(el, options = {}) {
   let pantry = null;
   let pantryOpen = false;
   let estimates = null; // your numbers: { recipeId: portions }
-  let estimateError = null; // { id, typed }: shown with the next redraw only
+  let estimateError = null; // { id, typed, message, told }: stays until that number is saved or forgotten
   const estimatesAt = () => ({ key: opts.estimatesKey, storage: opts.storage });
   const loadPurchaseState = () => {
     profile ??= normalizeProfile(opts.profile ?? readHousehold({ key: opts.householdKey, storage: opts.storage }));
@@ -340,7 +340,8 @@ export function mount(el, options = {}) {
     loadPurchaseState();
     purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
     el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
-    estimateError = null;
+    // A redraw (another tab, the household) leaves the error at its field, but only the first draw is an alert.
+    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id) ? { ...estimateError, told: true } : null;
   };
   // The numbers to change: what storage holds now (another tab may have written), unless storage has not kept ours.
   const currentEstimates = () => (loadPurchaseState(), opts.persist && !lost.has('estimates') ? readEstimates(estimatesAt()) : estimates);
@@ -441,7 +442,8 @@ export function mount(el, options = {}) {
       else pantryChips().find((b) => b.dataset.pantryRemove === key)?.focus();
     },
     restoreEstimate(id, value) { // purchase option
-      setEstimates(undoEstimate(currentEstimates(), id, value));
+      if (estimateError?.id === id) estimateError = null;
+      sending(`serves-${id}`, () => setEstimates(undoEstimate(currentEstimates(), id, value)));
       focusServes('forget', id);
     },
   };
@@ -481,6 +483,7 @@ export function mount(el, options = {}) {
   // and is shown at the field.
   const titleOf = (id) => recipes.find((r) => r?.id === id)?.title ?? id;
   const forgetEstimate = (id) => {
+    if (estimateError?.id === id) estimateError = null;
     const before = currentEstimates();
     if (!Object.hasOwn(before, id)) {
       // Nothing to forget (an empty field, or another tab removed it): show what is stored; focus stays on the field.
@@ -513,7 +516,8 @@ export function mount(el, options = {}) {
       focusServes('input', id);
       return;
     }
-    // What storage would hold: an id it cannot use is refused, and at the cap the newest number is the one cut. Numbers of
+    if (estimateError?.id === id) estimateError = null;
+    // What storage would hold: an id it cannot use is refused, and at the cap so is a new number. Numbers of
     // recipes no longer in the bank go first; only what is really kept is announced as saved.
     const current = currentEstimates();
     const kept = (from) => normalizeEstimates(setEstimate(from, id, portions));
@@ -545,7 +549,9 @@ export function mount(el, options = {}) {
     // ---- purchase option: Forget your number, pantry chips, reset and print ----
     const forget = e.target.closest('[data-serves-forget]');
     if (forget) {
-      forgetEstimate(forget.dataset.servesForget);
+      // On Safari a tap on a button leaves the focus in the field: what was typed there goes with the number.
+      const id = forget.dataset.servesForget;
+      sending(`serves-${id}`, () => forgetEstimate(id));
       return;
     }
     const remove = e.target.closest('[data-pantry-remove]');
