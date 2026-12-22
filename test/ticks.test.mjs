@@ -366,6 +366,11 @@ test('a stale click on Untick all with nothing ticked changes nothing and offers
   pressUntick(el);
   assert.equal(offers.length, 0);
   assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
+  // Bought for one of two meals: the key shows open, so there is nothing to untick either.
+  writePlan({ items: [{ recipe: 'pasta', day: 'mon', id: 'a1' }, { recipe: 'nuggets', day: 'tue', id: 'z9' }] }, { storage });
+  pressUntick(el);
+  assert.equal(offers.length, 0);
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
   shop.destroy();
 });
 

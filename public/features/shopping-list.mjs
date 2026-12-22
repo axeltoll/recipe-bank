@@ -16,8 +16,8 @@
 // With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
 
 import {
-  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, pruneTicks, SPARE_MEALS,
-  mergeTicks, mealIdsNeeding, undoListChange,
+  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, ticksOf, pruneTicks,
+  SPARE_MEALS, mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
@@ -301,6 +301,7 @@ export function mount(el, options = {}) {
       ticks = pruneTicks(ticks, [...seenMeals, ...plan.items.map(mealId), ...stored.map(mealId)], SPARE_MEALS);
     }
     checked = derive();
+    box.checked = checked.has(key); // a tick that could not be kept does not show
     box.closest('.rbf-item')?.classList.toggle('rbf-done', checked.has(key));
     const shown = purchase ?? list; // purchase option: count what is on screen
     const done = shown.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
@@ -374,12 +375,15 @@ export function mount(el, options = {}) {
 
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
-      const before = currentTicks();
-      ticks = follow ? {} : untickMeals(before, plan.items.map(mealId));
+      // Only the meals on this list: another tab's meal, or a cleared week whose Undo is open, keeps its ticks.
+      const ids = plan.items.map(mealId);
+      const now = currentTicks();
+      if (!tickedKeys(plan, recipes, now).size) return; // a stale click: the button is hidden with nothing ticked
+      ticks = untickMeals(now, ids);
       render();
       saveTicks();
       focusOn('input[data-key]'); // the button just pressed is hidden now
-      if (Object.keys(before).length) offerUndoTicks(before);
+      offerUndoTicks(ticksOf(now, ids));
       return;
     }
     // ---- purchase option: pantry chips, reset and print ----
