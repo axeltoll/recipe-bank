@@ -809,6 +809,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .form-error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
 .form-error:empty { display: none; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
+/* Room for "Looking up the title…", its longest words, so the button keeps its width while it waits. */
+#add-submit { min-width: 13rem; }
 .modal .switch { margin-top: 0; font-weight: 500; }
 .modal .switch input { width: 22px; min-height: 0; padding: 0; flex: none; }
 

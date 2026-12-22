@@ -1,8 +1,9 @@
 # Button interactions
 
 Status: **P1 is built** (Copied, gray with a reason, Undo): `lib/press.mjs`, `public/ui/press.js` and
-`site/js/copy.js`. The owner approved it on 10 Dec 2026. P2 and P3 are not approved: no code for them until the owner
-asks.
+`site/js/copy.js`. The owner approved it on 10 Dec 2026. Of P2 the
+staged words on Add to queue are built (13). The rest of P2, and P3, are not approved: no code for them until the
+owner asks.
 
 A review of 14 button interaction patterns (spinner then check, hold to fill, slide to confirm, shake on error, heart
 pop, grows to screen, "Copied", disabled with a reason, plus menu, bouncy switch, frosted glass, undo instead of
@@ -30,7 +31,7 @@ This section is the picture before P1 was built.
 ### Controls that matter, and their gaps then
 
 P1 closed the gaps about copying, missing Undo and a gray button without a reason. The waits (Add to queue, the offline
-switch, pack Import) are still as described; they belong to P2.
+switch, pack Import) are still as described and belong to P2, except that Add to queue now says what it waits for (13).
 
 | Screen | Control | What it does | Gap |
 |---|---|---|---|
@@ -60,8 +61,8 @@ irreversible high-cost action (nothing is paid, published or deployed from the a
 | 7 | Says "Copied" | **P1** | Every copy action in the app (recipe Copy list, Copy request, Plan Copy list, packs Copy link, editor Copy JSON) and on the website (docs Copy, showcase Copy shopping list) | One behaviour everywhere: the button itself turns to "✓ Copied" for 1.2 s and never gets narrower, one polite announcement, and on a blocked clipboard a selected text box beside the button instead of `window.prompt` |
 | 8 | Says why it's gray | **P1** | Scaler "Fewer" at 1 ("Already at 1 serving"), home Clear all ("No filters are on"), editor ▶ ("Add a time like 1:23 to this step"), packs Import with none chosen ("Tick at least one recipe") | `aria-disabled` + `aria-describedby` instead of native `disabled`: the button stays focusable, and a tap shows the reason. The scaler also needs to put focus back on the new Fewer or More button after its redraw; `aria-disabled` alone does not do that |
 | 12 | Undo instead of "Are you sure?" | **P1** | Queue Remove; Plan Clear week, meal Remove, Untick all, pantry Reset and ✕; recipe Untick all; household shop Remove and Import shops; editor Remove nutrition (into the existing editor Undo) | One tap no longer loses a week plan or a queued video. A toast with **Undo** for 6 s (paused while hovered or focused; Ctrl+Z / ⌘Z while it shows) |
-| 1 | Spinner, then check | **P2** | Add to queue, editor Save, packs Import | Keeps today's lock and "Adding…"; adds a short ✓ on success before the dialog closes or the page moves. Save and Import follow the full Pending rule (`aria-busy` and a changed label on the button). Cancel keeps abandoning the attempt as today. No idempotency key: the server already refuses repeats |
-| 13 | Real progress (staged, not a percentage) | **P2** | Add to queue: "Checking the link…", then "Looking up the title…", with seconds elapsed; the offline switch: "Saving N of M files" if the service worker can count them, else a staged label | The 8-second wait says what it is doing. No fake percentage anywhere |
+| 1 | Spinner, then check | **P2** | Add to queue, editor Save, packs Import | Keeps today's lock and words (13); adds a short ✓ on success before the dialog closes or the page moves. Save and Import follow the full Pending rule (`aria-busy` and a changed label on the button). Cancel keeps abandoning the attempt as today. No idempotency key: the server already refuses repeats |
+| 13 | Real progress (staged, not a percentage) | **P2** | Add to queue: "Checking the link…", then "Looking up the title…", with seconds elapsed. **Built, without the seconds** (`addingText` in `lib/video.mjs`): the server answers once, at the end, so the words come from the link. A short link says "Checking the link…", and after 3 s "Looking up the title…" where the platform has a title lookup (YouTube, TikTok, Pinterest, X); a full link of those four says "Looking up the title…" at once; Facebook, Instagram and web pages say "Adding…". The words change at most once, the timer stops on an answer, an error and Cancel, and the button is wide enough for its longest words from the start. Not built, the offline switch: "Saving N of M files" if the service worker can count them, else a staged label | The 8-second wait says what it is doing. No fake percentage anywhere |
 | 10 | Bouncy switch | **P2** | Offline switch, cook mode Keep screen on, the Add dialog's "It's a web page" box (made a real `role="switch"`) | A pending state while the offline copy is saved or removed; a short slide (`--dur-2`); full-row 44 px target (already) |
 | 4 | Shake on error | **P3** | Add dialog on an unsupported link; editor Save with problems left | Draws the eye to the error that is already shown inline; off under reduced motion |
 | 6 | Grows to screen | **P3** | Home card → recipe page, through the browser's View Transitions where supported, plain cut otherwise | Continuity from the grid to the recipe; nothing breaks without it |

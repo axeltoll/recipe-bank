@@ -216,7 +216,7 @@ One design per state, in the dashboard and in every feature module:
 | **Empty** | Muted text. When it is the whole content of an area it sits centred in a dashed `--line-strong` box (`.state`, the shopping list, the shop ledger); inside a card that has other content (a day with nothing planned) the card itself is dashed. One sentence, and one action if there is one. |
 | **Error** | `--danger` text on `--danger-soft` with a 4 px `--danger` left edge, `role="alert"`. A field error (the shopping list's "How many adult portions" field) sits under the field, which gets `aria-invalid` and a `--danger` border and is described by the message; feature modules reach the colours as `--rbf-danger` and `--rbf-danger-soft`. Form problems that block a save (the editor) use the same block in warn colours with a heading, and turn to the ok colours when the form is ready. |
 | **Status** | One muted `--text-sm` line with `role="status"` ("Saved on this device", "3 of 12 ticked"). |
-| **Pending** | The button is disabled with `aria-busy` and a changed label ("Adding…", "Importing…"). |
+| **Pending** | The button is disabled with `aria-busy` and a changed label ("Looking up the title…", "Importing…"). The words say what is waited for, change at most once, and the button does not change its width. |
 
 Where they appear:
 

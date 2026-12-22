@@ -1,7 +1,7 @@
 // The "Add video" dialog. On the local server it queues the video; on the static copy it copies a request instead.
 // Supported sources come from the PLATFORMS table in /lib/video.mjs. Other HTTPS pages are accepted only while
 // the "web page" box is ticked (allowWeb), and are labelled as a page to check rather than a verified video.
-import { parseVideoUrl } from '/lib/video.mjs';
+import { parseVideoUrl, addingText, RESOLVE_MS } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
@@ -52,7 +52,9 @@ export function setupAdd({ rerender, reload }) {
   // The request itself keeps running: the server may already have queued the video, and a 201 still
   // joins the queue and the queue section of the home page.
   let attempt = 0;
+  let words; // the timer that changes the busy button's words
   const resetSubmit = () => {
+    clearTimeout(words);
     submit.disabled = false;
     submit.removeAttribute('aria-busy');
     endCopied(submit);
@@ -94,18 +96,21 @@ export function setupAdd({ rerender, reload }) {
     const token = ++attempt;
     submit.disabled = true;
     submit.setAttribute('aria-busy', 'true');
-    submit.textContent = 'Adding…';
+    submit.textContent = addingText(video);
     const payload = { url: url.value, note: $('#add-note').value, ...(web.checked ? { allowWeb: true } : {}) };
     try {
       // This video, removed a moment ago, is still on the server while Undo is open: finish that first.
       const removal = finishRemoval(video);
       if (removal) await removal;
       if (!current(token)) return; // cancelled meanwhile: nothing has been asked of the server yet
+      const later = addingText(video, RESOLVE_MS);
+      if (later !== addingText(video)) words = setTimeout(() => { submit.textContent = later; }, RESOLVE_MS);
       const res = await fetch('/api/queue', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (token === attempt) clearTimeout(words); // answered: a reload below may take a while longer
       const body = await res.json();
       if (res.status === 201 && body.entry) {
         addQueued(body.entry);
