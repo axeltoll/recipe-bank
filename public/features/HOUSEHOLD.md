@@ -16,7 +16,7 @@ budgetUI.destroy();
 
 Each `mount(element, options = {})` renders only inside its container and returns `destroy()` to remove its listeners and markup. Household accepts `profile` as an optional initial override. Budget accepts `household`, `today` (`YYYY-MM-DD`), `locale` (Intl locale), `householdElement` to listen for profile changes, and `undoToast(label, { undo })`. It also returns `setHousehold(profile)` for explicit integration. Mount the household first if supplying a saved profile yourself, and pass that same profile to budget. No stylesheet or dashboard script is imported by the modules.
 
-Both accept `storage`, a Storage-compatible object for embedding/tests; `storage: null` explicitly disables persistence. Otherwise they access localStorage lazily inside try/catch. Missing storage, security errors, corrupt JSON and quota failures leave forms usable in memory and show a notice. Keys:
+Both accept `storage`, a Storage-compatible object for embedding/tests; `storage: null` explicitly disables persistence. Otherwise they access localStorage lazily inside try/catch. Missing storage, security errors and quota failures leave forms usable in memory and show a notice. Saved text that is not JSON (`readStoredState()` in `shared.mjs` reports it as `damaged`, apart from `unavailable`) is kept as it is: the module never writes that key while it is open, changes last for this visit only, and the notice says the saved data could not be read and is kept. Keys:
 
 - `recipe-bank:household`: the normalized profile.
 - `recipe-bank:budget`: `{ budget, shops }`, written together when settings or shops change.

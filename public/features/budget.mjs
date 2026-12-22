@@ -1,8 +1,8 @@
 import { validateBudget, validateShop, readAmount, withAmountProblem, summary, formatMoney, isDate, toMinor, exportShopsCsv, importShopsCsv,
   undoShopRemoval, undoShopImport } from '../../lib/budget.mjs';
 import { normalizeProfile, defaultProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, storageFor, readStored, writeStored, emit, renderNotice, localToday,
-  refuseField, allowResubmit, keepTyped } from './shared.mjs';
+import { esc, selected, field, numberField, storageFor, readStored, readStoredState, writeStored, emit, renderNotice, localToday,
+  refuseField, allowResubmit, keepTyped, DAMAGED_NOTICE } from './shared.mjs';
 import { HOUSEHOLD_KEY } from './household.mjs';
 
 export const BUDGET_KEY = 'recipe-bank:budget';
@@ -92,12 +92,14 @@ const live = new Set(); // the mounted budgets: an undo can come after the one i
  */
 export function mount(element, options = {}) {
   const storage = storageFor(options);
-  const stored = readStored(storage, BUDGET_KEY, { budget: defaultBudget(), shops: [] });
+  const stored = readStoredState(storage, BUDGET_KEY, { budget: defaultBudget(), shops: [] });
   const input = stored.value;
   let budget = readBudget(input);
   let shops = readShops(input);
   let household = normalizeProfile(options.household ?? readStored(storage, HOUSEHOLD_KEY, defaultProfile()).value);
-  let available = stored.available;
+  let available = stored.state === 'ok';
+  // Saved text that cannot be read is kept as it is: nothing is written over it, and changes last for this visit.
+  const damaged = stored.state === 'damaged';
   const repaired = validateBudget(input?.budget).length || !Array.isArray(input?.shops) || shops.length !== input.shops.length;
   let message = repaired ? 'Some saved data was invalid and was skipped. Review your settings before saving.' : '';
   // Read the date at every render: a tab left open past midnight (or a Sunday night) moves on to the
@@ -105,10 +107,11 @@ export function mount(element, options = {}) {
   const today = () => (isDate(options.today) ? options.today : localToday());
   const render = () => {
     element.innerHTML = renderBudget(budget, shops, { household, today: today(), locale: options.locale,
-      message: message || (available ? 'Saved only on this device when you press Save or add a shop.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
+      message: message || (damaged ? DAMAGED_NOTICE
+        : available ? 'Saved only on this device when you press Save or add a shop.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
   };
   const changed = () => {
-    available = writeStored(storage, BUDGET_KEY, { budget, shops });
+    if (!damaged) available = writeStored(storage, BUDGET_KEY, { budget, shops });
     message = available ? 'Saved on this device.' : '';
     render();
     let report = null;

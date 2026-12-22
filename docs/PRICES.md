@@ -22,7 +22,7 @@ A source is turned into a **snapshot** and checked by `normalizeSnapshot()`. Any
 | `id` | yes | Lowercase letters, digits and dashes, unique per source (`shop-a`). |
 | `name` | yes | What the user sees, at most 80 characters. |
 | `currency` | yes | ISO 4217 code (`SEK`, `EUR`). Prices are never converted. A shop in another currency than the one compared stays in the comparison with those lines in its `missing` list, so it leaves no line common to every shop and there is no `cheapest`. Leave it out of `providers` to compare the others. |
-| `lastUpdated` | yes | When the shop's prices were valid, as an ISO date or date-time with a time zone. Prices without a date are not shown. |
+| `lastUpdated` | yes | When the shop's prices were valid, as an ISO date or date-time with a time zone. Prices without a date are not shown, and a date that is not on the calendar (`2026-02-30`) is refused, not moved to the next month. |
 | `expires` | no | When the shop says these prices end (an offer period). The cache stops using them then. |
 | `source` | yes | `official-api`, `offer-feed`, or `example` for made-up data. |
 | `prices[]` | yes | Rows of `{ key, unit, per, minor, offer }`, as below. |
@@ -30,7 +30,7 @@ A source is turned into a **snapshot** and checked by `normalizeSnapshot()`. Any
 A price row:
 
 - `key`: the ingredient key as recipes use it (`chicken`, `coconut milk`); see CLAUDE.md for how keys are chosen. Mapping a shop's product names to keys is the provider's job and should be checked by a person, not guessed.
-- `unit` and `per`: what the price is for, for example `{ unit: 'kg', per: 1 }`, `{ unit: 'g', per: 500 }`, `{ unit: 'each', per: 12 }` or `{ unit: 'can' }`. Units use the same reader as purchase amounts (`unitKey()` in `lib/purchase.mjs`). Exact metric relations are applied (kg to g, l to ml, lb to oz) and nothing else, so a price per kg never prices an amount in cups.
+- `unit` and `per`: what the price is for, for example `{ unit: 'kg', per: 1 }`, `{ unit: 'g', per: 500 }`, `{ unit: 'each', per: 12 }` or `{ unit: 'can' }`. Units use the same reader as purchase amounts (`unitKey()` in `lib/purchase.mjs`). The unit holds no number: `{ unit: '½ kg' }` or `{ unit: '500 g' }` is refused; write `{ unit: 'kg', per: 0.5 }` or `{ unit: 'g', per: 500 }`. Exact metric relations are applied (kg to g, l to ml, lb to oz) and nothing else, so a price per kg never prices an amount in cups.
 - `minor`: the price in minor units (öre, cents), a whole number.
 - `offer`: the shop's own offer text, if any (`"2 for 30"`), shown as is. Multi-buy rules are not applied to the total.
 
