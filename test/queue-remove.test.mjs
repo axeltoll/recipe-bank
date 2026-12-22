@@ -12,7 +12,7 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const bar = installUndoBar(dom);
-const { state, finishRemoval, renderStats } = await import('../public/ui/core.js');
+const { state, addQueued, readQueue, finishRemoval, renderStats } = await import('../public/ui/core.js');
 const { renderQueued } = await import('../public/ui/queue.js');
 const { renderHome, renderQueue } = await import('../public/ui/home.js');
 const { setupAdd } = await import('../public/ui/add.js');
@@ -154,6 +154,17 @@ test('reading the queue again does not bring a removed entry back, before or aft
   state.queue = [entry('e2'), entry('e3')];
   bar.press();
   assert.deepEqual(ids(), ['e2', 'e3'], 'Undo after a reload keeps the place in the new list');
+});
+
+test('a video added and removed on this page: Undo brings it back, also after an answer that never had it was drawn', (t) => {
+  start(t, entry('g1'));
+  addQueued(entry('g2'));
+  const page = home();
+  page.remove('g2');
+  readQueue([entry('g1')], Date.now() - 1000); // Show, with an answer asked for before the add
+  assert.deepEqual(ids(), ['g1']);
+  bar.press();
+  assert.deepEqual(ids(), ['g1', 'g2']);
 });
 
 test('a failed DELETE puts the entry back and says so; 404 means it is already gone', async (t) => {

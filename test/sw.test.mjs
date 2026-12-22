@@ -519,10 +519,10 @@ test('install stores the data stamped too', async () => {
   assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
 });
 
-test('the worker is v17 or later and caches the saved-copy files and the maskable icon', () => {
+test('the worker is v25 or later and caches the saved-copy files and the maskable icon', () => {
   const { api } = loadWorker();
-  // v17 brought the maskable icon into the shell; later merges bump it further, so this asks for v17 or later.
-  assert.ok(Number(api.VERSION.slice(1)) >= 17, `the worker is v17 or later, not ${api.VERSION}`);
+  // v25 brought the maskable icon into the shell; later merges bump it further, so this asks for v25 or later.
+  assert.ok(Number(api.VERSION.slice(1)) >= 25, `the worker is v25 or later, not ${api.VERSION}`);
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
   assert.ok(api.SHELL.includes('/icon-maskable.svg'));
 });
@@ -652,10 +652,10 @@ test('cache first: a file missing from the copy still reaches the page when the 
 
 // ---------- review, 14 Dec (R-O1, R-O3) ----------
 
-// A verdict on the server's version may only stand for a file whose own fetch began before that check began. Reused
+// A verdict on the server's version may only stand for a file whose answer was there before that check began. Reused
 // for a fixed time, a release that went live in between was stored in the older copy. Files one page load fetches
 // together still share one check.
-test('a version check is reused only for files fetched before it began', async () => {
+test('a version check is reused only for files that arrived before it began', async () => {
   let worker = source;
   let checks = 0;
   let gate = null;
@@ -695,6 +695,50 @@ test('a version check is reused only for files fetched before it began', async (
   for (const event of batch) { await event.responded; await Promise.all(event.waiting); }
   assert.deepEqual(puts.slice(1).sort(), ['/lib/nav.mjs', '/lib/video.mjs']);
   assert.equal(checks, 3, 'files fetched together share one check');
+});
+
+// Two files asked for together, one of them slow: the check started by the quick one says nothing about the slow one.
+test('a file that was asked for before a release and arrives after it is not stored in the older copy', async () => {
+  let worker = source;
+  let checks = 0;
+  const gates = {};
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') { checks += 1; return new Response(worker); }
+    await new Promise((resolve) => { gates[path] = resolve; });
+    return new Response(`FRESH ${path}`);
+  };
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(new URL(req).pathname); } }),
+  };
+  const { listeners } = loadWorker({ fetch: network, caches });
+  const quick = dispatchFetch(listeners, 'GET', '/app.js');
+  const slow = dispatchFetch(listeners, 'GET', '/lib/saved-copy.mjs');
+  while (Object.keys(gates).length < 2) await new Promise((resolve) => setImmediate(resolve));
+  gates['/app.js']();
+  await Promise.all(quick.waiting);
+  assert.deepEqual(puts, ['/app.js']);
+  worker = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'"); // a release goes live
+  gates['/lib/saved-copy.mjs']();
+  await Promise.all(slow.waiting);
+  assert.equal(checks, 2, 'the slow file is checked again');
+  assert.deepEqual(puts, ['/app.js'], 'no mix of two versions');
+});
+
+// The page compares the stamp with the time it asked, and with the time a video was added: what the server says it
+// says about the moment of the question, not about the moment its answer is stored.
+test('a stored answer is stamped with the time it was asked for', async () => {
+  const cache = orderedCache();
+  let asked;
+  const { listeners } = loadWorker({
+    fetch: async () => { asked = Date.now(); await new Promise((resolve) => setTimeout(resolve, 40)); return live({ queue: [] }); },
+    caches: cache.caches,
+  });
+  await dispatchFetch(listeners, 'GET', '/api/queue').responded;
+  const stamp = Date.parse(cache.cache.entries[0][1].headers.get('x-rb-saved'));
+  assert.ok(stamp <= asked, `stamped ${stamp - asked} ms after it was asked`);
 });
 
 // A file missing from the copy is the page's answer. It must not wait for the version check, which has no time limit.
