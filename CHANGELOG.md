@@ -71,6 +71,11 @@ Fixes from the review of 0.2.0.
   keys keep working after a control goes away. After a recipe is edited, cook mode opens at a step that skips nothing:
   it may show one again, where it could jump over one before. A running timer stays with its own step; when that step
   is gone it still runs at the foot of cook mode, and rings.
+- **Timers survive a reload.** A kitchen timer is saved as the moment it ends, so a reload or a restart of the page
+  keeps it running with the right time left. One that ended while the page was closed is told once, without sound
+  ("Pasta Bake, step 2: 35 min ended 10 min ago") and stays in the new timer tray in the header until it is tapped or a
+  day has passed. Two open tabs share the timers and only one of them rings. At most 20 timers, none more than 7 days
+  ahead. The page says that a timer rings only while it is open on the screen.
 - **Ticked ingredients.** A tick stays with its ingredient when the recipe is edited; before, it could move to another
   one. An ingredient whose name, amount or note changed has to be ticked again. Ticks made before this version are gone.
 - **Accessibility.** A long step in cook mode scrolls with the arrow keys and starts at its first line, also at 400% zoom.

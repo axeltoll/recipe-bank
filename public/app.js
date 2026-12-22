@@ -5,7 +5,7 @@ import { parseRoute } from '/lib/nav.mjs';
 import { sortRecipes } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
-  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters,
+  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers,
 } from './ui/core.js';
 import { renderHome, refresh, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
@@ -158,6 +158,7 @@ function route() {
   }
   current = next;
   emit('view', { ...detail, root: view });
+  paintTimers(); // the header chips name their recipe unless its own page is on screen
 }
 
 /** Re-read recipes and queue (after a feature wrote a recipe file) and update the header count. */
@@ -242,6 +243,7 @@ async function boot() {
     restoreFilters();
     await installFeatures();
   }
+  restoreTimers(); // the saved kitchen timers, now that the recipes are known
   booted = true;
   emit('ready', { rb });
   route();

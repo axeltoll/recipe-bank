@@ -1,5 +1,9 @@
 // Shared state and small DOM helpers for the dashboard views. Everything testable without a DOM lives in /lib/.
 import { esc, mmss, statsLine, durations } from '/lib/format.mjs';
+import {
+  TIMERS_KEY, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
+  orderTimers, pruneTimers, refusalMessage,
+} from '/lib/timers.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute, queueHash } from '/lib/nav.mjs';
@@ -202,11 +206,13 @@ export function finishRemoval(video) {
 
 // ---------- kitchen timers ----------
 // A step that states a duration in figures gets a chip (timerChips; the parsing is durations() in /lib/format.mjs).
-// Timers live in memory only: they keep running across views and in cook mode, and end with a reload.
+// A timer is kept in memory and saved under rb:timers as the moment it ends (lib/timers.mjs), so a reload, a closed tab
+// or a sleeping phone does not stop it; restoreTimers() brings it back at boot, once the recipes are loaded.
 // Every chip with the same key shows the same timer, so the recipe page and cook mode stay in step.
-const timers = new Map(); // key → { ends, label, where, done }
+const timers = new Map(); // key → { ends, label, where, title, done, late, unsaved? }
 let timerTick = null;
 let audio = null;
+let restored = false;
 
 /**
  * Timer chips for the durations a step states. `scope` makes the keys unique ("<recipe id>:<name of the step>",
@@ -218,20 +224,104 @@ export function timerChips(scope, text, where = '') {
     `<button type="button" class="timer" data-timer="${esc(`${scope}:${i}`)}" data-seconds="${d.seconds}" data-label="${esc(d.label)}" data-where="${esc(where)}" data-state="idle">${icon('timer')}<span class="sr-only" data-timer-say>Start a timer: </span><span data-timer-text>${esc(d.label)}</span></button>`).join('');
 }
 
+/** Said once under the steps that have a timer, and in cook mode: the browser rings nothing for a page that is not open. */
+export const TIMER_NOTE = 'A timer rings only while this page is open on the screen.';
+
 const TIMER_SAY = { idle: 'Start a timer: ', running: 'Stop the timer. Time left: ', done: 'Timer finished. Clear it: ' };
 
 /** True while a timer counts down. */
 export const timersRunning = () => [...timers.values()].some((t) => !t.done);
 
-/** The step a timer is for, and its recipe too unless that one is on screen: two can be on the stove at once. */
-function timerPlace(key, where) {
+/** A timer's recipe title (a recipe that is gone keeps the title it was started with) and its step, as the step is numbered now. */
+function timerSite(key, where) {
   const id = key.slice(0, key.indexOf(':'));
-  const route = parseRoute(location.hash);
   const r = state.recipes.find((x) => x.id === id);
-  const title = route.name === 'recipe' && route.id === id ? '' : r?.title;
   // The step's number in the recipe as it is now; a step that is no longer there keeps the one it had.
   const n = r ? stepNames(r).indexOf(key.slice(id.length + 1, key.lastIndexOf(':'))) : -1;
-  return [title, n < 0 ? where : where.replace(/\d+$/, n + 1)].filter(Boolean).join(' · ');
+  return { id, title: r?.title ?? timers.get(key)?.title ?? '', step: n < 0 ? where : where.replace(/\d+$/, n + 1) };
+}
+
+/** The step a timer is for, and its recipe too unless that one is on screen: two can be on the stove at once. */
+function timerPlace(key, where) {
+  const { id, title, step } = timerSite(key, where);
+  const route = parseRoute(location.hash);
+  return [route.name === 'recipe' && route.id === id ? '' : title, step].filter(Boolean).join(' · ');
+}
+
+// ---------- saving ----------
+// Storage may be blocked or damaged, and another tab may write to it: it is read afresh before every change, and a
+// failed save never stops a timer.
+
+/** The stored list, [] when nothing or something damaged is there, or null when storage cannot be read at all. */
+function savedTimers() {
+  try {
+    const raw = localStorage.getItem(TIMERS_KEY);
+    if (raw == null) return [];
+    try { return JSON.parse(raw); } catch { return []; }
+  } catch {
+    return null;
+  }
+}
+
+/** The stored list for a claim: [] when nothing is stored, null when storage is blocked or its text is damaged. */
+function claimableTimers() {
+  try {
+    const text = localStorage.getItem(TIMERS_KEY);
+    if (text == null) return [];
+    const raw = JSON.parse(text);
+    return Array.isArray(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveTimers(list) {
+  try {
+    localStorage.setItem(TIMERS_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Memory follows the stored list (a timer that could not be saved stays besides). */
+function adoptTimers(list, now = Date.now()) {
+  const next = mergeTimers(timers, readTimers(list, now));
+  timers.clear();
+  for (const [k, t] of next) timers.set(k, t);
+}
+
+/** Start (`t` given) or clear (null) one timer, in storage and in memory. Returns why it was refused, or null. */
+function commitTimer(key, t) {
+  const now = Date.now();
+  const raw = savedTimers();
+  const base = raw == null ? serializeTimers(timers) : serializeTimers(mergeTimers(timers, readTimers(raw, now)));
+  const { list, refused } = changeTimers(base, key, t, now);
+  if (refused) return refused;
+  if (raw != null && saveTimers(list)) {
+    // A cleared timer leaves memory first: one that could not be saved before would otherwise be merged back.
+    if (t == null) timers.delete(key);
+    adoptTimers(list, now);
+  } else {
+    const kept = readTimers(list, now).get(key);
+    if (kept) timers.set(key, { ...kept, unsaved: true });
+    else timers.delete(key);
+  }
+  return null;
+}
+
+/**
+ * Write "told" for a timer's end. True for the one page that wrote it first: only that one rings. A timer that is no
+ * longer in readable storage was cancelled or pruned by another tab: it does not ring, and leaves this page too.
+ */
+function claimEnding(key, late) {
+  if (timers.get(key)?.unsaved) return true; // it could not be saved: only this page knows it
+  const raw = claimableTimers();
+  if (raw == null) return true; // storage is blocked or damaged: nobody else can tell
+  const { list, won } = claimEnd(raw, key, Date.now(), late);
+  if (won) saveTimers(list);
+  else if (!readTimers(raw).has(key)) timers.delete(key); // gone elsewhere, not just told elsewhere
+  return won;
 }
 
 function setText(el, text) {
@@ -243,29 +333,48 @@ export function paintTimers(now = Date.now()) {
   // A tray lists the timers whose own chip is not on screen with it (another step in cook mode; the page
   // under the cook dialog does not count).
   for (const tray of $$('[data-timer-tray]')) {
-    const around = tray.closest('dialog') ?? document;
-    const shown = new Set($$('[data-timer]', around).filter((el) => !el.closest('[data-timer-tray]')).map((el) => el.dataset.timer));
-    const keys = [...timers.keys()].filter((k) => !shown.has(k));
+    let keys;
+    if (tray.dataset.headTimers !== undefined) {
+      keys = orderTimers(timers, now); // the header lists every timer, wherever its chip is
+    } else {
+      const around = tray.closest('dialog') ?? document;
+      const shown = new Set($$('[data-timer]', around).filter((el) => !el.closest('[data-timer-tray]')).map((el) => el.dataset.timer));
+      keys = [...timers.keys()].filter((k) => !shown.has(k));
+    }
     if (tray.dataset.keys === keys.join('|')) continue;
     tray.dataset.keys = keys.join('|');
     const focused = tray.contains(document.activeElement) ? document.activeElement.dataset.timer : null;
     tray.innerHTML = keys.map((k) => {
       const t = timers.get(k);
-      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span></button>`;
+      // The header chip puts the time first and lets the place shorten (CSS), so the time is never the part that is cut.
+      const place = tray.dataset.headTimers !== undefined ? '<span class="timer-place" data-timer-place></span>' : '';
+      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span>${place}</button>`;
     }).join('');
     // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
-    if (focused != null) ($$('[data-timer]', tray).find((el) => el.dataset.timer === focused) ?? $('#cook-next'))?.focus();
+    if (focused != null) {
+      const kept = $$('[data-timer]', tray).find((el) => el.dataset.timer === focused);
+      if (kept) kept.focus();
+      else if (tray.closest('dialog')) $('#cook-next')?.focus();
+      else view.focus({ preventScroll: true }); // a plain focus() would scroll the page to the top
+    }
   }
   for (const el of $$('[data-timer]')) {
     const t = timers.get(el.dataset.timer);
     const state = !t ? 'idle' : t.done ? 'done' : 'running';
     const left = t ? Math.max(0, Math.ceil((t.ends - now) / 1000)) : 0;
-    const place = el.closest('[data-timer-tray]') ? timerPlace(el.dataset.timer, el.dataset.where) : '';
-    const prefix = place ? `${place} · ` : '';
+    const tray = el.closest('[data-timer-tray]');
+    const place = tray ? timerPlace(el.dataset.timer, el.dataset.where) : '';
+    const time = state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`;
     el.dataset.state = state;
     setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state]);
-    setText(el.querySelector('[data-timer-text]'),
-      prefix + (state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`));
+    if (tray?.dataset.headTimers !== undefined) {
+      // Header: "34:56 · Pasta Bake · step 2", the place last and shortened by CSS; the text stays whole for a screen reader.
+      setText(el.querySelector('[data-timer-text]'), time);
+      // The leading space keeps time and place apart for a screen reader; CSS drops it at the start of the span.
+      setText(el.querySelector('[data-timer-place]'), place ? ` · ${place.replace(/(^|· )Step /, '$1step ')}` : '');
+    } else {
+      setText(el.querySelector('[data-timer-text]'), (place ? `${place} · ` : '') + time);
+    }
   }
 }
 
@@ -313,9 +422,13 @@ function timersDone(ended) {
 
 function tickTimers() {
   const now = Date.now();
-  const ended = [...timers].filter(([, t]) => !t.done && now >= t.ends);
+  const kept = pruneTimers(timers, now);
+  for (const k of [...timers.keys()]) if (!kept.has(k)) timers.delete(k);
+  // Read again before ringing: of two tabs, the one that writes "told" first rings.
+  const ended = lateTimers(timers, now).map((k) => [k, timers.get(k)]);
   for (const [, t] of ended) t.done = true;
-  if (ended.length) timersDone(ended);
+  const rings = ended.filter(([k]) => claimEnding(k, false));
+  if (rings.length) timersDone(rings);
   paintTimers(now);
   const running = timersRunning();
   if (running && timerTick == null) timerTick = setInterval(tickTimers, 500);
@@ -325,17 +438,73 @@ function tickTimers() {
   }
 }
 
+/** "Step 3" reads "step 3" after a recipe title; a part's name ("Sauce, step 3") stays as it is. */
+const lowerFirst = (s) => s.replace(/^Step /, 'step ');
+
+/**
+ * Bring the saved timers back, once, in boot after the recipes are loaded (so a title and a step number can be named).
+ * A timer that ended while the page was closed is told here, once, without sound: "Pasta Bake, step 2: 35 min ended 10
+ * min ago". It stays in the header until it is tapped, or a day after its end.
+ */
+export function restoreTimers() {
+  if (restored) return;
+  restored = true;
+  const now = Date.now();
+  const raw = savedTimers();
+  if (raw == null) return;
+  adoptTimers(raw, now);
+  const told = lateTimers(timers, now).filter((k) => {
+    const t = timers.get(k);
+    t.done = true;
+    t.late = true;
+    return claimEnding(k, true);
+  });
+  if (told.length) {
+    const message = told.map((k) => {
+      const t = timers.get(k);
+      const { title, step } = timerSite(k, t.where);
+      const place = title ? `${title}${step ? `, ${lowerFirst(step)}` : ''}` : step;
+      return lateMessage(place, t.label, t.ends, now);
+    }).join('. ');
+    toast(message);
+    for (const live of $$('[data-timer-live]')) live.textContent = message;
+  }
+  tickTimers();
+}
+
+// Another tab changed the saved timers: follow it.
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key != null && e.key !== TIMERS_KEY) return;
+  const raw = savedTimers();
+  if (raw == null) return;
+  adoptTimers(raw);
+  tickTimers();
+});
+
+// After a reload the browser lets a page make sound only after a tap: any tap or click arms it, not only the one that
+// starts a timer.
+const armAudio = () => { if (timersRunning()) primeAudio(); };
+document.addEventListener('pointerdown', armAudio);
+document.addEventListener('click', armAudio);
+
 // One listener for every chip: a tap starts an idle timer, stops a running one, clears a finished one.
 document.addEventListener('click', (e) => {
   const el = e.target instanceof Element ? e.target.closest('[data-timer]') : null;
   if (!el) return;
   const key = el.dataset.timer;
   if (timers.has(key)) {
-    timers.delete(key);
+    commitTimer(key, null);
   } else {
     const seconds = Number(el.dataset.seconds);
     if (!(seconds > 0)) return;
-    timers.set(key, { ends: Date.now() + seconds * 1000, label: el.dataset.label ?? '', where: el.dataset.where ?? '', done: false });
+    const title = state.recipes.find((r) => r.id === key.slice(0, key.indexOf(':')))?.title ?? '';
+    const refused = commitTimer(key, { ends: Date.now() + seconds * 1000, label: el.dataset.label ?? '', where: el.dataset.where ?? '', title, done: false });
+    if (refused) {
+      const message = refusalMessage(refused);
+      toast(message);
+      for (const live of $$('[data-timer-live]')) live.textContent = message; // cook mode covers the toast
+      return;
+    }
     primeAudio();
   }
   tickTimers();
