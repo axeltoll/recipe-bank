@@ -31,7 +31,9 @@
 //      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
 // v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE and sayStatus; lib/draft.mjs exports serverProblemsLine;
 //      lib/today.mjs exports msUntilMidnight.
-const VERSION = 'v24';
+// v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen and nextLiveAt;
+//      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem.
+const VERSION = 'v25';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
