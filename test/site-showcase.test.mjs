@@ -75,6 +75,15 @@ test('ingredient chips are counted, sorted and collapsed', () => {
   assert.match(open, /aria-expanded="true">Show fewer</);
 });
 
+test('mmss: an hour or more reads h:mm:ss, like the dashboard', () => {
+  assert.equal(mmss(3599), '59:59');
+  assert.equal(mmss(3600), '1:00:00');
+  assert.equal(mmss(3700), '1:01:40');
+  assert.equal(mmss(7200.9), '2:00:00');
+  assert.equal(mmss(-5), '0:00');
+  assert.equal(mmss(NaN), '0:00');
+});
+
 test('timestamps, video links and the shopping list', () => {
   assert.equal(mmss(0), '0:00');
   assert.equal(mmss(92), '1:32');

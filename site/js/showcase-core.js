@@ -15,7 +15,13 @@ export const CHIP_LIMIT = 10;
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
-export const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+/** Seconds → "m:ss", or "h:mm:ss" from an hour on, like the dashboard (lib/format.mjs). Bad input reads as 0:00. */
+export function mmss(t) {
+  const s = Number.isFinite(t) && t > 0 ? Math.floor(t) : 0;
+  const ss = String(s % 60).padStart(2, '0');
+  if (s < 3600) return `${Math.floor(s / 60)}:${ss}`;
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${ss}`;
+}
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 /**

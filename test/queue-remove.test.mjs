@@ -12,7 +12,7 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const bar = installUndoBar(dom);
-const { state, finishRemoval } = await import('../public/ui/core.js');
+const { state, finishRemoval, renderStats } = await import('../public/ui/core.js');
 const { renderQueued } = await import('../public/ui/queue.js');
 const { renderHome, renderQueue } = await import('../public/ui/home.js');
 const { setupAdd } = await import('../public/ui/add.js');
@@ -213,6 +213,23 @@ test('Undo on a page of the entry itself lets the router draw that page again', 
   }
 });
 
+test('Undo on a page of the entry itself re-routes also on a hand-typed address with a slash or a query', (t) => {
+  // Before: the address was compared as text, so "#/q/m1/" took the redraw branch and the page kept saying "gone".
+  for (const hash of ['#/q/m1/', '#/q/m1?from=x', '#/new/m1/', '#/q/m1x']) {
+    start(t, entry('m1'));
+    home().remove('m1');
+    location.hash = hash;
+    let routed = 0;
+    const onHash = () => { routed += 1; };
+    window.addEventListener('hashchange', onHash);
+    bar.press();
+    window.removeEventListener('hashchange', onHash);
+    assert.equal(routed, hash === '#/q/m1x' ? 0 : 1, hash);
+    assert.deepEqual(ids(), ['m1']);
+    t.mock.timers.reset();
+  }
+});
+
 test('Add video: the same video waits for its DELETE, then is queued again', async (t) => {
   const old = entry('i1');
   const { requests, answer } = start(t, old, entry('i2'));
@@ -265,4 +282,16 @@ test('home: the top bar drops the queue part once the queue is empty', (t) => {
   assert.equal(dom.get('stats').textContent, '0 recipes · 1 in the queue');
   page.remove('c1');
   assert.equal(dom.get('stats').textContent, '0 recipes');
+});
+
+test('the header counts only videos still waiting: a failed one stays in the list, with Remove, but not in the count', async (t) => {
+  // Ids of their own: core.js keeps a removed entry hidden for the whole page, and an earlier test removed f1.
+  start(t, entry('w1'), { ...entry('w2'), status: 'analyzing' }, { ...entry('w3'), status: 'failed' });
+  const page = home();
+  renderStats();
+  assert.equal(dom.get('stats').textContent, '0 recipes · 2 in the queue');
+  assert.match(page.markup(), /data-remove="w3"/, 'the failed entry is still listed');
+  state.queue = [{ ...entry('w4'), status: 'failed' }, { ...entry('w5'), status: 'done' }];
+  renderStats();
+  assert.equal(dom.get('stats').textContent, '0 recipes', 'nothing is waiting');
 });
