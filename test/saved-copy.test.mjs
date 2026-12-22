@@ -137,7 +137,7 @@ test('the stamp name is the one the worker writes', async () => {
 
 test('the line is a status under the header, on every page', async () => {
   const html = await readFile(join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" aria-live="polite"><\/p>\s*<main/);
+  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" aria-live="polite"><\/p>\s*(?:<div [^>]*id="update-note"[^>]*><\/div>\s*)?<main/);
   const design = await readFile(join(ROOT, 'docs', 'design', 'DESIGN.md'), 'utf8');
   assert.match(design, /\| Saved copy \|/);
 });

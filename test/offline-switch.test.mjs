@@ -515,3 +515,109 @@ test('the storage note only for a storage error, or for a failure while online w
     delete navigator.onLine;
   }
 });
+
+// ---------- an update that cannot be saved ----------
+
+// With offline use on, a new version whose files do not fit on the device failed in silence: the older version went on
+// for good and nobody knew why. The new worker says what stopped it (public/sw.js); the page tells the reader once.
+const UPDATE_FULL = 'An update of this app could not be saved: there is not enough storage on this device. Free some space, then reload the page.';
+
+/** A page with offline use set to `on` and a worker that can send it messages; `session` is its session storage. */
+async function updatePage({ on = true, session = new Map(), blocked = false } = {}) {
+  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    get() {
+      if (blocked) throw new Error('SecurityError');
+      return { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) };
+    },
+  });
+  const s = setup(sw, on);
+  dom.get('stats').innerHTML = '<div id="update-note"></div>';
+  const line = dom.get('update-note');
+  line.children = [];
+  line.replaceChildren = (...children) => { line.children = children; };
+  const createElement = dom.document.createElement;
+  dom.document.createElement = () => ({ addEventListener(type, fn) { this[type] = fn; } });
+  await wait(20);
+  return {
+    s,
+    sw,
+    say: async (data) => {
+      sw.dispatchEvent(Object.assign(new Event('message'), { data }));
+      await wait(10);
+    },
+    text: () => line.children[0] ?? '',
+    button: () => line.children.at(-1),
+    end() {
+      dom.document.createElement = createElement;
+      if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
+      else delete globalThis.sessionStorage;
+    },
+  };
+}
+
+test('an update that does not fit on the device says so once per session, and can be dismissed', async () => {
+  const session = new Map();
+  const p = await updatePage({ session });
+  try {
+    await p.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(p.text(), UPDATE_FULL);
+    assert.equal(p.button().textContent, 'Dismiss');
+    p.button().click();
+    assert.equal(p.text(), '');
+    await p.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(p.text(), '', 'not again on this page');
+  } finally {
+    p.end();
+  }
+  const reloaded = await updatePage({ session });
+  try {
+    await reloaded.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(reloaded.text(), '', 'nor after a reload in the same session');
+  } finally {
+    reloaded.end();
+  }
+});
+
+test('an update stopped by a weak signal stays silent, whatever the room: the browser tries it again', async () => {
+  const p = await updatePage();
+  try {
+    navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+    await p.say({ type: 'install-failed', error: 'TypeError' });
+    await p.say({ type: 'something else' });
+    await p.say(null);
+    assert.equal(p.text(), '');
+    // Some browsers report a full disk under another name: little room left then decides.
+    await p.say({ type: 'install-failed', error: 'UnknownError' });
+    assert.equal(p.text(), UPDATE_FULL);
+  } finally {
+    delete navigator.storage;
+    p.end();
+  }
+});
+
+test('no update note while offline use is off, and it goes when the update gets in after all', async () => {
+  const off = await updatePage({ on: false });
+  try {
+    await off.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(off.text(), '', 'the footer note covers a switch-on');
+  } finally {
+    off.end();
+  }
+  const on = await updatePage({ blocked: true });
+  try {
+    await on.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(on.text(), UPDATE_FULL, 'blocked session storage does not stop it');
+    on.sw.dispatchEvent(new Event('controllerchange'));
+    assert.equal(on.text(), '');
+  } finally {
+    on.end();
+  }
+});
+
+test('the update note is a status line under the header, in the flow of the page', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<\/header>[\s\S]*<div class="saved-copy" id="update-note" role="status" aria-live="polite"><\/div>\s*<main/);
+});
