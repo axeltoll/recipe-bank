@@ -20,8 +20,8 @@
 // fires 'rb:serves-estimates-change' { estimates }), never in a recipe file, a pack or a link.
 
 import {
-  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, pruneTicks, SPARE_MEALS,
-  mergeTicks, mealIdsNeeding, undoListChange,
+  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, ticksOf, pruneTicks,
+  SPARE_MEALS, mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, renderDamaged, startAgain, field, keepFocusedField } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
@@ -349,7 +349,7 @@ export function mount(el, options = {}) {
     purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
     el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, damaged: damaged(), pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
     // A redraw (another tab, the household) leaves the error at its field, but only the first draw is an alert.
-    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id) ? { ...estimateError, told: true } : null;
+    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id && needsServesEstimate(r)) ? { ...estimateError, told: true } : null;
   };
   // The numbers to change: what storage holds now (another tab may have written), unless storage has not kept ours.
   const currentEstimates = () => (loadPurchaseState(), opts.persist && !lost.has('estimates') ? readEstimates(estimatesAt()) : estimates);
@@ -408,6 +408,7 @@ export function mount(el, options = {}) {
       ticks = pruneTicks(ticks, [...seenMeals, ...plan.items.map(mealId), ...stored.map(mealId)], SPARE_MEALS);
     }
     checked = derive();
+    box.checked = checked.has(key); // a tick that could not be kept does not show
     box.closest('.rbf-item')?.classList.toggle('rbf-done', checked.has(key));
     const shown = purchase ?? list; // purchase option: count what is on screen
     const done = shown.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
@@ -563,12 +564,15 @@ export function mount(el, options = {}) {
 
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
-      const before = currentTicks();
-      ticks = follow ? {} : untickMeals(before, plan.items.map(mealId));
+      // Only the meals on this list: another tab's meal, or a cleared week whose Undo is open, keeps its ticks.
+      const ids = plan.items.map(mealId);
+      const now = currentTicks();
+      if (!tickedKeys(plan, recipes, now).size) return; // a stale click: the button is hidden with nothing ticked
+      ticks = untickMeals(now, ids);
       render();
       saveTicks();
       focusOn('input[data-key]'); // the button just pressed is hidden now
-      if (Object.keys(before).length) offerUndoTicks(before);
+      offerUndoTicks(ticksOf(now, ids));
       return;
     }
     // ---- purchase option: Forget your number, pantry chips, reset and print ----
@@ -692,11 +696,15 @@ export function mount(el, options = {}) {
     getPantry: () => (loadPurchaseState(), [...pantry]), // purchase option
     setPantry, // purchase option
     getEstimates: () => ({ ...(loadPurchaseState(), estimates) }), // purchase option
-    setServesEstimate: (recipeId, value) => setEstimates(setEstimate(currentEstimates(), recipeId, value)), // purchase option
+    setServesEstimate(recipeId, value) { // purchase option
+      if (estimateError?.id === recipeId) estimateError = null; // what was typed in its field is overtaken
+      setEstimates(setEstimate(currentEstimates(), recipeId, value));
+    },
     update(next = {}) {
       // purchase option: storage events are only followed while it is on, so turning it on again reads the stored
       // household and pantry afresh (a profile or pantry passed in is kept).
       const turningOn = next.household && !opts.household;
+      if (turningOn) estimateError = null; // the field starts afresh
       opts = { ...opts, ...next };
       if (turningOn) {
         if (followHousehold) profile = null;
