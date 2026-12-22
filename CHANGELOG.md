@@ -7,6 +7,8 @@ was put together.
 
 Fixes from the review of 0.2.0, and what was added since.
 
+- **Beefy 5-layer burritos.** The nutrition note says that the grams add up to about 542 kcal, not 454. The figures stay
+  as the creator gave them.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
   the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never
