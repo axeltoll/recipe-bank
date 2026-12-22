@@ -101,7 +101,7 @@ export function renderRecipe(id) {
           <a class="back" href="#/">${icon('back')}<span>All recipes</span></a>
           <a class="btn btn-quiet recipe-edit" href="#/edit/${esc(encodeURIComponent(r.id))}">${icon('edit')}<span>${STATIC ? 'Edit a copy' : 'Edit'}</span></a>
         </div>
-        <p class="recipe-status"><span class="badge ${partial ? 'badge-warn' : ''}">${partial ? 'Partial recipe: the video gives no step for part of this recipe' : 'Full recipe: every part has steps from the video'}</span></p>
+        <p class="recipe-status"><span class="badge ${partial ? 'badge-warn' : ''}">${partial ? 'Partial recipe: part of the dish has no steps here' : 'Full recipe: every part has steps from the video'}</span></p>
         <h1>${esc(r.title)}</h1>
         <p class="recipe-by">by ${creatorUrl
           ? `<a href="${esc(creatorUrl)}" target="_blank" rel="noopener">${esc(r.creator.name)}</a>`
