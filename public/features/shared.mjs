@@ -107,9 +107,24 @@ export function defaultStorage() {
   }
 }
 
-/** JSON get/set over a storage object (default: localStorage). */
-export function makeStore(storage = defaultStorage()) {
-  return {
+/**
+ * JSON get/set over a storage object (default: localStorage). With `keepDamaged`, set() never writes over stored text
+ * that is not JSON: it returns false, as when storage is full, until the reader starts again (startAgain). Use it for
+ * what the reader entered; a mere convenience (the filters) may be repaired by the next write.
+ */
+export function makeStore(storage = defaultStorage(), { keepDamaged = false } = {}) {
+  const store = {
+    /** The stored text when it is not JSON, else null (also when storage is blocked). */
+    damaged(key) {
+      let raw = null;
+      try {
+        raw = storage?.getItem(key) ?? null;
+        if (raw !== null) JSON.parse(raw);
+        return null;
+      } catch {
+        return raw;
+      }
+    },
     get(key, fallback) {
       try {
         const raw = storage?.getItem(key);
@@ -119,6 +134,7 @@ export function makeStore(storage = defaultStorage()) {
       }
     },
     set(key, value) {
+      if (keepDamaged && store.damaged(key) !== null) return false;
       try {
         storage?.setItem(key, JSON.stringify(value));
         return Boolean(storage);
@@ -134,6 +150,7 @@ export function makeStore(storage = defaultStorage()) {
       }
     },
   };
+  return store;
 }
 
 /**
@@ -173,8 +190,73 @@ export function readStored(storage, key, fallback) {
   return { value, available: state === 'ok' };
 }
 
+// How long an unsaved change lasts: a module keeps it in memory, and the dashboard removes the module with its page.
 /** The notice for a module whose saved record could not be read (readStoredState 'damaged'). */
-export const DAMAGED_NOTICE = 'Saved data on this device could not be read and is kept as it is. Changes work for this visit only.';
+export const DAMAGED_NOTICE = 'Saved data on this device could not be read and is kept as it is. Changes last until you leave this page.';
+/** The notice for a module whose storage is blocked or full. */
+export const UNKEPT_NOTICE = 'Storage unavailable or unreadable. Changes last until you leave this page.';
+
+/**
+ * One saved record that a module keeps in memory and writes whole, through a storageFor() getter. It knows the text it
+ * last read or wrote, so a write never replaces a record this module has not seen.
+ *   read(fallback)  { value, state }, as readStoredState()
+ *   write(value)    'saved' | 'failed' (blocked or full) | 'damaged' (text that cannot be read is kept)
+ *                   | 'newer' (saved elsewhere since: read() it, then write again)
+ *   store           its makeStore(), for damaged() and startAgain()
+ */
+export function openRecord(storage, key) {
+  const store = makeStore({
+    getItem: (k) => storage().getItem(k), setItem: (k, v) => storage().setItem(k, v), removeItem: (k) => storage().removeItem(k),
+  });
+  let seen = null;
+  return {
+    store,
+    read(fallback) {
+      try {
+        seen = storage().getItem(key);
+      } catch {
+        seen = null;
+      }
+      return readStoredState(storage, key, fallback);
+    },
+    write(value) {
+      if (store.damaged(key) !== null) return 'damaged';
+      try {
+        const now = storage().getItem(key);
+        if (now != null && now !== seen) return 'newer';
+        const text = JSON.stringify(value);
+        storage().setItem(key, text);
+        seen = text;
+        return 'saved';
+      } catch {
+        return 'failed';
+      }
+    },
+  };
+}
+
+/**
+ * The saved texts that could not be read, each with its Start again button. `records`: [{ key, what, text }], where a
+ * null text (makeStore().damaged) draws nothing. The line break after <textarea> is not part of its text in HTML.
+ */
+export const renderDamaged = (records) => records.filter((r) => r.text != null).map(({ key, what, text }) => `
+    <div class="rb-damaged">
+      <p class="rbf-muted">Your saved ${esc(what)} could not be read. Nothing is written over it until you start again. Its text, to copy what you want to keep:</p>
+      <textarea readonly rows="3" aria-label="Saved text of your ${esc(what)}">
+${esc(text)}</textarea>
+      <button type="button" class="rbf-btn" data-rb-restart="${esc(key)}" aria-label="Start again with your ${esc(what)}">Start again</button>
+    </div>`).join('');
+
+/**
+ * The Start again button: asks first (the text cannot be brought back), then removes the damaged text of `key` from
+ * `store` (makeStore), so the module can write again. True when nothing damaged is left there. A record that another
+ * tab has saved meanwhile stays.
+ */
+export function startAgain(store, key, what, ask = (words) => globalThis.confirm?.(words) === true) {
+  if (!ask(`Start again with your ${what}? The saved text that could not be read is deleted. This cannot be undone.`)) return false;
+  if (store.damaged(key) !== null) store.remove(key);
+  return store.damaged(key) === null;
+}
 
 /** Write JSON through a storageFor() getter; false when storage is blocked or full. */
 export function writeStored(storage, key, value) {

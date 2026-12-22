@@ -153,10 +153,26 @@ Fixes from the review of 0.2.0, and what was added since.
   `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
   folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
   The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
+- **Instagram share links.** A link from Instagram's Share button (`/share/reel/…`, `/share/p/…`) is not accepted: its
+  code is not the post's own, so it would be saved as a post that does not exist. Open it and copy the post's address.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
+  Saving works on a disk without hard links (exFAT, a phone's storage), and for a web page whose host name has an
+  underscore.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
+- **Saved data that cannot be read.** A household, budget, week plan, pantry, set of ticks or "your number" whose saved
+  text is cut off is no longer replaced by the next change. The page shows the text, so it can be copied, and a "Start
+  again" button that asks first. The notice says that unsaved changes last until you leave the page. A budget or
+  household that another tab saved after a failed save here is shown, not replaced.
+- **Household and budget, spoken.** Save, Add shop, Remove and Import say what became of the change, and focus stays on
+  the button. A CSV with no shops in it says so.
+- **Scaling and times.** A written mixed number ("1-1/2 cups"), a spoken one ("1 and a half cups"), a size of one piece
+  ("2-inch piece") and a range with fractions scale correctly or stay as written; a timer reads "1-1/2 hours" as 90
+  minutes.
+- **Recipe editor.** What the server refuses is listed as problems with a button to each field. A file that was deleted
+  or renamed meanwhile, changed elsewhere, or left failing the check by another writer is never replaced without
+  asking. Videos whose analysis failed are not counted as waiting in the queue, and the Today card moves on at midnight.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step
   lists, which fields are optional, and which rules only the JSON Schema checks.

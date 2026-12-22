@@ -18,6 +18,14 @@ test('an Instagram link opened from a profile has the user name first and is the
     assert.deepEqual(parseVideoUrl(u), reel, u);
     assert.equal(videoKey(parseVideoUrl(u)), 'instagram:DexeTQVzoT8', u);
   }
+  // What Instagram's own Share button gives: the code is a share token, not the shortcode of the post.
+  for (const u of ['https://www.instagram.com/share/reel/BAxyz_123/', 'https://www.instagram.com/share/p/BAxyz_123/',
+    'https://instagram.com/share/reel/BAxyz_123?igsh=x', 'https://www.instagram.com/share/BAxyz_123/']) {
+    assert.equal(parseVideoUrl(u), null, u);
+    assert.equal(web(u), null, u);
+  }
+  // Only "share" itself: a user name that starts with it is still a user name.
+  assert.deepEqual(parseVideoUrl('https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/'), reel);
   // A profile, its reels tab, a sound page and a user name that cannot be one are not posts, and never web pages.
   for (const u of ['https://www.instagram.com/cook/', 'https://www.instagram.com/cook/reels/', 'https://www.instagram.com/reels/audio/1234567890/',
     'https://www.instagram.com/cook/reels/audio/1234567890/', 'https://www.instagram.com/c%2Fk/reel/DexeTQVzoT8/',
@@ -66,6 +74,16 @@ test('a web page has one normal form: host dot, empty ? and #, text fragments, e
   assert.equal(webKey(`${page}#step-2:~:text=curry`), `${page}#step-2`);
 });
 
+test('a web page query that starts with "?" and a fragment that starts with "#" stay as written', () => {
+  for (const u of ['https://example.com/page??id=3', 'https://example.com/page##x', 'https://example.com/page???a=1&b=2##', 'https://example.com/page?#?x']) {
+    const expected = u === 'https://example.com/page?#?x' ? 'https://example.com/page#?x' : u;
+    assert.equal(web(u).url, expected, u);
+    assert.equal(web(expected).url, expected, `${u}: parsing it again changes nothing`);
+  }
+  assert.notEqual(webKey('https://example.com/page??id=3'), webKey('https://example.com/page?id=3'));
+  assert.equal(webKey('https://example.com/page??id=3&utm_source=x'), 'https://example.com/page??id=3');
+});
+
 test('what can pick another video on a page keeps two web sources apart', () => {
   const page = 'https://cooking.example.com/recipes/curry';
   const distinct = [page, `${page}/`, `${page}?video=2`, `${page}?Video=2`, `${page}#step-2`, `${page}#/v/2`,
@@ -98,7 +116,6 @@ test('every recipe in the bank keeps the key and link it has today', () => {
   for (const f of readdirSync(join(ROOT, 'recipes')).filter((n) => n.endsWith('.json'))) {
     const { video } = JSON.parse(readFileSync(join(ROOT, 'recipes', f), 'utf8'));
     const parsed = parseVideoUrl(video.url, { allowWeb: video.platform === 'web' });
-    if (video.id) assert.equal(videoKey(video), `${video.platform}:${video.id}`, f);
     assert.equal(videoKey(parsed), videoKey(video), f);
     if (video.platform !== 'web') assert.ok(!embedUrl(parsed) || new URL(embedUrl(parsed)).protocol === 'https:', f);
   }

@@ -601,9 +601,13 @@ test('site.json drives canonical, og:url and og:image', async () => {
       assert.equal(alt.length, 1, `${page}: one og:image:alt`);
       assert.ok(alt[0].startsWith(`${brand.brand_name}: `) && alt[0].length > 40, `${page}: og:image:alt describes the image`);
       alts.add(alt[0]);
+      // Open Graph reads og:image:alt as a detail of the og:image before it, so it stands directly after that line.
+      const props = els(head, (e) => e.tag === 'meta').map((e) => e.attrs.property ?? '');
+      assert.equal(props.indexOf('og:image:alt'), props.indexOf('og:image') + 1, `${page}: og:image:alt directly after og:image`);
+      assert.equal(alt[0], data.site.ogImageAlt, `${page}: the text from data/site.json`);
     } else {
       // Not published yet: no page may claim an address.
-      assert.deepEqual([canonical, og('og:url'), og('og:image')], [[], [], []], page);
+      assert.deepEqual([canonical, og('og:url'), og('og:image'), og('og:image:alt')], [[], [], [], []], page);
       assert.deepEqual(card, ['summary'], page);
     }
   });
@@ -633,6 +637,11 @@ test('sync functions: base URL, page addresses, blocks, robots and sitemap', () 
     '<meta property="og:image" content="https://recipes.example/assets/og.png">',
   ]);
   assert.equal(metaLines({ baseUrl: '' }, 'index.html').length, 1);
+  assert.equal(metaLines({ baseUrl: '', ogImageAlt: 'A card' }, 'index.html').length, 1, 'no image yet, so no text for it');
+  assert.deepEqual(metaLines({ ...site, ogImageAlt: ' A "card" ' }, 'index.html').slice(2), [
+    '<meta property="og:image" content="https://recipes.example/assets/og.png">',
+    '<meta property="og:image:alt" content="A &quot;card&quot;">',
+  ]);
 
   const before = '<head>\n  <!-- gen:meta -->\n  old\n  lines\n  <!-- /gen:meta -->\n</head>\n';
   const after = [

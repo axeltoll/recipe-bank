@@ -324,7 +324,7 @@ export function mount(element, options = {}) {
     const at = doc.activeElement;
     if (at && at !== doc.body) return;
     const btn = element.querySelector('[data-act="import"]');
-    (btn && !btn.disabled ? btn : element.querySelector('.pk-plan-title'))?.focus?.();
+    (btn && !btn.disabled ? btn : element.querySelector('.pk-plan-title'))?.focus?.({ preventScroll: true });
   }
   async function doImport() {
     if (!state.read || state.busy || destroyed) return;

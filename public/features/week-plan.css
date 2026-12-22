@@ -44,6 +44,13 @@
   background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-weight: 400;
 }
 
+/* A saved plan that cannot be read: its text, and the button that starts again. */
+.rbf-week .rb-damaged { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.rbf-week .rb-damaged textarea {
+  width: 100%; min-width: 0; min-height: var(--_tap); padding: 8px 12px; resize: vertical;
+  border: 1px solid var(--_line); border-radius: var(--_ctl);
+  background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-weight: 400;
+}
 .rbf-week .rbf-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: var(--_tap); padding: 0 16px;
   border: 1px solid var(--_line); border-radius: var(--_ctl);
@@ -51,7 +58,7 @@
 }
 .rbf-week .rbf-btn-primary { background: var(--_accent); border-color: var(--_accent); color: var(--_accent-ink); }
 .rbf-week .rbf-btn-quiet { border-color: transparent; background: transparent; color: var(--_fg-2); }
-.rbf-week .rbf-btn:focus-visible, .rbf-week select:focus-visible, .rbf-week a:focus-visible {
+.rbf-week .rbf-btn:focus-visible, .rbf-week select:focus-visible, .rbf-week textarea:focus-visible, .rbf-week a:focus-visible {
   outline: 2px solid var(--_focus); outline-offset: 2px;
 }
 @media (hover: hover) {

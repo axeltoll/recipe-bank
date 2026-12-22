@@ -12,11 +12,11 @@
   <meta property="og:title" content="Self-hosting guide · Recipe Bank">
   <meta property="og:description" content="Run Recipe Bank on your own machine with Node.js 22 and nothing else.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta property="og:image:alt" content="Recipe Bank: turn any recipe video into exact ingredients and steps. Open source, MIT licensed, runs on your machine. Beside the words, a recipe card drawn in small square tiles.">
   <!-- gen:meta -->
   <link rel="canonical" href="https://recipe-bank-site.pages.dev/self-hosting">
   <meta property="og:url" content="https://recipe-bank-site.pages.dev/self-hosting">
   <meta property="og:image" content="https://recipe-bank-site.pages.dev/assets/og.png">
+  <meta property="og:image:alt" content="Recipe Bank: turn any recipe video into exact ingredients and steps. Open source, MIT licensed, runs on your machine. Beside the words, a recipe card drawn in small square tiles.">
   <!-- /gen:meta -->
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <script src="js/theme.js"></script>
@@ -192,7 +192,8 @@ npm start</code></pre>
             </div>
             <ul>
               <li>Each video gets its own folder, named after the platform and the video id.</li>
-              <li>A folder inside the repository, one of its worktrees, or a symlink that leads back into one is refused.</li>
+              <li>A folder inside the repository, one of its worktrees, or a symlink that leads back into one is refused. So is a folder inside the data folder (<code>RECIPE_BANK_DIR</code>) or inside any other Git repository, such as a home folder that keeps its settings in Git: set <code>RECIPE_BANK_CAPTURE_DIR</code> to a folder outside it.</li>
+              <li>If the default folder would lie inside the data folder, the capture uses the folder beside it, <code>&lt;data folder&gt;-captures</code>, and says so.</li>
               <li>A capture can hold captions, the description, metadata, audio, video, a transcript, frames, text read from frames, tool logs and a report of each step. Do not publish these, and do not put them in commits, issues or support messages.</li>
               <li>Managing access, backups, disk space and deletion is up to you. Delete a video's capture folder when you no longer need it.</li>
               <li>You are responsible for following each platform's terms and for having permission to capture the material. Do not get around logins, paywalls or other access restrictions.</li>

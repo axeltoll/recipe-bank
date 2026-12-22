@@ -80,8 +80,8 @@ is over the route's limit: 10 kB for the queue, 500 kB for a recipe, the pack ce
 Any route that has to read the queue also answers 409 when `data/queue.json` is not a JSON list; a save or an import
 has then already written its recipe files, and sending it again after the file is fixed finishes the queue cleanup.
 
-Writes go through one lock per server and are atomic (temp file, then rename; for packs, a temp file hard-linked into
-place, so an existing recipe is never overwritten). Every
+Writes go through one lock per server and are atomic (temp file, then rename; for a new recipe, from
+`POST /api/recipes` or a pack, a temp file hard-linked into place, so an existing recipe is never overwritten). Every
 POST, PUT and DELETE passes `writeRefusal` in `server.mjs` first. A POST or PUT must be sent as `application/json`
 (415), which a cross-site page cannot send without a CORS preflight the server never grants; DELETE has no body and is
 not a simple request either, so it is exempt from that check. Any of the three gets 403 when `Sec-Fetch-Site` is

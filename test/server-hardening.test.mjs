@@ -190,6 +190,25 @@ test('createFileOnce without hard links: the finished file is moved into place, 
   assert.deepEqual(await readdir(dir), ['alpha.json']);
 });
 
+test('createFileOnce: any other refusal to hard-link takes the same safe way round, a real failure does not', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-linkcode-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const refuse = (code) => async () => { throw Object.assign(new Error(code), { code }); };
+  // What a file system answers to link() when it has no hard links differs per system.
+  const codes = ['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP', 'EISDIR', 'EACCES', 'EINVAL', 'EXDEV', 'EMLINK', 'UNKNOWN'];
+  for (const code of codes) {
+    const file = join(dir, `${code.toLowerCase()}.json`);
+    await createFileOnce(file, '{"id":"ours"}\n', { linkFile: refuse(code) });
+    assert.equal(await readFile(file, 'utf8'), '{"id":"ours"}\n', code);
+    await assert.rejects(createFileOnce(file, '{"id":"other"}\n', { linkFile: refuse(code) }), { code: 'EEXIST' }, code);
+    assert.equal(await readFile(file, 'utf8'), '{"id":"ours"}\n', `${code}: an existing file is never replaced`);
+  }
+  for (const code of ['EEXIST', 'ENOENT', 'ENOSPC']) {
+    await assert.rejects(createFileOnce(join(dir, 'failed.json'), '{}\n', { linkFile: refuse(code) }), { code });
+  }
+  assert.deepEqual((await readdir(dir)).sort(), codes.map((c) => `${c.toLowerCase()}.json`).sort(), 'no temp file and no empty claim left');
+});
+
 test('createFileOnce without hard links: of two writers at once exactly one creates the file, the other gets EEXIST', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-nolink-race-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

@@ -49,18 +49,18 @@ Two pieces of prose are not driven by the data and need a look when statuses cha
 `data/site.json` holds the address of the site and of the live demo. It is set:
 
 ```json
-{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "demoUrl": "https://recipe-bank.pages.dev" }
+{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "ogImageAlt": "…", "demoUrl": "https://recipe-bank.pages.dev" }
 ```
 
 `demoUrl` is the bare https origin of the read-only copy of the dashboard. `npm run site:sync` writes it into the `gen:demo:button` block in the home page hero and the `gen:demo:note` block in `getting-started.html`; an empty `demoUrl` removes both, and the tests then expect no demo link (they check both settings on every run). Moving the demo to another address also needs that origin as `DEMO_ORIGIN` in `test/helpers/site-links.mjs`, and the facts entry in `brand.json`.
 
-Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
+Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `og:image:alt` directly after it with the text of `ogImageAlt`, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
 
 With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml` are written for the placeholder `https://base-url.invalid`, and `npm run site:stage` refuses to run. To move the site to another address, or to set it up from scratch:
 
 1. Set `baseUrl` (https, for example `https://recipes.example`; the site must be served from the root of that host).
-2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size).
-3. Run `npm run site:sync`. It writes `canonical`, `og:url` and `og:image` into every page, and the real address into `robots.txt` and `sitemap.xml`. Page addresses are written without `.html` (`/self-hosting`, and `/` for the home page), so the host must serve `page.html` at `/page`, as Cloudflare Pages does.
+2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size). Say what the image shows in `ogImageAlt`.
+3. Run `npm run site:sync`. It writes `canonical`, `og:url`, `og:image` and `og:image:alt` into every page, and the real address into `robots.txt` and `sitemap.xml`. Page addresses are written without `.html` (`/self-hosting`, and `/` for the home page), so the host must serve `page.html` at `/page`, as Cloudflare Pages does.
 4. Change `twitter:card` from `summary` to `summary_large_image` in the pages once the PNG exists.
 5. Run `npm test`.
 

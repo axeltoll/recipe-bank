@@ -320,7 +320,7 @@ test('a tick or a pantry change that storage does not keep is said once, at the 
     tick('chicken');
     tick('pork');
     assert.deepEqual(said, [ui.VISIT_NOTICE], 'once, not on every tick');
-    assert.equal(ui.VISIT_NOTICE, 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last for this visit only.');
+    assert.equal(ui.VISIT_NOTICE, 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last until you leave this page.');
     shop.setPantry(['salt', 'pork']);
     assert.deepEqual(said, [ui.VISIT_NOTICE]);
     assert.ok(el.innerHTML.includes(`</header>\n      <p class="rb-feature-status" role="status">${ui.VISIT_NOTICE}</p>`), 'it stays in view after a redraw');

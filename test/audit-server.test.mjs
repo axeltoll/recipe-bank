@@ -1,4 +1,4 @@
-// Second-opinion audit of server.mjs and scripts/pack.mjs: each test pins one finding.
+// server.mjs and scripts/pack.mjs at their edges: each test pins one case that once went wrong.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
@@ -100,7 +100,7 @@ test('packs import reads a pack file saved with a UTF-8 byte order mark, as the 
   assert.match(stdout, /\+ new {8}alpha/);
 });
 
-// Audit of 14 Dec: a null left in data/queue.json by a hand edit broke every queue route with a bare "Server error";
+// A null left in data/queue.json by a hand edit broke every queue route with a bare "Server error";
 // a queue that is not a list already got a message that names the file.
 test('a queue file holding an entry that is not an object gives the clear queue error, not a server error', async (t) => {
   const dir = await tempBank();
@@ -120,7 +120,7 @@ test('a queue file holding an entry that is not an object gives the clear queue 
   assert.equal(await readFile(join(dir, 'data', 'queue.json'), 'utf8'), broken, 'the file is left for the person to fix');
 });
 
-// Audit of 14 Dec: the build copied public/ and lib/ whole, so an editor's swap file (which holds the user name, the
+// The build copied public/ and lib/ whole, so an editor's swap file (which holds the user name, the
 // machine name and the file's full path), a backup or a .env next to the dashboard files went out with `npm run deploy`.
 test('the static build leaves out dotfiles, editor backups and temp files found in the dashboard folder', async (t) => {
   const bank = await tempBank([makeRecipe('stray-files', 1)]);
@@ -141,26 +141,30 @@ test('the static build leaves out dotfiles, editor backups and temp files found 
   assert.deepEqual(files.filter((f) => /(^|\/)\.|~$|\.tmp$/.test(f)), [], 'nothing hidden, backed up or temporary');
 });
 
-// Audit of 14 Dec: POST /api/recipes checked for <id>.json with a readdir, then wrote with a rename, which replaces a
+// POST /api/recipes checked for <id>.json with a readdir, then wrote with a rename, which replaces a
 // file that another writer (an analysis agent) created in between. The preload creates the file just before the
 // server links its finished temp file into place, as in that race; a write that renames never meets it.
-test('POST /api/recipes never replaces a recipe file another writer creates after its check: 409, their file kept', async (t) => {
-  const dir = await tempBank();
-  t.after(() => rm(dir, { recursive: true, force: true }));
+async function postWithPreload(dir, recipe, env) {
   const code = `
     const { Readable } = await import('node:stream');
     const { createHandler } = await import(${JSON.stringify(pathToFileURL(join(ROOT, 'server.mjs')).href)});
     const handle = createHandler({ dataDir: ${JSON.stringify(dir)}, oembed: null, hosts: [], resolve: async (v) => v });
-    const req = Readable.from([${JSON.stringify(JSON.stringify(makeRecipe('raced', 1)))}]);
+    const req = Readable.from([${JSON.stringify(JSON.stringify(recipe))}]);
     Object.assign(req, { method: 'POST', url: '/api/recipes', headers: { 'content-type': 'application/json' } });
     const res = { setHeader() {}, writeHead(status) { this.status = status; }, end(raw) { this.body = JSON.parse(raw); } };
     await handle(req, res);
     console.log(JSON.stringify({ status: res.status, body: res.body }));`;
   const preload = join(import.meta.dirname, 'helpers', 'race-create.mjs');
   const { stdout } = await promisify(execFile)(process.execPath, ['--import', preload, '--input-type=module', '-e', code], {
-    env: { ...process.env, RACE_CREATE: '1' },
+    env: { ...process.env, ...env },
   });
-  const { status, body } = JSON.parse(stdout);
+  return JSON.parse(stdout);
+}
+
+test('POST /api/recipes never replaces a recipe file another writer creates after its check: 409, their file kept', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { status, body } = await postWithPreload(dir, makeRecipe('raced', 1), { RACE_CREATE: '1' });
   assert.equal(status, 409);
   assert.equal(body.recipeId, 'raced');
   assert.equal(body.error, 'A recipe with the id "raced" already exists.');
@@ -168,7 +172,34 @@ test('POST /api/recipes never replaces a recipe file another writer creates afte
   assert.deepEqual(await readdir(join(dir, 'recipes')), ['raced.json'], 'no temp file left behind');
 });
 
-// Audit of 14 Dec: POST and PUT ran validateRecipe only, so the editor could save a recipe that the JSON Schema refuses
+// A data folder on an exFAT disk or a phone's storage: link() is refused there, with a code that differs per system.
+test('POST /api/recipes saves in a data folder whose file system has no hard links, whatever code it gives', async (t) => {
+  for (const code of ['EISDIR', 'EACCES']) {
+    const dir = await tempBank();
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const recipe = makeRecipe('no-links', 1);
+    const { status, body } = await postWithPreload(dir, recipe, { LINK_REFUSED: code });
+    assert.equal(status, 201, `${code}: ${JSON.stringify(body)}`);
+    assert.equal(await readFile(join(dir, 'recipes', 'no-links.json'), 'utf8'), recipeText(recipe), code);
+    assert.deepEqual(await readdir(join(dir, 'recipes')), ['no-links.json'], `${code}: no temp file left behind`);
+  }
+});
+
+// A page whose host has an underscore could be queued but not saved: the queue asks the parser, the save also asks the
+// JSON Schema, whose host pattern had no underscore.
+test('a web page on a host with an underscore can be queued and then saved', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => v });
+  const queued = await call(handle, 'POST', '/api/queue', { url: 'https://my_kitchen.example.com/curry', allowWeb: true });
+  assert.equal(queued.status, 201);
+  const { video } = queued.body.entry;
+  const saved = await call(handle, 'POST', '/api/recipes', makeRecipe('underscore-host', 1, { video }));
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.dequeued, [queued.body.entry.id]);
+});
+
+// POST and PUT ran validateRecipe only, so the editor could save a recipe that the JSON Schema refuses
 // and `npm run validate` then fails on (a handle without @, serves as a number, nutrition without per and basis).
 test('POST and PUT /api/recipes refuse a recipe the JSON Schema refuses, with 400 {error, problems}, and write nothing', async (t) => {
   const saved = makeRecipe('schema-saved', 1);
