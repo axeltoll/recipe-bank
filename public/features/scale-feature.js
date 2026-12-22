@@ -3,9 +3,12 @@
 // .ing-amt-text and, when the text changes, are marked data-scaled="true". Amounts in words and rates keep the
 // creator's words, and while the factor is not 1 they also show amountHtml's "not scaled" label; data-amount is never
 // changed.
-// With a saved household profile there is one more button: scale to the household's servings per meal.
+// With a saved household profile there is one more button: scale to the household's servings per meal. A recipe without a
+// plain serving count uses the number the reader typed for it under the shopping list ("feeds 7 (your number)"); without
+// one, a line says where to type it.
 import { mount as mountScale } from './scale.mjs';
-import { factorFor } from '../../lib/scale.mjs';
+import { readEstimates } from './shopping-list.mjs';
+import { YOURS_SOURCE, formatEstimate, householdFactor } from '../../lib/purchase.mjs';
 import { householdTarget } from './household-target.js';
 import { formatServings } from '../../lib/household.mjs';
 
@@ -63,13 +66,15 @@ export function install(rb) {
     if (!slot) return;
     pageRoot = root;
     const target = householdTarget();
-    // Only a recipe that states servings scales to a household; factorFor is null for "about 12 nuggets" (items).
-    const householdFactor = target ? factorFor(recipe, target.servings) : null;
+    // Null for "about 12 nuggets" (items) and for no count at all, unless the reader typed how many it feeds.
+    const household = target ? householdFactor(recipe, target.servings, readEstimates()) : null;
     const servings = target ? formatServings(target.servings) : '';
-    slot.innerHTML = `<div data-scale></div>${householdFactor
-      ? `<p class="scale-household">Your household eats about ${rb.esc(servings)} per meal.
+    slot.innerHTML = `<div data-scale></div>${household
+      ? `<p class="scale-household">Your household eats about ${rb.esc(servings)} per meal.${household.estimate ? ` This recipe feeds ${rb.esc(formatEstimate(household.estimate))} ${rb.esc(YOURS_SOURCE)}.` : ''}
           <button type="button" class="btn btn-quiet" data-scale-household>Scale to ${rb.esc(formatServings(target.servings, null))}</button></p>`
-      : ''}`;
+      : target
+        ? `<p class="scale-household"><span>To scale this to your household, put it in your week and type how many it feeds on the <a href="#/plan">Plan page</a>, under For your household.</span></p>`
+        : ''}`;
     scaler = mountScale(slot.querySelector('[data-scale]'), {
       recipe,
       list: false, // the page's own ingredient list shows the amounts
@@ -79,7 +84,7 @@ export function install(rb) {
         paint(cookRoot);
       },
     });
-    slot.querySelector('[data-scale-household]')?.addEventListener('click', () => scaler?.setFactor(householdFactor));
+    slot.querySelector('[data-scale-household]')?.addEventListener('click', () => scaler?.setFactor(household.factor));
   });
 
   rb.on('cook', ({ open, root }) => {

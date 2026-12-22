@@ -366,7 +366,7 @@ test('scaling: a recipe without a serving count uses the number typed for it, ma
     for (const serves of ['7 burritos', null]) {
       const { html, control } = view(serves, JSON.stringify({ alpha: 8 }));
       assert.match(html, /data-scale-household/);
-      assert.match(html, /\(feeds 8, your number\)/);
+      assert.match(html, /This recipe feeds 8 \(your number\)\./);
       assert.ok(control.includes(`Scaled ${esc(formatFactor(2 / 8))}`), `${serves}: 2 of 8 portions`);
     }
     const stated = view('4', JSON.stringify({ alpha: 8 }));

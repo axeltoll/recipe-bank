@@ -78,6 +78,7 @@ A recipe whose `serves` is no plain serving count (`needsServesEstimate(recipe)`
 - Pass the stored object as `servesOverride`. The recipe is then scaled like any other and its entry in `recipes` has `estimate: true`; `purchaseListText` writes `High-Protein Beefy 5-Layer Burritos (feeds 7, your number)` (`feedsLabel(n)`). **The creator's number always wins:** a recipe that states a plain serving count ignores a stored estimate, which is kept, not deleted.
 - Every amount scaled with the reader's number is marked: such a source has `estimate: true` and the item that includes one has `estimate: true` too. The page shows "(your number)" on the source line and "uses your number" beside the item's amount (a quiet word, not the *check* badge); the copied text writes `- beef: 400 g (uses your number)` and, with sources, `    700g, <recipe> (your number)` (`YOURS_ITEM`, `YOURS_SOURCE`). The creator's own numbers carry no mark.
 - Words, rates (`1 per roll`, `20 g per roll`) and missing amounts stay as written and flagged *check*; they are the creator's words, so they carry no "your number".
+- **On the recipe page** the same number drives *Scale to your household*: `householdFactor(recipe, servings, estimates)` gives `{ factor, estimate }`, with `estimate: null` for the creator's own count, which always wins. The line above the button then says "This recipe feeds 7 (your number)." Without a number there is no button, and a line points to the Plan page, where it is typed. Blocked or damaged storage counts as no number. The page reads the number when it opens.
 - `pruneEstimates(estimates, recipeIds)` keeps only the numbers of recipes in the bank.
 
 Example, 2 adults and 2 children aged 6-10 (3.2 portions per meal) and `7 burritos` set to 7: `2 lb` of mince becomes `0.91 lb`, `7` tortillas become `about 3¼ (buy 4)`.
@@ -94,7 +95,7 @@ In the dashboard the number is typed on the Plan page, with **For your household
 - A valid number that storage cannot keep is not announced as saved: an id that cannot be a key gives "Not saved: this recipe cannot keep a number in this browser." At 500 numbers, those of recipes no longer in the bank are dropped first; if all 500 are real recipes, "Not saved: this browser already keeps 500 numbers. Forget one first." Both show as the field error.
 - Every title and `serves` text is escaped. Storage is read and written in try/catch: junk is dropped when it is read (`normalizeEstimates`); when storage is blocked or full the number works for this visit and the list's notice says so once. A number saved in another tab redraws the list (`storage` event). Ticks do not change when a number does.
 - A redraw while a number is being typed (another tab, the plan, the household) keeps the typed text, its selection and focus, even when another tab stored a different number for that recipe (`keepFocusedField`). A focused field the reader did not change takes the newer number, so Enter never writes a stale one back.
-- The form is not printed. The recipe page's *Scale to your household* does not use the number yet.
+- The form is not printed.
 
 ## Cost estimate (from the food budget)
 

@@ -22,6 +22,9 @@ Fixes from the review of 0.2.0, and what was added since.
   Without pork, and there is one chip for both. The validator still warns, and no file is rewritten.
 - **"1 hr 30" makes a timer of 1 h 30 min.** A bare number of 1 to 59 right after the hours is read as minutes. A
   number that counts or measures something else (`1 hour 30 meatballs`, `1 hr 350F`) is not.
+- **Your number works on the recipe page too.** With a household saved, a recipe such as "7 burritos" can be scaled to
+  your household there once you have typed how many it feeds, and the line says `(your number)`. Without a number it
+  points to the Plan page. The creator's own serving count always wins.
 - **Dates have to exist.** A recipe dated `2026-02-30` or `2026-13-45` is refused, and the editor says so in a plain
   sentence. The recipe format has the same version as before: the field always meant a date.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
