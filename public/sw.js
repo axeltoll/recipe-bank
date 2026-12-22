@@ -30,7 +30,7 @@
 // v23: lib/purchase.mjs exports the estimate helpers (parseEstimate, setEstimate, pruneEstimates ...); features/shared.mjs
 //      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
 // v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE, sayStatus and the damaged-record helpers (openRecord ...); lib/draft.mjs exports serverProblemsLine;
-//      lib/today.mjs exports msUntilMidnight.
+//      lib/today.mjs exports msUntilMidnight; lib/scale.mjs exports NUM and isSpoken, which lib/purchase.mjs imports.
 // v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen, nextLiveAt, withAdded, keepAdded;
 //      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem.
 const VERSION = 'v25';
