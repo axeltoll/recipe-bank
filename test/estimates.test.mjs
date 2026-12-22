@@ -124,7 +124,7 @@ test('Beefy 5-Layer Burritos: 2 adults and 2 children of 6 to 10, feeds 7', asyn
   assert.equal(item(p, 'greek yoghurt').amount, '128 g', 'no hint on grams');
   const text = purchaseListText(p);
   assert.match(text, /^Meals: High-Protein Beefy 5-Layer Burritos \(feeds 7, your number\)$/m);
-  assert.match(text, /^- tortilla: 3\.2 \(buy 4\)/m);
+  assert.match(text, /^- tortilla: about 3¼ \(buy 4\)/m);
 });
 
 test('the estimate key is documented where the browser storage is listed', async () => {
