@@ -30,7 +30,7 @@ Fixes from the review of 0.2.0.
   heat and times are gaps. The no-bake bars and the smash burgers are full, the naan-rito is partial. The cards use
   British words (yoghurt, chilli, spring onions, coriander, mince), "to taste" and "a little" are amounts, and the tags
   are tidied (high protein by the 30 g rule, tex-mex, no "swedish source"; pad kra pao uses the key `thai basil`).
-  The recipe page badge says the same: "Partial recipe: the video gives no step for part of this recipe". Things bought
+  The recipe page badge says the same: "Partial recipe: part of the dish has no steps here". Things bought
   or shown already cooked are no missing part. The green bean fries lose the joke in their title. A saved Without
   "basil" no longer hides the pad kra pao, whose key is now `thai basil`.
 - **Your number, and buy N (logic).** For a recipe whose servings are not a plain number ("7 burritos"), the household

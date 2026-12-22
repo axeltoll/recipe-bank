@@ -200,7 +200,7 @@ export function renderDetail(r) {
     : '';
   return `
   <header class="rd-head">
-    <span class="badge ${esc(r.status)}">${r.status === 'partial' ? 'Partial recipe: the video gives no step for part of this recipe' : 'Full recipe: every part has steps from the video'}</span>
+    <span class="badge ${esc(r.status)}">${r.status === 'partial' ? 'Partial recipe: part of the dish has no steps here' : 'Full recipe: every part has steps from the video'}</span>
     <h3 class="rd-title">${esc(r.title)}</h3>
     <p class="rd-by">by ${creator}${videoUrl ? ` · <a href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(where)}</a>` : ''}</p>
     <p class="rd-summary">${esc(r.summary)}</p>
