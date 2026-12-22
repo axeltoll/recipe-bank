@@ -146,6 +146,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.addRoute(name, def)` | Register a hash route (below). Returns a function that removes it. |
 | `rb.navigate(hash)` | Go to a hash, e.g. `rb.navigate('#/plan')`. |
 | `rb.reload()` | Re-read recipes and the queue from the API (after a feature wrote a recipe file) and update the header count. Resolves when done; navigate or `rb.refresh()` afterwards to redraw. |
+| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, before `rb.reload()`. The recipe is in `rb.recipes()` at once and stays in the list when the reload, or the next page load, only gets a copy stored before the save. A live answer from after the save ends that, so a recipe deleted later does not come back. |
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |
@@ -205,7 +206,7 @@ self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `PURCHASE.md`, `
 | `household-feature.js` | `household.mjs`, `budget.mjs` | `addRoute('household', …)` |
 | `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack |
 | `today-feature.js` | `today.mjs` | `home-top`, on `rb:view` for `name === 'home'`: the meal planned for today (else one for any day) with "Start cooking", which opens that recipe and presses its own Start cooking button; nothing when the plan has neither |
-| `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.reload()` after a save |
+| `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.confirmSaved(recipe)`, then `rb.reload()` after a save |
 
 The modules' own custom properties (`--rbf-*`, `--rb-*`, `--re-*`, `--pk-*`) are mapped to the design tokens in one
 block of `public/styles.css` ("feature modules"), so the modules follow both themes and every token change. Each

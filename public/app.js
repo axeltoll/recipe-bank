@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, createSaves, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -25,6 +25,8 @@ let current = { name: null };
 let homeScroll = 0;
 // When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
 let liveAt = { recipes: null, queue: null };
+// The recipes the server confirmed as saved, for a stored copy from before the save.
+const saves = createSaves({ store });
 
 // ---------- data ----------
 async function fetchData({ strict = false } = {}) {
@@ -37,7 +39,7 @@ async function fetchData({ strict = false } = {}) {
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
   // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
-  return {
+  return saves.onto({
     recipes: rj.recipes,
     invalid: rj.invalid ?? [],
     queue: (await q.json()).queue,
@@ -45,7 +47,7 @@ async function fetchData({ strict = false } = {}) {
     standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
     stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
     askedAt,
-  };
+  });
 }
 
 function apply(data) {
@@ -63,14 +65,20 @@ async function readSaved() {
   const [r, q] = await Promise.all([apiPath('recipes'), apiPath('queue')].map((p) => caches.match(p, { ignoreSearch: true })));
   if (!r || !q) return null;
   const rj = await r.json();
+  const at = r.headers.get(STAMP) ?? r.headers.get('date');
   return {
-    value: { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue },
-    at: r.headers.get(STAMP) ?? r.headers.get('date'),
+    value: saves.onto({
+      recipes: rj.recipes,
+      invalid: rj.invalid ?? [],
+      queue: (await q.json()).queue,
+      stamps: { recipes: at, queue: q.headers.get(STAMP) ?? q.headers.get('date') },
+    }),
+    at,
   };
 }
 
 /** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
-const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt) : hideSavedCopy());
+const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, saves.since(liveAt.recipes)) : hideSavedCopy());
 
 let loads = 0; // a reload() that finishes cancels the offer of a saved copy's newer answer
 
@@ -98,13 +106,20 @@ async function load({ first = false } = {}) {
     showLine(value.savedAt);
     return;
   }
-  showSavedCopy(copy.at);
+  showSavedCopy(copy.at, saves.since(liveAt.recipes));
   later.then((fresh) => {
     if (mine !== loads) return;
     const action = lateAction(fresh, value);
     if (action === 'hide') hideSavedCopy();
     else if (action === 'offer') offerNewer(() => { apply(fresh); renderStats(); route(); });
   }, () => { /* still no signal: the line stays */ });
+}
+
+/** After the server confirmed a save: the recipe is in the list at once, and stays there until a newer live answer. */
+function confirmSaved(recipe) {
+  saves.confirm(recipe);
+  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== recipe.id), recipe]);
+  state.invalid = state.invalid.filter((x) => x.file !== `${recipe.id}.json`);
 }
 
 // ---------- router ----------
@@ -221,6 +236,7 @@ const rb = {
   },
   navigate(hash) { location.hash = hash; },
   reload,
+  confirmSaved,
   store,
   toast,
   copy,

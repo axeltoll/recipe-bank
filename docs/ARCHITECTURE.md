@@ -18,7 +18,7 @@ lib/            pure ES modules, no DOM and no fs: shared by server, scripts, br
   purchase.mjs         purchase amounts and pantry  prices.mjs        price snapshots, no live shop
   format.mjs  nav.mjs  hub.mjs                       dashboard helpers, router maths, feature registry
   press.mjs            Copied, gray with a reason, Undo: the timing   today.mjs   Home's Today card
-  saved-copy.mjs       the saved copy on a weak signal (first load only)
+  saved-copy.mjs       the saved copy on a weak signal, and the saves newer than it
         │
 server.mjs      node:http: static public/ and /lib/, JSON API (createApp)
 scripts/        validate, build-static, migrate, pack, queue, capture, doctor, smoke, device-check, site
