@@ -20,7 +20,8 @@
 // v9: lib/catalog.mjs exports saveTicks, readTicks, saveStep, resumeStep and stepNames.
 // v13: lib/saved-copy.mjs and ui/saved.js are new; stored answers carry x-rb-saved.
 // v16: lib/saved-copy.mjs exports FALLBACK and answerMarks; the empty stand-in carries x-rb-fallback.
-const VERSION = 'v16';
+// v17: lib/words.mjs is new (search compares singular word forms) and lib/filter.mjs imports it.
+const VERSION = 'v17';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -76,6 +77,7 @@ const SHELL = [
   '/lib/format.mjs',
   '/lib/catalog.mjs',
   '/lib/filter.mjs',
+  '/lib/words.mjs',
   '/lib/nav.mjs',
   '/lib/press.mjs',
   '/lib/hub.mjs',

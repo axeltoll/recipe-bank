@@ -496,8 +496,9 @@ test('install stores the data stamped too', async () => {
   assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
 });
 
-test('the worker is v16 and caches the saved-copy files', () => {
+test('the worker is v16 or later and caches the saved-copy files', () => {
   const { api } = loadWorker();
-  assert.equal(api.VERSION, 'v16');
+  // v16 brought the saved-copy exports; later merges bump it further, so this asks for v16 or later.
+  assert.ok(Number(api.VERSION.slice(1)) >= 16, `the worker is v16 or later, not ${api.VERSION}`);
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
 });
