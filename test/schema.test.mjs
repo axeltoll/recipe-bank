@@ -244,6 +244,11 @@ const VIDEO_URLS = [
   'https://pin.it/AbC123', 'https://pin.it/AbC123/other',
   'https://x.com/kitchen/status/12345', 'https://twitter.com/kitchen/status/12345/video/1', 'https://x.com/i/web/status/12345',
   'https://x.com/kitchen/status/12345/other', 'https://x.com/bad-user/status/12345', 'https://x.com.evil.example/a/status/1',
+  // One dot at the end of the host names the same host, on every platform.
+  'https://www.youtube.com./shorts/mhNQ8y5ud0A', 'https://youtu.be./mhNQ8y5ud0A', 'https://www.tiktok.com./@cook/video/7301234567890123456',
+  'https://vm.tiktok.com./ZMabc123/', 'https://www.tiktok.com./t/ZTabc123/', 'https://www.facebook.com./reel/12345/', 'https://fb.watch./AbC123/',
+  'https://www.facebook.com./share/r/1AbC23/', 'https://www.pinterest.com./pin/easy-chicken-curry--12345/', 'https://pin.it./AbC123',
+  'https://x.com./kitchen/status/12345', 'https://www.youtube.com../shorts/mhNQ8y5ud0A', 'https://x.com../kitchen/status/12345',
   'https://example.com/recipe-video', 'https://example.com./recipe', 'https://example.com../recipe', 'https://sub.example.co.uk/a/b?c=d#e',
   'https://my_kitchen.example.com/curry', 'https://my_kitchen.youtube.com/watch', 'https://my_kitchen.pinterest.com/pin/12345/',
   'https://127.0.0.1/recipe', 'https://127.1/recipe', 'https://localhost/recipe', 'https://localhost./recipe',

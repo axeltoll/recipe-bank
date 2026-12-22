@@ -28,7 +28,9 @@ test('an Instagram link opened from a profile has the user name first and is the
   }
   // Only "share" itself: a user name that starts with it is still a user name.
   assert.deepEqual(parseVideoUrl('https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/'), reel);
-  for (const u of ['https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/', 'https://www.facebook.com/share/r/1AbC23/', 'share', '', null]) {
+  // Nor a link the parser refuses for another reason: a different scheme, a password or a port.
+  for (const u of ['https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/', 'https://www.facebook.com/share/r/1AbC23/', 'share', '', null,
+    'ftp://www.instagram.com/share/reel/BAxyz_123/', 'https://user:pass@www.instagram.com/share/reel/BAxyz_123/', 'https://www.instagram.com:8443/share/reel/BAxyz_123/']) {
     assert.equal(isInstagramShare(u), false, String(u));
   }
   // A profile, its reels tab, a sound page and a user name that cannot be one are not posts, and never web pages.
