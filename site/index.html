@@ -412,7 +412,7 @@ npm start</code></pre>
           </details>
           <details>
             <summary>What is a partial recipe?</summary>
-            <p>A recipe where part of the method is missing. It lists what it lacks instead of filling the holes with generic cooking knowledge.</p>
+            <p>A recipe where at least one part of the dish has no step that says how to make it. It lists what is missing instead of filling the holes with generic cooking knowledge. A missing amount, heat or time is listed too, but on its own it does not make a recipe partial.</p>
           </details>
           <details>
             <summary>Who writes the recipe file?</summary>
@@ -425,6 +425,10 @@ npm start</code></pre>
           <details>
             <summary>Does the dashboard work on a phone?</summary>
             <p>Yes. It has its own phone, tablet and desktop layouts, a cook mode with one step at a time in large type, and an installable offline version that you turn on with a switch in the footer. On a phone the offline version needs an https address, such as a hosted static copy.</p>
+          </details>
+          <details>
+            <summary>Can I cook without a connection?</summary>
+            <p>Yes, once you turn on Keep recipes for offline use in the footer. When the recipes have loaded with it on, they open without a connection. Videos still need one. When it opens on a weak signal, the dashboard shows its saved copy after three seconds, with a line that says so, and tells you when newer recipes arrive. With no connection and nothing saved yet, it says it could not load the recipes and offers Try again, rather than showing an empty collection. If the dashboard refreshes its list while the connection is gone, the recipes on screen stay, marked as a saved copy. If the device has no room for the offline copy, the switch says so.</p>
           </details>
           <details>
             <summary>What is it built with?</summary>

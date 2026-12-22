@@ -121,7 +121,7 @@
 
             <h2 id="evidence">The evidence rules</h2>
             <ul>
-              <li><strong>Never invent amounts.</strong> The creator's quantity wording is kept and labelled <code>spoken</code>, <code>on-screen</code> or <code>description</code>. If it is absent, or only vague filler, the amount is <code>null</code> with the basis <code>unstated</code>. Amounts are not inferred from pictures or serving sizes.</li>
+              <li><strong>Never invent amounts.</strong> The creator's quantity wording is kept and labelled <code>spoken</code>, <code>on-screen</code> or <code>description</code>. If it is absent, or only vague filler, the amount is <code>null</code> with the basis <code>unstated</code>. <code>npm run validate</code> warns about an amount of just some. Amounts are not inferred from pictures or serving sizes.</li>
               <li><strong>Steps must be supported by the video.</strong> Missing methods are not filled with cooking knowledge. A recipe is <code>partial</code> only when at least one part of the dish has no step that says how to make it; it does not matter whether the creator held it back or the video could not be opened. Missing amounts, heat or times are gaps, not partial. Each missing piece is listed under <code>gaps</code>, what could not be reached is recorded in <code>source.evidence</code>, and if nothing useful is reachable the queue entry is marked <code>failed</code> with a reason.</li>
               <li><strong>Automatic captions and OCR can be wrong.</strong> An uncertain quantity is checked against the source before it counts as a stated amount.</li>
               <li><strong>Timestamps are never guessed.</strong> A step gets a <code>t</code> only when the evidence supports it. Frame file names are sequence numbers, not timestamps.</li>
@@ -133,7 +133,8 @@
             <h2 id="privacy">The privacy rule for captures</h2>
             <p>Captions, transcripts, descriptions, audio, video and frames are the creators' own content. They are kept in a private capture store outside every checkout of the repository, and they are never pasted into tracked files, commits or issues. Only the finished recipe, in the agent's own words and with attribution, belongs in the repository.</p>
             <ul>
-              <li>The capture helper refuses a destination inside the repository, its main checkout or a linked worktree, including ignored folders and symlinks that lead back in.</li>
+              <li>The capture helper refuses a destination inside the repository, its main checkout or a linked worktree, or inside the bank folder set in <code>RECIPE_BANK_DIR</code>, including ignored folders and symlinks that lead back in.</li>
+              <li>It also refuses a destination inside any other Git repository, such as a home folder kept in Git, because a <code>git add .</code> there would commit the captures.</li>
               <li>The <code>evidence/</code> folder stays ignored by Git, but it is not a capture destination.</li>
               <li>A test rejects tracked captions, audio and video.</li>
               <li>You are responsible for following each platform's terms and for having permission to capture the material.</li>
