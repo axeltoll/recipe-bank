@@ -156,7 +156,7 @@ test('every load reads the stamp: first load, reload and the late answer decide 
   assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
-  assert.match(load, /lateAction\(fresh, value\)/);
+  assert.match(load, /lateAction\(fresh, value, state\.queue\)/);
   assert.match(app, /showSavedCopy\(savedAt\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
@@ -315,4 +315,51 @@ test('a reload answered by a stored copy older than the screen keeps the screen;
   assert.match(fetchData, /stamps: \{ recipes: r\.headers\.get\(STAMP\), queue: q\.headers\.get\(STAMP\) \}/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /liveAt = nextLiveAt\(data, liveAt\);/, 'every answer drawn updates the times');
+});
+
+// ---------- review, 23 Dec ----------
+
+// The late answer was asked for before the saved copy was drawn, so before anything the reader did since. What the
+// reader did to the queue meanwhile is on the screen and not in the answer: that is not news, and Show may not undo it.
+const V = { id: 'v', title: 'Just added' };
+const Q = { id: 'q', title: 'Was there' };
+const drawn = { recipes: [{ id: 'x' }], invalid: [], queue: [Q] };
+const answer = (o = {}) => ({ recipes: [{ id: 'x' }], invalid: [], queue: [Q], savedAt: null, fallback: false, ...o });
+
+test('a video added while the first answer is under way: the answer without it is not offered', () => {
+  assert.equal(lateAction(answer(), drawn, [Q, V]), 'hide', 'only the added video differs');
+  assert.equal(lateAction(answer({ queue: [Q, V] }), drawn, [Q, V]), 'hide', 'the server read the queue after the add');
+  assert.equal(lateAction(answer({ recipes: [{ id: 'x' }, { id: 'y' }] }), drawn, [Q, V]), 'offer', 'new recipes are still news');
+  assert.equal(lateAction(answer({ queue: [Q, { id: 'other' }] }), drawn, [Q, V]), 'offer', 'so is a video added elsewhere');
+});
+
+test('a video removed while the first answer is under way: the answer that still has it is not offered', () => {
+  assert.equal(lateAction(answer(), drawn, []), 'hide');
+  assert.equal(lateAction(answer({ queue: [] }), drawn, []), 'hide', 'the server read the queue after the removal');
+  assert.equal(lateAction(answer({ queue: [] }), drawn, [Q]), 'offer', 'removed elsewhere: news');
+});
+
+test('a video added while newer recipes are on offer: Show draws them with the video', () => {
+  assert.equal(typeof savedCopy.withAdded, 'function');
+  const fresh = answer({ recipes: [{ id: 'x' }, { id: 'y' }], queue: [Q, { id: 'other' }] });
+  const shown = savedCopy.withAdded(fresh, drawn.queue, [Q, V]);
+  assert.deepEqual(shown.queue.map((q) => q.id), ['q', 'other', 'v']);
+  assert.deepEqual(shown.recipes, fresh.recipes);
+  assert.deepEqual(fresh.queue.map((q) => q.id), ['q', 'other'], 'the answer itself is not changed');
+  assert.deepEqual(savedCopy.withAdded(answer({ queue: [Q, V] }), drawn.queue, [Q, V]).queue, [Q, V], 'never twice');
+  assert.deepEqual(savedCopy.withAdded(answer({ queue: [] }), drawn.queue, [Q]).queue, [], 'analyzed elsewhere: it goes');
+  // A removed entry stays in the list: the page hides it (state.queue) and Undo can still bring it back.
+  assert.deepEqual(savedCopy.withAdded(answer(), drawn.queue, []).queue, [Q]);
+});
+
+test('Show draws the answer with what was added, and a reload takes the offer back before it asks', async () => {
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(withAdded\(fresh, value\.queue, state\.queue\)\);/);
+  assert.doesNotMatch(load, /apply\(fresh\)/, 'never the bare answer');
+  // A recipe saved in the editor, or an imported pack, ends in reload(). While it runs, or when it fails, the offered
+  // answer is older than that save.
+  const back = load.indexOf('withdrawOffer();');
+  assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
+  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
 });

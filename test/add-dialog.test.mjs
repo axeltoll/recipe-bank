@@ -12,7 +12,7 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const { setupAdd } = await import('../public/ui/add.js');
-const { state } = await import('../public/ui/core.js');
+const { state, addQueued } = await import('../public/ui/core.js');
 
 const hooks = {
   renders: 0,
@@ -260,4 +260,13 @@ test('a server that does not answer is named with the command that starts it, wi
   assert.doesNotMatch(error.textContent, /`/);
   assert.equal(error.textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.');
   assert.equal(submit.disabled, false);
+});
+
+test('adding a video leaves the list the queue was read from alone: the late answer is compared with it', () => {
+  reset();
+  const read = [{ id: 'q-old', status: 'queued' }];
+  state.queue = read;
+  addQueued({ id: 'q-new', status: 'queued' });
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-new']);
+  assert.deepEqual(read.map((q) => q.id), ['q-old']);
 });
