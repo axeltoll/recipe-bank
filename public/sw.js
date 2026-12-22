@@ -46,6 +46,7 @@ const SHELL = [
   '/app.js',
   '/icon.svg',
   '/icon-maskable.svg',
+  '/apple-touch-icon.png',
   '/manifest.json',
   '/ui/core.js',
   '/ui/press.js',
