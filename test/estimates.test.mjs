@@ -54,6 +54,11 @@ test('stored numbers are checked on the way in: junk, bad ids and prototype keys
   assert.equal(({}).polluted, undefined);
   const many = Object.fromEntries(Array.from({ length: MAX_ESTIMATES + 10 }, (_, i) => [`r${i}`, 2]));
   assert.equal(Object.keys(normalizeEstimates(many)).length, MAX_ESTIMATES);
+  // Full: a new number is refused, also for an id of digits, which JavaScript lists before all others.
+  const full = Object.fromEntries(Array.from({ length: MAX_ESTIMATES }, (_, i) => [`kept-${i}`, 2]));
+  assert.deepEqual(setEstimate(full, '123', 4), full, 'no kept number gives way');
+  assert.deepEqual(undoEstimate(full, 'nuggets', 4), full, 'an Undo that finds no room changes nothing');
+  assert.equal(setEstimate(full, 'kept-7', 4)['kept-7'], 4, 'a kept number can still change');
 });
 
 test('setEstimate returns a new object; an empty or invalid value removes the entry', () => {
