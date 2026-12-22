@@ -1,4 +1,4 @@
-// Audit of the command-line scripts (build, site stage, capture): each test pins one finding.
+// The command-line scripts (build, site stage, capture): each test pins one case that once went wrong.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { realpathSync } from 'node:fs';
@@ -115,7 +115,7 @@ test('capture refuses a capture folder inside the RECIPE_BANK_DIR data folder, b
   assert.equal((await attempt({ RECIPE_BANK_CAPTURE_DIR: join(bank, 'captures') })).code, 0);
 });
 
-// Review R-S1: a private bank in the per-user data folder (RECIPE_BANK_DIR=~/.local/share/recipe-bank) holds the default
+// A private bank in the per-user data folder (RECIPE_BANK_DIR=~/.local/share/recipe-bank) holds the default
 // capture folder (<data home>/recipe-bank/captures), so the data-folder rule refused every capture. Without
 // RECIPE_BANK_CAPTURE_DIR the capture now takes the data folder's sibling <data folder>-captures, and says so.
 test('the default capture folder moves beside the data folder when it would lie inside it, and says where', async (t) => {
@@ -139,7 +139,29 @@ test('the default capture folder moves beside the data folder when it would lie 
   assert.deepEqual((await readdir(bank)).sort(), ['data', 'recipes']);
 });
 
-// Review R-S2: the rule covered the data folder itself, not a Git repository around it (or around the capture folder).
+// The move is only for a default that lies inside the data folder. A home folder that is a Git repository refuses the
+// default for another reason, and captures must not turn up beside a data folder somewhere else (a shared disk, say).
+test('the default capture folder refused for a Git repository is not moved beside a data folder elsewhere', async (t) => {
+  if (['darwin', 'win32'].includes(process.platform)) return t.skip('the default capture folder follows XDG_DATA_HOME only on Linux and other Unix systems');
+  const work = await mkdtemp(join(tmpdir(), 'recipe-bank-git-home-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const home = join(work, 'home');
+  const bank = join(work, 'shared', 'bank');
+  await mkdir(join(home, '.git'), { recursive: true });
+  await mkdir(join(bank, 'recipes'), { recursive: true });
+  await mkdir(join(bank, 'data'));
+  const logs = [];
+  const errors = [];
+  const code = await captureMain(['--dry-run', 'https://youtu.be/mhNQ8y5ud0A'], {
+    env: { ...CEILING, RECIPE_BANK_DIR: bank, XDG_DATA_HOME: join(home, '.local', 'share') },
+    lookup: () => null, run: assert.fail, log: (m) => logs.push(m), error: (m) => errors.push(m),
+  });
+  assert.equal(code, 1, logs.join('\n'));
+  assert.ok(errors.join('\n').includes(`Refusing a capture directory inside the Git repository at ${home}.`), errors.join('\n'));
+  assert.doesNotMatch(logs.join('\n'), /bank-captures/);
+});
+
+// The rule once covered the data folder itself, not a Git repository around it (or around the capture folder).
 // A `git add .` there would commit the captions, audio and frames. A .git folder or a .git file (a linked worktree)
 // marks a repository; nothing runs git.
 test('capture refuses a capture folder inside any Git repository: around the data folder or around itself', async (t) => {
@@ -171,7 +193,7 @@ test('capture refuses a capture folder inside any Git repository: around the dat
   assert.deepEqual((await readdir(work)).sort(), ['linked', 'private'], 'a dry run creates nothing');
 });
 
-// Suite run on the build server: a stray .git in /tmp itself refused every capture into a temporary folder. The walk
+// A stray .git in /tmp itself once refused every capture into a temporary folder. The walk
 // honours GIT_CEILING_DIRECTORIES as Git does: absolute folders, separated like PATH, that it stops before.
 test('enclosingRepository stops before a GIT_CEILING_DIRECTORIES folder, as Git does', () => {
   const at = (p) => resolve(p);

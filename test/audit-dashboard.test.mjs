@@ -1,4 +1,4 @@
-// Keyboard focus in dashboard panels that redraw themselves (second-opinion audit of public/).
+// Keyboard focus in dashboard panels that redraw themselves.
 // A control that is replaced while it has focus drops the reader's place: focus falls to <body>.
 // These tests use stand-ins for the DOM, like test/packs-ui.test.mjs and test/features.test.mjs.
 

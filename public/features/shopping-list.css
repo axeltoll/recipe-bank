@@ -82,6 +82,13 @@
   color: var(--_muted); text-decoration: line-through;
 }
 
+/* Saved ticks, pantry or numbers that cannot be read: the text, and the button that starts again. */
+.rbf-shop .rb-damaged { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.rbf-shop .rb-damaged textarea {
+  width: 100%; min-width: 0; min-height: var(--_tap); padding: 8px 12px; resize: vertical;
+  border: 1px solid var(--_line); border-radius: var(--_ctl);
+  background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-weight: 400;
+}
 .rbf-shop .rbf-copy-fallback { margin: 0; }
 .rbf-shop .rbf-copy-fallback label { display: grid; gap: 6px; color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); font-weight: 600; }
 .rbf-shop .rbf-copy-fallback textarea {
@@ -146,7 +153,7 @@
   background: var(--_danger-soft); color: var(--_danger); font-size: var(--text-sm, 0.875rem); font-weight: 600; overflow-wrap: anywhere;
 }
 @media print {
-  .rbf-shop .rbf-actions, .rbf-shop .rb-feature-status, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit, .rbf-purchase .rbf-serves { display: none; }
+  .rbf-shop .rbf-actions, .rbf-shop .rb-feature-status, .rbf-shop .rb-damaged, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit, .rbf-purchase .rbf-serves { display: none; }
   .rbf-shop .rbf-aisle { break-inside: avoid; border: 0; padding: 0; }
   .rbf-shop .rbf-item label { min-height: 0; }
 }

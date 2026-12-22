@@ -37,7 +37,7 @@ export const state = {
   invalid: [],
   /** The entries to show. Assign a list that was read from the server; add one entry with addQueued(). */
   get queue() { return queue.filter((q) => !removed.has(q.id)); },
-  set queue(list) { queue = list ?? []; },
+  set queue(list) { queue = [...(list ?? [])]; }, // a copy: addQueued() must not change the list that was read
   q: '',
   keys: new Set(),
   mode: 'all', // 'all' = recipe must contain every selected ingredient; 'any' = at least one

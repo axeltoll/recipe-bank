@@ -92,15 +92,20 @@ test('every problem of an empty new recipe is a button that focuses a field', (t
 
 /** A stand-in server: `disk` is recipes/ as a Map, `hold` makes a write wait. */
 function server(t, recipes) {
-  const s = { disk: new Map(recipes.map((r) => [r.id, structuredClone(r)])), writes: [], hold: null };
+  const s = { disk: new Map(recipes.map((r) => [r.id, structuredClone(r)])), writes: [], hold: null, invalid: [], refuse: null };
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });
   globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
     const reply = (status, data) => ({ ok: status < 300, status, json: async () => structuredClone(data) });
-    if (method === 'GET') return reply(200, { recipes: [...s.disk.values()], invalid: [] });
+    if (method === 'GET') return reply(200, { recipes: [...s.disk.values()], invalid: s.invalid });
     const r = JSON.parse(body);
     s.writes.push(`${method} ${url}`);
     await s.hold;
+    if (s.refuse) {
+      const problems = s.refuse;
+      s.refuse = null;
+      return reply(400, { error: 'The recipe does not match the contract.', problems });
+    }
     s.disk.set(r.id, r);
     return reply(method === 'POST' ? 201 : 200, { recipe: r, dequeued: [] });
   };
@@ -130,6 +135,38 @@ test('a recipe changed elsewhere since it was opened is not overwritten without 
   f.press('save');
   await tick();
   assert.equal(s.disk.get('alpha').title, 'My second title', 'its own last save is not "elsewhere"');
+});
+
+test('a file another writer left failing the check is not overwritten without asking either', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const s = server(t, [mine]);
+  const f = open(t, { recipe: structuredClone(mine) });
+  // The server lists such a file under `invalid`, not under `recipes`.
+  s.disk.delete('alpha');
+  s.invalid = [{ file: 'alpha.json', errors: ['partial recipes must list gaps'] }];
+  f.type('title', 'My title');
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, [], 'nothing is written');
+  assert.match(f.$('.re-status').textContent, /recipes\/alpha\.json was changed somewhere else.*nothing was saved/);
+  f.press('save');
+  await tick();
+  assert.deepEqual(s.writes, ['PUT /api/recipes/alpha'], 'a second press replaces it');
+});
+
+test('a problem the server named is gone from the list once a save is accepted', async (t) => {
+  const mine = makeRecipe('alpha', 1);
+  const s = server(t, [mine]);
+  const f = open(t, { recipe: structuredClone(mine) });
+  f.type('title', 'My title');
+  s.refuse = ['schema: title: made up by the server'];
+  f.press('save');
+  await tick();
+  assert.equal(f.problems().length, 1);
+  f.press('save');
+  await tick();
+  assert.match(f.$('.re-status').textContent, /^Saved recipes\/alpha\.json/);
+  assert.equal(f.problems().length, 0);
 });
 
 test('text typed while a save is under way is kept, and is an unsaved change', async (t) => {
@@ -245,7 +282,7 @@ test('a saved copy from the offline worker is not taken for the recipe on disk',
       await tick(10);
       assert.deepEqual(writes, [], `${label}: nothing is written`);
       assert.equal(disk.get('alpha').summary, 'Saved in another tab.', label);
-      assert.match(f.$('.re-status').textContent, /not reachable/, label);
+      assert.equal(f.$('.re-status').textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.', label);
       assert.equal(f.editor.getRecipe().title, 'My title', `${label}: what was typed stays`);
     } finally {
       globalThis.fetch = real;
