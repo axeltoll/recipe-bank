@@ -14,6 +14,16 @@ Fixes from the review of 0.2.0.
   for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
   printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
   offered as newer recipes, so Show cannot empty the list.
+- **Offline copy.** The worker refreshes the saved app files only while the server ships its own version, so a weak
+  signal during an update can no longer leave a new module beside an old one it imports. It stores each answer under
+  its path without the query string, so a shared link such as `/?fbclid=…` cannot shadow later copies of `/`, and a
+  full cache no longer turns a file the network sent into a failed request. The editor no longer takes the worker's
+  saved copy for the recipe on disk when it checks for another tab's save. With neither network nor saved copy, the
+  first load shows "Couldn't load the recipes" with Try again instead of an empty bank, and a later reload keeps what is
+  on screen under the saved-copy line, also when the worker's stored copy is older than what the page last read live.
+  A switch-on that fails on a storage error, or online on a device short of storage, says so. The worker (v17) also
+  keeps the manifest's maskable icon, and `test/sw.test.mjs` checks what `index.html` links to and the manifest's
+  icons against its file list.
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.

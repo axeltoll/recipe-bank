@@ -2,7 +2,8 @@
 // It is only registered while the reader has switched "Keep recipes for offline use" on (ui/offline.js).
 //
 // Strategy:
-//   shell (HTML, CSS, JS under / and /lib/)  cache first, refreshed in the background for the next visit
+//   shell (HTML, CSS, JS under / and /lib/)  cache first, refreshed in the background for the next visit while the
+//                                            server's sw.js still has this VERSION (sameVersionOnServer)
 //   /api/recipes(.json)                      network first, the cached copy or an empty list when offline (the editor
 //                                            and pack import change it, so a cached copy must never hide a save)
 //   /api/queue(.json)                        network first, the cached copy or an empty queue when offline
@@ -34,13 +35,15 @@ const VERSION = 'v24';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
-// Every file the dashboard loads: app.js and its static imports, every feature installed from
-// features/index.js with its imports, and the stylesheets the features add. test/sw.test.mjs checks this.
+// Every file the dashboard loads: what index.html links to, the manifest's icons, app.js and its static imports, every
+// feature installed from features/index.js with its imports, and the stylesheets the features add.
+// test/sw.test.mjs checks this.
 const SHELL = [
   '/',
   '/styles.css',
   '/app.js',
   '/icon.svg',
+  '/icon-maskable.svg',
   '/manifest.json',
   '/ui/core.js',
   '/ui/press.js',
@@ -148,6 +151,17 @@ function restamped(res) {
   return stamped(res, Number.isNaN(at) ? 'unknown' : new Date(at).toISOString());
 }
 
+/**
+ * The key an answer is stored under: its URL without the query string. Matching ignores the query (ignoreSearch), so
+ * with two keys for one path it is left to the order of the entries which copy is found: a shared link such as
+ * `/?fbclid=…` would shadow every later refresh of `/`.
+ */
+function keyOf(request) {
+  const url = new URL(request.url);
+  url.search = '';
+  return url.href;
+}
+
 const isJson = (res) => (res.headers.get('content-type') ?? '').includes('json');
 
 /**
@@ -202,18 +216,40 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// The server's copy of this file names the version its shell files belong to. This worker refreshes its shell copy
+// only while that is still its own VERSION. After a release that bumps it, the files the server sends need the new
+// worker's set: refreshed here one at a time, a weak signal would leave a new module beside an old one it imports, and
+// this copy stays in charge when the new worker's install fails. No answer counts as another version, so nothing is
+// refreshed then.
+// A verdict stands only for a file whose own fetch began before the check began: a release that goes live later is
+// checked again. Files one page load fetches together share one check, started when the first of them arrives.
+let fetchesBegun = 0;
+let serverCheck = null; // { after: the number of file fetches begun when it started, same: Promise<boolean> }
+function sameVersionOnServer(ticket) {
+  if (!serverCheck || serverCheck.after < ticket) {
+    const same = fetch('/sw.js', { cache: 'no-store' })
+      .then(async (res) => res.ok && /\bconst VERSION = '([^']+)'/.exec(await res.text())?.[1] === VERSION)
+      .catch(() => false);
+    serverCheck = { after: fetchesBegun, same };
+  }
+  return serverCheck.same;
+}
+
+/** The copy's file at once, else the network's. Either way the network's answer refreshes the copy in waitUntil. */
 async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
-  const refresh = fetch(event.request).then(async (res) => {
-    if (res.ok) await cache?.put(event.request, res.clone());
-    return res;
-  });
-  if (cached) {
-    event.waitUntil(refresh.catch(() => {}));
-    return cached;
-  }
-  return refresh;
+  const ticket = ++fetchesBegun;
+  const network = fetch(event.request);
+  event.waitUntil(network.then(async (res) => {
+    if (!res.ok || !cache) return;
+    const copy = res.clone(); // before the page reads the body
+    if (!(await sameVersionOnServer(ticket))) return;
+    try {
+      await cache.put(keyOf(event.request), copy);
+    } catch { /* storage full: the page still gets the file, and a later visit tries to store it again */ }
+  }).catch(() => {}));
+  return cached ?? network;
 }
 
 const EMPTY = { recipes: '{"recipes":[],"invalid":[]}', queue: '{"queue":[]}' };
@@ -230,7 +266,7 @@ async function networkFirst(event, kind) {
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
   if (res.ok && cache) {
     try {
-      await cache.put(event.request, stamped(res.clone()));
+      await cache.put(keyOf(event.request), stamped(res.clone()));
     } catch { /* keep the answer; the next visit tries to cache it again */ }
   }
   return res;

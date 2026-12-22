@@ -124,7 +124,10 @@ test('only the first load races; reload() and the editor wait for the network', 
   assert.match(app, /load\(\{ first: !booted && !featuresInstalled && loads === 0 \}\)/, 'boot is the one caller that asks for it');
   assert.equal([...app.matchAll(/await load\(\{/g)].length, 1);
   const editor = await readFile(join(ROOT, 'public', 'features', 'recipe-editor.mjs'), 'utf8');
-  assert.doesNotMatch(editor, /saved-copy|firstAnswer|x-rb-saved|caches\./, 'the editor never reads the saved copy');
+  assert.doesNotMatch(editor, /firstAnswer|readSaved|caches\./, 'the editor never reads the saved copy');
+  // It only refuses one: the marks tell it an answer is not the disk (onDisk, test/editor-form.test.mjs).
+  const imports = [...editor.matchAll(/import \{([^}]*)\} from '[^']*saved-copy\.mjs'/g)].map((m) => m[1].trim());
+  assert.deepEqual(imports, ['STAMP, FALLBACK'], 'from lib/saved-copy.mjs the editor takes only the two marks');
 });
 
 test('the stamp name is the one the worker writes', async () => {
@@ -205,4 +208,111 @@ test('the line stays in the accessibility tree: an empty line takes no room, its
   assert.ok(empty, 'an empty line has its own rule');
   assert.match(empty[1], /padding-block:\s*0/);
   assert.match(empty[1], /border-bottom-width:\s*0/);
+});
+
+// ---------- offline audit, 14 Dec ----------
+
+// Offline use on, but the worker has neither the network nor a stored copy (the data part of its save failed). Its
+// empty stand-in drawn as data showed an empty bank. Until the page has drawn its recipes once, it is a failed load
+// and the page shows "Couldn't load the recipes" with Try again. Later loads keep the saved-copy rules (lateAction).
+test('with no network and no saved copy the first load fails: the error state, not an empty bank', async () => {
+  const h = (o = {}) => new Headers(o);
+  assert.equal(typeof savedCopy.refuseStandIn, 'function');
+  assert.throws(() => savedCopy.refuseStandIn(h({ 'x-rb-fallback': '1' })), 'the recipes stand-in is no answer');
+  assert.doesNotThrow(() => savedCopy.refuseStandIn(h()), 'a live answer');
+  assert.doesNotThrow(() => savedCopy.refuseStandIn(h({ 'x-rb-saved': '2026-12-09T10:00:00.000Z' })), 'a saved copy is drawn under its line');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /if \(strict\) refuseStandIn\(r\.headers\);/, 'only the recipes answer counts: an empty queue is fine');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /const ask = \(\) => fetchData\(\{ strict: !booted \}\);/, 'until the page has drawn once: the first load and its Try again');
+  assert.match(load, /if \(!first\) \{\s*const fresh = await ask\(\);/);
+  assert.match(load, /await firstAnswer\(\{ ask, saved: readSaved \}\)/);
+});
+
+// ---------- review, 14 Dec (R-O4) ----------
+
+// After boot, reload() drew whatever came back: with no network and no stored copy, the worker's empty stand-in
+// emptied the bank on screen. The part of an answer that is the stand-in now keeps what is on screen, and the line says
+// "Saved copy." (no time: nothing on screen came from the network just now).
+test('a reload answered by the stand-in keeps what is on screen and says it is a saved copy', async () => {
+  const shown = { recipes: [{ id: 'x' }], invalid: [{ file: 'bad.json' }], queue: [{ id: 'q' }] };
+  const keep = savedCopy.keepOnScreen;
+  assert.equal(typeof keep, 'function');
+  const live = { recipes: [{ id: 'y' }], invalid: [], queue: [], savedAt: null, fallback: false, standIn: { recipes: false, queue: false } };
+  assert.equal(keep(live, shown), live, 'a live answer is drawn as it is');
+
+  const none = { recipes: [], invalid: [], queue: [], savedAt: null, fallback: true, standIn: { recipes: true, queue: true } };
+  const kept = keep(none, shown);
+  assert.deepEqual([kept.recipes, kept.invalid], [shown.recipes, shown.invalid], 'never an empty bank');
+  // state.queue hides entries whose removal still awaits Undo: assigned back, they would be lost. So a kept queue is
+  // left out, and apply() leaves the page's queue as it is.
+  assert.ok(!('queue' in kept), 'the queue on screen is left alone');
+  assert.equal(savedLine(kept.savedAt), 'Saved copy.');
+
+  const queueOnly = { ...live, fallback: true, standIn: { recipes: false, queue: true } };
+  const mixed = keep(queueOnly, shown);
+  assert.deepEqual(mixed.recipes, live.recipes, 'a live recipes answer is drawn: a save just made shows');
+  assert.ok(!('queue' in mixed), 'the queue on screen stays');
+  // RR-2: the recipes came live, only the queue was kept: the line does not call them a saved copy.
+  assert.equal(mixed.savedAt, null, 'live recipes are not labelled a saved copy');
+
+  const T = '2026-12-09T10:00:00.000Z';
+  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true } }, shown).savedAt, T, 'a known stamp is kept');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state, liveAt\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
+  const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
+  assert.match(apply, /if \('queue' in data\) state\.queue = data\.queue;/);
+});
+
+// ---------- review, 14 Dec (RR-3) ----------
+
+// After boot, a reload with no network got the worker's stored copy, even one older than what the page had just read
+// live: recipes on screen vanished under "Saved copy from <older time>". The page now notes, per part, when it last
+// read it live (nextLiveAt). A stored copy older than that keeps the screen; a newer one is drawn as before.
+test('a reload answered by a stored copy older than the screen keeps the screen; a newer copy is drawn', async () => {
+  const keep = savedCopy.keepOnScreen;
+  const next = savedCopy.nextLiveAt;
+  assert.equal(typeof next, 'function');
+  const shown = { recipes: [{ id: 'x' }, { id: 'added-at-ten' }], invalid: [], queue: [{ id: 'q' }] };
+  const TEN = '2026-12-14T10:00:00.000Z';
+  const liveAt = { recipes: Date.parse(TEN), queue: Date.parse(TEN) };
+  const NINE = '2026-12-14T09:00:00.000Z';
+  const stored = {
+    recipes: [{ id: 'x' }], invalid: [], queue: [], savedAt: NINE, fallback: false,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: NINE, queue: NINE },
+  };
+  const kept = keep(stored, shown, liveAt);
+  assert.deepEqual(kept.recipes, shown.recipes, 'nothing on screen vanishes');
+  assert.ok(!('queue' in kept), 'the queue on screen is left alone');
+  assert.equal(kept.savedAt, TEN, 'the line gives the time of what is on screen');
+
+  const ELEVEN = '2026-12-14T11:00:00.000Z';
+  const newer = { ...stored, savedAt: ELEVEN, stamps: { recipes: ELEVEN, queue: ELEVEN } };
+  assert.equal(keep(newer, shown, liveAt), newer, 'a copy newer than the screen is drawn as today');
+  assert.equal(keep(stored, shown, { recipes: null, queue: null }), stored, 'nothing known about the screen: drawn as today');
+  assert.equal(keep(stored, shown), stored, 'no times given: drawn as today');
+  const unknown = { ...stored, savedAt: 'unknown', stamps: { recipes: 'unknown', queue: null } };
+  assert.deepEqual(keep(unknown, shown, liveAt).recipes, shown.recipes, 'a copy of unknown time is older than a live read');
+
+  const asked = Date.parse(TEN) + 5000;
+  const live = { recipes: [], invalid: [], queue: [], savedAt: null, fallback: false, askedAt: asked,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: null, queue: null } };
+  assert.deepEqual(next(live, liveAt), { recipes: asked, queue: asked }, 'read live: the time it was asked');
+  assert.deepEqual(next(newer, liveAt), { recipes: Date.parse(ELEVEN), queue: Date.parse(ELEVEN) }, 'a copy drawn: its stamp');
+  assert.deepEqual(next(kept, liveAt), liveAt, 'a part kept on screen keeps its time');
+  assert.deepEqual(next({ recipes: [], invalid: [], queue: [] }, liveAt), { recipes: null, queue: null }, 'the first load\'s copy: unknown');
+  assert.deepEqual(next({ ...live, standIn: { recipes: false, queue: true } }, liveAt), { recipes: asked, queue: null }, 'an empty stand-in queue drawn before boot: unknown');
+
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /const askedAt = Date\.now\(\);/);
+  assert.match(fetchData, /stamps: \{ recipes: r\.headers\.get\(STAMP\), queue: q\.headers\.get\(STAMP\) \}/);
+  const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
+  assert.match(apply, /liveAt = nextLiveAt\(data, liveAt\);/, 'every answer drawn updates the times');
 });
