@@ -143,6 +143,16 @@ test('addRoute rejects reserved names, bad names, a missing render and unknown l
   assert.deepEqual(hub.routeNames(), []);
 });
 
+// parseRoute() names the dashboard's own views home, recipe and queue: a feature route of that name would be taken for one.
+test('a feature route named like a view of the dashboard is refused with a clear message', () => {
+  const hub = createHub();
+  for (const name of ['home', 'recipe', 'queue']) {
+    assert.throws(() => hub.addRoute(name, { render: () => {} }), { name: 'TypeError', message: `addRoute: "${name}" is reserved` });
+  }
+  assert.deepEqual(hub.routeNames(), []);
+  assert.doesNotThrow(() => hub.addRoute('recipes', { render: () => {} }), 'only the exact names');
+});
+
 test('the published names are stable', () => {
   assert.deepEqual(Object.keys(MOUNTS).sort(), [
     'filter-exclude', 'filter-nutrition', 'filter-tags', 'home-tools', 'home-top',
@@ -151,6 +161,6 @@ test('the published names are stable', () => {
   for (const [name, id] of Object.entries(MOUNTS)) assert.equal(id, `mount-${name}`);
   assert.deepEqual(REPEATED_MOUNTS, ['card-actions']);
   assert.deepEqual(EVENTS, ['ready', 'view', 'grid', 'filters', 'check', 'cook']);
-  assert.deepEqual(RESERVED_ROUTES, ['r', 'q']);
+  assert.deepEqual(RESERVED_ROUTES, ['r', 'q', 'home', 'recipe', 'queue']);
   assert.deepEqual(LAYOUTS, ['list', 'detail', 'message']);
 });
