@@ -126,11 +126,11 @@ test('the shopping list merges case, skips a blank key, keeps notes, and counts 
 
 test('any-day moves onto a weekday, and a blank recipe id is rejected', () => {
   const plan = addToPlan(addToPlan(emptyPlan(), 'alpha', null), 'alpha', 'mon');
-  assert.deepEqual(moveInPlan(plan, 'alpha', null, 'wed').items, [
+  assert.deepEqual(moveInPlan(plan, 'alpha', null, 'wed').items.map(({ recipe, day }) => ({ recipe, day })), [
     { recipe: 'alpha', day: 'mon' },
     { recipe: 'alpha', day: 'wed' },
   ]);
-  assert.deepEqual(moveInPlan(plan, 'alpha', 'mon', null).items, [
+  assert.deepEqual(moveInPlan(plan, 'alpha', 'mon', null).items.map(({ recipe, day }) => ({ recipe, day })), [
     { recipe: 'alpha', day: null },
   ]);
   assert.throws(() => addToPlan(emptyPlan(), '   '), TypeError);

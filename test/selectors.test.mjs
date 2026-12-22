@@ -86,3 +86,14 @@ test('the device check measures home, a recipe and every feature route', () => {
     assert.ok(registered(featureFiles, route), `#/${route} is registered`);
   }
 });
+
+test('scripts/ticks-check.mjs takes its selectors from SELECTORS, keeps none of its own, and names no private tool', async () => {
+  const src = await readFile(join(PUBLIC, '..', 'scripts', 'ticks-check.mjs'), 'utf8');
+  assert.ok(src.includes("scripts/browser/selectors.mjs"), 'it loads the shared selectors');
+  for (const literal of ['.rbf-week', '.rbf-shop', '#cook', '.undo-', 'data-add', 'data-clear', 'data-check', '#grid']) {
+    assert.ok(!src.includes(literal), `ticks-check.mjs has its own selector text "${literal}"; use SELECTORS`);
+  }
+  assert.doesNotMatch(src, /tools-\d|\/home\//, 'a public file names no private tool, host or path');
+  const pkg = JSON.parse(await readFile(join(PUBLIC, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts['ticks-check'], 'node scripts/ticks-check.mjs');
+});

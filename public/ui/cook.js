@@ -8,14 +8,17 @@ import { $, $$, store, emit, icon, timerChips, paintTimers, TIMER_NOTE } from '.
 
 const WAKE_KEY = 'rb:wake'; // false = the reader switched "Keep screen on" off; anything else = on
 const dlg = $('#cook');
-let session = null; // { recipe, steps, index, checked, amounts, onCheck, onWatch, canWatch, returnFocus, pendingWatch }
+let session = null; // { recipe, steps, index, checked, amounts, onCheck, onWatch, onDone, canWatch, returnFocus, pendingWatch, done }
 let wakeLock = null;
 let wakeWanted = store.get(WAKE_KEY, true) !== false;
 
 /**
  * Open cook mode for a recipe.
  * opts: { checked: Set of "ci.ii" keys shared with the page, onCheck(key, on),
- *         amounts: Map of "ci.ii" → the amount the page shows when a feature scaled it, canWatch, onWatch(seconds), returnFocus }
+ *         amounts: Map of "ci.ii" → the amount the page shows when a feature scaled it, canWatch, onWatch(seconds), returnFocus,
+ *         onDone() }
+ * `onDone` runs when the reader presses Done on the last step, after the dialog has closed (so what it shows is not under it);
+ * Exit, Escape, Back and a route change do not call it.
  */
 export function openCook(recipe, opts = {}) {
   const steps = flattenSteps(recipe);
@@ -29,9 +32,11 @@ export function openCook(recipe, opts = {}) {
     amounts: opts.amounts ?? new Map(),
     onCheck: opts.onCheck,
     onWatch: opts.onWatch,
+    onDone: opts.onDone,
     canWatch: Boolean(opts.canWatch),
     returnFocus: opts.returnFocus ?? null,
     pendingWatch: null,
+    done: false,
   };
   renderShell();
   renderStep();
@@ -170,6 +175,7 @@ if (dlg) {
     else if (b.id === 'cook-next') {
       if (session.index === session.steps.length - 1) {
         store.remove(`rb:cook:${session.recipe.id}`); // finished: start from the top next time
+        session.done = true;
         dlg.close();
       } else {
         go(1);
@@ -211,6 +217,7 @@ if (dlg) {
     emit('cook', { recipe: s.recipe, open: false, root: dlg });
     if (s.returnFocus?.isConnected) s.returnFocus.focus({ preventScroll: true });
     if (s.pendingWatch != null) s.onWatch?.(s.pendingWatch);
+    if (s.done) s.onDone?.();
   });
 
   // A wake lock is released whenever the tab is hidden; take it again when the cook comes back.

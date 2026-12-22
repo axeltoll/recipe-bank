@@ -20,6 +20,7 @@
     "doctor": "node scripts/doctor.mjs",
     "smoke": "node scripts/smoke.mjs",
     "device-check": "node scripts/device-check.mjs",
+    "ticks-check": "node scripts/ticks-check.mjs",
     "site": "node scripts/serve-site.mjs",
     "site:data": "node scripts/build-site-data.mjs",
     "site:sync": "node scripts/sync-site.mjs",

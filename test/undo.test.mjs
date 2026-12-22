@@ -20,6 +20,8 @@ const memory = () => {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), json: (k) => JSON.parse(m.get(k) ?? 'null') };
 };
 
+// The plan's meals as days only: the ids they were given are not what these tests are about.
+const days = (list) => list.map(({ recipe, day }) => ({ recipe, day }));
 const unesc = (s) => s.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 const camel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
@@ -152,7 +154,7 @@ test('week plan: Remove moves focus to the next row, and Undo restores the same 
   assert.deepEqual(p.focused, ['remove=beta from=mon']);
   week.add('alpha', 'fri'); // within the six seconds
   offers[0].undo();
-  assert.deepEqual(week.getPlan().items, [...start, { recipe: 'alpha', day: 'fri' }]);
+  assert.deepEqual(week.getPlan().items.map(({ recipe, day }) => ({ recipe, day })), [...start, { recipe: 'alpha', day: 'fri' }]);
   assert.deepEqual(readPlan({ storage }), week.getPlan());
   assert.equal(p.focused.at(-1), 'remove=alpha from=mon');
   assert.deepEqual(events, [2, 3, 4], 'undo fires the same event as an edit');
@@ -174,7 +176,7 @@ test('week plan: Clear week can be undone; an empty week offers nothing', () => 
   assert.equal(p.focused.at(-1), 'select', 'focus is on the recipe picker of the add form');
   addRecipeToWeek('gamma', 'tue', { storage });
   offers[0].undo();
-  assert.deepEqual(week.getPlan().items, items(['beta', 'tue'], ['gamma', 'tue'], ['alpha', null], ['not-loaded', null]));
+  assert.deepEqual(days(week.getPlan().items), items(['beta', 'tue'], ['gamma', 'tue'], ['alpha', null], ['not-loaded', null]));
   assert.equal(p.focused.at(-1), 'clear=');
   week.setPlan({ items: [] });
   assert.doesNotMatch(p.el.innerHTML, /data-clear/);
@@ -208,7 +210,7 @@ test('week plan: Undo after leaving the page changes what is stored; after comin
   const said = heard(t, 'rb:plan-change');
   addRecipeToWeek('gamma', null, { storage });
   offers[0].undo();
-  assert.deepEqual(readPlan({ storage }).items, items(['alpha', 'mon'], ['beta', 'tue'], ['gamma', null]));
+  assert.deepEqual(days(readPlan({ storage }).items), items(['alpha', 'mon'], ['beta', 'tue'], ['gamma', null]));
   assert.equal(said.at(-1).plan.items.length, 3, 'other parts hear about it');
   assert.equal(gone.el.innerHTML, '');
   assert.equal(gone.focused.length, left, 'the page that is gone is left alone');
@@ -234,22 +236,24 @@ const cook = (id, ...keys) => makeRecipe(id, 4, {
 const shopRecipes = [cook('stew', 'chicken', 'rice', 'salt', 'lime')];
 const shopPlan = { items: [{ recipe: 'stew', day: null }] };
 
+const bought = (storage) => Object.keys(storage.json('rb:shopping-ticks') ?? {}).sort();
+
 test('shopping list: Untick all can be undone, with what was ticked since; nothing ticked offers nothing', (t) => {
   const storage = memory();
   storage.setItem('rb:week-plan', JSON.stringify(shopPlan));
-  storage.setItem('rb:shopping-checked', '["chicken","from last week"]');
+  storage.setItem('rb:shopping-ticks', '{"chicken":["stew|any"],"salt":["stew|any"]}');
   const { offers, undoToast, labels } = toasts();
   const options = { recipes: shopRecipes, storage, css: false, undoToast };
   const p = page();
   const shop = mountShop(p.el, options);
   p.press('untick');
   assert.deepEqual(labels(), ['Ticks cleared']);
-  assert.deepEqual(storage.json('rb:shopping-checked'), []);
+  assert.deepEqual(storage.json('rb:shopping-ticks'), {});
   assert.match(p.focused.at(-1), /^key=/, 'focus is on the first item: the button is hidden');
   p.tick('lime', true);
   offers[0].undo();
-  assert.deepEqual(storage.json('rb:shopping-checked'), ['chicken', 'from last week', 'lime']);
-  assert.match(p.el.innerHTML, /2 of 4 ticked/);
+  assert.deepEqual(bought(storage), ['chicken', 'lime', 'salt']);
+  assert.match(p.el.innerHTML, /3 of 4 ticked/);
   assert.equal(p.focused.at(-1), 'untick=');
 
   // Undo on another page, then on the same page opened again.
@@ -257,8 +261,8 @@ test('shopping list: Untick all can be undone, with what was ticked since; nothi
   shop.destroy();
   const said = heard(t, 'rb:shopping-check');
   offers[1].undo();
-  assert.deepEqual(storage.json('rb:shopping-checked'), ['chicken', 'from last week', 'lime']);
-  assert.deepEqual(said.at(-1).checked, ['chicken', 'from last week', 'lime']);
+  assert.deepEqual(bought(storage), ['chicken', 'lime', 'salt']);
+  assert.deepEqual([...said.at(-1).checked].sort(), ['chicken', 'lime', 'salt']);
   assert.equal(p.el.innerHTML, '');
   const again = page();
   const later = mountShop(again.el, options);
@@ -266,11 +270,11 @@ test('shopping list: Untick all can be undone, with what was ticked since; nothi
   later.destroy();
   const back = mountShop(again.el, options);
   offers[2].undo();
-  assert.match(again.el.innerHTML, /2 of 4 ticked/);
+  assert.match(again.el.innerHTML, /3 of 4 ticked/);
   again.tick('rice', true);
-  assert.equal(storage.json('rb:shopping-checked').length, 4, 'the list on the page knows the ticks that are back');
+  assert.equal(bought(storage).length, 4, 'the list on the page knows the ticks that are back');
 
-  for (const key of ['chicken', 'from last week', 'lime', 'rice']) again.tick(key, false);
+  for (const key of ['chicken', 'salt', 'lime', 'rice']) again.tick(key, false);
   again.press('untick'); // hidden by now; a stale click offers nothing
   assert.equal(offers.length, 3);
   back.destroy();

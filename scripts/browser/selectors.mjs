@@ -21,9 +21,14 @@ export const SELECTORS = {
   household: '.rb-household', budget: '.rb-budget',
   packs: '.rb-packs .pk-section',
   editor: '.re-body', editorSave: '.re [data-action="save"]', editorDownload: '.re [data-action="download"]',
+  // shopping ticks and cook mode (scripts/ticks-check.mjs)
+  weekAddForm: '.rbf-week [data-add]', weekClear: '.rbf-week [data-clear]', cookOpen: '#cook-open', cook: '#cook',
+  cookNext: '#cook-next', cookClose: '#cook-close', recipeTick: '.recipe-ingredients input[data-check]',
+  undoToast: '.undo-toast', undoLabel: '.undo-toast .undo-label', undoButton: '.undo-toast .undo-btn',
   // parameterised
   editorFor: (id) => `.feature-page:has(.back[href="#/r/${encodeURIComponent(id)}"]) .re-body`, // #/edit/<id>, not #/new
   card: (id) => `#grid .card-link[href="#/r/${encodeURIComponent(id)}"]`,
+  shopTick: (key) => `.rbf-shop input[data-key=${JSON.stringify(key)}]`,
   chip: (key) => `#chips .chip[data-key=${JSON.stringify(key)}]`,
   timestampAt: (t) => `button.ts[data-t="${t}"]`,
 };

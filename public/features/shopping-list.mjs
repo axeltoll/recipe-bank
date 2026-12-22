@@ -4,8 +4,10 @@
 //   mount(document.querySelector('#shop'), { recipes });          // follows the stored week plan
 //   mount(el, { recipes, plan: { items: [{ recipe: 'banana-milk', day: null }] }, persist: false });
 //
-// Ticked items persist in localStorage ('rb:shopping-checked'). Fires 'rb:shopping-check' { checked }
-// and 'rb:shopping-copy' { text, copied }.
+// A tick means "bought for the meals that were planned": localStorage ('rb:shopping-ticks') keeps, per ingredient key,
+// the ids of the planned meals it was bought for, and a key shows as ticked while every planned meal that needs it is in
+// that list (lib/plan.mjs tickedKeys). A meal planned later that needs the key opens it again, whoever planned it.
+// Fires 'rb:shopping-check' { checked: [the ticked keys] } and 'rb:shopping-copy' { text, copied }.
 //
 // Purchase option (see PURCHASE.md): mount(el, { recipes, household: true }) shows how
 // much to buy for the household profile instead, with a pantry of keys that are left out
@@ -13,14 +15,19 @@
 //
 // With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
 
-import { shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, undoListChange } from '../../lib/plan.mjs';
+import {
+  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, pruneTicks,
+  mergeTicks, mealIdsNeeding, undoListChange,
+} from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
 import { purchaseList, purchaseListText, householdLine, normalizePantry, DEFAULT_PANTRY, FLAGS } from '../../lib/purchase.mjs';
 import { normalizeProfile } from '../../lib/household.mjs'; // purchase option
 
-export const CHECKED_KEY = 'rb:shopping-checked';
+export const CHECKED_KEY = 'rb:shopping-ticks';
+// The bare list of ticked keys kept before ticks went by meal. It says nothing about meals, so it is removed once.
+export const LEGACY_CHECKED_KEY = 'rb:shopping-checked';
 export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks and pantry changes last for this visit only.';
 
 const BASIS_LABEL = {
@@ -189,6 +196,9 @@ export function renderPurchaseList(purchase, checked = new Set(), {
 }
 
 const live = new Set(); // the mounted lists: an undo can come after the one it belongs to has gone
+// Every meal id a list has been shown in this visit. A tick keeps the ids it still knows when it is written, so an Undo
+// of Clear week brings the meals back ticked; ids nobody has seen (or planned now) are dropped.
+const seenMeals = new Set();
 
 /**
  * Mount the shopping list into `el`.
@@ -215,12 +225,13 @@ export function mount(el, options = {}) {
   const follow = !opts.plan;
   let recipes = opts.recipes ?? [];
   let plan = normalizePlan(opts.plan ?? readPlan({ key: opts.planKey, storage: opts.storage }));
-  // A stored value that is not an array (edited by hand, or another app's data) counts as nothing ticked.
-  const storedChecked = () => {
-    const raw = opts.persist ? store.get(opts.checkedKey, []) : [];
-    return new Set(Array.isArray(raw) ? raw.filter((k) => typeof k === 'string') : []);
-  };
-  let checked = storedChecked();
+  // A stored value that is not { key: [meal ids] } (edited by hand, an old list of keys, another app's data) counts as
+  // nothing ticked.
+  const storedTicks = () => normalizeTicks(opts.persist ? store.get(opts.checkedKey, {}) : {});
+  if (opts.persist && opts.checkedKey === CHECKED_KEY) store.remove(LEGACY_CHECKED_KEY);
+  let ticks = storedTicks();
+  const derive = () => tickedKeys(plan, recipes, ticks);
+  let checked = derive(); // the keys that show as ticked, from the plan and the ticks
   let list;
   // What storage did not keep ('ticks', 'pantry'). The notice about it is said when it changes, not on every tick: its
   // line is always on the page, empty until then, and a redraw brings the words along.
@@ -262,20 +273,28 @@ export function mount(el, options = {}) {
   // ---- end purchase option ----
 
   const render = () => {
+    for (const it of plan.items) seenMeals.add(mealId(it));
+    checked = derive();
     list = shoppingListForPlan(plan, recipes);
     if (opts.household) return renderPurchase(); // purchase option
     purchase = null; // purchase option
     el.innerHTML = renderShoppingList(list, checked, { ...opts, notice });
   };
-  const saveChecked = () => {
-    tell('ticks', !opts.persist || store.set(opts.checkedKey, [...checked]));
+  const saveTicks = () => {
+    tell('ticks', !opts.persist || store.set(opts.checkedKey, ticks));
     emit(el, 'rb:shopping-check', { checked: [...checked] });
   };
+  // The ticks to change: what storage holds now (another tab may have written), unless storage has not kept ours.
+  const currentTicks = () => (opts.persist && !lost.has('ticks') ? storedTicks() : ticks);
 
   const onChange = (e) => {
     const box = e.target.closest('input[data-key]');
     if (!box) return;
-    box.checked ? checked.add(box.dataset.key) : checked.delete(box.dataset.key);
+    const key = box.dataset.key;
+    for (const it of plan.items) seenMeals.add(mealId(it));
+    ticks = setTick(currentTicks(), key, box.checked, mealIdsNeeding(plan, recipes, key));
+    if (box.checked && follow) ticks = pruneTicks(ticks, new Set([...seenMeals, ...plan.items.map(mealId)]));
+    checked = derive();
     box.closest('.rbf-item')?.classList.toggle('rbf-done', box.checked);
     const shown = purchase ?? list; // purchase option: count what is on screen
     const done = shown.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
@@ -283,7 +302,7 @@ export function mount(el, options = {}) {
     if (progress) progress.textContent = `${done} of ${shown.itemCount} ticked`;
     const untick = el.querySelector('[data-untick]');
     if (untick) untick.hidden = !done;
-    saveChecked();
+    saveTicks();
   };
   // purchase option: the plain text of whatever is shown
   const textNow = () => (purchase
@@ -296,10 +315,14 @@ export function mount(el, options = {}) {
   const self = {
     shows: (key, o) => opts.persist && o.persist && opts[key] === o[key] && opts.storage === o.storage,
     undoTicks(before) {
-      checked = new Set(undoListChange([...checked], before, []));
+      ticks = mergeTicks(currentTicks(), before);
       render();
-      saveChecked();
-      focusOn('[data-untick]');
+      saveTicks();
+      // Untick all is hidden when what came back shows nothing ticked (the plan changed meanwhile).
+      const untick = el.querySelector('[data-untick]');
+      if (untick && !untick.hidden) untick.focus();
+      else if (el.querySelector('input[data-key]')) focusOn('input[data-key]');
+      else { const h = el.querySelector('h2'); h?.setAttribute('tabindex', '-1'); h?.focus(); }
     },
     undoPantry(before, after, key) { // purchase option
       loadPurchaseState();
@@ -316,8 +339,11 @@ export function mount(el, options = {}) {
       const shown = shownWith('checkedKey');
       if (shown) return shown.undoTicks(before);
       if (!opts.persist) return;
-      const next = undoListChange([...storedChecked()], before, []);
-      if (store.set(opts.checkedKey, next)) emit(document, 'rb:shopping-check', { checked: next });
+      const next = mergeTicks(storedTicks(), before);
+      if (store.set(opts.checkedKey, next)) {
+        const at = { key: opts.planKey, storage: opts.storage };
+        emit(document, 'rb:shopping-check', { checked: [...tickedKeys(follow ? readPlan(at) : plan, recipes, next)] });
+      }
     },
   });
   // purchase option. `key`: the chip that was removed, null for Reset.
@@ -342,12 +368,12 @@ export function mount(el, options = {}) {
 
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
-      const before = [...checked];
-      checked = new Set();
+      const before = currentTicks();
+      ticks = {};
       render();
-      saveChecked();
+      saveTicks();
       focusOn('input[data-key]'); // the button just pressed is hidden now
-      if (before.length) offerUndoTicks(before);
+      if (Object.keys(before).length) offerUndoTicks(before);
       return;
     }
     // ---- purchase option: pantry chips, reset and print ----
@@ -405,7 +431,7 @@ export function mount(el, options = {}) {
       plan = readPlan({ key: opts.planKey, storage: opts.storage });
       render();
     } else if (e.key === opts.checkedKey && opts.persist) {
-      checked = storedChecked();
+      ticks = storedTicks();
       render();
     } else if (opts.household && e.key === opts.householdKey && followHousehold) { // purchase option
       profile = null;

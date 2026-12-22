@@ -12,7 +12,7 @@ Four self-contained UI modules for the dashboard. The dashboard mounts them thro
 | Module | What it does | Logic | Stylesheet | Storage key | Event |
 |---|---|---|---|---|---|
 | `week-plan.mjs` | Pick recipes for the days of the week | `lib/plan.mjs` | `week-plan.css` | `rb:week-plan` | `rb:plan-change` |
-| `shopping-list.mjs` | One shopping list for the week, merged by ingredient key | `lib/plan.mjs` | `shopping-list.css` | `rb:shopping-checked` | `rb:shopping-check`, `rb:shopping-copy` |
+| `shopping-list.mjs` | One shopping list for the week, merged by ingredient key | `lib/plan.mjs` | `shopping-list.css` | `rb:shopping-ticks` | `rb:shopping-check`, `rb:shopping-copy` |
 | `scale.mjs` | Scale one recipe's amounts by servings or by a factor | `lib/scale.mjs` | `scale.css` | none | `rb:scale-change` |
 | `filters.mjs` | *Without* (exclude ingredients), tags, minimum protein and maximum calories | `lib/filter.mjs` | `filters.css` | `rb:filters-extra` | `rb:filter-change` |
 
@@ -64,9 +64,9 @@ import { mount } from '/features/shopping-list.mjs';
 const shop = mount(document.querySelector('#shop'), { recipes: state.recipes });
 ```
 
-By default it follows the stored week plan and re-renders on every `rb:plan-change` (from this tab) and on `storage` events (from other tabs). Pass `plan` to show a fixed set instead, for example "shopping list for these two recipes": `{ plan: { items: [{ recipe: 'a', day: null }, { recipe: 'b', day: null }] }, persist: false }`.
+By default it follows the stored week plan and re-renders on every `rb:plan-change` (from this tab) and on `storage` events (from other tabs). Pass `plan` to show a fixed set instead, for example "shopping list for these two recipes": `{ plan: { items: [{ recipe: 'a', day: null }, { recipe: 'b', day: null }] }, persist: false }`. A fixed list never clears ticks of the stored week; only a list that follows the stored plan does.
 
-Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticked items in `'rb:shopping-checked'`); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `copyButton` (optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`, so the Copy list button reports the copy itself and shows the text when the clipboard is blocked); `css`; `undoToast(label, { undo })` (called after **Untick all**, and after the pantry's × and **Reset**, to offer Undo; works like the week plan's, and keeps what was ticked since).
+Options: `recipes` (required); `plan`; `household` (default `false`: purchase amounts for the household profile, see [PURCHASE.md](PURCHASE.md)); `persist` (default `true`, ticks in `'rb:shopping-ticks'`: per ingredient key, the ids of the planned meals it was bought for; a key shows as ticked while every planned meal that needs it is in its list, see [PURCHASE.md](PURCHASE.md); the old `'rb:shopping-checked'` is removed once); `planKey`; `checkedKey`; `title`; `href(recipeId)`; `copyChecked` (default `false`: ticked items are left out of the copied text); `copyButton` (optional `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`, so the Copy list button reports the copy itself and shows the text when the clipboard is blocked); `css`; `undoToast(label, { undo })` (called after **Untick all**, and after the pantry's × and **Reset**, to offer Undo; works like the week plan's, and keeps what was ticked since).
 
 Controller: `getList()` (the structure from `shoppingList()` in `lib/plan.mjs`), `getText()`, `update({ recipes, plan })`, `destroy()`.
 

@@ -151,14 +151,14 @@ test('week plan: moving a meal to another day keeps keyboard focus on its day pi
     // On Windows and Linux an arrow key on a closed <select> changes it and fires change at once.
     const picker = { dataset: { move: 'alpha', from: 'mon' }, value: 'tue' };
     fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? picker : null) });
-    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'tue' }]);
+    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'tue', id: 'alpha|mon' }], 'the meal keeps the id it had on Monday');
     assert.deepEqual(focused, ['move:alpha:tue'], 'focus is on the redrawn picker, now under Tuesday');
 
     // To "any day" (value ""), and back.
     fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? { dataset: { move: 'alpha', from: 'tue' }, value: '' } : null) });
     assert.deepEqual(focused.at(-1), 'move:alpha:');
     fire(el, 'change', { closest: (sel) => (sel === '[data-move]' ? { dataset: { move: 'alpha', from: '' }, value: 'wed' } : null) });
-    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'wed' }]);
+    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'wed', id: 'alpha|mon' }]);
     assert.deepEqual(focused, ['move:alpha:tue', 'move:alpha:', 'move:alpha:wed']);
     week.destroy();
   });
@@ -189,7 +189,7 @@ test('week plan: adding a meal keeps keyboard focus in the add form', async () =
     const form = { elements: { recipe: { value: 'alpha' }, day: { value: 'wed' } } };
     const submit = fire(el, 'submit', { closest: (sel) => (sel === '[data-add]' ? form : null) });
     assert.equal(submit.defaultPrevented, true);
-    assert.deepEqual(week.getPlan().items, [{ recipe: 'alpha', day: 'wed' }]);
+    assert.deepEqual(week.getPlan().items.map(({ recipe, day }) => ({ recipe, day })), [{ recipe: 'alpha', day: 'wed' }]);
     assert.deepEqual(focused, ['add:recipe'], 'focus goes to the recipe picker, ready for the next meal');
     week.destroy();
   });

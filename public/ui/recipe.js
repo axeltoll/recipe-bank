@@ -212,13 +212,15 @@ export function renderRecipe(id) {
   $('.recipe-ingredients').addEventListener('change', (e) => {
     if (e.target.dataset?.check != null) setChecked(e.target.dataset.check, e.target.checked);
   });
-  $('#ing-reset').addEventListener('click', () => {
+  // Untick all, and Done on the last step of cook mode: the ingredients of this recipe go back to unticked, with Undo.
+  const untickAll = ({ focus = true } = {}) => {
     const keys = [...checked];
     const ticks = saveTicks(r, keys);
     for (const key of keys) setChecked(key, false);
-    $('#ing-h').closest('.panel').querySelector('input')?.focus();
+    if (focus) $('#ing-h').closest('.panel').querySelector('input')?.focus();
     if (keys.length) undoToast('Ticks cleared', { undo: () => tickAgain(r.id, ticks) });
-  });
+  };
+  $('#ing-reset').addEventListener('click', () => untickAll());
   shown = { recipe: r, reset: $('#ing-reset'), setChecked };
 
   const playFrom = (t) => {
@@ -259,6 +261,7 @@ export function renderRecipe(id) {
       amounts: shownAmounts(),
       canWatch: seekable,
       onWatch: playFrom,
+      onDone: () => untickAll({ focus: false }), // the cook has finished; focus stays where cook mode gave it back
       returnFocus: $('#cook-open'),
     }));
 

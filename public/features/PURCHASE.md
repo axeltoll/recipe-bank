@@ -28,11 +28,11 @@ With `household: true` the module:
 - shows, per ingredient, the amount to buy, a **check** badge when part of it could not be scaled, and under it every creator amount it came from (`800g → 520g`, or the creator's words);
 - lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)");
 - leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, the list says once when a change was not kept, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
-- copies the purchase list as text (grouped by aisle, flags spelled out; each line names the product when the item says more than the key: one product is `- chicken: 620 g (Chicken breasts)`, several are the total followed by one indented line per product that has an amount, then `amount not given: …`; with creator sources on, each source line starts with its product) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
+- copies the purchase list as text (grouped by aisle, flags spelled out; each line names the product when the item says more than the key: one product is `- chicken: 620 g (Chicken breasts)`, several are the total followed by one indented line per product that has an amount, then `amount not given: …`; a product with some amounts given and some not ends its line in `+ amount not given`, as in `Light butter: 100 g + amount not given`; with creator sources on, each source line starts with its product) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
 
 Without the option nothing changes: the module renders and copies the plain shopping list, and it does not read the household or pantry keys (`test/purchase-ui.test.mjs` checks this).
 
-Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`. Extra controller methods: `getPurchase()` (the `purchaseList()` result, `null` when the option is off), `getPantry()`, `setPantry(keys)`. Extra event: `rb:pantry-change`, `detail: { pantry }`. Checkboxes share `rb:shopping-checked` with the plain list, because both are keyed by ingredient key. Added lines in the module and its stylesheet are marked `purchase option`.
+Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`. Extra controller methods: `getPurchase()` (the `purchaseList()` result, `null` when the option is off), `getPantry()`, `setPantry(keys)`. Extra event: `rb:pantry-change`, `detail: { pantry }`. Checkboxes share `rb:shopping-ticks` with the plain list, because both are keyed by ingredient key. Added lines in the module and its stylesheet are marked `purchase option`.
 
 ## How amounts are worked out
 
@@ -69,3 +69,21 @@ Amounts are scaled exactly, not rounded up to packs: `0.05 can` for one toddler 
 ## Cost estimate (from the food budget)
 
 `planCostEstimate(purchase, summary)` multiplies the food budget's recorded spend per meal (`summary().perMealMinor` in `lib/budget.mjs`) by the number of planned meals, and divides by the head count for a per-person figure, the same way the budget counts people. It returns `null` until the budget has recorded shops with meal counts. It is a rough figure from past spending, not a price for this list; per-item prices are what `lib/prices.mjs` prepares for.
+
+## What a tick means
+
+A tick means "bought for the meals that were planned". Every planned meal has an `id` (made when it is added; a meal planned before ids counts as `<recipe>|<day>`, and the id travels with the meal when it moves to another day). `rb:shopping-ticks` keeps, per ingredient key, the ids of the meals it was bought for: `{ "chicken": ["k3x9ab", "k3xa0c"] }`. A key shows as ticked while every planned meal that needs it is in its list and at least one meal needs it (`tickedKeys` in `lib/plan.mjs`). Nothing has to untick anything when the plan changes, so it works when "Add to week" is pressed with no list on the page, and from another tab.
+
+| Case | Chicken |
+|---|---|
+| A meal with that key is added, also the same recipe a second time | open |
+| A meal without it is added; a meal moves to another day | stays ticked |
+| One of two bought meals is removed | stays ticked |
+| Meal A (bought) removed, meal B with chicken added | open (the safe side) |
+| Clear week, then Undo, also when something was planned in between | ticked again for the old meals; open if a new one needs it |
+| Clear week, plan the same recipe again | open |
+| Recipe edited: ingredient added | that key is open |
+| Recipe edited: amount changed; household or servings changed | stays ticked |
+| New week without Clear week | stays ticked: the plan has no date. "Untick all" is for this |
+
+Unticking a key by hand deletes its whole list. "Untick all" and its Undo merge the lists back with what was ticked since. Ids that are neither in the plan nor seen in this visit are dropped when a tick is written, so Undo of Clear week still finds its meals. The old `rb:shopping-checked` (bare keys, nothing about meals) is removed once and ticks start empty. An old cached app version drops the ids when it writes the plan: ticks are open then, the safe side. On the recipe page, **Done** on the last step of cook mode clears that recipe's ingredient ticks and offers Undo (`openCook(…, { onDone })`); Exit, Escape and the browser's Back (a route change) keep them. These are the recipe page's own ticks, not the shopping list's.
