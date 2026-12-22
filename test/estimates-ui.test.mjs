@@ -202,6 +202,32 @@ test('a number that is not valid shows an error at the field, and the last good 
   shop.destroy();
 });
 
+test('the error at the field goes with a switch to the creator\'s amounts, a number set from outside, and a recipe that says what it serves', () => {
+  const storage = memory();
+  const p = page();
+  const shop = ui.mount(p.el, options(storage));
+  const error = /rbf-serves-error|aria-invalid|value="lots"/;
+  p.type('nuggets', 'lots');
+  assert.match(p.el.innerHTML, error);
+  shop.update({ household: false });
+  shop.update({ household: true });
+  assert.doesNotMatch(p.el.innerHTML, error, 'the creator\'s amounts and back');
+
+  p.type('nuggets', 'lots');
+  shop.setServesEstimate('soup', 3);
+  assert.match(p.el.innerHTML, error, 'another recipe\'s number leaves it');
+  shop.setServesEstimate('nuggets', 4);
+  assert.doesNotMatch(p.el.innerHTML, error, 'its own number');
+  assert.match(p.el.innerHTML, /\(feeds 4, your number\)/);
+
+  p.type('nuggets', 'lots');
+  shop.update({ recipes: recipes.map((r) => (r === nuggets ? { ...r, serves: '4' } : r)) });
+  assert.doesNotMatch(p.el.innerHTML, error, 'the recipe says it now');
+  shop.update({ recipes });
+  assert.doesNotMatch(p.el.innerHTML, error, 'and it does not come back');
+  shop.destroy();
+});
+
 test('Forget and an emptied field remove the number, with Undo, also after leaving the page', () => {
   const storage = memory();
   storage.setItem(ui.ESTIMATES_KEY, '{"nuggets":4,"soup":3}');
