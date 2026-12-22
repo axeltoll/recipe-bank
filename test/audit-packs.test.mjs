@@ -92,12 +92,12 @@ test('readPack without a check keeps the contract alone, so the browser preview 
 });
 
 test('the previewed title is the saved title when it holds bidi marks (LRM, RLM, ALM)', () => {
-  const raw = makeRecipe('alpha', 1, { title: 'Safe‏ title‎ ؜end' });
-  const [item] = planImport(wrap([raw], { title: 'P‏ack' })).items;
+  const raw = makeRecipe('alpha', 1, { title: 'Safe\u200f title\u200e \u061cend' });
+  const [item] = planImport(wrap([raw], { title: 'P\u200fack' })).items;
   assert.equal(item.status, 'new');
   assert.equal(item.recipe.title, item.title, 'file title is the previewed title');
   assert.equal(item.title, 'Safe title end');
-  assert.doesNotMatch(readPack(wrap([raw], { title: 'P‏ack' })).title, /[؜‎‏]/);
+  assert.doesNotMatch(readPack(wrap([raw], { title: 'P\u200fack' })).title, /[\u061c\u200e\u200f]/);
 });
 
 // ---------- one recipe is capped at the editor's save limit ----------

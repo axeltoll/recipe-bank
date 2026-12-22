@@ -11,6 +11,7 @@ import { join, sep } from 'node:path';
 import { createHandler, writeRefusal, hostRefusal, allowedHosts } from '../server.mjs';
 import { parseVideoUrl } from '../lib/video.mjs';
 import { exportPack, serializePack } from '../lib/pack.mjs';
+import { captureMain } from '../scripts/capture.mjs';
 import { readPackFile } from '../scripts/pack-file.mjs';
 import { buildStatic } from '../scripts/build-static.mjs';
 import { makeRecipe, tempBank, runScript, ROOT, recipeText } from './helpers/bank.mjs';
@@ -183,6 +184,19 @@ test('POST /api/recipes saves in a data folder whose file system has no hard lin
     assert.equal(await readFile(join(dir, 'recipes', 'no-links.json'), 'utf8'), recipeText(recipe), code);
     assert.deepEqual(await readdir(join(dir, 'recipes')), ['no-links.json'], `${code}: no temp file left behind`);
   }
+});
+
+test('an Instagram share link is refused with what to do instead, by the server and by the capture script', async (t) => {
+  const dir = await tempBank();
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const handle = createHandler({ dataDir: dir, oembed: null, hosts: [], resolve: async (v) => v });
+  const url = 'https://www.instagram.com/share/reel/BAxyz_123/';
+  const answer = await call(handle, 'POST', '/api/queue', { url });
+  assert.equal(answer.status, 400);
+  assert.match(answer.body.error, /Instagram share link.*Open it and copy the address of the post/);
+  const said = [];
+  assert.equal(await captureMain(['--dry-run', url], { lookup: () => null, run: assert.fail, log: () => {}, error: (m) => said.push(m) }), 1);
+  assert.deepEqual(said, [answer.body.error]);
 });
 
 // A page whose host has an underscore could be queued but not saved: the queue asks the parser, the save also asks the
