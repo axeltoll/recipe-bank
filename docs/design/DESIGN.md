@@ -214,7 +214,7 @@ One design per state, in the dashboard and in every feature module:
 |---|---|
 | **Loading** | A skeleton in the shape of what is coming (`--surface-3`, pulsing), never a spinner and never a line of text alone. `index.html` carries two, so they show before the script runs: the card grid, and a recipe page when the address is a recipe or queued video. A module that waits (packs, standalone) shows skeleton rows. |
 | **Empty** | Muted text. When it is the whole content of an area it sits centred in a dashed `--line-strong` box (`.state`, the shopping list, the shop ledger); inside a card that has other content (a day with nothing planned) the card itself is dashed. One sentence, and one action if there is one. |
-| **Error** | `--danger` text on `--danger-soft` with a 4 px `--danger` left edge, `role="alert"`. Form problems that block a save (the editor) use the same block in warn colours with a heading, and turn to the ok colours when the form is ready. |
+| **Error** | `--danger` text on `--danger-soft` with a 4 px `--danger` left edge, `role="alert"`. A field error (the shopping list's "How many adult portions" field) sits under the field, which gets `aria-invalid` and a `--danger` border and is described by the message; feature modules reach the colours as `--rbf-danger` and `--rbf-danger-soft`. Form problems that block a save (the editor) use the same block in warn colours with a heading, and turn to the ok colours when the form is ready. |
 | **Status** | One muted `--text-sm` line with `role="status"` ("Saved on this device", "3 of 12 ticked"). |
 | **Pending** | The button is disabled with `aria-busy` and a changed label ("Adding…", "Importing…"). |
 
@@ -275,6 +275,6 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 
 ## Browser storage
 
-Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:offline`, plus the feature modules' own keys (see their docs).
+Conveniences only, each read and write through `store` in `public/ui/core.js`, which never throws: `rb:theme`, `rb:view`, `rb:wake`, `rb:filters`, `rb:checked:<id>`, `rb:cook:<id>`, `rb:offline`, plus the feature modules' own keys (see their docs). One of those is `rb:serves-estimates` (how many adult portions the owner says a recipe feeds, `{ "<recipe id>": 7 }`, only for recipes whose `serves` gives no plain number; typed in the shopping list's household view, through its own try/catch store, and never written into a recipe, pack or link).
 
 `rb:timers` is not read through `store`. It has its own helpers in `core.js`, which never throw either, because they tell blocked storage from damaged storage: when storage is blocked, timers stay in memory only; damaged text reads as no saved timers and the next save repairs it, but a timer then still rings, because no other tab can have told it.

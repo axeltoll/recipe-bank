@@ -60,6 +60,36 @@ export function keepTyped(element, draw, sent) {
   controls()[focused]?.focus();
 }
 
+/**
+ * Redraw with `draw` and keep the text field the reader is typing in. The focused field is found again by its
+ * `data-keep` value and gets back its selection and keyboard focus. What the reader typed (a value that differs from the
+ * one the last draw gave, `defaultValue`) is put back too, also when the redraw brought another value (another tab
+ * stored one): the typed text is the reader's. A field the reader did not change takes the redraw's value, so a stale
+ * number is never written over a newer one. A closed `<details>` around it opens. `sent` is the `data-keep` of a field
+ * whose form was just submitted: it shows what the redraw gives, and its caller moves focus.
+ */
+export function keepFocusedField(element, draw, sent = null) {
+  const at = (element.ownerDocument ?? globalThis.document)?.activeElement;
+  const key = at && at !== element && element.contains?.(at) ? at.dataset?.keep : undefined;
+  const typed = key != null && key !== sent
+    ? { changed: at.value !== at.defaultValue, value: at.value, start: at.selectionStart, end: at.selectionEnd, direction: at.selectionDirection }
+    : null;
+  draw();
+  if (!typed) return;
+  const field = [...(element.querySelectorAll?.('[data-keep]') ?? [])].find((f) => f.dataset?.keep === key);
+  if (!field) return; // it went with the redraw (its recipe left the plan)
+  if (typed.changed) field.value = typed.value;
+  const section = field.closest?.('details');
+  if (section) section.open = true;
+  field.focus?.();
+  if (typed.start == null) return;
+  try {
+    field.setSelectionRange?.(typed.start, typed.end ?? typed.start, typed.direction ?? 'none');
+  } catch {
+    // a field without a text selection
+  }
+}
+
 /** Today's date in the browser's own time zone, as YYYY-MM-DD. */
 export const localToday = () => {
   const d = new Date();

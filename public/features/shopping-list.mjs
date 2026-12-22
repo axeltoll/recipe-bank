@@ -14,21 +14,29 @@
 // ('rb:pantry', fires 'rb:pantry-change' { pantry }). Without the option nothing changes.
 //
 // With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
+//
+// Your number (PURCHASE.md): under Meals, the purchase option asks "How many adult portions does this make?" for each
+// planned recipe whose `serves` gives no plain number. The answer is kept in this browser only ('rb:serves-estimates',
+// fires 'rb:serves-estimates-change' { estimates }), never in a recipe file, a pack or a link.
 
 import {
   shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, pruneTicks,
   mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
-import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice } from './shared.mjs';
+import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, field, keepFocusedField } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
-import { purchaseList, purchaseListText, householdLine, normalizePantry, DEFAULT_PANTRY, FLAGS } from '../../lib/purchase.mjs';
+import {
+  purchaseList, purchaseListText, householdLine, normalizePantry, DEFAULT_PANTRY, FLAGS,
+  needsServesEstimate, parseEstimate, formatEstimate, normalizeEstimates, setEstimate, undoEstimate, estimateChangesLittle,
+  feedsLabel, MAX_ESTIMATE, MAX_ESTIMATES, pruneEstimates, YOURS_SOURCE,
+} from '../../lib/purchase.mjs';
 import { normalizeProfile } from '../../lib/household.mjs'; // purchase option
 
 export const CHECKED_KEY = 'rb:shopping-ticks';
 // The bare list of ticked keys kept before ticks went by meal. It says nothing about meals, so it is removed once.
 export const LEGACY_CHECKED_KEY = 'rb:shopping-checked';
-export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks and pantry changes last for this visit only.';
+export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last for this visit only.';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',
@@ -104,6 +112,65 @@ export function writePantry(pantry, { key = PANTRY_KEY, storage } = {}) {
   return makeStore(storage).set(key, normalizePantry(pantry));
 }
 
+// Your number: how many adult portions a recipe feeds, for a recipe whose `serves` gives no plain number.
+export const ESTIMATES_KEY = 'rb:serves-estimates';
+export const ESTIMATES_EVENT = 'rb:serves-estimates-change';
+export const ESTIMATE_ERROR = `Type a number above 0 and at most ${MAX_ESTIMATE}, such as 4 or 2.5.`;
+// A valid number that storage cannot take: an id that cannot be a key (lib/purchase.mjs safeId), or the cap.
+export const ESTIMATE_REFUSED = 'Not saved: this recipe cannot keep a number in this browser.';
+export const ESTIMATE_FULL = `Not saved: this browser already keeps ${MAX_ESTIMATES} numbers. Forget one first.`;
+
+/** The stored numbers, checked: anything that is not a valid number for a safe recipe id is dropped ({} when blocked). */
+export function readEstimates({ key = ESTIMATES_KEY, storage } = {}) {
+  return normalizeEstimates(makeStore(storage).get(key, null));
+}
+
+/** Store the numbers; returns false when storage is unavailable. */
+export function writeEstimates(estimates, { key = ESTIMATES_KEY, storage } = {}) {
+  return makeStore(storage).set(key, normalizeEstimates(estimates));
+}
+
+/**
+ * The question under Meals: one small form per planned recipe without a plain serving count. `recipes` are the recipe
+ * objects (to see how much a number would change); `error` is { id, typed } for a number that was not valid.
+ */
+function renderEstimates(purchase, { recipes = [], error = null } = {}) {
+  const rows = purchase.recipes.filter((r) => needsServesEstimate(r));
+  if (!rows.length) return '';
+  const byId = new Map(recipes.filter((r) => r?.id).map((r) => [r.id, r]));
+  return `
+      <section class="rbf-serves">
+        <h3>Your number: how many it feeds</h3>
+        <p class="rbf-note">These recipes give no plain number of servings, so their amounts can’t be scaled until you say how many adult portions one batch makes. It is your number: it stays in this browser and is never written into the recipe.</p>
+        <ul class="rbf-serves-list">
+          ${rows.map((r) => {
+            const id = esc(r.id);
+            const base = `rbf-serves-${id}`;
+            const wrong = error?.id === r.id;
+            const little = estimateChangesLittle(byId.get(r.id));
+            const value = wrong ? error.typed : r.estimate ? formatEstimate(r.servesCount) : '';
+            const describedBy = [`${base}-said`, little && `${base}-little`, wrong && `${base}-error`].filter(Boolean).join(' ');
+            const title = esc(r.title);
+            const said = typeof r.serves === 'string' ? r.serves.trim() : '';
+            return `
+            <li>
+              <form class="rbf-serves-form" data-serves-form="${id}" novalidate>
+                <label for="${base}"><span class="rbf-serves-title">${title}</span> <span>How many adult portions does this make?</span></label>
+                <p class="rbf-muted" id="${base}-said">${said ? `The recipe says: ${esc(said)}` : 'The recipe doesn’t say how many it makes.'}</p>
+                ${little ? `<p class="rbf-muted" id="${base}-little">Most amounts are not given, so this changes little.</p>` : ''}
+                <span class="rbf-serves-row">
+                  <input id="${base}" name="serves" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="8" value="${esc(value)}" data-serves-input="${id}" data-keep="serves-${id}" aria-describedby="${describedBy}"${wrong ? ' aria-invalid="true"' : ''}>
+                  <button type="submit" class="rbf-btn" data-serves-save="${id}" aria-label="Save your number for ${title}">Save</button>
+                  ${r.estimate ? `<button type="button" class="rbf-btn rbf-btn-quiet" data-serves-forget="${id}" aria-label="Forget your number for ${title}">Forget</button>` : ''}
+                </span>
+                ${wrong ? `<p class="rbf-serves-error" id="${base}-error" role="alert">${esc(error.message ?? ESTIMATE_ERROR)}</p>` : ''}
+              </form>
+            </li>`;
+          }).join('')}
+        </ul>
+      </section>`;
+}
+
 /** What a creator amount became: "800g → 520g", or the creator's words as they were. */
 function sourceAmount(s) {
   if (s.original == null) return 'amount not given';
@@ -124,7 +191,7 @@ function renderPantry(pantry, leftOut, open) {
             ${pantry.map((k) => `<li><button type="button" class="rbf-chip" data-pantry-remove="${esc(k)}" aria-label="Remove ${esc(k)} from the pantry">${esc(k)} <span aria-hidden="true">×</span></button></li>`).join('')}
           </ul>
           <form class="rbf-pantry-form" data-pantry-form>
-            <label>Add to the pantry <input name="pantry" type="text" maxlength="200" autocomplete="off" placeholder="olive oil, sugar"></label>
+            <label>Add to the pantry <input name="pantry" type="text" maxlength="200" autocomplete="off" placeholder="olive oil, sugar" data-keep="pantry"></label>
             <button type="submit" class="rbf-btn">Add</button>
           </form>
           <button type="button" class="rbf-btn rbf-btn-quiet" data-pantry-reset>Reset to ${esc(DEFAULT_PANTRY.join(', '))}</button>
@@ -134,10 +201,12 @@ function renderPantry(pantry, leftOut, open) {
 
 /**
  * The purchase list (lib/purchase.mjs purchaseList()) as HTML. Pure: used by mount() and the tests.
- * `checked` is a Set of keys; options: title, href, pantry (the pantry list, shows the editor), pantryOpen, notice.
+ * `checked` is a Set of keys; options: title, href, pantry (the pantry list, shows the editor), pantryOpen, notice,
+ * servesForm ({ recipes, error }: shows the "how many adult portions" question under Meals; see renderEstimates).
  */
 export function renderPurchaseList(purchase, checked = new Set(), {
   title = 'Shopping list for your household', href = (id) => `#/r/${encodeURIComponent(id)}`, pantry = null, pantryOpen = false, notice = '',
+  servesForm = null,
 } = {}) {
   const pantryHtml = renderPantry(pantry, purchase.leftOut, pantryOpen);
   if (!purchase.recipes.length) {
@@ -164,8 +233,9 @@ export function renderPurchaseList(purchase, checked = new Set(), {
       </header>
       ${renderNotice(notice)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
-      <p class="rbf-for">Meals: ${purchase.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
-      <p class="rbf-note">Amounts are scaled from what each recipe serves to your household and added up when the units match; grams, cups and spoons are never converted into each other. Amounts in words, per person, or from a recipe that doesn’t state its servings are shown as the creator gave them and marked <b>check</b>.</p>
+      <p class="rbf-for">Meals: ${purchase.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}${r.estimate ? ` <span class="rbf-feeds">${esc(feedsLabel(r.servesCount))}</span>` : ''}`).join(', ')}</p>
+      ${servesForm ? renderEstimates(purchase, servesForm) : ''}
+      <p class="rbf-note">Amounts are scaled from what each recipe serves to your household and added up when the units match; grams, cups and spoons are never converted into each other. Amounts in words, per person, or from a recipe that doesn’t state its servings and has no number of yours, are shown as the creator gave them and marked <b>check</b>. An amount scaled with your number says <i>your number</i>.</p>
       ${unscaled.length ? `<p class="rbf-note rbf-unscaled">Not scaled: ${unscaled.map((r) => `${esc(r.title)} (${esc(FLAGS[r.flag])})`).join('; ')}.</p>` : ''}
       ${purchase.groups.map((g) => `
         <section class="rbf-aisle" data-aisle="${esc(g.aisle)}">
@@ -177,12 +247,14 @@ export function renderPurchaseList(purchase, checked = new Set(), {
                   <input type="checkbox" data-key="${esc(it.key)}"${checked.has(it.key) ? ' checked' : ''}>
                   <span class="rbf-key">${esc(it.key)}</span>
                   <span class="rbf-amt rbf-buy${it.amount == null ? ' rbf-unstated' : ''}">${esc(it.amount ?? 'amount not given')}</span>
+                  ${it.estimate ? '<span class="rbf-yours">uses your number</span>' : ''}
                   ${it.flagged ? `<span class="rbf-check" title="${esc(it.flags.map((f) => FLAGS[f]).join('; '))}">check</span>` : ''}
                 </label>
                 <ul class="rbf-lines">
                   ${it.sources.map((s) => `
                     <li>
                       <span class="rbf-amt${s.original == null ? ' rbf-unstated' : ''}" title="${esc(BASIS_LABEL[s.basis] ?? '')}">${esc(sourceAmount(s))}</span>
+                      ${s.estimate ? `<span class="rbf-yours">${esc(YOURS_SOURCE)}</span>` : ''}
                       <span class="rbf-from">${esc(s.item)} · ${esc(s.title)}${s.times > 1 ? ` ×${s.times}` : ''}</span>
                       ${Object.hasOwn(FLAGS, s.status) && s.status !== 'unstated' ? `<span class="rbf-flag-note">${esc(FLAGS[s.status])}</span>` : ''}
                     </li>`).join('')}
@@ -211,13 +283,15 @@ const seenMeals = new Set();
  *          Purchase option: household (default false: show purchase amounts for the
  *          household profile); profile (fixed profile; default: the stored one, following
  *          'recipe-bank:household-change'); pantry (initial pantry; default the stored one or DEFAULT_PANTRY);
- *          householdKey, pantryKey.
- * Returns { getList, getText, update, destroy } and, for the purchase option, getPurchase, getPantry, setPantry.
+ *          householdKey, pantryKey, estimatesKey; announce(text) (says a saved number once to a screen reader,
+ *          from a live line outside this list, which every redraw replaces; the Plan page passes its own line).
+ * Returns { getList, getText, update, destroy } and, for the purchase option, getPurchase, getPantry, setPantry,
+ * getEstimates, setServesEstimate(recipeId, value).
  */
 export function mount(el, options = {}) {
   let opts = {
     planKey: PLAN_KEY, checkedKey: CHECKED_KEY, persist: true, css: true, copyChecked: false,
-    householdKey: HOUSEHOLD_KEY, pantryKey: PANTRY_KEY, // purchase option
+    householdKey: HOUSEHOLD_KEY, pantryKey: PANTRY_KEY, estimatesKey: ESTIMATES_KEY, // purchase option
     ...options,
   };
   if (opts.css) ensureStylesheet(new URL('./shopping-list.css', import.meta.url).href);
@@ -233,8 +307,8 @@ export function mount(el, options = {}) {
   const derive = () => tickedKeys(plan, recipes, ticks);
   let checked = derive(); // the keys that show as ticked, from the plan and the ticks
   let list;
-  // What storage did not keep ('ticks', 'pantry'). The notice about it is said when it changes, not on every tick: its
-  // line is always on the page, empty until then, and a redraw brings the words along.
+  // What storage did not keep ('ticks', 'pantry', 'estimates'). The notice about it is said when it changes, not on every
+  // tick: its line is always on the page, empty until then, and a redraw brings the words along.
   const lost = new Set();
   let notice = '';
   const tell = (what, kept) => {
@@ -252,15 +326,29 @@ export function mount(el, options = {}) {
   let profile = null;
   let pantry = null;
   let pantryOpen = false;
+  let estimates = null; // your numbers: { recipeId: portions }
+  let estimateError = null; // { id, typed }: shown with the next redraw only
+  const estimatesAt = () => ({ key: opts.estimatesKey, storage: opts.storage });
   const loadPurchaseState = () => {
     profile ??= normalizeProfile(opts.profile ?? readHousehold({ key: opts.householdKey, storage: opts.storage }));
     pantry ??= opts.pantry ? normalizePantry(opts.pantry)
       : opts.persist ? readPantry({ key: opts.pantryKey, storage: opts.storage }) : [...DEFAULT_PANTRY];
+    estimates ??= opts.persist ? readEstimates(estimatesAt()) : {};
   };
   const renderPurchase = () => {
     loadPurchaseState();
-    purchase = purchaseList(plan, recipes, profile, { pantry });
-    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen });
+    purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
+    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
+    estimateError = null;
+  };
+  // The numbers to change: what storage holds now (another tab may have written), unless storage has not kept ours.
+  const currentEstimates = () => (loadPurchaseState(), opts.persist && !lost.has('estimates') ? readEstimates(estimatesAt()) : estimates);
+  const setEstimates = (next) => {
+    estimates = normalizeEstimates(next);
+    const kept = !opts.persist || writeEstimates(estimates, estimatesAt());
+    emit(el, ESTIMATES_EVENT, { estimates: { ...estimates } });
+    render();
+    tell('estimates', kept);
   };
   const setPantry = (next) => {
     loadPurchaseState();
@@ -272,13 +360,23 @@ export function mount(el, options = {}) {
   };
   // ---- end purchase option ----
 
-  const render = () => {
+  // A redraw keeps what the reader is typing in a text field (keepFocusedField), except in the form just sent.
+  let sent = null;
+  const render = () => keepFocusedField(el, () => {
     for (const it of plan.items) seenMeals.add(mealId(it));
     checked = derive();
     list = shoppingListForPlan(plan, recipes);
     if (opts.household) return renderPurchase(); // purchase option
     purchase = null; // purchase option
     el.innerHTML = renderShoppingList(list, checked, { ...opts, notice });
+  }, sent);
+  const sending = (keep, fn) => {
+    sent = keep;
+    try {
+      fn();
+    } finally {
+      sent = null;
+    }
   };
   const saveTicks = () => {
     tell('ticks', !opts.persist || store.set(opts.checkedKey, ticks));
@@ -310,6 +408,11 @@ export function mount(el, options = {}) {
     : shoppingListText(list, { checked: opts.copyChecked ? null : checked }));
   const pantryChips = () => [...el.querySelectorAll('[data-pantry-remove]')];
   const focusOn = (sel) => el.querySelector(sel)?.focus();
+  // purchase option: the Save button, field or Forget button of one recipe's number (`what`: save, input, forget)
+  const focusServes = (what, id) => {
+    const name = `serves${what[0].toUpperCase()}${what.slice(1)}`;
+    [...el.querySelectorAll(`[data-serves-${what}]`)].find((b) => b.dataset[name] === id)?.focus();
+  };
 
   // ---- undo: the change goes back into the list as it is then, and what was ticked or added since stays ----
   const self = {
@@ -330,6 +433,10 @@ export function mount(el, options = {}) {
       setPantry(undoListChange(pantry, before, after));
       if (key == null) focusOn('[data-pantry-reset]');
       else pantryChips().find((b) => b.dataset.pantryRemove === key)?.focus();
+    },
+    restoreEstimate(id, value) { // purchase option
+      setEstimates(undoEstimate(currentEstimates(), id, value));
+      focusServes('forget', id);
     },
   };
   // This list, or the one the reader came back to; with neither on the page only what is stored changes.
@@ -364,6 +471,59 @@ export function mount(el, options = {}) {
       },
     });
   };
+  // purchase option: your number for a recipe. An empty field is Forget; a number that is not valid changes nothing
+  // and is shown at the field.
+  const titleOf = (id) => recipes.find((r) => r?.id === id)?.title ?? id;
+  const forgetEstimate = (id) => {
+    const before = currentEstimates();
+    if (!Object.hasOwn(before, id)) {
+      // Nothing to forget (an empty field, or another tab removed it): show what is stored; focus stays on the field.
+      estimates = before;
+      render();
+      focusServes('input', id);
+      return;
+    }
+    const value = before[id];
+    setEstimates(setEstimate(before, id, null));
+    focusServes('save', id); // Forget has gone; not the field, which opens a phone's keyboard
+    const label = `Your number removed: ${titleOf(id)}`;
+    if (!opts.undoToast) return opts.announce?.(`${label}.`);
+    opts.undoToast(label, {
+      undo() {
+        const shown = shownWith('estimatesKey');
+        if (shown) return shown.restoreEstimate(id, value);
+        if (!opts.persist) return;
+        const back = undoEstimate(readEstimates(estimatesAt()), id, value);
+        if (writeEstimates(back, estimatesAt())) emit(document, ESTIMATES_EVENT, { estimates: back });
+      },
+    });
+  };
+  const saveEstimate = (id, typed) => {
+    if (!String(typed).trim()) return forgetEstimate(id);
+    const portions = parseEstimate(typed);
+    if (portions == null) {
+      estimateError = { id, typed: String(typed) };
+      render();
+      focusServes('input', id);
+      return;
+    }
+    // What storage would hold: an id it cannot use is refused, and at the cap the newest number is the one cut. Numbers of
+    // recipes no longer in the bank go first; only what is really kept is announced as saved.
+    const current = currentEstimates();
+    const kept = (from) => normalizeEstimates(setEstimate(from, id, portions));
+    let next = kept(current);
+    if (next[id] !== portions) next = kept(pruneEstimates(current, recipes.map((r) => r?.id)));
+    if (next[id] !== portions) {
+      const full = Object.hasOwn(kept({}), id); // the id itself can hold a number: it is the cap
+      estimateError = { id, typed: String(typed), message: full ? ESTIMATE_FULL : ESTIMATE_REFUSED };
+      render();
+      focusServes('input', id);
+      return;
+    }
+    setEstimates(next);
+    focusServes('save', id);
+    opts.announce?.(`${titleOf(id)}: feeds ${formatEstimate(portions)}, your number. The list is updated.`);
+  };
   // ---- end undo ----
 
   const onClick = async (e) => {
@@ -376,7 +536,12 @@ export function mount(el, options = {}) {
       if (Object.keys(before).length) offerUndoTicks(before);
       return;
     }
-    // ---- purchase option: pantry chips, reset and print ----
+    // ---- purchase option: Forget your number, pantry chips, reset and print ----
+    const forget = e.target.closest('[data-serves-forget]');
+    if (forget) {
+      forgetEstimate(forget.dataset.servesForget);
+      return;
+    }
     const remove = e.target.closest('[data-pantry-remove]');
     if (remove) {
       const key = remove.dataset.pantryRemove;
@@ -439,6 +604,9 @@ export function mount(el, options = {}) {
     } else if (opts.household && e.key === opts.pantryKey && opts.persist) { // purchase option
       pantry = readPantry({ key: opts.pantryKey, storage: opts.storage });
       render();
+    } else if (opts.household && e.key === opts.estimatesKey && opts.persist) { // purchase option
+      estimates = readEstimates(estimatesAt());
+      render();
     }
   };
   // ---- purchase option: household changes and the pantry form ----
@@ -448,13 +616,20 @@ export function mount(el, options = {}) {
     render();
   };
   const onSubmit = (e) => {
+    const servesForm = e.target.closest?.('[data-serves-form]');
+    if (servesForm) {
+      e.preventDefault();
+      const id = servesForm.dataset.servesForm;
+      sending(`serves-${id}`, () => saveEstimate(id, field(servesForm, 'serves')));
+      return;
+    }
     const form = e.target.closest?.('[data-pantry-form]');
     if (!form) return;
     e.preventDefault();
     const add = normalizePantry(form.elements.pantry?.value ?? '');
     if (!add.length) return;
     pantryOpen = true;
-    setPantry([...pantry, ...add]);
+    sending('pantry', () => setPantry([...pantry, ...add]));
     el.querySelector('[data-pantry-form] input')?.focus();
   };
   el.addEventListener('submit', onSubmit);
@@ -474,6 +649,8 @@ export function mount(el, options = {}) {
     getPurchase: () => purchase, // purchase option
     getPantry: () => (loadPurchaseState(), [...pantry]), // purchase option
     setPantry, // purchase option
+    getEstimates: () => ({ ...(loadPurchaseState(), estimates) }), // purchase option
+    setServesEstimate: (recipeId, value) => setEstimates(setEstimate(currentEstimates(), recipeId, value)), // purchase option
     update(next = {}) {
       // purchase option: storage events are only followed while it is on, so turning it on again reads the stored
       // household and pantry afresh (a profile or pantry passed in is kept).
@@ -482,6 +659,7 @@ export function mount(el, options = {}) {
       if (turningOn) {
         if (followHousehold) profile = null;
         if (!opts.pantry && opts.persist) pantry = null; // the merged options: a pantry kept in memory stays
+        if (opts.persist && !lost.has('estimates')) estimates = null; // numbers storage did not keep stay
       }
       if (next.recipes) recipes = next.recipes;
       if (next.plan) plan = normalizePlan(next.plan);

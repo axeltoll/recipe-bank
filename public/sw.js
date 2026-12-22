@@ -26,7 +26,9 @@
 // v20: lib/timers.mjs exports nextPrune; lib/words.mjs exports unitStem and IRREGULAR, which lib/purchase.mjs imports.
 // v21: the editor's Partial hint and the recipe page's badge are reworded.
 // v22: lib/plan.mjs exports the meal-id and tick helpers (mealId, tickedKeys, setTick ...) that shopping-list.mjs imports.
-const VERSION = 'v22';
+// v23: lib/purchase.mjs exports the estimate helpers (parseEstimate, setEstimate, pruneEstimates ...); features/shared.mjs
+//      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
+const VERSION = 'v23';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

@@ -4,10 +4,10 @@ How much chicken, rice or cheese to buy for the week, for the people in the hous
 
 | Part | File |
 |---|---|
-| Logic, pure | `lib/purchase.mjs`: `purchaseList`, `purchaseListText`, `householdLine`, `parseMeasure`, `unitKey`, `normalizePantry`, `planCostEstimate`, `DEFAULT_PANTRY`, `FLAGS` |
+| Logic, pure | `lib/purchase.mjs`: `purchaseList`, `purchaseListText`, `householdLine`, `parseMeasure`, `unitKey`, `normalizePantry`, `planCostEstimate`, `DEFAULT_PANTRY`, `FLAGS`, and for the owner's own serving number `parseEstimate`, `formatEstimate`, `normalizeEstimates`, `setEstimate`, `undoEstimate`, `needsServesEstimate`, `scalableAmounts`, `estimateChangesLittle`, `feedsLabel` |
 | UI | the purchase option of `public/features/shopping-list.mjs` (`mount(el, { household: true })`) |
 | On the Plan page | `public/features/plan-feature.js` (the switch above the list; `update({ household })`) |
-| Tests | `test/purchase.test.mjs`, `test/purchase-ui.test.mjs`, the `#/plan` tests in `test/feature-installers.test.mjs` |
+| Tests | `test/purchase.test.mjs`, `test/estimates.test.mjs`, `test/purchase-ui.test.mjs`, `test/estimates-ui.test.mjs`, the `#/plan` tests in `test/feature-installers.test.mjs` |
 | Prices groundwork | `lib/prices.mjs`, `test/prices.test.mjs`, [docs/PRICES.md](../../docs/PRICES.md) |
 
 ## In the dashboard
@@ -26,13 +26,13 @@ With `household: true` the module:
 - reads the household profile the household module saved (`recipe-bank:household`) and re-renders on its `recipe-bank:household-change` event and on `storage` events from other tabs. Pass `profile` to use a fixed profile instead (then the events are ignored; the same goes for `update({ profile })`, and `update({ profile: null })` follows the household again);
 - shows "For 2 adults, 1 child aged 6-10 (2.6 servings per meal)" above the list;
 - shows, per ingredient, the amount to buy, a **check** badge when part of it could not be scaled, and under it every creator amount it came from (`800g → 520g`, or the creator's words);
-- lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)");
+- lists recipes that were not scaled and why ("Not scaled: Banana milk (servings not stated, shown as written)"), and asks how many adult portions they make (see *Your number* below);
 - leaves the **pantry** out and says so: "Left out: you have these: salt, black pepper." The pantry is editable in place (remove a chip, add keys, reset to the default) and stored under `rb:pantry` (default `salt`, `black pepper`, `cooking oil`); every read and write is in try/catch, the list says once when a change was not kept, and an emptied pantry stays empty. With the `undoToast` option, removing a chip and the reset can be undone; keys added since are kept;
 - copies the purchase list as text (grouped by aisle, flags spelled out; each line names the product when the item says more than the key: one product is `- chicken: 620 g (Chicken breasts)`, several are the total followed by one indented line per product that has an amount, then `amount not given: …`; a product with some amounts given and some not ends its line in `+ amount not given`, as in `Light butter: 100 g + amount not given`; with creator sources on, each source line starts with its product) and has a **Print** button; the print stylesheet hides the buttons and the pantry editor.
 
 Without the option nothing changes: the module renders and copies the plain shopping list, and it does not read the household or pantry keys (`test/purchase-ui.test.mjs` checks this).
 
-Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`. Extra controller methods: `getPurchase()` (the `purchaseList()` result, `null` when the option is off), `getPantry()`, `setPantry(keys)`. Extra event: `rb:pantry-change`, `detail: { pantry }`. Checkboxes share `rb:shopping-ticks` with the plain list, because both are keyed by ingredient key. Added lines in the module and its stylesheet are marked `purchase option`.
+Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`, `estimatesKey`, `announce(text)`. Extra controller methods: `getPurchase()` (the `purchaseList()` result, `null` when the option is off), `getPantry()`, `setPantry(keys)`, `getEstimates()`, `setServesEstimate(recipeId, value)`. Extra events: `rb:pantry-change`, `detail: { pantry }`; `rb:serves-estimates-change`, `detail: { estimates }`. Checkboxes share `rb:shopping-ticks` with the plain list, because both are keyed by ingredient key. Added lines in the module and its stylesheet are marked `purchase option`.
 
 ## How amounts are worked out
 
@@ -41,7 +41,7 @@ Extra options: `profile`, `pantry` (initial list), `householdKey`, `pantryKey`. 
 1. **Servings.** The household's servings per meal come from `servingsPerMeal(profile)` (age factors and portion size already applied). A recipe is scaled by *servings per meal ÷ what it serves × times planned*. Only a plain number of servings counts: `"4"`, `"4 servings"`, `"10 bowls"`. Not scaled, and flagged:
    - `serves: null`: *servings not stated, shown as written*;
    - a rate or two numbers (`"2 thighs per person"`, `"2 large or 4 smaller"`): *servings not a plain number*;
-   - items rather than servings (`"12 nuggets"`, `"9 rolls"`, `"7 burritos"`): *recipe makes items, not servings*. How many nuggets one person eats is not ours to guess. The caller can pass the user's own answer as `servesOverride: { 'air-fried-chicken-nuggets': 4 }`; nothing fills it in automatically.
+   - items rather than servings (`"12 nuggets"`, `"9 rolls"`, `"7 burritos"`): *recipe makes items, not servings*. How many nuggets one person eats is not ours to guess. The owner may type how many adult portions the recipe feeds ("feeds 7"); see *Your number* below. The caller passes it as `servesOverride: { 'air-fried-chicken-nuggets': 4 }`; nothing fills it in automatically.
 2. **Reading an amount.** `parseMeasure` reads one number or range and a unit: `800g`, `1.5dl`, `1,5 dl`, `1 1/2 cups`, `1½ cups`, `¾ tbsp`, `2–3 cloves`, `2 to 3 cloves`, `about 1 cup` (kept as *about*), `½ cup (about 110 g)` (text in brackets is ignored), `Juice of 1/2 lime` (½ lime), `1 large`, `2 whole garlic bulbs`. Everything else keeps the creator's words.
 3. **Adding up.** Amounts with the same unit are added. Exact metric relations are used: g and kg, ml/cl/dl/l, oz and lb. Nothing else is converted, so grams and cups, spoons and millilitres, and `1 large` and `2` stay separate parts of one line: `rice: 1½ cups + 200 g`. A total is shown in the largest unit a creator used that it reaches, and grams and millilitres move up to kg and l at 1000: `800g` twice plus `1 kg` reads `2.6 kg`.
 4. **Flags.** A source amount that could not be scaled is shown as written, after the totals (`chicken: 520 g + 2 per person`), and the line is flagged with one of `FLAGS`: `words` (*given in words*), `unparsed` (*could not read the amount*, e.g. `1/0 cup`), `per-unit` (*given per person or per item*; a rate already follows the servings), `unstated` (*amount not given*), `serves-unstated`, `serves-unclear`, `serves-items`. An amount that scales but has two measures or a pack size (`200g / 2dl`, `2 x 400g tins`) is scaled as text (`100g / 1dl`) and kept apart, without a flag.
@@ -52,7 +52,7 @@ The result keeps everything the UI needs to show where a number came from:
 ```js
 {
   servings: 2.6, household: '2 adults, 1 child aged 6-10', people: 3, meals: 4,
-  recipes: [{ id, title, times, days, serves, servesCount, factor, flag }],
+  recipes: [{ id, title, times, days, serves, servesCount, factor, flag, estimate }],
   groups: [{ aisle, label, items: [{
     key: 'chicken', amount: '520 g + 2 per person', flags: ['serves-unstated'], flagged: true,
     parts: [{ kind: 'total', unit: 'g', lo: 520, hi: 520, approx: false, text: '520 g', sources: [0] },
@@ -64,7 +64,34 @@ The result keeps everything the UI needs to show where a number came from:
 }
 ```
 
-Amounts are scaled exactly, not rounded up to packs: `0.05 can` for one toddler is the honest answer, and rounding to what a shop sells belongs with prices.
+Amounts are scaled exactly: `0.05 can` for one toddler is the honest answer, and the exact number always stays. Rounding to what a shop sells belongs with prices, with one exception, **buy N**: an amount that is a bare count or a package or item word (`can`, `tin`, `jar`, `packet`, `bag`, `block`, `pot`, `carton`, `bottle`, `tortilla`, `wrap`, `bun`, `egg`, singular or plural) and is not whole, after all meals are added up, gets ` (buy N)` with N rounded up: `0.46 can (buy 1)`, `3.2 (buy 4)`. Two recipes with `½ can` each give `1 can` and no hint. Whole and N go by the number as shown (to the nearest half, third, quarter or eighth within 0.02): `1.01 can` reads `1 can` with no hint, `1.99 cans` reads `2 cans`. Grams, millilitres, pounds, cups and spoons never get it. It is in the part text, the line's `amount`, the products and the copied text; the pantry and the *check* flag work as before.
+
+## Your number: how many it feeds
+
+A recipe whose `serves` is no plain serving count (`needsServesEstimate(recipe)`: items such as `"7 burritos"`, a rate, or nothing) cannot be scaled. The owner may type how many adult portions it feeds, "feeds 7". It is kept per recipe in this browser only, under `rb:serves-estimates` as `{ "<recipe id>": 7 }`, and never in a recipe file, a pack or a link.
+
+- `parseEstimate(text)`: above 0 and at most 100; `"4"`, `"2.5"` and `"2,5"` are valid, anything else (empty, `0`, `-1`, `lots`, `1e3`, `4 people`, `1,000`) gives `null`. `formatEstimate(n)` writes it back.
+- `normalizeEstimates(raw)` is for what is read from storage: it drops invalid numbers and ids that are not safe recipe ids (`__proto__`, `constructor`, `prototype`, spaces, capitals). `setEstimate(estimates, id, value)` returns a new object; an empty or invalid value removes the entry.
+- Pass the stored object as `servesOverride`. The recipe is then scaled like any other and its entry in `recipes` has `estimate: true`; `purchaseListText` writes `High-Protein Beefy 5-Layer Burritos (feeds 7, your number)` (`feedsLabel(n)`). **The creator's number always wins:** a recipe that states a plain serving count ignores a stored estimate, which is kept, not deleted.
+- Every amount scaled with the reader's number is marked: such a source has `estimate: true` and the item that includes one has `estimate: true` too. The page shows "(your number)" on the source line and "uses your number" beside the item's amount (a quiet word, not the *check* badge); the copied text writes `- beef: 400 g (uses your number)` and, with sources, `    700g, <recipe> (your number)` (`YOURS_ITEM`, `YOURS_SOURCE`). The creator's own numbers carry no mark.
+- Words, rates (`1 per roll`, `20 g per roll`) and missing amounts stay as written and flagged *check*; they are the creator's words, so they carry no "your number".
+- `pruneEstimates(estimates, recipeIds)` keeps only the numbers of recipes in the bank.
+
+Example, 2 adults and 2 children aged 6-10 (3.2 portions per meal) and `7 burritos` set to 7: `2 lb` of mince becomes `0.91 lb`, `7` tortillas become `3.2 (buy 4)`.
+
+### The form
+
+In the dashboard the number is typed on the Plan page, with **For your household** chosen (so only once a household is saved). Under the *Meals* line, a box "Your number: how many it feeds" has one small form per planned recipe for which `needsServesEstimate` is true; a recipe that states a plain serving count never gets one.
+
+- Each form is labelled with the recipe's title and **How many adult portions does this make?**, and the field is described by what the recipe says ("The recipe says: 7 burritos", or "The recipe doesn’t say how many it makes."). The field is a text field with the decimal keyboard (`inputmode="decimal"`), so a comma works; field and buttons are 44 px targets, and the field's text is at least 16 px so a phone does not zoom.
+- When a number would scale few of the recipe's amounts (`estimateChangesLittle`: fewer than 4 and fewer than half of them, as for pho or cold-pan chicken), the form says "Most amounts are not given, so this changes little." and still asks.
+- **Save** (or Enter) stores the number, redraws the list with it, keeps focus on that form's Save button and says "High-Protein Beefy 5-Layer Burritos: feeds 7, your number. The list is updated." once through `announce` (on the Plan page, a `role="status"` line beside the list that the list's redraws never replace). *Meals* then shows `(feeds 7, your number)` beside the title, and so does the copied text.
+- A number that is not valid (`0`, `101`, `lots`, `4 people`) changes nothing: the field keeps what was typed, gets `aria-invalid` and the error "Type a number above 0 and at most 100, such as 4 or 2.5." under it (`role="alert"`, the error state of DESIGN.md), and focus goes back to the field. The last good number stays.
+- **Forget**, or saving an empty field, removes the number, with the normal 6 s Undo ("Your number removed: …"). Undo also works after leaving the page; a number typed for the recipe since is kept. Focus goes to that form's Save button, not to the field, which would open a phone's keyboard. With nothing to forget (an empty field, or another tab removed it) focus stays on the field.
+- A valid number that storage cannot keep is not announced as saved: an id that cannot be a key gives "Not saved: this recipe cannot keep a number in this browser." At 500 numbers, those of recipes no longer in the bank are dropped first; if all 500 are real recipes, "Not saved: this browser already keeps 500 numbers. Forget one first." Both show as the field error.
+- Every title and `serves` text is escaped. Storage is read and written in try/catch: junk is dropped when it is read (`normalizeEstimates`); when storage is blocked or full the number works for this visit and the list's notice says so once. A number saved in another tab redraws the list (`storage` event). Ticks do not change when a number does.
+- A redraw while a number is being typed (another tab, the plan, the household) keeps the typed text, its selection and focus, even when another tab stored a different number for that recipe (`keepFocusedField`). A focused field the reader did not change takes the newer number, so Enter never writes a stale one back.
+- The form is not printed. The recipe page's *Scale to your household* does not use the number yet.
 
 ## Cost estimate (from the food budget)
 

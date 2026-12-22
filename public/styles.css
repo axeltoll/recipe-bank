@@ -824,6 +824,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
   --rbf-accent-soft: var(--accent-soft);
   --rbf-warn: var(--warn);
   --rbf-warn-soft: var(--warn-soft);
+  --rbf-danger: var(--danger);
+  --rbf-danger-soft: var(--danger-soft);
   --rbf-focus: var(--focus);
   --rbf-radius: var(--r-lg);
   --rbf-control-radius: var(--r-md);
