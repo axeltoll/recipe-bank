@@ -1,42 +1,15 @@
-// Page behaviour for every page of the site: theme, the docs menu, scroll reveals, the reading progress
-// line, the sticky action on phones and tablets, the print button. The parts only some pages have (the
-// showcase and the hero on the home page, the feature groups and status notes, the copy buttons) are imported
-// on demand, so a page does not download what it does not use. Each part runs on its own, so one failure
-// cannot take the others down. Without this module every page is still complete: all content is in the HTML,
-// the header navigation needs no script, and nothing is hidden until `js-ready` is set below.
+// Page behaviour for every page of the site: the docs menu, scroll reveals, the reading progress line, the
+// sticky action on phones and tablets, the print button. The theme and its button are not here: js/theme.js
+// runs them before first paint, so the button also works when this module does not run. The parts only some
+// pages have (the showcase and the hero on the home page, the feature groups and status notes, the copy
+// buttons) are imported on demand, so a page does not download what it does not use. Each part runs on its
+// own, so one failure cannot take the others down. Without this module every page is still complete: all
+// content is in the HTML, the header navigation needs no script, and nothing is hidden until `js-ready` is
+// set below.
 
 const root = document.documentElement;
-const THEME_KEY = 'rb-site-theme';
-/** --bg of css/site.css per theme, for the browser chrome. */
-const THEME_COLOR = { light: '#faf6f0', dark: '#14110e' };
 /** The desktop breakpoint of the layout contract (css/site.css). */
 const DESKTOP = '(min-width: 1280px)';
-
-function initTheme() {
-  const button = document.getElementById('theme-toggle');
-  const meta = document.querySelector('meta[name="theme-color"]');
-  const system = matchMedia('(prefers-color-scheme: dark)');
-  const current = () => (root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-  const stored = () => {
-    try { return localStorage.getItem(THEME_KEY); } catch { return null; }
-  };
-
-  function apply(theme) {
-    root.setAttribute('data-theme', theme);
-    if (meta) meta.setAttribute('content', THEME_COLOR[theme]);
-    if (button) button.setAttribute('aria-label', theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme');
-    document.dispatchEvent(new CustomEvent('rb:theme', { detail: theme }));
-  }
-
-  apply(current());
-  button?.addEventListener('click', () => {
-    const next = current() === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* storage unavailable */ }
-    apply(next);
-  });
-  // Follow the system only while the visitor has not chosen.
-  system.addEventListener('change', () => { if (!stored()) apply(system.matches ? 'dark' : 'light'); });
-}
 
 // Docs pages: below the desktop breakpoint the docs list is a menu behind a button. The button is hidden in
 // the HTML and shown here, together with the class that folds the list, so without this module (no
@@ -139,7 +112,7 @@ function initLazy() {
   load(document.getElementById('hero-slot'), './hero-boot.js', 'initHero');
 }
 
-for (const init of [initTheme, initDocsMenu, initReveal, initProgress, initSticky, initPrint, initLazy]) {
+for (const init of [initDocsMenu, initReveal, initProgress, initSticky, initPrint, initLazy]) {
   try {
     init();
   } catch (err) {

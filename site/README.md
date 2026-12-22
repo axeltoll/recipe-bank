@@ -10,7 +10,7 @@ The public site for the project: what Recipe Bank is, a showcase built from the 
 npm run site        # http://127.0.0.1:4790 (SITE_PORT / HOST to override)
 ```
 
-Any static server pointed at `site/` works too, for example `python3 -m http.server 4790 --directory site`. Opening the files straight from disk (`file://`) shows the pages without scripts: browsers refuse to load ES modules that way. That is a fair preview of the no-JavaScript view.
+Any static server pointed at `site/` works too, for example `python3 -m http.server 4790 --directory site`. Opening the files straight from disk (`file://`) shows the pages without their module scripts: browsers refuse to load ES modules that way. Only `js/theme.js`, a classic script, runs, so the theme and its button work. Apart from that it is a fair preview of the no-JavaScript view.
 
 ```bash
 npm test            # includes test/site*.test.mjs
@@ -78,8 +78,8 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 | `robots.txt`, `sitemap.xml` | Written by `npm run site:sync` from `data/site.json` and the list of pages. |
 | `brand.json` | Name, promise, voice, the layout contract and the facts ledger (every claim on the pages with its source). |
 | `css/site.css` | One stylesheet for every page, on the dashboard's design tokens. |
-| `js/theme.js` | Runs before first paint: marks the page as scripted and sets the theme (stored choice, else the system's). |
-| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
+| `js/theme.js` | Runs before first paint: marks the page as scripted, sets the theme (stored choice, else the system's) and the browser bar colour, and runs the theme button. It shows the button only after binding its click, so the button also works when `main.js` does not run (a page opened from disk, a browser without modules). Plain older syntax on purpose. |
+| `js/main.js` | Docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
 | `js/copy.js` | Every copy button: the Copy buttons on code blocks and the showcase's Copy shopping list. See [Copy buttons](#copy-buttons). |
 | `js/features-core.js`, `js/features.js` | The feature cards and status notes: pure render functions (tested, shared with the sync script), and the DOM wiring. |
 | `js/showcase-core.js`, `js/showcase.js` | The showcase: pure filter and render functions (tested), and the DOM wiring. |
@@ -101,7 +101,7 @@ The site uses the dashboard's design contract (`docs/design/DESIGN.md`): the sam
 - **Dark theme.** Follows the system; the header button stores a choice (`rb-site-theme`). The dark values are in the stylesheet twice, for `data-theme="dark"` and for the system preference without JavaScript. A test fails if the two lists differ.
 - **Contrast.** A test recomputes the contrast of every text pair the site uses, in both themes, from the values in the stylesheet, and asks for 5:1 (AA is 4.5:1) and 3:1 for control boundaries and the focus ring. The lowest pair is white on the accent button at 5.2:1.
 - **Shared with the dashboard.** A test compares the site's colour tokens with `public/styles.css` and fails if they drift.
-- **Changing a colour:** change it in the three places in the stylesheet (light, dark, dark without JavaScript), in `js/hero.js` `PALETTES` if it is `--ink` or `--accent`, and in `THEME_COLOR` in `js/main.js` and the `theme-color` meta of every page if it is `--bg`. Tests check each of these.
+- **Changing a colour:** change it in the three places in the stylesheet (light, dark, dark without JavaScript), in `js/hero.js` `PALETTES` if it is `--ink` or `--accent`, and in `THEME_COLOR` in `js/theme.js` and the `theme-color` meta of every page if it is `--bg`. Tests check each of these.
 
 ## Layout contract
 
