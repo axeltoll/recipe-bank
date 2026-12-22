@@ -193,8 +193,19 @@ async function fill() {
   }));
 }
 
+/** Tell every open page why the install failed (ui/offline.js): on its own, a failed one only ends `redundant` there. */
+async function tellPages(error) {
+  try {
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const page of pages) page.postMessage({ type: 'install-failed', error: error?.name ?? '' });
+  } catch { /* no page to tell */ }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(fill().then(() => self.skipWaiting()));
+  event.waitUntil(fill().then(() => self.skipWaiting(), async (e) => {
+    await tellPages(e);
+    throw e;
+  }));
 });
 
 // From ui/offline.js, when offline use is on but nothing is saved: a browser may bring this worker back, without an

@@ -1,6 +1,7 @@
 // The offline switch in the footer. Off by default: the service worker (public/sw.js) is registered only while
 // the reader has switched it on, and switching it off unregisters the worker and deletes its caches.
 import { $, store, timersRunning } from './core.js';
+import { showUpdateNote } from './saved.js';
 
 const KEY = 'rb:offline';
 const CACHE_PREFIX = 'recipe-bank-';
@@ -134,6 +135,30 @@ export function reloadOnNewWorker(container, {
   });
 }
 
+const UPDATE_FULL = 'An update of this app could not be saved: there is not enough storage on this device. Free some space, then reload the page.';
+const UPDATE_TOLD = 'rb:update-told';
+
+/**
+ * An update that cannot be saved leaves the older version in charge, in silence. The new worker says what stopped it
+ * (public/sw.js): for lack of storage the reader is told, once per session. A failed fetch (a TypeError) says nothing,
+ * whatever the room: the browser tries again. `isOn()` keeps a failed switch-on to its own note in the footer.
+ */
+function tellOfFailedUpdate(container, isOn) {
+  let told = false;
+  const toldBefore = () => {
+    try { return told || sessionStorage.getItem(UPDATE_TOLD) === '1'; } catch { return told; }
+  };
+  container.addEventListener('message', async ({ data }) => {
+    if (data?.type !== 'install-failed' || !isOn() || toldBefore()) return;
+    const full = data.error === 'QuotaExceededError' || (data.error !== 'TypeError' && (await outOfRoom()));
+    if (!full || !isOn() || toldBefore()) return;
+    told = true;
+    try { sessionStorage.setItem(UPDATE_TOLD, '1'); } catch { /* blocked storage: once per page load */ }
+    showUpdateNote(UPDATE_FULL);
+  });
+  container.addEventListener('controllerchange', () => showUpdateNote(''));
+}
+
 export function setupOffline() {
   const box = $('#offline-switch');
   const note = $('#offline-note');
@@ -207,6 +232,7 @@ export function setupOffline() {
   });
 
   reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });
+  tellOfFailedUpdate(navigator.serviceWorker, () => done && box.checked);
   box.checked = done;
   box.addEventListener('change', () => apply(true));
   apply(false);

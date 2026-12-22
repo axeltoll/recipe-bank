@@ -332,7 +332,8 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
 .topbar-actions .btn-primary { width: var(--tap); padding: 0; }
 
 /* A saved copy of the list is on screen (lib/saved-copy.mjs): one muted status line under the header, on every page.
-   Like .toast it is never display: none, so screen readers hear its text when it is set; empty, it takes no room. */
+   Like .toast it is never display: none, so screen readers hear its text when it is set; empty, it takes no room.
+   #update-note, the line about an app update that could not be saved, looks and works the same. */
 .saved-copy {
   margin: 0; padding-block: var(--s-2); color: var(--muted); font-size: var(--text-sm);
   padding-inline: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right), calc((100% - var(--content-max)) / 2));

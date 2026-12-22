@@ -1,5 +1,5 @@
 // The line under the header that says the list on screen is a saved copy (lib/saved-copy.mjs, docs/design/DESIGN.md).
-import { $ } from './core.js';
+import { $, view } from './core.js';
 import { savedLine, NEWER } from '/lib/saved-copy.mjs';
 
 // The line is a status region that is always in the page, as #toast is: only its text changes, so a screen reader
@@ -25,6 +25,25 @@ export function offerNewer(onShow) {
     onShow();
   });
   el.replaceChildren(NEWER, ' ', button);
+}
+
+/** One sentence in the line for app updates, with a Dismiss button; '' clears it. */
+export function showUpdateNote(text) {
+  const el = $('#update-note');
+  if (!el) return;
+  if (!text) {
+    el.replaceChildren();
+    return;
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-quiet';
+  button.textContent = 'Dismiss';
+  button.addEventListener('click', () => {
+    el.replaceChildren();
+    view?.focus({ preventScroll: true }); // the button that had the focus is gone
+  });
+  el.replaceChildren(text, ' ', button);
 }
 
 export function hideSavedCopy() {
