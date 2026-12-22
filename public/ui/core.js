@@ -260,7 +260,12 @@ function savedTimers() {
   try {
     const raw = localStorage.getItem(TIMERS_KEY);
     if (raw == null) return [];
-    try { return JSON.parse(raw); } catch { return []; }
+    try {
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : []; // "null" is damaged text, not blocked storage
+    } catch {
+      return [];
+    }
   } catch {
     return null;
   }
