@@ -680,12 +680,17 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     setStatus(n ? `Downloaded ${a.download}. It still has ${n} problem${n === 1 ? '' : 's'}: npm run validate will list them.` : `Downloaded ${a.download}.`);
   }
 
-  /** The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. */
+  /**
+   * The recipe as it is on disk right now: `now` is it written like `baseline`, or, for a file that fails the check (the
+   * server lists it under `invalid`), what is wrong with it. Null when the server does not list it.
+   */
   async function onDisk(id) {
     const res = await fetch('/api/recipes', { signal: aborter.signal });
     const j = await res.json().catch(() => ({}));
     const now = j.recipes?.find((x) => x.id === id);
-    return now ? formatRecipe(recipeFromDraft(draftFromRecipe(now))) : null;
+    if (now) return { now: formatRecipe(recipeFromDraft(draftFromRecipe(now))) };
+    const broken = j.invalid?.find((x) => x.file === `${id}.json`);
+    return broken ? { now: JSON.stringify(broken), broken: true } : null;
   }
 
   async function save() {
@@ -704,10 +709,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     try {
       if (!created) {
         // A PUT replaces the whole file: another tab's save, or a new analysis, must not disappear silently.
-        const now = await onDisk(draft.original.id);
+        const { now, broken } = await onDisk(draft.original.id) ?? {};
         if (destroyed) return;
         if (now && now !== baseline && now !== formatRecipe(r) && now !== replaces) {
           replaces = now;
+          if (broken) {
+            setStatus(`The file recipes/${draft.original.id}.json was changed somewhere else since you opened it and no longer passes the check, so nothing was saved. Save again to replace it with yours.`);
+            return;
+          }
           setStatus(`This recipe was changed somewhere else since you opened it, so nothing was saved. Save again to replace that version with yours, or <a href="#/r/${encodeURIComponent(draft.original.id)}" target="_blank" rel="noopener">see it in a new tab</a>.`, true);
           return;
         }
@@ -730,6 +739,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         editing = true;
         idAuto = false;
         replaces = null;
+        serverProblems = [];
         baseline = formatRecipe(recipeFromDraft(onFile));
         bank.ids.add(saved.id);
         bank.videos.set(videoKey(saved.video), saved.id);
