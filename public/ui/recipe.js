@@ -8,7 +8,7 @@ import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers, TIMER_NOTE,
 } from './core.js';
 import { copyButton, undoToast } from './press.js';
-import { renderMissing } from './states.js';
+import { renderMissing, renderBrokenFile } from './states.js';
 import { openCook } from './cook.js';
 
 const BASIS_LABEL = {
@@ -68,7 +68,10 @@ function tickAgain(id, ticks) {
 
 export function renderRecipe(id) {
   const r = state.recipes.find((x) => x.id === id);
-  if (!r) return renderMissing('recipe');
+  if (!r) {
+    const broken = state.invalid.find((x) => x.file === `${id}.json`);
+    return broken ? renderBrokenFile(broken) : renderMissing('recipe');
+  }
   document.title = `${r.title} · Recipe Bank`;
 
   const checked = readChecked(r);

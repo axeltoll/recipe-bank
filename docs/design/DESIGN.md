@@ -227,6 +227,7 @@ Where they appear:
 | Empty bank | no recipes | Invitation to add the first video |
 | No matches | filters or search exclude everything | Says which filters are on, **Clear filters** button |
 | Not found | unknown recipe or queue id | Message and a link home |
+| Broken recipe file | a file in `recipes/` that is not a readable recipe | One plain line above the recipes, no alert: "1 recipe file could not be read: pesto-chicken-subs.json (title is missing)." Only the first reason of each file; at most three files, then "and 2 more. Run npm run validate for the full list." It goes when the recipes are read again and the file is well. `#/r/<id>` of such a file says "This recipe's file could not be read" with the reason, and a link home |
 | Partial recipe | `status: "partial"` | Badge on card and page; gaps callout in the head, above the ingredients |
 | Amount not given | `basis: "unstated"` | Italic muted text in the amount column, on the recipe page, in cook mode and in the shopping list alike; never an invented number |
 | Thumbnail missing | no stable thumbnail, offline, or image error | Drawn placeholder with the platform name |

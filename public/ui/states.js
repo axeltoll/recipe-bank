@@ -1,5 +1,6 @@
 // Loading, error, empty and not-found states. One icon, one sentence, one action.
 import { esc } from '/lib/format.mjs';
+import { brokenReason } from '/lib/catalog.mjs';
 import { $, view, STATIC, icon } from './core.js';
 
 // The loading skeleton ships in index.html so it paints before this module runs; keep a copy for "Try again".
@@ -55,6 +56,19 @@ export function renderMissing(kind = 'recipe') {
     text: kind === 'queue'
       ? 'It may have been analysed already, or removed.'
       : 'The link may be old, or the recipe was renamed.',
+    actions: '<a class="btn btn-primary" href="#/">All recipes</a>',
+  });
+  return { name: 'missing', layout: 'message' };
+}
+
+/** A recipe whose file is there but could not be read. `x` is its entry in `state.invalid`. */
+export function renderBrokenFile(x) {
+  document.title = 'Not readable · Recipe Bank';
+  view.innerHTML = stateBlock({
+    page: true,
+    glyph: 'alert',
+    title: "This recipe's file could not be read",
+    text: `${x.file}: ${brokenReason(x)}.`,
     actions: '<a class="btn btn-primary" href="#/">All recipes</a>',
   });
   return { name: 'missing', layout: 'message' };

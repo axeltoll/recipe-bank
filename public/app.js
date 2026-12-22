@@ -7,7 +7,7 @@ import { esc } from '/lib/format.mjs';
 import {
   $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers,
 } from './ui/core.js';
-import { renderHome, refresh, teardownHome } from './ui/home.js';
+import { renderHome, refresh, renderBroken, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
 import { renderQueued } from './ui/queue.js';
 import { renderLoading, renderError, stateBlock } from './ui/states.js';
@@ -186,6 +186,7 @@ function route() {
 async function reload() {
   await load();
   renderStats();
+  renderBroken();
 }
 
 // ---------- the API feature modules receive (docs/design/MOUNT-POINTS.md) ----------

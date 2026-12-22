@@ -372,7 +372,7 @@ main {
 }
 .state .icon { width: 36px; height: 36px; color: var(--muted); }
 .state h1, .state h2 { margin: 0; font: 650 var(--text-xl) / var(--lh-snug) var(--font-display); color: var(--ink); }
-.state p { margin: 0; max-width: 48ch; }
+.state p { margin: 0; max-width: 48ch; overflow-wrap: anywhere; }
 .state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
 .grid > .state { grid-column: 1 / -1; }
 main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-width: 640px; margin: var(--s-7) auto; }
@@ -389,6 +389,9 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .skel-panel { height: 220px; }
 :root:not([data-boot='detail']) .skel-detail { display: none; }
 [data-boot='detail'] .skel-list { display: none; }
+
+/* Recipe files that could not be read, named above the recipes. A file name has no spaces to break at. */
+.broken-files { margin: 0 0 var(--s-4); max-width: var(--measure); color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* ---------- list layout: home ---------- */
 .home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
