@@ -21,7 +21,8 @@
 // v13: lib/saved-copy.mjs and ui/saved.js are new; stored answers carry x-rb-saved.
 // v16: lib/saved-copy.mjs exports FALLBACK and answerMarks; the empty stand-in carries x-rb-fallback.
 // v17: lib/words.mjs is new (search compares singular word forms) and lib/filter.mjs imports it.
-const VERSION = 'v17';
+// v18: lib/plan.mjs exports productName and sameProduct, which lib/purchase.mjs imports.
+const VERSION = 'v18';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
