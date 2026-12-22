@@ -93,7 +93,7 @@ test('the household list adds exact values and rounds only what it shows', () =>
     recipe('two', '4', [['garlic', '3 cloves'], ['corn', '7'], ['chilli', 'about 3 cloves']]));
   // 1.95 + 1.95 = 3.9, shown as 4; two rounded amounts would say the same here, so look at the numbers too.
   assert.equal(item(p, 'garlic').amount, 'about 4 cloves');
-  assert.equal(item(p, 'garlic').parts[0].lo, 3.9);
+  assert.ok(Math.abs(item(p, 'garlic').parts[0].lo - 3.9) < 1e-9);
   assert.equal(item(p, 'garlic').sources[0].amount, 'about 2 cloves');
   assert.equal(item(p, 'beans').amount, 'about ¾ can (buy 1)');
   assert.equal(item(p, 'corn').amount, 'about 4½ (buy 5)');

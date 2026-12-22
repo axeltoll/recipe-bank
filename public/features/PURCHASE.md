@@ -64,7 +64,9 @@ The result keeps everything the UI needs to show where a number came from:
 }
 ```
 
-Amounts are scaled exactly: `0.05 can` for one toddler is the honest answer, and the exact number always stays. Rounding to what a shop sells belongs with prices, with one exception, **buy N**: an amount that is a bare count or a package or item word (`can`, `tin`, `jar`, `packet`, `bag`, `block`, `pot`, `carton`, `bottle`, `tortilla`, `wrap`, `bun`, `egg`, singular or plural) and is not whole, after all meals are added up, gets ` (buy N)` with N rounded up: `0.46 can (buy 1)`, `3.2 (buy 4)`. Two recipes with `½ can` each give `1 can` and no hint. Whole and N go by the number as shown (to the nearest half, third, quarter or eighth within 0.02): `1.01 can` reads `1 can` with no hint, `1.99 cans` reads `2 cans`. Grams, millilitres, pounds, cups and spoons never get it. It is in the part text, the line's `amount`, the products and the copied text; the pantry and the *check* flag work as before.
+Amounts are scaled and added up exactly; `parts[].lo` and `hi` keep the exact numbers, and `lib/prices.mjs` works on those. Only what is shown is rounded (`quarters()` in `lib/scale.mjs`, the same rule as the recipe page and cook mode): a scaled count, package, spoon or cup goes to the nearest quarter with "about", so 1.95 cloves read `about 2 cloves` and 0.65 can reads `about ¾ can`. A result that is exact in halves, quarters or thirds gets no "about", nothing goes below `about ¼`, and a range that rounds to one number shows one. An "about" the creator gave is not repeated. Weights and metric volumes are not rounded this way, and neither is a sum in which nothing was scaled.
+
+**buy N**: an amount that is a bare count or a package or item word (`can`, `tin`, `jar`, `packet`, `bag`, `block`, `pot`, `carton`, `bottle`, `tortilla`, `wrap`, `bun`, `egg`, singular or plural) and is not whole as shown, after all meals are added up, gets ` (buy N)` with N rounded up: `about ½ can (buy 1)`, `about 3¼ (buy 4)`. Two recipes with `½ can` each give `1 can` and no hint; 1.01 cans read `about 1 can`, also without one. Grams, millilitres, pounds, cups and spoons never get it. It is in the part text, the line's `amount`, the products and the copied text; the pantry and the *check* flag work as before.
 
 ## Your number: how many it feeds
 
@@ -77,7 +79,7 @@ A recipe whose `serves` is no plain serving count (`needsServesEstimate(recipe)`
 - Words, rates (`1 per roll`, `20 g per roll`) and missing amounts stay as written and flagged *check*; they are the creator's words, so they carry no "your number".
 - `pruneEstimates(estimates, recipeIds)` keeps only the numbers of recipes in the bank.
 
-Example, 2 adults and 2 children aged 6-10 (3.2 portions per meal) and `7 burritos` set to 7: `2 lb` of mince becomes `0.91 lb`, `7` tortillas become `3.2 (buy 4)`.
+Example, 2 adults and 2 children aged 6-10 (3.2 portions per meal) and `7 burritos` set to 7: `2 lb` of mince becomes `0.91 lb`, `7` tortillas become `about 3¼ (buy 4)`.
 
 ### The form
 
