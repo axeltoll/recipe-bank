@@ -64,7 +64,7 @@ test('scaler: Fewer at the lowest amount stays focusable and says why, in the wo
 test('scaler: a press keeps focus on the same button of the redrawn control, also when Fewer just turned gray', () => {
   const el = buttonsRoot();
   const scaler = mountScale(el, { recipe: makeRecipe('alpha', 1, { serves: '2' }), css: false, explainDisabled });
-  assert.equal(el.focused, null, 'the first draw takes no focus');
+  assert.equal(el.focused?.tag ?? null, null, 'the first draw takes no focus');
   el.press(1);
   assert.match(el.focused?.tag ?? '', /aria-label="More"/);
   el.press(-1);
@@ -73,9 +73,9 @@ test('scaler: a press keeps focus on the same button of the redrawn control, als
   assert.match(el.focused?.tag ?? '', /aria-label="Fewer"/);
   assert.equal(el.focused.why, 'Already at 1 serving', 'the reason is on the button before it takes focus');
   scaler.setFactor(2);
-  assert.equal(el.focused, null, 'a redraw nobody pressed for takes no focus');
+  assert.equal(el.focused?.tag ?? null, null, 'a redraw nobody pressed for takes no focus');
   scaler.update({ factor: 1 });
-  assert.equal(el.focused, null);
+  assert.equal(el.focused?.tag ?? null, null);
 });
 
 test('scaler: without explainDisabled, Fewer is natively disabled at 1', () => {
@@ -195,7 +195,7 @@ test('editor: ▶ says to add a time, and the reason follows what is typed witho
     editor.type(0, '');
     assert.equal(editor.play(0).why, 'Add a time like 1:23 to this step');
     assert.equal(editor.play(0).disabled, false);
-    assert.equal(editor.focused(), null);
+    assert.equal(editor.focused()?.tag ?? null, null);
   } finally {
     editor.restore();
   }

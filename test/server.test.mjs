@@ -1,6 +1,6 @@
-// API and static-site tests. The server runs on a random port against a temporary
-// recipes folder and queue file, with the oEmbed lookup stubbed (no network).
-import { test, before, after } from 'node:test';
+// API and static-site tests. Each test gets its own temporary recipes folder and queue file and, when it needs one,
+// its own server on a random port, with the oEmbed lookup stubbed (no network).
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,49 +19,57 @@ const queued = (id, ytId) => ({
   title: null, creator: null, creatorUrl: null, note: null, addedAt: '2026-11-11T00:00:00.000Z', addedBy: 'dashboard', status: 'queued',
 });
 
-let tmp, recipesDir, queueFile, server, base;
-const lookups = [];
-
-before(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'recipe-bank-test-'));
-  recipesDir = join(tmp, 'recipes');
-  queueFile = join(tmp, 'data', 'queue.json');
+/**
+ * A fresh temporary bank for one test: the test recipe, a broken file, and a queue with one entry whose video is
+ * already that recipe and one still waiting. Removed when the test ends. Every test starts from this state, so each
+ * one passes on its own (--test-name-pattern) and in any order.
+ */
+async function seedBank(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const recipesDir = join(dir, 'recipes');
+  const queueFile = join(dir, 'data', 'queue.json');
   await mkdir(recipesDir);
-  await mkdir(join(tmp, 'data'));
+  await mkdir(join(dir, 'data'));
   await writeFile(join(recipesDir, 'test-recipe.json'), JSON.stringify(fixture));
   await writeFile(join(recipesDir, 'broken.json'), '{ not json');
   await writeFile(queueFile, JSON.stringify([queued('already-done', RECIPE_VIDEO.id), queued('waiting', 'BBBBBBBBBBB')]));
-  server = createApp({
-    recipesDir, queueFile,
+  return { dir, recipesDir, queueFile, readQueue: async () => JSON.parse(await readFile(queueFile, 'utf8')) };
+}
+
+/** seedBank() and a server on it, on a random port, with the oEmbed lookup stubbed. Closed when the test ends. */
+async function bank(t) {
+  const seeded = await seedBank(t);
+  const lookups = [];
+  const server = createApp({
+    recipesDir: seeded.recipesDir, queueFile: seeded.queueFile,
     oembed: async (video) => {
       lookups.push(video);
       return { title: 'Stub title', creator: 'Stub creator', creatorUrl: null };
     },
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  base = `http://127.0.0.1:${server.address().port}`;
-});
-
-after(async () => {
-  server.closeAllConnections?.();
-  await new Promise((ok) => server.close(ok));
-  await rm(tmp, { recursive: true, force: true });
-});
-
-// Every write is sent as JSON, like the dashboard does; the server refuses anything else (see server-guard.test.mjs).
-async function call(method, path, body, { raw = false } = {}) {
-  const init = { method, headers: {} };
-  if (method !== 'GET') init.headers['content-type'] = 'application/json';
-  if (body !== undefined) init.body = raw ? body : JSON.stringify(body);
-  const res = await fetch(base + path, init);
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* not JSON */ }
-  return { status: res.status, type: res.headers.get('content-type'), json, text };
+  t.after(() => {
+    server.closeAllConnections?.();
+    return new Promise((ok) => server.close(ok));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  // Every write is sent as JSON, like the dashboard does; the server refuses anything else (see server-guard.test.mjs).
+  async function call(method, path, body, { raw = false } = {}) {
+    const init = { method, headers: {} };
+    if (method !== 'GET') init.headers['content-type'] = 'application/json';
+    if (body !== undefined) init.body = raw ? body : JSON.stringify(body);
+    const res = await fetch(base + path, init);
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    return { status: res.status, type: res.headers.get('content-type'), json, text };
+  }
+  return { ...seeded, lookups, call };
 }
-const readQueue = async () => JSON.parse(await readFile(queueFile, 'utf8'));
 
-test('GET /api/recipes lists valid recipes and reports broken files', async () => {
+test('GET /api/recipes lists valid recipes and reports broken files', async (t) => {
+  const { call } = await bank(t);
   const r = await call('GET', '/api/recipes');
   assert.equal(r.status, 200);
   assert.match(r.type, /^application\/json/);
@@ -70,13 +78,15 @@ test('GET /api/recipes lists valid recipes and reports broken files', async () =
   assert.equal(r.json.invalid[0].file, 'broken.json');
 });
 
-test('GET /api/queue marks entries whose video is already a recipe as done', async () => {
+test('GET /api/queue marks entries whose video is already a recipe as done', async (t) => {
+  const { call } = await bank(t);
   const r = await call('GET', '/api/queue');
   assert.equal(r.status, 200);
   assert.deepEqual(r.json.queue.map((q) => [q.id, q.status]), [['already-done', 'done'], ['waiting', 'queued']]);
 });
 
-test('POST /api/queue adds a video with the looked-up title and a trimmed note', async () => {
+test('POST /api/queue adds a video with the looked-up title and a trimmed note', async (t) => {
+  const { call, readQueue, lookups } = await bank(t);
   const r = await call('POST', '/api/queue', { url: 'https://youtu.be/AAAAAAAAAAA', note: '  sauce amounts please  ' });
   assert.equal(r.status, 201);
   const e = r.json.entry;
@@ -94,21 +104,25 @@ test('POST /api/queue adds a video with the looked-up title and a trimmed note',
   assert.deepEqual(q.at(-1), e);
 });
 
-test('POST /api/queue: the same video again (any URL form) is a 409', async () => {
+test('POST /api/queue: the same video again (any URL form) is a 409', async (t) => {
+  const { call, readQueue } = await bank(t);
+  assert.equal((await call('POST', '/api/queue', { url: 'https://youtu.be/AAAAAAAAAAA' })).status, 201);
   const r = await call('POST', '/api/queue', { url: 'https://www.youtube.com/watch?v=AAAAAAAAAAA&t=3' });
   assert.equal(r.status, 409);
   assert.equal(r.json.error, 'Already in the queue.');
   assert.equal((await readQueue()).length, 3);
 });
 
-test('POST /api/queue: a video that is already a recipe is a 409 with its id', async () => {
+test('POST /api/queue: a video that is already a recipe is a 409 with its id', async (t) => {
+  const { call, readQueue } = await bank(t);
   const r = await call('POST', '/api/queue', { url: 'https://youtu.be/mhNQ8y5ud0A' });
   assert.equal(r.status, 409);
   assert.equal(r.json.recipeId, 'test-recipe');
-  assert.equal((await readQueue()).length, 3);
+  assert.equal((await readQueue()).length, 2, 'the two seeded entries, nothing added');
 });
 
-test('POST /api/queue rejects bad input with 400 and changes nothing', async () => {
+test('POST /api/queue rejects bad input with 400 and changes nothing', async (t) => {
+  const { call, readQueue } = await bank(t);
   const bad = [
     [{ url: 'https://example.com/shorts/AAAAAAAAAAA' }, false],
     [{ url: 'not a link' }, false],
@@ -124,10 +138,11 @@ test('POST /api/queue rejects bad input with 400 and changes nothing', async () 
     // Every supported source is named (built from PLATFORMS in lib/video.mjs).
     assert.match(r.json.error, /YouTube, TikTok, Instagram, Facebook, Pinterest or X/);
   }
-  assert.equal((await readQueue()).length, 3);
+  assert.equal((await readQueue()).length, 2, 'the two seeded entries, nothing added');
 });
 
-test('POST /api/queue caps the note and ignores a note that is not text', async () => {
+test('POST /api/queue caps the note and ignores a note that is not text', async (t) => {
+  const { call, readQueue } = await bank(t);
   const long = await call('POST', '/api/queue', { url: 'https://www.tiktok.com/@someone/video/7366000000000000001', note: 'x'.repeat(600) });
   assert.equal(long.status, 201);
   assert.equal(long.json.entry.note.length, 500);
@@ -135,19 +150,21 @@ test('POST /api/queue caps the note and ignores a note that is not text', async 
   const odd = await call('POST', '/api/queue', { url: 'https://www.instagram.com/reel/C9xYz123/', note: { evil: true } });
   assert.equal(odd.status, 201);
   assert.equal(odd.json.entry.note, null);
-  assert.equal((await readQueue()).length, 5);
+  assert.equal((await readQueue()).length, 4, 'the two seeded entries and both new ones');
 });
 
-test('concurrent POSTs all land in the queue', async () => {
+test('concurrent POSTs all land in the queue', async (t) => {
+  const { call, readQueue } = await bank(t);
   const ids = ['CCCCCCCCCC1', 'CCCCCCCCCC2', 'CCCCCCCCCC3', 'CCCCCCCCCC4', 'CCCCCCCCCC5'];
   const results = await Promise.all(ids.map((id) => call('POST', '/api/queue', { url: `https://youtu.be/${id}` })));
   assert.deepEqual(results.map((r) => r.status), [201, 201, 201, 201, 201]);
   const q = await readQueue();
-  assert.equal(q.length, 10);
+  assert.equal(q.length, 7, 'the two seeded entries and all five new ones');
   for (const id of ids) assert.ok(q.some((e) => e.video.id === id), id);
 });
 
-test('DELETE /api/queue/<id> removes once, then 404s', async () => {
+test('DELETE /api/queue/<id> removes once, then 404s', async (t) => {
+  const { call, readQueue } = await bank(t);
   const r = await call('DELETE', '/api/queue/waiting');
   assert.equal(r.status, 200);
   assert.deepEqual(r.json, { ok: true });
@@ -157,17 +174,19 @@ test('DELETE /api/queue/<id> removes once, then 404s', async () => {
   assert.equal(again.json.error, 'Not in the queue.');
   const odd = await call('DELETE', '/api/queue/bad%20id');
   assert.equal(odd.status, 404);
-  assert.equal((await readQueue()).length, 9);
+  assert.equal((await readQueue()).length, 1, 'only the seeded entry whose video is a recipe is left');
 });
 
-test('unknown API routes and methods', async () => {
+test('unknown API routes and methods', async (t) => {
+  const { call } = await bank(t);
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('PUT', '/api/queue', { url: 'https://youtu.be/AAAAAAAAAAA' })).status, 404);
   assert.equal((await call('DELETE', '/api/recipes')).status, 404);
   assert.equal((await call('POST', '/', {})).status, 405);
 });
 
-test('static files: dashboard, shared lib, feature modules', async () => {
+test('static files: dashboard, shared lib, feature modules', async (t) => {
+  const { call } = await bank(t);
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
   assert.match(home.type, /^text\/html/);
@@ -183,19 +202,21 @@ test('static files: dashboard, shared lib, feature modules', async () => {
   assert.equal((await call('GET', '/nope.html')).status, 404);
 });
 
-test('static files: no way out of public/ or lib/', async () => {
+test('static files: no way out of public/ or lib/', async (t) => {
+  const { call } = await bank(t);
   assert.equal((await call('GET', '/..%2fserver.mjs')).status, 403);
   assert.equal((await call('GET', '/lib/..%2fpackage.json')).status, 403);
   assert.equal((await call('GET', '/%E0%A4%A')).status, 400);
 });
 
-test('static build writes the site, the API files and the static marker', async () => {
-  const out = join(tmp, 'dist');
-  const okDir = join(tmp, 'recipes-ok');
+test('static build writes the site, the API files and the static marker', async (t) => {
+  const { dir, queueFile } = await seedBank(t);
+  const out = join(dir, 'dist');
+  const okDir = join(dir, 'recipes-ok');
   await mkdir(okDir);
   await writeFile(join(okDir, 'test-recipe.json'), JSON.stringify(fixture));
   const n = await buildStatic({ outDir: out, recipesDir: okDir, queueFile });
-  assert.deepEqual(n, { recipes: 1, queue: 9 });
+  assert.deepEqual(n, { recipes: 1, queue: 2 });
   assert.match(await readFile(join(out, 'index.html'), 'utf8'), /<html lang="en" data-static="1">/);
   const recipes = JSON.parse(await readFile(join(out, 'api', 'recipes.json'), 'utf8'));
   assert.deepEqual(recipes.recipes.map((r) => r.id), ['test-recipe']);
@@ -208,8 +229,9 @@ test('static build writes the site, the API files and the static marker', async 
   assert.match(await readFile(join(out, '_headers'), 'utf8'), /\/lib\/\*\n {2}Content-Type: text\/javascript/);
 });
 
-test('static build refuses invalid recipes and leaves the output alone', async () => {
-  const out = join(tmp, 'dist-bad');
+test('static build refuses invalid recipes and leaves the output alone', async (t) => {
+  const { dir, recipesDir, queueFile } = await seedBank(t);
+  const out = join(dir, 'dist-bad');
   await assert.rejects(buildStatic({ outDir: out, recipesDir, queueFile }), /broken\.json/);
   await assert.rejects(stat(out), { code: 'ENOENT' });
 });

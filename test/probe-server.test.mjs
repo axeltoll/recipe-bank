@@ -34,6 +34,27 @@ after(async () => {
 const send = (method, path, body, headers = { 'content-type': 'application/json' }) =>
   fetch(base + path, { method, headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 
+/**
+ * A server on its own empty bank, closed and removed when the test ends: for a test that needs to know the whole
+ * queue, which the shared bank above collects from the tests before it.
+ */
+async function ownBank(t) {
+  const own = await tempBank([]);
+  await writeFile(join(own, 'data', 'queue.json'), '[]\n');
+  const app = createApp({ dataDir: own, oembed: null, resolve: async (v) => v });
+  await new Promise((ok) => app.listen(0, '127.0.0.1', ok));
+  t.after(async () => {
+    app.closeAllConnections?.();
+    await new Promise((ok) => app.close(ok));
+    await rm(own, { recursive: true, force: true });
+  });
+  const at = `http://127.0.0.1:${app.address().port}`;
+  return {
+    send: (method, path, body) => fetch(at + path, { method, headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    readQueue: async () => JSON.parse(await readFile(join(own, 'data', 'queue.json'), 'utf8')),
+  };
+}
+
 /** A raw request whose body is written as separate packets, with a pause between them. */
 function rawRequest(method, path, parts, headers = {}) {
   return new Promise((ok, fail) => {
@@ -150,15 +171,18 @@ test('twenty concurrent queue requests for different videos all land; repeats ar
   assert.ok(queue.length >= 20);
 });
 
-test('concurrent deletes and adds on the queue never lose an unrelated entry', async () => {
-  const queue = JSON.parse(await readFile(join(dir, 'data', 'queue.json'), 'utf8'));
+test('concurrent deletes and adds on the queue never lose an unrelated entry', async (t) => {
+  const { send, readQueue } = await ownBank(t);
+  // Twenty entries to start from, as the twenty concurrent requests above leave in the shared bank.
+  for (let i = 0; i < 20; i++) assert.equal((await send('POST', '/api/queue', { url: `https://youtu.be/${videoId(20 + i)}` })).status, 201);
+  const queue = await readQueue();
   const victims = queue.slice(0, 5).map((q) => q.id);
   const keep = queue.slice(5).map((q) => q.id);
   const adds = Array.from({ length: 5 }, (_, i) => send('POST', '/api/queue', { url: `https://youtu.be/${videoId(60 + i)}` }));
   const dels = victims.map((id) => send('DELETE', `/api/queue/${id}`, '{}'));
   const res = await Promise.all([...adds, ...dels]);
   assert.ok(res.every((x) => x.status === 201 || x.status === 200));
-  const after = JSON.parse(await readFile(join(dir, 'data', 'queue.json'), 'utf8')).map((q) => q.id);
+  const after = (await readQueue()).map((q) => q.id);
   for (const id of keep) assert.ok(after.includes(id));
   for (const id of victims) assert.ok(!after.includes(id));
   assert.equal(after.length, keep.length + 5);
@@ -192,9 +216,11 @@ test('PUT with a body whose id differs from the URL is a 400, and the file is un
 });
 
 test('PUT cannot move a recipe onto the video of another recipe', async () => {
-  const res = await send('PUT', '/api/recipes/probe-eggs', makeRecipe('probe-eggs', 70));
+  const other = await send('POST', '/api/recipes', makeRecipe('probe-video-owner', 72));
+  assert.equal(other.status, 201, 'the other recipe');
+  const res = await send('PUT', '/api/recipes/probe-eggs', makeRecipe('probe-eggs', 72));
   assert.equal(res.status, 409);
-  assert.equal((await res.json()).recipeId, 'probe-dequeue');
+  assert.equal((await res.json()).recipeId, 'probe-video-owner');
 });
 
 test('a recipe carrying prototype keys is not written by POST (packs refuse the same keys)',
