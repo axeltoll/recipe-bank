@@ -173,7 +173,8 @@ const read = (...p) => readFile(join(ROOT, ...p), 'utf8');
 test('boot restores the timers after the recipes are loaded, and only there', async () => {
   const app = await read('public', 'app.js');
   const boot = app.slice(app.indexOf('async function boot()'), app.indexOf('setupTheme();'));
-  assert.ok(boot.indexOf('await load()') < boot.indexOf('restoreTimers()'), 'after load');
+  const loaded = boot.indexOf('await load(');
+  assert.ok(loaded >= 0 && loaded < boot.indexOf('restoreTimers()'), 'after load');
   assert.equal([...app.matchAll(/restoreTimers\(\)/g)].length, 1);
   const core = await read('public', 'ui', 'core.js');
   assert.doesNotMatch(core, /^restoreTimers\(\)/m, 'not when the module loads');
@@ -188,9 +189,9 @@ test('the header tray, the shell, the offline wait and the rule-8 text are wired
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(var\(--nav-h\) \+ var\(--tap\)/, 'the sticky header grows by the tray row');
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(64px/, 'and not at desktop, where it shares the row');
   assert.match(await read('public', 'sw.js'), /'\/lib\/timers\.mjs'/);
-  // v12 brought lib/timers.mjs; later merges bump it further, so this asks for v12 or later, not an exact number.
+  // v19 brought lib/timers.mjs; later merges bump it further, so this asks for v19 or later, not an exact number.
   const version = Number(/const VERSION = 'v(\d+)'/.exec(await read('public', 'sw.js'))?.[1]);
-  assert.ok(version >= 12, `the worker is v12 or later, not v${version}`);
+  assert.ok(version >= 19, `the worker is v19 or later, not v${version}`);
   assert.match(await read('public', 'ui', 'offline.js'), /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
   const core = await read('public', 'ui', 'core.js');
   assert.match(core, /TIMER_NOTE = 'A timer rings only while this page is open on the screen\.'/);
