@@ -91,7 +91,7 @@ form stays.
   before a `PUT`: when the recipe on disk is no longer the one that was opened (saved in another tab, analyzed again),
   nothing is written, the status line says so, and a second **Save** replaces it. An answer from the offline worker
   instead of the server (its saved copy, `x-rb-saved`, or its empty stand-in, `x-rb-fallback`) says nothing about the
-  disk: nothing is written, and the status line says the server is not reachable. Nothing else is fetched; the
+  disk: nothing is written, and the status line says the server is not answering. Nothing else is fetched; the
   embedded video player loads only when the user opens "Watch the video while you write" and stays open while rows
   are added, moved or removed.
 - **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that

@@ -770,7 +770,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
       }
     } catch (e) {
       if (destroyed || e.name === 'AbortError') return;
-      setStatus('The Recipe Bank server is not reachable. Is `npm start` running?');
+      setStatus('The Recipe Bank server is not answering. Start it with npm start, then try again.');
     } finally {
       saving = false;
       if (!destroyed) refresh();

@@ -114,6 +114,8 @@ Fixes from the review of 0.2.0, and what was added since.
   and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
 - **Add video.** With "It's a web page" ticked, a link that starts with `http://` is answered with "A web page link has
   to start with https://" instead of the advice to tick the box.
+- **No answer from the server.** The recipe editor and the packs page now say "Start it with npm start, then try again",
+  as the Add dialog does.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may
