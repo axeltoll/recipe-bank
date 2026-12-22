@@ -1,11 +1,11 @@
 # Feature modules: integration guide
 
-Four self-contained UI modules for the dashboard. The dashboard mounts them through small installers listed in `features/index.js` (`filters-feature.js`, `scale-feature.js`, `plan-feature.js`; see section 5 of `docs/design/MOUNT-POINTS.md`), and `public/styles.css` maps their `--rbf-*` properties to the design tokens. They also work on any other page. Each one:
+Five self-contained UI modules for the dashboard. The dashboard mounts them through small installers listed in `features/index.js` (`filters-feature.js`, `scale-feature.js`, `plan-feature.js`, `today-feature.js`; see section 5 of `docs/design/MOUNT-POINTS.md`), and `public/styles.css` maps their `--rbf-*` properties to the design tokens. They also work on any other page. Each one:
 
 - is a plain ES module with a `mount(element, options)` function that renders into `element` and returns a small controller (`update`, `destroy`, …);
 - loads its own small stylesheet next to it (pass `css: false` to skip that and style it yourself);
 - takes its colours and spacing from CSS custom properties (below), so it follows whatever theme the page sets;
-- keeps its logic in `lib/` (`plan.mjs`, `filter.mjs`, `scale.mjs`), which is tested with `npm test`;
+- keeps its logic in `lib/` (`plan.mjs`, `filter.mjs`, `scale.mjs`, `today.mjs`), which is tested with `npm test`;
 - escapes every string that comes from a recipe file;
 - keeps browser storage to conveniences, with every read and write in try/catch.
 
@@ -15,6 +15,7 @@ Four self-contained UI modules for the dashboard. The dashboard mounts them thro
 | `shopping-list.mjs` | One shopping list for the week, merged by ingredient key | `lib/plan.mjs` | `shopping-list.css` | `rb:shopping-ticks`; with `household`, also `rb:pantry` and `rb:serves-estimates` | `rb:shopping-check`, `rb:shopping-copy`; with `household`, also `rb:pantry-change` and `rb:serves-estimates-change` |
 | `scale.mjs` | Scale one recipe's amounts by servings or by a factor | `lib/scale.mjs` | `scale.css` | none | `rb:scale-change` |
 | `filters.mjs` | *Without* (exclude ingredients), tags, minimum protein and maximum calories | `lib/filter.mjs` | `filters.css` | `rb:filters-extra` | `rb:filter-change` |
+| `today.mjs` | The Today card on Home: today's planned meal and Start cooking | `lib/today.mjs` | `today.css` | reads `rb:week-plan` | none |
 
 All events are `CustomEvent`s that bubble from the mounted element (so you can listen on the element or on `document`), with the payload in `event.detail`. `week-plan.mjs`, `scale.mjs` and `filters.mjs` also take an `onChange` callback if you prefer that.
 
@@ -22,7 +23,7 @@ The modules import `lib/` with relative paths (`../../lib/plan.mjs`), which reso
 
 ## Data the modules need
 
-All four take `recipes`: the array from `GET /api/recipes` (`/api/recipes.json` in the static build), i.e. `(await res.json()).recipes`. The dashboard already holds it as `state.recipes`. `scale.mjs` takes one recipe object instead.
+All five take `recipes`: the array from `GET /api/recipes` (`/api/recipes.json` in the static build), i.e. `(await res.json()).recipes`. The dashboard already holds it as `state.recipes`. `scale.mjs` takes one recipe object instead.
 
 ## week-plan.mjs
 
@@ -134,21 +135,26 @@ Set any of these on the mount element or an ancestor. Each falls back to the das
 | Property | Used for | Falls back to |
 |---|---|---|
 | `--rbf-fg` | text | `--ink` |
+| `--rbf-fg-2` | softer text | `--rbf-fg` (most modules), then `--ink-2` |
 | `--rbf-muted` | secondary text | `--muted` |
 | `--rbf-line` | borders | `--line-strong` |
 | `--rbf-rule` | dividers | `--rbf-line`, then `--line` |
 | `--rbf-surface` | cards, inputs, buttons | `--surface` |
+| `--rbf-inset` | inset panels | `--surface-2` |
 | `--rbf-accent` | primary button, selected chips | `--accent` |
+| `--rbf-accent-strong` | the same fills on hover | `--rbf-accent` (most modules), then `--accent-strong` |
+| `--rbf-accent-text` | accent-coloured text | `--rbf-accent` (most modules), then `--accent-text` |
 | `--rbf-focus` | focus ring | `--rbf-fg`, then `--focus` |
 | `--rbf-accent-ink` | text on the accent colour | `--accent-ink` |
 | `--rbf-accent-soft` | scaled-amount highlight | `--accent-soft` |
 | `--rbf-warn` | "amount not given" | `--warn` |
+| `--rbf-warn-soft` | background behind a warning | `--warn-soft` |
 | `--rbf-radius` | panel corners | `--r-lg` |
 | `--rbf-control-radius` | button and input corners | `--r-md` |
 | `--rbf-gap` | spacing unit | `--s-3`, then `12px` |
 | `--rbf-font` | `font` shorthand for the module | inherited |
 
-Class names all start with `rbf-` and are scoped under the module's root class (`.rbf-week`, `.rbf-shop`, `.rbf-scale`, `.rbf-filters`), so they don't collide with the dashboard's styles. Buttons and inputs are at least 44 px tall (filter chips are 36 px from 1280 px wide with a fine pointer).
+Class names all start with `rbf-` and are scoped under the module's root class (`.rbf-week`, `.rbf-shop`, `.rbf-scale`, `.rbf-filters`, `.rbf-today`), so they don't collide with the dashboard's styles. Buttons and inputs are at least 44 px tall (filter chips are 36 px from 1280 px wide with a fine pointer).
 
 ## Example page wiring
 

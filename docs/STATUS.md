@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-12. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-14. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
@@ -18,20 +18,35 @@ longer covers the page title on wide windows. #113: corrections to the recipes, 
 **11 and 12 Dec, merged:** #115: the recipe editor fits a tablet, also with the browser's text set larger, and
 `npm run device-check` checks it. #116: no dead ends in the dashboard (no "0 in the queue", no empty budget tiles, no
 empty days or empty shopping-list box, plain words in the editor's list of things to fix), and Home starts with a Today
-card for the meal planned for today, with Start cooking. On `main` `npm test` runs 1362 tests: 1361 pass, 0 fail, 1 is
-skipped; `npm run validate`, the browser smoke test and the device check pass. Not checked: a real phone, a screen
-reader, Safari and Firefox.
+card for the meal planned for today, with Start cooking. On 12 Dec `npm test` on `main` ran 1362 tests: 1361 pass,
+0 fail, 1 is skipped; `npm run validate`, the browser smoke test and the device check passed. Not checked: a real
+phone, a screen reader, Safari and Firefox.
 
-**Online, 13 Dec:** the website (https://recipe-bank-site.pages.dev) serves `main` at 8f7484b, redeployed on 13 Dec
-with the owner's OK; every shipped file is the same as in `main`. The read-only dashboard copy
-(https://recipe-bank.pages.dev) still serves `main` at 4637a1a of 11 Dec, so everything up to #114 is live there, and
-#115 to #117 are not online yet.
+**12 Dec, merged:** #117: the review notes of #115 and #116 (plain words for a row that cannot be read, the whole typed
+time in the list of things to fix, empty days on request, the Today installer in the mount-point list), and this page
+says what is online.
 
-Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
-demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2 (the copy again on 11 Dec, see above): the household
-amounts, #82 and the 7 Dec audit fixes below are live. A headless browser saw the 3D mark go live with the real
-three.js download at 1280 and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at
-both widths. That browser draws 3D in software; a look on a real graphics card is still open.
+**13 Dec, merged:** #120: this page says the website serves `main`. #121: with "Keep recipes for offline use" on and a
+weak signal, the first load shows the saved copy of the recipe list after 3 seconds, with the date it was saved. When
+the network answers, a changed list is offered with a Show button and never drawn under the reader's hands; saving
+and reloading still wait for the network. On #121 `npm test` ran 1380 tests: 0 fail, 1 skipped; `npm run validate`
+and the browser smoke test passed. Not checked: a real phone on a real weak signal, and a screen reader.
+
+**Approved, waiting to merge (14 Dec):** #118 (search finds singular and plural words and same-meaning phrases), #119
+(the copied shopping list names the product) and #122 (kitchen timers survive a reload, with a timer tray in the
+header). They are not on `main` yet, and the website does not list them.
+
+**Online, 14 Dec:** the website (https://recipe-bank-site.pages.dev) serves `main` at 8f7484b, redeployed on 13 Dec
+with the owner's OK; every shipped file is the same as in `main`, and no website file has changed on `main` since. The
+read-only dashboard copy (https://recipe-bank.pages.dev) still serves `main` at 4637a1a of 11 Dec, so everything up to
+#114 is live there, and #115 to #117 and #121 are not online yet. The website went out before the dashboard copy this
+time: an exception to the 6 Dec rule that the copy is redeployed before or together with the website (see Decided).
+
+Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
+redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
+have been redeployed since (see Online above). A headless browser saw the 3D mark go live with the real three.js
+download at 1280 and 390 pixels, and on 7 Dec saw the new household switch on the copy's Plan page work at both
+widths. That browser draws 3D in software; a look on a real graphics card is still open.
 
 New on 7 Dec: **amounts for your household** (#83, #85). With a household profile set up, a switch above the shopping
 list on the Plan page shows how much to buy for everyone at the table, next to the creators' own amounts. The website
@@ -60,7 +75,7 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the dashboard copy for #115 to #117.
+1. Redeploy the dashboard copy from `main` for #115 to #117 and #121, when the owner says so.
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
@@ -70,7 +85,9 @@ and it stays sharp after a resize.
 ## Decided
 
 - **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
-  are byte for byte the same as in `main`, and an unknown address still answers 404.
+  are byte for byte the same as in `main`, and an unknown address still answers 404. The dashboard copy was not
+  redeployed with it, an exception to the 6 Dec rule below: until it is, the Live demo button opens the copy of
+  4637a1a.
 - **7 Dec: the website and the dashboard copy are redeployed** from 658f6b2 (the owner's OK): household amounts listed
   as shipped, #82 and the 7 Dec audit fixes live. A later deploy follows the same steps
   ([site/README.md](../site/README.md#what-a-deploy-needs)).
