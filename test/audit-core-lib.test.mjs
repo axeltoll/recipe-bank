@@ -30,6 +30,12 @@ test('durations: whatever the dash, a whole number, a dash and a fraction under 
   assert.deepEqual(durations('Cook 1–3/2 hours'), [], 'a fraction of 1 or more after the dash is no mixed number');
 });
 
+test('durations: from nothing to a half is a range, which starts early; a fraction of nothing is no number', () => {
+  assert.deepEqual(durations('Simmer 0-1/2 hour'), [{ seconds: 5, label: '0–1/2 h' }]);
+  assert.deepEqual(durations('Simmer 0-½ hour'), [{ seconds: 5, label: '0–½ h' }]);
+  assert.deepEqual(durations('Simmer 1-0/2 hours'), []);
+});
+
 test('durations: a range never runs downwards; real ranges stay ranges', () => {
   assert.deepEqual(durations('Cook 10–5 minutes'), [], 'upper below lower: no timer');
   assert.deepEqual(durations('Rest 1 – 1/2 hours'), [], 'spaced, it is a range, and it runs downwards');
@@ -44,6 +50,9 @@ test('durations: a figure is read whole, never from its middle ("2,5 minutes", "
   assert.deepEqual(durations('Blanch 2,5 minutes'), []);
   assert.deepEqual(durations('Rest .5 hours'), []);
   assert.deepEqual(durations('Rest (.5 hours)'), []);
+  // The same figure as the start of a range: the end of the range alone would be a timer that rings too late.
+  for (const text of ['Cook 1,5-2 minutes', 'Cook 1,5 to 2 minutes', 'Cook 1,5 – 2,5 minutes', 'Rest .5-2 hours']) assert.deepEqual(durations(text), [], text);
+  assert.deepEqual(durations('Cook 1.5-2 minutes'), [{ seconds: 90, label: '1.5–2 min' }]);
   // A point or comma that ends a word or a sentence is not part of the figure after it.
   assert.deepEqual(durations('Stir well.5 minutes later, stir again'), [{ seconds: 300, label: '5 min' }]);
   assert.deepEqual(durations('Cook 2 minutes,30 seconds'), [{ seconds: 150, label: '2 min 30 sec' }]);

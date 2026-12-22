@@ -171,7 +171,8 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Household and budget, spoken.** Save, Add shop, Remove and Import say what became of the change, and focus stays on
   the button. A CSV with no shops in it says so.
 - **Scaling and times.** A written mixed number ("1-1/2 cups"), a spoken one ("1 and a half cups"), a size of one piece
-  ("2-inch piece") and a range with fractions scale correctly or stay as written; a timer reads "1-1/2 hours" as 90
+  ("2-inch piece", also with "(5 cm)" behind it) and a range with fractions scale correctly or stay as written, and so
+  does a range that runs downwards; a timer reads "1-1/2 hours" as 90
   minutes.
 - **Recipe editor.** What the server refuses is listed as problems with a button to each field. A file that was deleted
   or renamed meanwhile, changed elsewhere, or left failing the check by another writer is never replaced without
