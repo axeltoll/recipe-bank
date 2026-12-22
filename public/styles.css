@@ -392,7 +392,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 [data-boot='detail'] .skel-list { display: none; }
 
 /* Recipe files that could not be read, named above the recipes. A file name has no spaces to break at. */
-.broken-files { margin: 0 0 var(--s-4); max-width: var(--measure); color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.broken-files { margin: 0 0 var(--s-4); max-width: var(--measure-text); color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* ---------- list layout: home ---------- */
 .home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
@@ -814,7 +814,7 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .form-error:empty { display: none; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
 /* Room for "Looking up the title…", its longest words, so the button keeps its width while it waits. */
-#add-submit { min-width: 13rem; }
+.dialog-actions [type='submit'] { min-width: 13rem; }
 .modal .switch { margin-top: 0; font-weight: 500; }
 .modal .switch input { width: 22px; min-height: 0; padding: 0; flex: none; }
 

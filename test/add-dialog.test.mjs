@@ -346,5 +346,5 @@ test('the words of a cancelled add never reach the next one', async (t) => {
 
 test('the button has room for its longest words from the start', async () => {
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
-  assert.match(css, /#add-submit \{ min-width: 13rem; \}/);
+  assert.match(css, /\.dialog-actions \[type='submit'\] \{ min-width: 13rem; \}/);
 });
