@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
-import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
+import { parseVideoUrl, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from '../lib/video.mjs';
 import { detectTools, runCommand } from './local-tools.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -387,7 +387,7 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
   }
   const video = parseVideoUrl(urls[0]);
   if (!video || !/^https?:\/\//i.test(urls[0])) {
-    error(`Use a supported ${SOURCES} video URL.`);
+    error(isInstagramShare(urls[0]) ? INSTAGRAM_SHARE : `Use a supported ${SOURCES} video URL.`);
     return 1;
   }
   try {
@@ -404,7 +404,13 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
       return path.resolve(folder);
     };
     const insideData = (folder) => {
-      try { assertPrivateCaptureDir(folder, [data]); return false; } catch { return true; }
+      try {
+        assertPrivateCaptureDir(folder, [data]);
+        return false;
+      } catch (err) {
+        if (err.message === INSIDE_REPOSITORY) return true;
+        throw err; // a folder that cannot be read is said as that, not as "inside the data folder"
+      }
     };
     let captureDir = resolveCaptureDir(video, { env });
     // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
