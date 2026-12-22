@@ -134,7 +134,7 @@ test('strings from recipe data are escaped, and a partial recipe is labelled', (
   assert.doesNotMatch(html, /<img|<script|<b>|<i>gap|a"b/);
   assert.match(html, /&lt;img src=x onerror=1&gt;/);
   assert.match(html, /A &amp; B/);
-  assert.match(html, /Partial recipe: the video gives no step for part of this recipe/);
+  assert.match(html, /Partial recipe: part of the dish has no steps here/);
   assert.match(html, /aria-label="Open the video on TikTok \(this step is at 0:05\)">0:05<\/a>/);
 });
 

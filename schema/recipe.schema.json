@@ -20,7 +20,7 @@
     },
     "title": { "description": "Dish name.", "$ref": "#/$defs/text" },
     "status": {
-      "description": "analyzed: the video gives the method. partial: at least one part that the dish needs has no step that says how to cook or make it, whatever the reason; gaps must say what is missing. Missing amounts, heat or times are gaps, not partial. Material that could not be reached is recorded in source.evidence.",
+      "description": "analyzed: the video gives the method. partial: at least one part that the dish needs has no step that says how to cook or make it, whatever the reason; gaps must say what is missing. Missing amounts, heat or times are gaps, not partial. Things used ready-made, bought or shown already cooked are no missing part. Material that could not be reached is recorded in source.evidence.",
       "enum": ["analyzed", "partial"]
     },
     "video": { "$ref": "#/$defs/video" },
