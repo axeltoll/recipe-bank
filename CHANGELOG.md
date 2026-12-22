@@ -112,6 +112,8 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Search word forms.** "eggs", "lemons", "buns" and "scallions" find the singular and the other way round, and a few pairs
   mean the same (yogurt and yoghurt, cilantro and coriander, scallion and spring onion, chili and chilli, ground beef
   and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
+- **Add video.** With "It's a web page" ticked, a link that starts with `http://` is answered with "A web page link has
+  to start with https://" instead of the advice to tick the box.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may
