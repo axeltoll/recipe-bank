@@ -7,9 +7,19 @@ was put together.
 
 Fixes from the review of 0.2.0.
 
+- **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
+  network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
+  the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never
+  redrawn under the reader's hands. The worker stamps what it stores with `x-rb-saved`. Saving and reloading still wait
+  for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
+  printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
+  offered as newer recipes, so Show cannot empty the list.
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.
+- **Copied shopping list names the product.** A line whose ingredient says more than its key now starts with the
+  product as the creator wrote it, then the amount: `Chicken breasts: 600g, <recipe>`. The household list keeps the
+  total first and lists each product that has an amount beneath it, then the ones without. The page itself is unchanged.
 - **Security.** Recipe files may only carry `http(s)` creator and video links (`validateRecipe`), so a pack with a
   `javascript:` link is reported invalid; the dashboard and the website render every link from data through a
   `safeUrl()` helper, kept in two copies that `test/safe-url.test.mjs` holds the same: `lib/format.mjs` for the
@@ -47,6 +57,9 @@ Fixes from the review of 0.2.0.
   Saving one form keeps what is typed in the others, and budget and household follow a save in another tab.
 - **Search and filters.** "jalapeno" finds jalapeño, commas separate words, and a creator is found by handle. The × on
   a Without, tag or nutrition chip takes out that one condition, not its whole section.
+- **Search word forms.** "eggs", "lemons", "buns" and "scallions" find the singular and the other way round, and a few pairs
+  mean the same (yogurt and yoghurt, cilantro and coriander, scallion and spring onion, chili and chilli, ground beef
+  and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may

@@ -22,9 +22,10 @@ card for the meal planned for today, with Start cooking. On `main` `npm test` ru
 skipped; `npm run validate`, the browser smoke test and the device check pass. Not checked: a real phone, a screen
 reader, Safari and Firefox.
 
-**Online, 12 Dec:** the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 4637a1a of 11 Dec, so
-everything up to #114 is live there. #115 and #116 are not online yet. The website still shows its 7 Dec version
-(658f6b2); its redeploy waits on the owner.
+**Online, 13 Dec:** the website (https://recipe-bank-site.pages.dev) serves `main` at 8f7484b, redeployed on 13 Dec
+with the owner's OK; every shipped file is the same as in `main`. The read-only dashboard copy
+(https://recipe-bank.pages.dev) still serves `main` at 4637a1a of 11 Dec, so everything up to #114 is live there, and
+#115 to #117 are not online yet.
 
 Recipe Bank is live. The website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy that its Live
 demo button opens (https://recipe-bank.pages.dev) were both redeployed on 7 Dec from `main` at 658f6b2 (the copy again on 11 Dec, see above): the household
@@ -59,7 +60,7 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the website, and the dashboard copy for #115 and #116, when the owner says so.
+1. Redeploy the dashboard copy for #115 to #117.
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
@@ -68,6 +69,8 @@ and it stays sharp after a resize.
 
 ## Decided
 
+- **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
+  are byte for byte the same as in `main`, and an unknown address still answers 404.
 - **7 Dec: the website and the dashboard copy are redeployed** from 658f6b2 (the owner's OK): household amounts listed
   as shipped, #82 and the 7 Dec audit fixes live. A later deploy follows the same steps
   ([site/README.md](../site/README.md#what-a-deploy-needs)).

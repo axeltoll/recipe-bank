@@ -174,7 +174,9 @@ test('the header tray, the shell, the offline wait and the rule-8 text are wired
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(var\(--nav-h\) \+ var\(--tap\)/, 'the sticky header grows by the tray row');
   assert.match(css, /:root:has\(\.head-timers:not\(:empty\)\) \{ --head-h: calc\(64px/, 'and not at desktop, where it shares the row');
   assert.match(await read('public', 'sw.js'), /'\/lib\/timers\.mjs'/);
-  assert.match(await read('public', 'sw.js'), /const VERSION = 'v12'/);
+  // v12 brought lib/timers.mjs; later merges bump it further, so this asks for v12 or later, not an exact number.
+  const version = Number(/const VERSION = 'v(\d+)'/.exec(await read('public', 'sw.js'))?.[1]);
+  assert.ok(version >= 12, `the worker is v12 or later, not v${version}`);
   assert.match(await read('public', 'ui', 'offline.js'), /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
   const core = await read('public', 'ui', 'core.js');
   assert.match(core, /TIMER_NOTE = 'A timer rings only while this page is open on the screen\.'/);
