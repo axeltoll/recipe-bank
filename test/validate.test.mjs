@@ -102,9 +102,9 @@ test('an ingredient key or tag with whitespace at either end is a warning that n
     const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.deepEqual(JSON.parse(r.stdout).warnings, [
-      { where: 'padded.json', message: 'ingredient key " egg" starts or ends with whitespace, so the ingredient filter never finds it' },
-      { where: 'padded.json', message: 'tag "quick " starts or ends with whitespace, so the tag filter never finds it' },
-      { where: 'padded.json', message: 'tag "batch\\t" starts or ends with whitespace, so the tag filter never finds it' },
+      { where: 'padded.json', message: 'ingredient key " egg" starts or ends with whitespace; write it without' },
+      { where: 'padded.json', message: 'tag "quick " starts or ends with whitespace; write it without' },
+      { where: 'padded.json', message: 'tag "batch\\t" starts or ends with whitespace; write it without' },
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
