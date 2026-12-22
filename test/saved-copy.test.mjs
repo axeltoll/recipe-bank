@@ -259,7 +259,7 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   assert.equal(mixed.savedAt, null, 'live recipes are not labelled a saved copy');
 
   const T = '2026-12-09T10:00:00.000Z';
-  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true } }, shown).savedAt, T, 'a known stamp is kept');
+  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true }, stamps: { recipes: T, queue: null } }, shown).savedAt, T, 'the stamp of recipes that are drawn is kept');
 
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
@@ -362,4 +362,19 @@ test('Show draws the answer with what was added, and a reload takes the offer ba
   const back = load.indexOf('withdrawOffer();');
   assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
   assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
+});
+
+// Recipes read live, and a stored queue older than the screen, which is kept: the stamp belongs to the queue answer that
+// is not drawn, so the line may not call the live recipes a copy from that time.
+test('live recipes beside a kept queue are not labelled with the time of the queue that was not drawn', () => {
+  const at = (h) => `2026-12-14T${h}:00:00.000Z`;
+  const shown = { recipes: [{ id: 'x' }], invalid: [], queue: [Q] };
+  const fresh = { recipes: [{ id: 'y' }], invalid: [], queue: [], savedAt: at('09'), fallback: false,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: null, queue: at('09') } };
+  const mixed = savedCopy.keepOnScreen(fresh, shown, { recipes: Date.parse(at('10')), queue: Date.parse(at('10')) });
+  assert.deepEqual(mixed.recipes, fresh.recipes);
+  assert.ok(!('queue' in mixed), 'the queue on screen stays');
+  assert.equal(mixed.savedAt, null, 'no line');
+  const drawn = savedCopy.keepOnScreen(fresh, shown, { recipes: null, queue: Date.parse(at('08')) });
+  assert.equal(drawn.savedAt, at('09'), 'a stored queue that is drawn still makes it a saved copy');
 });
