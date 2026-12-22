@@ -18,6 +18,10 @@ test('the partial rule is one sentence, word for word, in CLAUDE.md and agent/RE
   for (const f of ['CLAUDE.md', join('agent', 'RECIPE-AGENT.md')]) {
     assert.ok(flat(await readFile(join(ROOT, f), 'utf8')).includes(rule), `${f} holds the rule sentence`);
   }
+  // The schema and the website say it in their own words, but never without the exception for bought and cooked things.
+  for (const f of [join('schema', 'recipe.schema.json'), ...['recipe-format', 'recipe-agent', 'how-analysis-works'].map((p) => join('site', `${p}.html`))]) {
+    assert.match(flat(await readFile(join(ROOT, f), 'utf8')), /ready-made, bought or shown already cooked are no missing part/, f);
+  }
 });
 
 test('exactly these cards are partial: each has a part of the dish with no step', () => {
@@ -36,7 +40,8 @@ test('no card says it is partial for a reason the rule does not know', () => {
 
 // ---------- words on the cards ----------
 const strings = (r) => [
-  r.title, r.summary, ...(r.notes ?? []), ...(r.gaps ?? []),
+  r.title, r.summary, r.serves, ...(r.notes ?? []), ...(r.gaps ?? []),
+  r.nutrition?.note, r.source?.evidence, r.source?.quantity_basis,
   ...r.components.flatMap((c) => [c.name, ...c.ingredients.flatMap((i) => [i.item, i.note ?? '']), ...c.steps.map((s) => s.text)]),
 ].filter(Boolean);
 // A label printed on a jar is not ours to change.
