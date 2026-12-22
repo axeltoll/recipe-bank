@@ -131,7 +131,7 @@ test('a number after hours that counts or measures something else is not minutes
   for (const text of [
     'Bake 1 hour, 30 meatballs at a time', 'Bake 1 hour 30 meatballs', 'Bake 1 hr 350F', 'Bake 1 hr 30°', 'Bake 1 hr 30 °C',
     'Bake 1 hr 50C', 'Bake 1 hr 30 F', 'Bake 1 hr 30% power', 'Bake 1 hr 30g', 'Bake 1 hr 60', 'Bake 1 hr 0', 'Bake 1 hr 30-40 pieces',
-    'Bake 1 hr 2.5 cm apart', 'Bake 1 hr 1/2 covered', 'Bake 1 hour. 30 at a time',
+    'Bake 1 hr 2.5 cm apart', 'Bake 1 hr 1/2 covered', 'Bake 1 hour. 30 at a time', 'Fry 1 hour 30 at a time',
   ]) assert.deepEqual(durations(text), hour, text);
   assert.deepEqual(durations('Rest 1 hour 30 seconds'), [{ seconds: 3630, label: '1 h 30 sec' }]);
   assert.deepEqual(durations('Bake 1.5 hours 30 at a time'), [{ seconds: 5400, label: '1.5 h' }], 'only whole hours take minutes');
