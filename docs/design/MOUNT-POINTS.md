@@ -99,14 +99,15 @@ On the recipe page each amount is rendered as:
 
 ```html
 <span class="ing-amt" data-ci="0" data-ii="2" data-key="chicken" data-basis="spoken" data-amount="2 per person">
-  <span class="ing-amt-text">2 per person</span>
+  <span aria-hidden="true"><span class="ing-amt-text">2 per person</span></span>
+  <span class="sr-only ing-amt-said">2 per person</span>
   <span class="ing-basis">…</span>
 </span>
 ```
 
 - `data-ci` / `data-ii`: component and ingredient index in the recipe file.
 - `data-amount`: the creator's original words (empty when `data-basis="unstated"`). Never overwrite this attribute; restore from it.
-- To show a scaled value, set the text of `.ing-amt-text` and add `data-scaled="true"` to `.ing-amt`. The stylesheet colours scaled amounts with `--accent-text`; also say in words that amounts are scaled (the `recipe-scaling` mount is the place). Leave amounts that are not plain numbers and units untouched, and never give an unstated amount a number.
+- To show a scaled value, set the text of `.ing-amt-text`, set `.ing-amt-said` to `spokenUnits(text)` from `/lib/units.mjs` (the words a screen reader hears), and add `data-scaled="true"` to `.ing-amt`. The stylesheet colours scaled amounts with `--accent-text`; also say in words that amounts are scaled (the `recipe-scaling` mount is the place). Leave amounts that are not plain numbers and units untouched, and never give an unstated amount a number.
 - Each checkbox is `input[data-check="<ci>.<ii>"]`. Like `data-ci` / `data-ii`, that is a place in this version of the recipe: an edit can give it to another ingredient.
 - Cook mode renders the same markup. When it opens it shows the amounts the page shows (scaled ones marked `data-scaled`), and **Copy list** copies those too, so neither falls back to the file's amounts after a scale.
 

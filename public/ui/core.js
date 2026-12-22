@@ -4,6 +4,7 @@ import {
   TIMERS_KEY, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
   orderTimers, pruneTimers, nextPrune, refusalMessage,
 } from '/lib/timers.mjs';
+import { spokenUnits } from '/lib/units.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute } from '/lib/nav.mjs';
@@ -224,12 +225,13 @@ let restored = false;
  */
 export function timerChips(scope, text, where = '') {
   return durations(text).map((d, i) =>
-    `<button type="button" class="timer" data-timer="${esc(`${scope}:${i}`)}" data-seconds="${d.seconds}" data-label="${esc(d.label)}" data-where="${esc(where)}" data-state="idle">${icon('timer')}<span class="sr-only" data-timer-say>Start a timer: </span><span data-timer-text>${esc(d.label)}</span></button>`).join('');
+    `<button type="button" class="timer" data-timer="${esc(`${scope}:${i}`)}" data-seconds="${d.seconds}" data-label="${esc(d.label)}" data-where="${esc(where)}" data-state="idle">${icon('timer')}<span class="sr-only" data-timer-say>Start a timer: ${esc(spokenUnits(d.label))}</span><span data-timer-text aria-hidden="true">${esc(d.label)}</span></button>`).join('');
 }
 
 /** Said once under the steps that have a timer, and in cook mode: the browser rings nothing for a page that is not open. */
 export const TIMER_NOTE = 'A timer rings only while this page is open on the screen.';
 
+/** What a screen reader hears before the time. The drawn text is hidden from it, so "10 min" is said once, as "10 minutes". */
 const TIMER_SAY = { idle: 'Start a timer: ', running: 'Stop the timer. Time left: ', done: 'Timer finished. Clear it: ' };
 
 /** True while a timer counts down. */
@@ -358,7 +360,7 @@ export function paintTimers(now = Date.now()) {
       const t = timers.get(k);
       // The header chip puts the time first and lets the place shorten (CSS), so the time is never the part that is cut.
       const place = tray.dataset.headTimers !== undefined ? '<span class="timer-place" data-timer-place></span>' : '';
-      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span>${place}</button>`;
+      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text aria-hidden="true"></span>${place}</button>`;
     }).join('');
     // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
     if (focused != null) {
@@ -376,14 +378,16 @@ export function paintTimers(now = Date.now()) {
     const place = tray ? timerPlace(el.dataset.timer, el.dataset.where) : '';
     const time = state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`;
     el.dataset.state = state;
-    setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state]);
     if (tray?.dataset.headTimers !== undefined) {
       // Header: "34:56 · Pasta Bake · step 2", the place last and shortened by CSS; the text stays whole for a screen reader.
+      setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state] + spokenUnits(time));
       setText(el.querySelector('[data-timer-text]'), time);
       // The leading space keeps time and place apart for a screen reader; CSS drops it at the start of the span.
       setText(el.querySelector('[data-timer-place]'), place ? ` · ${place.replace(/(^|· )Step /, '$1step ')}` : '');
     } else {
-      setText(el.querySelector('[data-timer-text]'), (place ? `${place} · ` : '') + time);
+      const at = place ? `${place} · ` : '';
+      setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state] + at + spokenUnits(time));
+      setText(el.querySelector('[data-timer-text]'), at + time);
     }
   }
 }
@@ -425,7 +429,7 @@ function timersDone(ended) {
   }).join(', ')}`;
   toast(message);
   // Cook mode is a modal dialog, which covers the toast: it has its own live line.
-  for (const live of $$('[data-timer-live]')) live.textContent = message;
+  for (const live of $$('[data-timer-live]')) live.textContent = spokenUnits(message);
   try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
   beep();
 }
@@ -482,7 +486,7 @@ export function restoreTimers() {
       return lateMessage(place, t.label, t.ends, now);
     }).join('. ');
     toast(message);
-    for (const live of $$('[data-timer-live]')) live.textContent = message;
+    for (const live of $$('[data-timer-live]')) live.textContent = spokenUnits(message);
   }
   tickTimers();
 }

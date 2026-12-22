@@ -24,6 +24,7 @@ import {
   mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
 import { BASIS_SHORT } from '../../lib/format.mjs';
+import { unitsHtml } from '../../lib/units.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, field, keepFocusedField } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
@@ -44,6 +45,9 @@ const shared = (list, read) => (list.length && list.every((x) => read(x) === rea
 
 /** Where an amount comes from, in the recipe page's words. Nothing for an amount that was not given. */
 const basisHtml = (basis) => (Object.hasOwn(BASIS_SHORT, basis ?? '') ? `<span class="rbf-basis">${esc(BASIS_SHORT[basis])}</span>` : '');
+
+/** An amount as it is drawn, with its units as words for a screen reader. */
+const amountText = (amount) => unitsHtml(amount, 'rbf-said');
 
 /** Why an amount is marked "check". Nothing for "amount not given": the amount itself says that. */
 const reasonHtml = (flag) => (flag !== 'unstated' && Object.hasOwn(FLAGS, flag ?? '') ? `<span class="rbf-flag-note">${esc(FLAGS[flag])}</span>` : '');
@@ -83,7 +87,7 @@ export function renderShoppingList(list, checked = new Set(), { title = 'Shoppin
                 <ul class="rbf-lines">
                   ${it.lines.map((l) => `
                     <li>
-                      <span class="rbf-amt${l.amount == null ? ' rbf-unstated' : ''}">${esc(lineAmount(l))}</span>
+                      <span class="rbf-amt${l.amount == null ? ' rbf-unstated' : ''}">${amountText(lineAmount(l))}</span>
                       ${basis ? '' : basisHtml(l.basis)}
                       <span class="rbf-from">${esc(l.item)} · ${esc(l.title)}${it.lines.filter((x) => x.recipeId === l.recipeId).length > 1 ? ` (${esc(l.component)})` : ''}</span>
                     </li>`).join('')}
@@ -259,7 +263,7 @@ export function renderPurchaseList(purchase, checked = new Set(), {
                 <label>
                   <input type="checkbox" data-key="${esc(it.key)}"${checked.has(it.key) ? ' checked' : ''}>
                   <span class="rbf-key">${esc(it.key)}</span>
-                  <span class="rbf-amt rbf-buy${it.amount == null ? ' rbf-unstated' : ''}">${esc(it.amount ?? 'amount not given')}</span>
+                  <span class="rbf-amt rbf-buy${it.amount == null ? ' rbf-unstated' : ''}">${amountText(it.amount ?? 'amount not given')}</span>
                   ${basisHtml(basis)}
                   ${it.estimate ? '<span class="rbf-yours">uses your number</span>' : ''}
                   ${it.flagged ? `<span class="rbf-check">check</span>${reasonHtml(reason)}` : ''}
@@ -267,7 +271,7 @@ export function renderPurchaseList(purchase, checked = new Set(), {
                 <ul class="rbf-lines">
                   ${it.sources.map((s) => `
                     <li>
-                      <span class="rbf-amt${s.original == null ? ' rbf-unstated' : ''}">${esc(sourceAmount(s))}</span>
+                      <span class="rbf-amt${s.original == null ? ' rbf-unstated' : ''}">${amountText(sourceAmount(s))}</span>
                       ${basis ? '' : basisHtml(s.basis)}
                       ${s.estimate ? `<span class="rbf-yours">${esc(YOURS_SOURCE)}</span>` : ''}
                       <span class="rbf-from">${esc(s.item)} · ${esc(s.title)}${s.times > 1 ? ` ×${s.times}` : ''}</span>

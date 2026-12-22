@@ -7,6 +7,7 @@
 // plain serving count uses the number the reader typed for it under the shopping list ("feeds 7 (your number)"); without
 // one, a line says where to type it.
 import { mount as mountScale } from './scale.mjs';
+import { spokenUnits } from '../../lib/units.mjs';
 import { readEstimates } from './shopping-list.mjs';
 import { YOURS_SOURCE, formatEstimate, householdFactor } from '../../lib/purchase.mjs';
 import { householdTarget } from './household-target.js';
@@ -20,13 +21,18 @@ export function applyAmounts(root, scaled) {
     const ing = scaled?.components?.[Number(span.dataset.ci)]?.ingredients?.[Number(span.dataset.ii)];
     const text = span.querySelector('.ing-amt-text');
     if (!text) continue;
+    const show = (amount) => {
+      text.textContent = amount;
+      const said = span.querySelector('.ing-amt-said'); // the same amount for a screen reader
+      if (said) said.textContent = spokenUnits(amount);
+    };
     // scaleAmount reports scaled when rounding prints the same text ("1 cup" × 6.1/6). The flag stays
     // for the purchase list; the page marks a row only when the amount the reader sees has changed.
     if (ing?.scaled && ing.amount !== ing.originalAmount) {
-      text.textContent = ing.amount;
+      show(ing.amount);
       span.dataset.scaled = 'true';
     } else if (span.dataset.scaled) {
-      text.textContent = span.dataset.amount || 'amount not given';
+      show(span.dataset.amount || 'amount not given');
       delete span.dataset.scaled;
     }
     // The same words amountHtml uses, so a kept amount is marked wherever the list is the page's or cook mode's.

@@ -174,6 +174,10 @@ The queued-video page uses the same areas with `media`, `head` and one status pa
 
 `#/plan`, `#/household` and `#/packs` use one frame: `.feature-page` with a `.feature-head` (an `h1` in `--text-3xl`, a measure-capped intro) and the module below. Two modules on a page sit in `.feature-cols`: one column below desktop, two from desktop. The packs module makes its own two columns (Share, Import) from desktop.
 
+### Units for a screen reader
+
+A unit is drawn short and read as a word: `2 tbsp` is read as "2 tablespoons". `lib/units.mjs` holds the table (tbsp, tsp, g, kg, ml, l, oz, lb, cm, min, h). The drawn text is `aria-hidden` and the words stand beside it, visually hidden, so an amount is read once. This holds for amounts, steps and timers on the recipe page and in cook mode, and for the amounts in the shopping list.
+
 ### Cook mode
 
 A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.

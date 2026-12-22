@@ -92,6 +92,7 @@ const SHELL = [
   '/lib/catalog.mjs',
   '/lib/filter.mjs',
   '/lib/words.mjs',
+  '/lib/units.mjs',
   '/lib/nav.mjs',
   '/lib/press.mjs',
   '/lib/timers.mjs',

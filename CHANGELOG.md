@@ -25,6 +25,8 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Your number works on the recipe page too.** With a household saved, a recipe such as "7 burritos" can be scaled to
   your household there once you have typed how many it feeds, and the line says `(your number)`. Without a number it
   points to the Plan page. The creator's own serving count always wins.
+- **Units are read as words.** A screen reader says "2 tablespoons" where the page shows `2 tbsp`, once, on the recipe
+  page, in cook mode and in the shopping list. What is on the screen stays the same.
 - **Dates have to exist.** A recipe dated `2026-02-30` or `2026-13-45` is refused, and the editor says so in a plain
   sentence. The recipe format has the same version as before: the field always meant a date.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
@@ -79,7 +81,7 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Your number, and buy N (logic).** For a recipe whose servings are not a plain number ("7 burritos"), the household
   list can scale with how many portions the owner says it feeds, kept only in the browser (`rb:serves-estimates`) and
   labelled "(feeds 7, your number)"; the creator's own number always wins. A count or package that is not whole (a
-  can, a bag, an egg, a tortilla) says how many to buy once all meals are added up: `0.46 can (buy 1)`. The hint goes
+  can, a bag, an egg, a tortilla) says how many to buy once all meals are added up: `about ½ can (buy 1)`. The hint goes
   by the number as shown: `1 can`, never `1 can (buy 2)`.
 - **Your number, the form.** In "For your household", under Meals, each planned recipe without a plain serving count
   asks "How many adult portions does this make?", with what the recipe says. Typing 7 and pressing Save or Enter scales its

@@ -40,6 +40,7 @@ No dependencies. Node ≥ 22 (built-in `fetch`, `node:test`, `import.meta.dirnam
 | `lib/migrate.mjs` | Ordered, pure contract migrations: `migrate(recipe) → { recipe, changes, from, to }`. |
 | `lib/filter.mjs` | Search, Has all / Has any, Without, tags and nutrition filters: the one filter implementation (the dashboard reaches it through `lib/catalog.mjs`). Search compares whole words in one singular form on both sides and a table of same-meaning phrases, both in `lib/words.mjs`, besides finding a typed word anywhere inside a word. |
 | `lib/catalog.mjs`, `lib/format.mjs`, `lib/nav.mjs` | DOM-free dashboard logic: queries and counts, text helpers, route parsing and keyboard maths. |
+| `lib/units.mjs` | `spokenUnits(text)`: units as words for a screen reader ("2 tbsp" → "2 tablespoons"); `unitsHtml(text)` is the drawn text plus the hidden words. |
 | `lib/press.mjs` | Timing behind the button patterns: the "Copied" flash and one undoable action at a time. Drawn by `public/ui/press.js` (`docs/design/BUTTONS.md`). |
 | `lib/hub.mjs` | Registry for feature modules: filters, routes, mount-point and event names. |
 | `lib/plan.mjs` | Week plan and the combined shopping list (merged by `key`, grouped by aisle via `AISLE_KEYS`). |

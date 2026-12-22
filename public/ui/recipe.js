@@ -1,6 +1,7 @@
 // Recipe page (layout type: detail): video, ingredient checklist, steps with timestamps, nutrition, gaps and notes.
 import { embedUrl } from '/lib/video.mjs';
 import { esc, mmss, formatDate, safeUrl, durations, BASIS_LABEL, BASIS_SHORT } from '/lib/format.mjs';
+import { spokenUnits, unitsHtml } from '/lib/units.mjs';
 import {
   ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks, stepNames,
 } from '/lib/catalog.mjs';
@@ -145,7 +146,8 @@ export function renderRecipe(id) {
                 <input type="checkbox" data-check="${ci}.${ii}" ${checked.has(`${ci}.${ii}`) ? 'checked' : ''}>
                 <span class="ing-text"><span class="ing-name">${esc(i.item)}</span>${i.note ? `<span class="ing-note">${esc(i.note)}</span>` : ''}</span>
                 <span class="ing-amt${i.basis === 'unstated' ? ' unstated' : ''}" data-ci="${ci}" data-ii="${ii}" data-key="${esc(i.key)}" data-basis="${esc(i.basis)}" data-amount="${esc(i.amount ?? '')}">
-                  <span class="ing-amt-text">${esc(i.amount ?? 'amount not given')}</span>
+                  <span aria-hidden="true"><span class="ing-amt-text">${esc(i.amount ?? 'amount not given')}</span></span>
+                  <span class="sr-only ing-amt-said">${esc(spokenUnits(i.amount ?? 'amount not given'))}</span>
                   ${BASIS_SHORT[i.basis] ? `<span class="ing-basis"><span class="sr-only">${esc(BASIS_LABEL[i.basis])}</span><span aria-hidden="true">${BASIS_SHORT[i.basis]}</span></span>` : ''}
                 </span>
               </label></li>`).join('')}
@@ -160,7 +162,7 @@ export function renderRecipe(id) {
           <ol class="steps" start="${firstStep[ci] + 1}">
             ${c.steps.map((s, si) => `
               <li>
-                <p class="step-text">${esc(s.text)}</p>
+                <p class="step-text">${unitsHtml(s.text)}</p>
                 <div class="step-tools">${s.t == null ? '' : seekable
                   ? `<button type="button" class="ts" data-t="${Number(s.t)}" aria-label="Play from ${mmss(s.t)}">${icon('play')}<span>${mmss(s.t)}</span></button>`
                   : `<span class="ts ts-static">at ${mmss(s.t)} in the video</span>`}${timerChips(`${r.id}:${names[firstStep[ci] + si]}`, s.text, `${multi ? `${c.name}, ` : ''}step ${firstStep[ci] + si + 1}`)}</div>

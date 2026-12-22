@@ -4,6 +4,7 @@
 import { flattenSteps, withShownAmounts, saveStep, resumeStep, stepNames } from '/lib/catalog.mjs';
 import { clampIndex } from '/lib/nav.mjs';
 import { esc, mmss } from '/lib/format.mjs';
+import { spokenUnits, unitsHtml } from '/lib/units.mjs';
 import { $, $$, store, emit, icon, timerChips, paintTimers, TIMER_NOTE } from './core.js';
 
 const WAKE_KEY = 'rb:wake'; // false = the reader switched "Keep screen on" off; anything else = on
@@ -66,7 +67,8 @@ function renderShell() {
             <input type="checkbox" data-check="${ci}.${ii}" ${checked.has(`${ci}.${ii}`) ? 'checked' : ''}>
             <span class="ing-text"><span class="ing-name">${esc(i.item)}</span></span>
             <span class="ing-amt${i.basis === 'unstated' ? ' unstated' : ''}" data-ci="${ci}" data-ii="${ii}" data-key="${esc(i.key)}" data-basis="${esc(i.basis)}" data-amount="${esc(i.amount ?? '')}"${amount !== i.amount ? ' data-scaled="true"' : ''}>
-              <span class="ing-amt-text">${esc(amount ?? 'amount not given')}</span>
+              <span aria-hidden="true"><span class="ing-amt-text">${esc(amount ?? 'amount not given')}</span></span>
+              <span class="sr-only ing-amt-said">${esc(spokenUnits(amount ?? 'amount not given'))}</span>
             </span>
           </label></li>`;
         }).join('')}
@@ -114,7 +116,9 @@ function renderStep() {
   const s = steps[index];
   const multi = recipe.components.length > 1;
   $('#cook-where').textContent = `${multi ? `${s.component} · ` : ''}Step ${s.n} of ${s.of}`;
-  $('#cook-text').textContent = s.text;
+  // "Add 2 tbsp oil" is read as "2 tablespoons".
+  if (spokenUnits(s.text) === s.text) $('#cook-text').textContent = s.text;
+  else $('#cook-text').innerHTML = unitsHtml(s.text);
 
   // The same keys as the recipe page (recipe id, name of the step): one timer, shown in both.
   $('#cook-timers').innerHTML = timerChips(`${recipe.id}:${stepNames(recipe)[index]}`, s.text, `Step ${s.n}`);
