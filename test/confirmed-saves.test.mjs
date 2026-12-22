@@ -1,0 +1,172 @@
+// A recipe the server confirmed as saved stays in the list after a reload with no network, when the worker answers with
+// a copy stored before the save (createSaves in lib/saved-copy.mjs, used by public/app.js and the editor's installer).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { makeRecipe, ROOT } from './helpers/bank.mjs';
+import { sameData, savedLine } from '../lib/saved-copy.mjs';
+import * as savedCopy from '../lib/saved-copy.mjs';
+
+const { createSaves } = savedCopy;
+const KEY = 'rb:confirmed-saves';
+const NINE = Date.parse('2026-12-20T09:00:00.000Z');
+const TEN = Date.parse('2026-12-20T10:00:00.000Z');
+const ELEVEN = Date.parse('2026-12-20T11:00:00.000Z');
+const iso = (ms) => new Date(ms).toISOString();
+
+/** `store` of public/ui/core.js over a Map: JSON text, and it never throws. `full` refuses every write. */
+function fakeStore(raw = new Map()) {
+  return {
+    raw,
+    full: false,
+    get(k, fallback) { try { return JSON.parse(raw.get(k)) ?? fallback; } catch { return fallback; } },
+    set(k, v) { if (!this.full) raw.set(k, JSON.stringify(v)); },
+    remove(k) { raw.delete(k); },
+  };
+}
+const page = (store, at) => {
+  const clock = { at };
+  return Object.assign(createSaves({ store, now: () => clock.at }), { clock });
+};
+const answer = (recipes, more = {}) => ({ recipes, invalid: [], queue: [], ...more });
+/** What the worker stored at `at`, and what the network gave to a request made at `at`. */
+const stored = (at, recipes, more) => answer(recipes, { stamps: { recipes: iso(at), queue: iso(at) }, ...more });
+const live = (at, recipes, more) => answer(recipes, { askedAt: at, stamps: { recipes: null, queue: null }, ...more });
+const ids = (data) => data.recipes.map((r) => r.id);
+
+const alpha = makeRecipe('alpha', 1);
+const beta = makeRecipe('beta', 2);
+const gamma = makeRecipe('gamma', 3);
+
+test('a recipe saved after the stored copy is in the list after a reload without a network', () => {
+  const store = fakeStore();
+  page(store, TEN).confirm(beta);
+  const reloaded = page(store, TEN + 1000);
+  const data = reloaded.onto(stored(NINE, [alpha, gamma]));
+  assert.deepEqual(ids(data), ['alpha', 'beta', 'gamma'], 'where the server lists it');
+  assert.deepEqual(data.recipes[1], beta);
+  assert.deepEqual(ids(reloaded.onto(stored(NINE, [alpha, gamma]))), ['alpha', 'beta', 'gamma'], 'and after every such reload');
+});
+
+test('an edit replaces the older text; the file is no longer broken and its video no longer waits', () => {
+  const saves = page(fakeStore(), TEN);
+  const edited = { ...beta, title: 'Better' };
+  saves.confirm(edited);
+  const data = saves.onto(stored(NINE, [alpha, beta], {
+    invalid: [{ file: 'beta.json', errors: ['x'] }, { file: 'other.json', errors: ['x'] }],
+    queue: [{ id: 'q1', video: beta.video }, { id: 'q2', video: gamma.video }],
+  }));
+  assert.deepEqual(data.recipes, [alpha, edited]);
+  assert.deepEqual(data.invalid.map((x) => x.file), ['other.json']);
+  assert.deepEqual(data.queue.map((q) => q.id), ['q2']);
+});
+
+test('the network\'s own answer from after the save wins, and ends the memory: a deleted recipe never comes back', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  const fresh = live(ELEVEN, [alpha]);
+  assert.equal(saves.onto(fresh), fresh, 'deleted since: drawn as it came');
+  assert.equal(store.raw.has(KEY), false);
+  assert.deepEqual(ids(saves.onto(stored(NINE, [alpha]))), ['alpha'], 'nor in a later old copy');
+  assert.deepEqual(ids(page(store, ELEVEN).onto(stored(NINE, [alpha]))), ['alpha'], 'nor after a reload');
+});
+
+test('another tab that still remembers the save does not bring it back over a copy stored later', () => {
+  const store = fakeStore();
+  const here = page(store, TEN);
+  here.confirm(beta);
+  page(store, ELEVEN).onto(live(ELEVEN, [alpha])); // the other tab read live; the worker stored that answer
+  assert.deepEqual(ids(here.onto(stored(ELEVEN + 50, [alpha]))), ['alpha']);
+});
+
+test('an answer asked for before the save does not hide it', () => {
+  const saves = page(fakeStore(), TEN);
+  saves.confirm(beta);
+  assert.deepEqual(ids(saves.onto(live(TEN - 200, [alpha]))), ['alpha', 'beta']);
+  assert.deepEqual(ids(saves.onto(live(TEN, [alpha]))), ['alpha'], 'asked after the server confirmed');
+});
+
+test('a copy of unknown time counts as older; only the last save of a recipe is kept', () => {
+  const saves = page(fakeStore(), TEN);
+  saves.confirm(beta);
+  saves.clock.at = TEN + 5000;
+  saves.confirm({ ...beta, title: 'Second' });
+  const data = saves.onto(answer([alpha], { stamps: { recipes: 'unknown', queue: null } }));
+  assert.deepEqual(data.recipes.map((r) => r.title), ['Recipe alpha', 'Second']);
+  assert.equal(saves.since(null), 1);
+});
+
+test('with the save put in, a live answer that holds the same is not called newer', () => {
+  const saves = page(fakeStore(), TEN);
+  saves.confirm(beta);
+  assert.ok(sameData(live(ELEVEN, [alpha, beta, gamma]), saves.onto(stored(NINE, [alpha, gamma]))));
+});
+
+test('wrong or blocked storage does no harm', () => {
+  const old = stored(NINE, [alpha]);
+  const wrong = [
+    'not json', '7', '"x"', '{}', '[null, 1, "x", [], {}]',
+    JSON.stringify([{ at: TEN }, { at: 'x', recipe: beta }, { at: TEN, recipe: { ...beta, title: '' } }]),
+    JSON.stringify([{ at: ELEVEN, recipe: beta }]), // a time still to come would beat every live answer until then
+  ];
+  for (const text of wrong) {
+    const store = fakeStore(new Map([[KEY, text]]));
+    assert.deepEqual(ids(page(store, TEN + 1000).onto(old)), ['alpha'], text);
+  }
+  const blocked = { get: (k, fallback) => fallback, set() {}, remove() {} };
+  const saves = page(blocked, TEN);
+  saves.confirm(beta);
+  assert.deepEqual(ids(saves.onto(old)), ['alpha', 'beta'], 'this page still knows');
+  assert.doesNotThrow(() => saves.confirm(undefined));
+  assert.doesNotThrow(() => saves.confirm({ id: 'x' }));
+  assert.equal(saves.since(null), 1, 'only a recipe that could be read is kept');
+});
+
+test('a full storage never keeps an older text of a recipe as the saved one', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  store.full = true;
+  saves.clock.at = TEN + 1000;
+  saves.confirm({ ...beta, title: 'Second' });
+  assert.equal(store.raw.has(KEY), false);
+});
+
+test('at most twenty saves are kept, the newest ones', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  for (let i = 0; i < 25; i += 1) {
+    saves.clock.at = TEN + i;
+    saves.confirm(makeRecipe(`dish-${i}`, i + 1));
+  }
+  const kept = JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id);
+  assert.equal(kept.length, 20);
+  assert.ok(kept.includes('dish-24') && !kept.includes('dish-4'));
+});
+
+test('the line says how many recipes on screen are newer than the copy', () => {
+  const saves = page(fakeStore(), TEN);
+  saves.confirm(beta);
+  assert.deepEqual([saves.since(NINE), saves.since(TEN), saves.since(null)], [1, 0, 1]);
+  const now = new Date(2026, 11, 20, 16, 0);
+  const at = new Date(2026, 11, 9, 10, 0).toISOString();
+  assert.equal(savedLine(at, now, 1), 'Saved copy from 9 December, with 1 recipe saved since.');
+  assert.equal(savedLine(new Date(2026, 11, 20, 14, 5).toISOString(), now, 2), 'Saved copy from today, 14:05, with 2 recipes saved since.');
+  assert.equal(savedLine(null, now, 1), 'Saved copy, with 1 recipe saved since.');
+  assert.equal(savedLine(at, now, 0), 'Saved copy from 9 December.');
+});
+
+test('the dashboard: every answer and the first load\'s copy get the saves, and the editor reports its save before the reload', async () => {
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
+  assert.match(fetchData, /return saves\.onto\(\{/);
+  const readSaved = app.slice(app.indexOf('async function readSaved('), app.indexOf('/** The line follows'));
+  assert.match(readSaved, /value: saves\.onto\(\{/);
+  assert.match(readSaved, /stamps: \{ recipes: at,/);
+  const confirmSaved = app.slice(app.indexOf('function confirmSaved('), app.indexOf('// ---------- router'));
+  assert.match(confirmSaved, /saves\.confirm\(recipe\);/);
+  const editor = await readFile(join(ROOT, 'public', 'features', 'editor-feature.js'), 'utf8');
+  assert.match(editor, /if \(recipe\) rb\.confirmSaved\(recipe\);[\s\S]*await rb\.reload\(\);/);
+});
