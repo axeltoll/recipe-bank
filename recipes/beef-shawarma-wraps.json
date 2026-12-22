@@ -8,7 +8,7 @@
   "analyzed": "2026-10-31",
   "summary": "Spiced lean beef spread thin, rolled up in baking paper and roasted with tomatoes and garlic, then wrapped in flatbread with roasted-garlic tzatziki and red onion. Louis adds sweet-chilli sauce after tasting.",
   "serves": "2 wraps (the description lists 2 flatbreads)",
-  "tags": ["beef", "minced beef", "shawarma", "wrap", "flatbread", "tzatziki", "garlic", "oven", "fakeaway"],
+  "tags": ["beef", "minced beef", "shawarma", "wrap", "flatbread", "tzatziki", "garlic", "oven", "fakeaway", "high protein"],
   "components": [
     {
       "name": "Beef and tray roast",
@@ -32,7 +32,7 @@
     {
       "name": "Roasted-garlic tzatziki",
       "ingredients": [
-        { "item": "Greek yogurt", "key": "greek yoghurt", "amount": "200g", "basis": "description", "note": "The description suggests 0% yogurt as a lower-calorie swap." },
+        { "item": "Greek yoghurt", "key": "greek yoghurt", "amount": "200g", "basis": "description", "note": "The description suggests 0% yoghurt as a lower-calorie swap." },
         { "item": "Grated cucumber", "key": "cucumber", "amount": "3 tbsp", "basis": "description" },
         { "item": "Whole garlic bulbs, roasted", "key": "garlic", "amount": "2 whole garlic bulbs", "basis": "description", "note": "The ingredient list says two whole bulbs, but the written method calls them cloves. Louis uses a lot and calls the result very garlicky." },
         { "item": "Mint", "key": "mint", "amount": "1 tsp", "basis": "description", "note": "The voiceover says fresh mint; the written recipe doesn't say fresh or dried." },
@@ -43,7 +43,7 @@
         { "item": "Black pepper", "key": "black pepper", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Mix the Greek yogurt, grated cucumber, roasted garlic, mint, dill, lemon juice and olive oil; include the salt and pepper listed for the tzatziki. The written method mixes cucumber into the sauce, while in the video Louis also names cucumber when filling the wraps.", "t": 40 }
+        { "text": "Mix the Greek yoghurt, grated cucumber, roasted garlic, mint, dill, lemon juice and olive oil; include the salt and pepper listed for the tzatziki. The written method mixes cucumber into the sauce, while in the video Louis also names cucumber when filling the wraps.", "t": 40 }
       ]
     },
     {
@@ -72,7 +72,7 @@
   },
   "notes": [
     "A remake: the description credits @derevensky.food.",
-    "The description suggests some swaps: a low-calorie wrap, 0% Greek yogurt, less or no oil, or chicken instead of beef. It gives no amounts, cooking times or macros for them."
+    "The description suggests some swaps: a low-calorie wrap, 0% Greek yoghurt, less or no oil, or chicken instead of beef. It gives no amounts, cooking times or macros for them."
   ],
   "gaps": [
     "The oven is set to 200 degrees, but Celsius or Fahrenheit isn't said, and neither is fan or conventional.",

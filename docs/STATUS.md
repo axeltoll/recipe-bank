@@ -91,5 +91,5 @@ and it stays sharp after a resize.
 
 ## Known gaps
 
-- `thai-chicken-satay-sandwich` is `partial`: the method was not available from the video.
+- `thai-chicken-satay-sandwich` is `partial`: the video could not be opened, so the chicken and the peanut sauce have no steps, and the salad and the sandwich have one step each.
 - Local prices and deals have groundwork only; no price source is connected.

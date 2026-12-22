@@ -15,7 +15,7 @@ export default [
       "handle": "@saerijane",
       "url": "https://www.youtube.com/@saerijane"
     },
-    "summary": "Skin-on chicken started in a cold, dry pan so the fat renders slowly and the skin goes crisp. A pan sauce follows: shallot, garlic, white wine, stock, lemon and cold butter. Served with asparagus and potatoes.",
+    "summary": "Skin-on chicken started in a cold, dry pan so the fat renders slowly and the skin goes crisp. It is served with asparagus, potatoes and a pan sauce of shallot, garlic, white wine, stock, lemon and cold butter.",
     "serves": null,
     "tags": [
       "chicken",

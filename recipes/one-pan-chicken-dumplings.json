@@ -14,12 +14,12 @@
   },
   "uploaded": "2026-10-09",
   "analyzed": "2026-11-12",
-  "summary": "A pork-free one-pan shortcut that the creator compares to a pot pie: seasoned ground chicken is seared in mounds, capped with wonton wrappers and steamed in chicken broth, then finished with a soy and black vinegar sauce, chili oil, green onions and sesame seeds. The written recipe gives the amounts; the video also puts honey and white pepper in the filling.",
+  "summary": "A pork-free one-pan shortcut that the creator compares to a pot pie: seasoned chicken mince is seared in mounds, capped with wonton wrappers and steamed in chicken broth, then finished with a soy and black vinegar sauce, chilli oil, spring onions and sesame seeds. The written recipe gives the amounts; the video also puts honey and white pepper in the filling.",
   "serves": null,
   "tags": [
     "chicken",
     "dumpling",
-    "one pan",
+    "one-pan",
     "wonton",
     "comfort food",
     "asian",
@@ -35,7 +35,7 @@
           "key": "chicken",
           "amount": "1 lb",
           "basis": "description",
-          "note": "The written recipe says chicken breast. The voiceover says ground chicken, and the video shows ground chicken in the bowl. Whether the creator ground the breast or bought it ground isn't said."
+          "note": "The written recipe says chicken breast. The voiceover says \u201cground chicken\u201d, and the video shows minced chicken in the bowl. Whether the creator ground the breast or bought it ground isn't said."
         },
         {
           "item": "Soy sauce",
@@ -50,7 +50,7 @@
           "basis": "description"
         },
         {
-          "item": "Green onions, chopped",
+          "item": "Spring onions, chopped",
           "key": "spring onion",
           "amount": null,
           "basis": "unstated"
@@ -62,7 +62,7 @@
           "basis": "description"
         },
         {
-          "item": "Chili oil",
+          "item": "Chilli oil",
           "key": "chilli oil",
           "amount": "2 tsp",
           "basis": "description",
@@ -91,7 +91,7 @@
       ],
       "steps": [
         {
-          "text": "Combine the ground chicken with the green onion, ginger, garlic, soy sauce and sesame oil \u2014 the voiceover also adds chili oil, a little honey and some white pepper at this stage.",
+          "text": "Combine the chicken mince with the spring onion, ginger, garlic, soy sauce and sesame oil \u2014 the voiceover also adds chilli oil, a little honey and some white pepper at this stage.",
           "t": 3
         },
         {
@@ -172,16 +172,16 @@
           "note": "Only in the written recipe; the voiceover doesn't mention them."
         },
         {
-          "item": "Green onions, chopped (garnish)",
+          "item": "Spring onions, chopped (garnish)",
           "key": "spring onion",
           "amount": null,
           "basis": "unstated",
-          "note": "From the same chopped green onions as the filling."
+          "note": "From the same chopped spring onions as the filling."
         }
       ],
       "steps": [
         {
-          "text": "Garnish the finished dumplings with the dipping sauce, chili oil, green onions and sesame seeds.",
+          "text": "Garnish the finished dumplings with the dipping sauce, chilli oil, spring onions and sesame seeds.",
           "t": 23
         }
       ]
@@ -192,7 +192,7 @@
   ],
   "gaps": [
     "How many dumplings this makes isn't given, so there is no count for the wonton wrappers either.",
-    "Amounts for the green onions, sesame seeds and white pepper aren't given. The honey is only \u201ca little bit\u201d.",
+    "Amounts for the spring onions, sesame seeds and white pepper aren't given. The honey is only \u201ca little bit\u201d.",
     "The steaming time differs: 10\u201315 minutes in the written recipe, 15 minutes in the voiceover. \u201cUntil cooked\u201d is the only sign of doneness; no inside temperature for the chicken is given.",
     "The heat for searing, the pan size and whether to oil the pan aren't given.",
     "No nutrition figures are given."
