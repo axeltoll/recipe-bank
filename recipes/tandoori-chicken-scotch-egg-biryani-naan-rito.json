@@ -1,7 +1,7 @@
 {
   "id": "tandoori-chicken-scotch-egg-biryani-naan-rito",
   "title": "Tandoori Chicken Scotch Egg Biryani Naan-rito",
-  "status": "analyzed",
+  "status": "partial",
   "video": {
     "platform": "youtube",
     "id": "tR8XBUI_B48",
@@ -14,7 +14,7 @@
   },
   "uploaded": "2026-11-06",
   "analyzed": "2026-11-11",
-  "summary": "An over-the-top mash-up from what the creator calls the hunt for \u201ca good social media cross section\u201d: cheesy tandoori chicken thighs wrapped in naan, chopped kottu-roti style and packed around a jammy boiled egg to make scotch eggs with beer batter and a poppadom crumb, then rolled up in garlic naan with lamb biryani, curry sauce and slaw. The whole method is narrated, but no amounts are given.",
+  "summary": "An over-the-top mash-up from what the creator calls the hunt for \u201ca good social media cross section\u201d: cheesy tandoori chicken thighs wrapped in naan, chopped kottu-roti style and packed around a jammy boiled egg to make scotch eggs with beer batter and a poppadom crumb, then rolled up in garlic naan with lamb biryani, curry sauce and slaw. Most of the method is narrated, but how the chicken is cooked is not shown, and no amounts are given.",
   "serves": null,
   "tags": [
     "chicken",
@@ -190,7 +190,7 @@
   ],
   "gaps": [
     "No amounts are given for any ingredient, including the number of eggs.",
-    "The heat and time for cooking the tandoori chicken aren't given, only the overnight marinade and the last couple of minutes with the naan.",
+    "How the tandoori chicken is cooked is missing: after the overnight marinade the video gives no step, heat or time for cooking it, only the last couple of minutes with the naan.",
     "The heat and time for frying the scotch eggs aren't given.",
     "The lamb biryani, curry sauce and slaw go in already made. The video doesn't show how to make them or say what is in them.",
     "No nutrition figures are given."

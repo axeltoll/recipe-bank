@@ -26,13 +26,13 @@ test('the agent documents name every platform lib/video.mjs accepts', async () =
 
 test('"partial" means the same in CLAUDE.md, RECIPE-AGENT.md and SELF-HOSTING.md', async () => {
   const claude = await read('CLAUDE.md');
-  assert.match(claude, /partial = creator withheld the method/);
+  assert.match(claude, /partial = a part of the dish has no step/);
   const agent = await read('agent', 'RECIPE-AGENT.md');
-  assert.match(agent, /creator withheld part of it/);
+  assert.match(agent, /no step that says how to cook or make it/);
   assert.doesNotMatch(agent, /"partial"` and specific `gaps` for missing or inaccessible material/, 'the old, wider definition is gone');
   const hosting = await read('SELF-HOSTING.md');
   assert.doesNotMatch(hosting, /use `partial` when missing method or evidence/);
-  assert.match(hosting, /not a reason for `partial`/);
+  assert.match(hosting, /missing amounts, heat or times stay gaps/);
 });
 
 test('the speech-to-text docs give each engine its own model flag', async () => {
@@ -92,7 +92,7 @@ test('the links the documents call picture posts parse as they say', async () =>
 
 test('what could not be accessed goes in source.evidence, never in gaps, in every document that says where', async () => {
   // gaps are facts about the video (agent/RECIPE-AGENT.md); the reader of a recipe must be able to tell the two apart.
-  assert.match(await read('agent', 'RECIPE-AGENT.md'), /Material you could not access[^.]*: record the limitation in `source\.evidence`/);
+  assert.match(await read('agent', 'RECIPE-AGENT.md'), /record in `source\.evidence` what you could not open/);
   const skill = await read('agent', 'skills', 'recipe-video-analysis', 'SKILL.md');
   assert.doesNotMatch(skill, /record gaps if inaccessible/);
   assert.match(skill, /record in `source\.evidence` what you could not see/);

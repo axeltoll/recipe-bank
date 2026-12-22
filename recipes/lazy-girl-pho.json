@@ -26,7 +26,7 @@
         { "item": "Onion", "key": "onion", "amount": null, "basis": "unstated" },
         { "item": "Ginger", "key": "ginger", "amount": null, "basis": "unstated" },
         { "item": "Fish sauce", "key": "fish sauce", "amount": null, "basis": "unstated", "note": "The bottle in the video is Three Crabs Brand." },
-        { "item": "Chicken pho soup base", "key": "pho soup base", "amount": null, "basis": "unstated", "note": "A thick paste. The jar in the video is 10 oz (283 g) and reads “Cốt Phở Gà”, chicken-flavored pho soup base; the maker's name can't be read." },
+        { "item": "Chicken pho soup base", "key": "pho soup base", "amount": null, "basis": "unstated", "note": "A thick paste. The jar in the video is 10 oz (283 g) and reads “Cốt Phở Gà”, chicken-flavoured pho soup base; the maker's name can't be read." },
         { "item": "MSG", "key": "msg", "amount": null, "basis": "unstated" },
         { "item": "Chicken bouillon", "key": "chicken bouillon", "amount": null, "basis": "unstated" },
         { "item": "Rock sugar", "key": "sugar", "amount": null, "basis": "unstated" },
@@ -62,19 +62,19 @@
       "ingredients": [
         { "item": "Shredded rotisserie chicken (reserved from the broth prep)", "key": "chicken", "amount": null, "basis": "unstated" },
         { "item": "Limes", "key": "lime", "amount": null, "basis": "unstated" },
-        { "item": "Cilantro", "key": "coriander", "amount": null, "basis": "unstated" },
+        { "item": "Coriander", "key": "coriander", "amount": null, "basis": "unstated" },
         { "item": "Basil", "key": "basil", "amount": null, "basis": "unstated", "note": "Which kind of basil isn't said." },
         { "item": "Jalapeños", "key": "jalapeno", "amount": null, "basis": "unstated" },
         { "item": "Onions, sliced", "key": "onion", "amount": null, "basis": "unstated" },
         { "item": "Bean sprouts", "key": "bean sprouts", "amount": null, "basis": "unstated" },
-        { "item": "Chili oil", "key": "chilli oil", "amount": null, "basis": "unstated", "note": "The video shows a jar of “Ground Chili Garlic Sauce”. Whether that is the chili oil isn't clear." },
+        { "item": "Chilli oil", "key": "chilli oil", "amount": null, "basis": "unstated", "note": "The video shows a jar of “Ground Chili Garlic Sauce”. Whether that is the chilli oil isn't clear." },
         { "item": "Sriracha", "key": "sriracha", "amount": null, "basis": "unstated", "note": "The bottle in the video is Huy Fong." },
         { "item": "Hoisin sauce", "key": "hoisin", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Assemble the bowls: noodles topped with the shredded chicken, sliced onion, cilantro, basil and jalapeño.", "t": 60 },
+        { "text": "Assemble the bowls: noodles topped with the shredded chicken, sliced onion, coriander, basil and jalapeño.", "t": 60 },
         { "text": "Ladle the hot broth through a mesh strainer into each bowl.", "t": 63 },
-        { "text": "Finish with sriracha and hoisin; serve with lime, bean sprouts and chili oil on the side.", "t": 65 },
+        { "text": "Finish with sriracha and hoisin; serve with lime, bean sprouts and chilli oil on the side.", "t": 65 },
         { "text": "Toss the noodles through the broth and eat.", "t": 69 }
       ]
     }

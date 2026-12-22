@@ -20,6 +20,14 @@ Fixes from the review of 0.2.0.
 - **Copied shopping list names the product.** A line whose ingredient says more than its key now starts with the
   product as the creator wrote it, then the amount: `Chicken breasts: 600g, <recipe>`. The household list keeps the
   total first and lists each product that has an amount beneath it, then the ones without. The page itself is unchanged.
+- **Words on the cards.** "Partial" now means one thing: at least one part of the dish has no step that says how to
+  cook or make it, whatever the reason (the same sentence in `CLAUDE.md` and `agent/RECIPE-AGENT.md`); missing amounts,
+  heat and times are gaps. The no-bake bars and the smash burgers are full, the naan-rito is partial. The cards use
+  British words (yoghurt, chilli, spring onions, coriander, mince), "to taste" and "a little" are amounts, and the tags
+  are tidied (high protein by the 30 g rule, tex-mex, no "swedish source"; pad kra pao uses the key `thai basil`).
+  The recipe page badge says the same: "Partial recipe: the video gives no step for part of this recipe". Things bought
+  or shown already cooked are no missing part. The green bean fries lose the joke in their title. A saved Without
+  "basil" no longer hides the pad kra pao, whose key is now `thai basil`.
 - **Security.** Recipe files may only carry `http(s)` creator and video links (`validateRecipe`), so a pack with a
   `javascript:` link is reported invalid; the dashboard and the website render every link from data through a
   `safeUrl()` helper, kept in two copies that `test/safe-url.test.mjs` holds the same: `lib/format.mjs` for the

@@ -14,28 +14,28 @@
   },
   "uploaded": "2026-10-21",
   "analyzed": "2026-10-25",
-  "summary": "Minced pork stir-fried in a charcoal-fired wok with pounded garlic and red chilies, seasoned with dark soy, oyster sauce and fish sauce, then finished with Thai basil and served over rice under a fried egg. No amounts are given.",
+  "summary": "Minced pork stir-fried in a charcoal-fired wok with pounded garlic and red chillies, seasoned with dark soy, oyster sauce and fish sauce, then finished with Thai basil and served over rice under a fried egg. No amounts are given.",
   "serves": null,
   "tags": ["pork", "thai", "stir-fry", "quick", "rice bowl"],
   "components": [
     {
-      "name": "Chili-garlic pork stir-fry",
+      "name": "Chilli-garlic pork stir-fry",
       "ingredients": [
         { "item": "Garlic cloves", "key": "garlic", "amount": null, "basis": "unstated" },
-        { "item": "Small red chilies", "key": "chilli", "amount": null, "basis": "unstated" },
+        { "item": "Small red chillies", "key": "chilli", "amount": null, "basis": "unstated" },
         { "item": "Cooking oil, for the wok", "key": "cooking oil", "amount": null, "basis": "unstated" },
         { "item": "Minced pork", "key": "pork", "amount": null, "basis": "unstated" },
         { "item": "Dark soy sauce", "key": "dark soy sauce", "amount": null, "basis": "unstated" },
         { "item": "Oyster sauce", "key": "oyster sauce", "amount": null, "basis": "unstated" },
         { "item": "Fish sauce", "key": "fish sauce", "amount": null, "basis": "unstated" },
         { "item": "Sugar", "key": "sugar", "amount": null, "basis": "unstated" },
-        { "item": "Seasoning powder, called \"yum-yum\"", "key": "seasoning", "amount": null, "basis": "unstated", "note": "The creator says “a little bit of yum-yum” and holds up a small red sachet. The label can't be read, so whether it is MSG or a branded seasoning isn't clear." },
-        { "item": "Thai basil", "key": "basil", "amount": null, "basis": "unstated" }
+        { "item": "Seasoning powder, called \"yum-yum\"", "key": "seasoning", "amount": "a little bit", "basis": "spoken", "note": "The creator holds up a small red sachet. The label can't be read, so whether it is MSG or a branded seasoning isn't clear." },
+        { "item": "Thai basil", "key": "thai basil", "amount": null, "basis": "unstated" }
       ],
       "steps": [
-        { "text": "Pound the garlic cloves and red chilies to a rough paste in a granite mortar.", "t": 6 },
+        { "text": "Pound the garlic cloves and red chillies to a rough paste in a granite mortar.", "t": 6 },
         { "text": "Set the wok over a very hot charcoal fire and add oil.", "t": 12 },
-        { "text": "Fry the pounded chili and garlic in the oil until it smells cooked and fragrant.", "t": 13 },
+        { "text": "Fry the pounded chilli and garlic in the oil until it smells cooked and fragrant.", "t": 13 },
         { "text": "Add the minced pork and stir-fry, breaking it up, until it starts to brown.", "t": 18 },
         { "text": "Season with dark soy sauce, oyster sauce and fish sauce, stirring each one through.", "t": 27 },
         { "text": "Add sugar and stir it through.", "t": 37 },

@@ -287,7 +287,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           editing ? 'The id is the file name and can\'t change here.' : `File name: <code data-id-file>recipes/${esc(d.id || '…')}.json</code>. Filled in from the title until you change it.`)}
         ${field('Status', `<select class="re-input" data-path="status">${[...new Set([...STATUSES, d.status].filter(Boolean))].map((s) =>
           `<option value="${esc(s)}" ${s === d.status ? 'selected' : ''}>${esc(STATUS_LABEL[s] ?? s)}</option>`).join('')}</select>`,
-          '<b>Partial</b> means part of the method or amounts can\'t be taken from the video. List what is missing under “What the video doesn\'t say”: a partial recipe needs at least one entry there.')}
+          '<b>Partial</b> means at least one part of the dish has no step that says how to make it. Missing amounts, heat or times are gaps, not partial. List what is missing under “What the video doesn\'t say”: a partial recipe needs at least one entry there.')}
         ${field('Summary', `<textarea class="re-input" rows="3" data-path="summary" placeholder="1–2 plain sentences">${esc(d.summary)}</textarea>`)}
         <div class="re-grid">
           ${field('Makes <span class="re-opt">(as stated)</span>', input('serves', d.serves, 'placeholder="e.g. 2 thighs per person"'))}
@@ -322,7 +322,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
 
       <section class="re-section" aria-labelledby="${uid}-gaps">
         <h3 id="${uid}-gaps">What the video doesn't say</h3>
-        <p class="re-hint">Amounts, times or steps the video leaves out. Required when the status is Partial.</p>
+        <p class="re-hint">Amounts, times or steps the video leaves out. Needed for a partial recipe; a full one may list gaps too.</p>
         ${listView('gaps', d.gaps, 'Gap', 'e.g. The oven temperature isn\'t given.')}
       </section>
 

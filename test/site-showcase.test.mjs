@@ -93,7 +93,7 @@ test('timestamps, video links and the shopping list', () => {
 
 test('the recipe page shows amounts as given, missing amounts as missing, and the gaps', () => {
   const html = renderDetail(coldPan);
-  assert.match(html, /Full recipe from the video/);
+  assert.match(html, /Full recipe: every part has steps from the video/);
   assert.match(html, /<span class="rd-amt unstated">amount not given<\/span>/);
   assert.match(html, /about 1 cup<small>said in the video<\/small>/);
   assert.match(html, /href="https:\/\/www\.youtube\.com\/watch\?v=NcYdt03nz8Q&amp;t=46s"/);
@@ -134,7 +134,7 @@ test('strings from recipe data are escaped, and a partial recipe is labelled', (
   assert.doesNotMatch(html, /<img|<script|<b>|<i>gap|a"b/);
   assert.match(html, /&lt;img src=x onerror=1&gt;/);
   assert.match(html, /A &amp; B/);
-  assert.match(html, /Partial recipe: some details are missing/);
+  assert.match(html, /Partial recipe: the video gives no step for part of this recipe/);
   assert.match(html, /aria-label="Open the video on TikTok \(this step is at 0:05\)">0:05<\/a>/);
 });
 
