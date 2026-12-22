@@ -13,12 +13,13 @@ lib/            pure ES modules, no DOM and no fs: shared by server, scripts, br
   recipe.mjs           the contract: validateRecipe, SCHEMA_VERSION
   migrate.mjs          contract migrations         json-schema.mjs   subset JSON Schema validator
   filter.mjs           every recipe filter          catalog.mjs       dashboard queries (delegates filtering)
-  words.mjs            search word forms: singular form, phrases that mean the same (used by filter.mjs)
+  words.mjs            search word forms: singular form, phrases that mean the same (filter, plan, purchase)
   plan.mjs  scale.mjs  household.mjs  budget.mjs  draft.mjs  pack.mjs   feature logic
   purchase.mjs         purchase amounts and pantry  prices.mjs        price snapshots, no live shop
   format.mjs  nav.mjs  hub.mjs                       dashboard helpers, router maths, feature registry
   press.mjs            Copied, gray with a reason, Undo: the timing   today.mjs   Home's Today card
-  saved-copy.mjs       the saved copy on a weak signal (first load only)
+  saved-copy.mjs       the saved copy: first load on a weak signal, what a reload keeps on screen
+  timers.mjs           kitchen timers that survive a reload: stored list, ends, two tabs
         │
 server.mjs      node:http: static public/ and /lib/, JSON API (createApp)
 scripts/        validate, build-static, migrate, pack, queue, capture, doctor, smoke, device-check, site
