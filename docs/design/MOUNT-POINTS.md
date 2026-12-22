@@ -185,7 +185,7 @@ rb.addRoute('plan', {
 ```
 
 - The route is `#/plan`, and `#/plan/<param>` with `param` URL-decoded (`''` when absent).
-- Names are lowercase letters, digits and dashes, starting with a letter. `r` and `q` are reserved.
+- Names are lowercase letters, digits and dashes, starting with a letter. `r`, `q`, `home`, `recipe` and `queue` are reserved: `addRoute` throws a `TypeError` (`addRoute: "home" is reserved`), and the feature that tried is reported in the console as one that failed to install.
 - The header navigation appears once any route has a `label`; "Recipes" is always its first entry.
 - A route never changes the shell. It gets the pane's padding and width from its layout type.
 - `render` that throws shows an error state instead of a blank page.
