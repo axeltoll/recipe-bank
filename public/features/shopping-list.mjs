@@ -20,7 +20,7 @@
 // fires 'rb:serves-estimates-change' { estimates }), never in a recipe file, a pack or a link.
 
 import {
-  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, pruneTicks,
+  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, pruneTicks, SPARE_MEALS,
   mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, renderDamaged, startAgain, field, keepFocusedField } from './shared.mjs';
@@ -163,7 +163,7 @@ function renderEstimates(purchase, { recipes = [], error = null } = {}) {
                   <button type="submit" class="rbf-btn" data-serves-save="${id}" aria-label="Save your number for ${title}">Save</button>
                   ${r.estimate ? `<button type="button" class="rbf-btn rbf-btn-quiet" data-serves-forget="${id}" aria-label="Forget your number for ${title}">Forget</button>` : ''}
                 </span>
-                ${wrong ? `<p class="rbf-serves-error" id="${base}-error" role="alert">${esc(error.message ?? ESTIMATE_ERROR)}</p>` : ''}
+                ${wrong ? `<p class="rbf-serves-error" id="${base}-error"${error.told ? '' : ' role="alert"'}>${esc(error.message ?? ESTIMATE_ERROR)}</p>` : ''}
               </form>
             </li>`;
           }).join('')}
@@ -269,8 +269,9 @@ export function renderPurchaseList(purchase, checked = new Set(), {
 }
 
 const live = new Set(); // the mounted lists: an undo can come after the one it belongs to has gone
-// Every meal id a list has been shown in this visit. A tick keeps the ids it still knows when it is written, so an Undo
-// of Clear week brings the meals back ticked; ids nobody has seen (or planned now) are dropped.
+// Every meal id a list has been shown in this visit. When a tick is written these ids and the planned ones stay, so an
+// Undo of Clear week brings the meals back ticked. Of the ids this page does not know only the oldest are dropped, and
+// only when there are more than SPARE_MEALS: they can belong to another tab.
 const seenMeals = new Set();
 
 /**
@@ -335,7 +336,7 @@ export function mount(el, options = {}) {
   let pantry = null;
   let pantryOpen = false;
   let estimates = null; // your numbers: { recipeId: portions }
-  let estimateError = null; // { id, typed }: shown with the next redraw only
+  let estimateError = null; // { id, typed, message, told }: stays until that number is saved or forgotten
   const estimatesAt = () => ({ key: opts.estimatesKey, storage: opts.storage });
   const loadPurchaseState = () => {
     profile ??= normalizeProfile(opts.profile ?? readHousehold({ key: opts.householdKey, storage: opts.storage }));
@@ -347,7 +348,8 @@ export function mount(el, options = {}) {
     loadPurchaseState();
     purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
     el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, damaged: damaged(), pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
-    estimateError = null;
+    // A redraw (another tab, the household) leaves the error at its field, but only the first draw is an alert.
+    if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id) ? { ...estimateError, told: true } : null;
   };
   // The numbers to change: what storage holds now (another tab may have written), unless storage has not kept ours.
   const currentEstimates = () => (loadPurchaseState(), opts.persist && !lost.has('estimates') ? readEstimates(estimatesAt()) : estimates);
@@ -398,10 +400,15 @@ export function mount(el, options = {}) {
     if (!box) return;
     const key = box.dataset.key;
     for (const it of plan.items) seenMeals.add(mealId(it));
-    ticks = setTick(currentTicks(), key, box.checked, mealIdsNeeding(plan, recipes, key));
-    if (box.checked && follow) ticks = pruneTicks(ticks, new Set([...seenMeals, ...plan.items.map(mealId)]));
+    const ids = mealIdsNeeding(plan, recipes, key);
+    // A list with a fixed plan speaks only for its own meals; the stored week keeps its ticks.
+    ticks = box.checked || follow ? setTick(currentTicks(), key, box.checked, ids) : untickMeals(currentTicks(), ids, key);
+    if (box.checked && follow) {
+      const stored = readPlan({ key: opts.planKey, storage: opts.storage }).items; // another tab may have planned more
+      ticks = pruneTicks(ticks, [...seenMeals, ...plan.items.map(mealId), ...stored.map(mealId)], SPARE_MEALS);
+    }
     checked = derive();
-    box.closest('.rbf-item')?.classList.toggle('rbf-done', box.checked);
+    box.closest('.rbf-item')?.classList.toggle('rbf-done', checked.has(key));
     const shown = purchase ?? list; // purchase option: count what is on screen
     const done = shown.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
     const progress = el.querySelector('[data-progress]');
@@ -443,7 +450,8 @@ export function mount(el, options = {}) {
       else pantryChips().find((b) => b.dataset.pantryRemove === key)?.focus();
     },
     restoreEstimate(id, value) { // purchase option
-      setEstimates(undoEstimate(currentEstimates(), id, value));
+      if (estimateError?.id === id) estimateError = null;
+      sending(`serves-${id}`, () => setEstimates(undoEstimate(currentEstimates(), id, value)));
       focusServes('forget', id);
     },
   };
@@ -483,6 +491,7 @@ export function mount(el, options = {}) {
   // and is shown at the field.
   const titleOf = (id) => recipes.find((r) => r?.id === id)?.title ?? id;
   const forgetEstimate = (id) => {
+    if (estimateError?.id === id) estimateError = null;
     const before = currentEstimates();
     if (!Object.hasOwn(before, id)) {
       // Nothing to forget (an empty field, or another tab removed it): show what is stored; focus stays on the field.
@@ -515,7 +524,8 @@ export function mount(el, options = {}) {
       focusServes('input', id);
       return;
     }
-    // What storage would hold: an id it cannot use is refused, and at the cap the newest number is the one cut. Numbers of
+    if (estimateError?.id === id) estimateError = null;
+    // What storage would hold: an id it cannot use is refused, and at the cap so is a new number. Numbers of
     // recipes no longer in the bank go first; only what is really kept is announced as saved.
     const current = currentEstimates();
     const kept = (from) => normalizeEstimates(setEstimate(from, id, portions));
@@ -554,7 +564,7 @@ export function mount(el, options = {}) {
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
       const before = currentTicks();
-      ticks = {};
+      ticks = follow ? {} : untickMeals(before, plan.items.map(mealId));
       render();
       saveTicks();
       focusOn('input[data-key]'); // the button just pressed is hidden now
@@ -564,7 +574,9 @@ export function mount(el, options = {}) {
     // ---- purchase option: Forget your number, pantry chips, reset and print ----
     const forget = e.target.closest('[data-serves-forget]');
     if (forget) {
-      forgetEstimate(forget.dataset.servesForget);
+      // On Safari a tap on a button leaves the focus in the field: what was typed there goes with the number.
+      const id = forget.dataset.servesForget;
+      sending(`serves-${id}`, () => forgetEstimate(id));
       return;
     }
     const remove = e.target.closest('[data-pantry-remove]');
