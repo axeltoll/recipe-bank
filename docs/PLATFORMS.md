@@ -31,7 +31,7 @@ of the path and a trailing slash. Two web recipes that differ in any of those ar
 sources. HTTP pages, non-HTTP schemes, credentials and non-default
 ports are rejected, and so are hosts that are not a dotted public name: IP
 literals (`https://127.0.0.1/`, `https://[::1]/`) and single labels
-(`https://router/`). Invalid links on recognized platform domains (including
+(`https://router/`). An underscore in a host name (`my_kitchen.example.com`) is fine. Invalid links on recognized platform domains (including
 Facebook redirect links, and hosts written with a trailing dot such as
 `www.facebook.com.`) do not fall back to web pages.
 
@@ -78,7 +78,8 @@ implicitly trusted. Instagram accepts `/reel/`, `/reels/`, `/p/` and `/tv/`
 followed by the shortcode, also with the user name first (`/<user>/reel/<code>/`, the
 form a post opened from a profile has), on the root, `www.` and `m.` hosts, and stores
 `https://www.instagram.com/reel/<code>/`. `/reels/audio/<id>/` is the page of a sound and
-is refused. X accepts root, `www.` and `mobile.` hosts on both `x.com` and
+is refused. So are the links Instagram's Share button can give, `/share/reel/<token>/` and `/share/p/<token>/`: the
+token is not the post's shortcode. Open the link and copy the address of the post. X accepts root, `www.` and `mobile.` hosts on both `x.com` and
 `twitter.com`, as `/<user>/status/<id>` or `/i/web/status/<id>` (stored as
 `https://x.com/i/web/status/<id>`, since that form has no user name), with or
 without the `/video/<n>` or `/photo/<n>` suffix the share sheet adds. IDs stay strings, so large numeric IDs retain their precision. Query

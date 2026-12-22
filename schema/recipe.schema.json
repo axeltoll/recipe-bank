@@ -135,7 +135,7 @@
             "required": ["id"],
             "properties": {
               "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
-              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:[A-Za-z0-9._]{1,30}/)?(?:reels/(?!audio(?:[/?#]|$))|reel/|p/|tv/)[A-Za-z0-9_-]+(?:[/?#]\\S*)?$" }
+              "url": { "pattern": "^https?://(?:(?:www|m)\\.)?instagram\\.com/(?:(?!share/)[A-Za-z0-9._]{1,30}/)?(?:reels/(?!audio(?:[/?#]|$))|reel/|p/|tv/)[A-Za-z0-9_-]+(?:[/?#]\\S*)?$" }
             }
           }
         },
@@ -196,7 +196,7 @@
           "then": {
             "properties": {
               "id": { "type": "null" },
-              "url": { "pattern": "^https://(?!(?:[a-z0-9-]+\\.)*(?:youtube\\.com|youtube-nocookie\\.com|youtu\\.be|tiktok\\.com|instagram\\.com|facebook\\.com|fb\\.watch|pin\\.it|x\\.com|twitter\\.com)\\.?(?:[/?#]|$))(?!(?:[a-z0-9-]+\\.)*pinterest(?:[./?#]|$))(?:[a-z0-9-]+\\.)+[a-z][a-z0-9-]*\\.?(?:[/?#]\\S*)?$" }
+              "url": { "pattern": "^https://(?!(?:[a-z0-9_-]+\\.)*(?:youtube\\.com|youtube-nocookie\\.com|youtu\\.be|tiktok\\.com|instagram\\.com|facebook\\.com|fb\\.watch|pin\\.it|x\\.com|twitter\\.com)\\.?(?:[/?#]|$))(?!(?:[a-z0-9_-]+\\.)*pinterest(?:[./?#]|$))(?:[a-z0-9_-]+\\.)+[a-z][a-z0-9_-]*\\.?(?:[/?#]\\S*)?$" }
             }
           }
         }

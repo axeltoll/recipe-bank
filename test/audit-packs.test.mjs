@@ -1,7 +1,7 @@
-// Audit of recipe packs as an untrusted boundary (14 Dec): a pack recipe that passes validateRecipe but not the
+// Recipe packs as an untrusted boundary: a pack recipe that passes validateRecipe but not the
 // JSON Schema that `npm run validate` and `npm test` apply, bidi marks that made the previewed title differ
-// from the saved one, one recipe larger than the editor can save (F3), queue entries the CLI import left behind (F5),
-// and the server's chosen positions scanned as a list (F6).
+// from the saved one, one recipe larger than the editor can save, queue entries the CLI import left behind,
+// and the server's chosen positions scanned as a list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -100,11 +100,11 @@ test('the previewed title is the saved title when it holds bidi marks (LRM, RLM,
   assert.doesNotMatch(readPack(wrap([raw], { title: 'P‏ack' })).title, /[؜‎‏]/);
 });
 
-// ---------- F3: one recipe is capped at the editor's save limit ----------
+// ---------- one recipe is capped at the editor's save limit ----------
 
 const CAP = 500_000;
 
-test('F3: one imported recipe is capped at the editor\'s save limit, the constant the server uses for a recipe write', () => {
+test('one imported recipe is capped at the editor\'s save limit, the constant the server uses for a recipe write', () => {
   assert.equal(packLib.MAX_RECIPE_BYTES, CAP);
   assert.match(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /const RECIPE_BODY_LIMIT = MAX_RECIPE_BYTES;/);
   // Same id length and video id length, so only the summary changes the size.
@@ -124,7 +124,22 @@ test('F3: one imported recipe is capped at the editor\'s save limit, the constan
   assert.match(wide.problems[0], /too large/);
 });
 
-test('F3: API: an oversized pack recipe is skipped with a plain reason, and the others are imported', async () => {
+test('a recipe that only fits under the cap with its own id is refused when a conflict would give it a longer one', () => {
+  const sized = (chars) => makeRecipe('cap-same', 7, { summary: 'x'.repeat(chars) });
+  const overhead = Buffer.byteLength(JSON.stringify(readPack(wrap([sized(1)])).entries[0].recipe)) - 1;
+  const taken = [makeRecipe('cap-same', 8)];
+  const [over] = planImport(wrap([sized(CAP - overhead)]), taken).items; // "-2" makes it two bytes too long
+  assert.equal(over.status, 'invalid');
+  assert.equal(over.recipe, null);
+  assert.match(over.problems[0], /too large/);
+  const [fits] = planImport(wrap([sized(CAP - overhead - 2)]), taken).items;
+  assert.equal(fits.status, 'conflict');
+  assert.equal(Buffer.byteLength(JSON.stringify(fits.recipe)), CAP);
+  const [free] = planImport(wrap([sized(CAP - overhead)])).items;
+  assert.equal(free.status, 'new', 'its own id is free, so its size does not change');
+});
+
+test('API: an oversized pack recipe is skipped with a plain reason, and the others are imported', async () => {
   const dir = await tempBank();
   try {
     await withServer(dir, async (post) => {
@@ -142,7 +157,7 @@ test('F3: API: an oversized pack recipe is skipped with a plain reason, and the 
   }
 });
 
-test('F3: the long-link fixture keeps each recipe under the cap, and the canonical pack over the pack limit', () => {
+test('the long-link fixture keeps each recipe under the cap, and the canonical pack over the pack limit', () => {
   const read = readPack(longLinkPackText());
   assert.equal(read.entries.length, LONG_LINK_RECIPES);
   for (const e of read.entries) {
@@ -152,12 +167,12 @@ test('F3: the long-link fixture keeps each recipe under the cap, and the canonic
   assert.ok(JSON.stringify(packFromRead(read)).length > packLib.MAX_PACK_CHARS);
 });
 
-// ---------- F5: the CLI import clears the queue as the server's import does ----------
+// ---------- the CLI import clears the queue as the server's import does ----------
 
 const queueRow = (id, n) => ({ id, video: makeRecipe('x', n).video, addedAt: '2026-11-01T00:00:00.000Z', status: 'queued' });
 const queueIds = async (file) => JSON.parse(await readFile(file, 'utf8')).map((q) => q.id);
 
-test('F5: CLI: import --write removes the queue entries of the imported videos and of in-bank duplicates; the dry run changes nothing', async () => {
+test('CLI: import --write removes the queue entries of the imported videos and of in-bank duplicates; the dry run changes nothing', async () => {
   const dir = await tempBank([makeRecipe('alpha', 1)]);
   try {
     const env = { RECIPE_BANK_DIR: dir };
@@ -188,7 +203,7 @@ test('F5: CLI: import --write removes the queue entries of the imported videos a
   }
 });
 
-test('F5: CLI: a queue another helper holds is left alone, and a rerun finishes the cleanup', async () => {
+test('CLI: a queue another helper holds is left alone, and a rerun finishes the cleanup', async () => {
   const dir = await tempBank();
   try {
     const env = { RECIPE_BANK_DIR: dir };
@@ -215,8 +230,8 @@ test('F5: CLI: a queue another helper holds is left alone, and a rerun finishes 
   }
 });
 
-// ---------- F6 ----------
+// ---------- the server's chosen positions ----------
 
-test('F6: the server looks chosen positions up in a Set, not in a list scanned once per recipe', () => {
+test('the server looks chosen positions up in a Set, not in a list scanned once per recipe', () => {
   assert.doesNotMatch(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /include\.includes\(/);
 });

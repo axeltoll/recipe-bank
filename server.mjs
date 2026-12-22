@@ -132,8 +132,8 @@ export function schemaProblems(recipe) {
 }
 
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
-// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
-// file system without hard links it claims the name with an exclusive create first. `write` is for tests.
+// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. Where
+// the file system refuses the link it claims the name with an exclusive create first. `write` is for tests.
 export async function createFileOnce(file, text, { write = writeFile, linkFile = link } = {}) {
   const tmp = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
@@ -141,8 +141,10 @@ export async function createFileOnce(file, text, { write = writeFile, linkFile =
     try {
       await linkFile(tmp, file);
     } catch (e) {
-      if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP'].includes(e.code)) throw e;
-      // No hard links on this file system. An exclusive create of an empty file claims the name atomically (it
+      // The name is taken, the folder is gone or the disk is full: a real failure. Any other code is a file system
+      // without hard links (EPERM, ENOTSUP, EISDIR, EACCES, …: it differs per system), and the way round is as safe.
+      if (['EEXIST', 'ENOENT', 'ENOSPC'].includes(e.code)) throw e;
+      // An exclusive create of an empty file claims the name atomically (it
       // fails with EEXIST for every other writer, in this process or not), then the finished temp file is moved
       // over that claim: no other recipe is ever replaced, and a reader sees the empty claim or the whole file,
       // never part of it. A crash between the two steps leaves an empty file, which the validator and the
