@@ -297,3 +297,23 @@ test('shopping list: a damaged pantry, numbers or ticks are kept until Start aga
   assert.equal(storage.data.has(CHECKED_KEY), false, 'nothing ticked here: nothing to store');
   plain.destroy();
 });
+
+test('shopping list: Start again never leaves the focus on a button that is gone, also with nothing planned', () => {
+  const marks = { 'input[data-key]': /<input[^>]*data-key=/, '.rbf-pantry-edit summary': /rbf-pantry-edit/, '[data-serves-save]': /data-serves-save/, h2: /<h2/, '.rbf': /class="rbf / };
+  const focused = [];
+  const el = page();
+  el.querySelector = (sel) => (marks[sel]?.test(el.innerHTML) ? { focus: () => focused.push(sel), setAttribute() {} } : null);
+  const list = (key, items) => {
+    focused.length = 0;
+    const storage = storageOn(new Map([[key, CUT_OFF]]));
+    const shop = mountShop(el, { recipes, plan: { items }, storage, css: false, household: true, confirm: () => true });
+    el.startAgain(key);
+    shop.destroy();
+    return focused.at(-1);
+  };
+  const planned = [{ recipe: 'alpha', day: null, id: 'm1' }];
+  assert.equal(list(CHECKED_KEY, planned), 'input[data-key]');
+  assert.equal(list(CHECKED_KEY, []), '.rbf-pantry-edit summary', 'nothing planned: no boxes');
+  assert.equal(list(ESTIMATES_KEY, []), '.rbf-pantry-edit summary', 'nothing planned: no number to save');
+  assert.equal(list(PANTRY_KEY, []), '.rbf-pantry-edit summary');
+});
