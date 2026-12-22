@@ -180,6 +180,18 @@ test('blocked storage: the timer still runs and rings, as it did before', async 
   assert.equal(JSON.parse(disk.get('rb:timers')).length, 1);
 });
 
+test('stored text that is valid JSON but no list is repaired by the next save', async (t) => {
+  clock(t);
+  for (const text of ['null', '7', '{"a":1}']) {
+    reset();
+    disk.set('rb:timers', text);
+    const a = await openPage([pasta]);
+    a.core.restoreTimers();
+    a.fire('click', { target: stepChip(a.core, pasta, 1) });
+    assert.equal(JSON.parse(disk.get('rb:timers')).length, 1, text);
+  }
+});
+
 test('a save that fails does not stop the timer', async (t) => {
   clock(t); reset();
   const a = await openPage([pasta]);
