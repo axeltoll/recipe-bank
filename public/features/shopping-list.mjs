@@ -16,7 +16,7 @@
 // With the `undoToast` option, Untick all and the pantry's × and Reset can be undone, also after the list has gone.
 
 import {
-  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, pruneTicks,
+  shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, pruneTicks, SPARE_MEALS,
   mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice } from './shared.mjs';
@@ -196,8 +196,9 @@ export function renderPurchaseList(purchase, checked = new Set(), {
 }
 
 const live = new Set(); // the mounted lists: an undo can come after the one it belongs to has gone
-// Every meal id a list has been shown in this visit. A tick keeps the ids it still knows when it is written, so an Undo
-// of Clear week brings the meals back ticked; ids nobody has seen (or planned now) are dropped.
+// Every meal id a list has been shown in this visit. When a tick is written these ids and the planned ones stay, so an
+// Undo of Clear week brings the meals back ticked. Of the ids this page does not know only the oldest are dropped, and
+// only when there are more than SPARE_MEALS: they can belong to another tab.
 const seenMeals = new Set();
 
 /**
@@ -292,10 +293,15 @@ export function mount(el, options = {}) {
     if (!box) return;
     const key = box.dataset.key;
     for (const it of plan.items) seenMeals.add(mealId(it));
-    ticks = setTick(currentTicks(), key, box.checked, mealIdsNeeding(plan, recipes, key));
-    if (box.checked && follow) ticks = pruneTicks(ticks, new Set([...seenMeals, ...plan.items.map(mealId)]));
+    const ids = mealIdsNeeding(plan, recipes, key);
+    // A list with a fixed plan speaks only for its own meals; the stored week keeps its ticks.
+    ticks = box.checked || follow ? setTick(currentTicks(), key, box.checked, ids) : untickMeals(currentTicks(), ids, key);
+    if (box.checked && follow) {
+      const stored = readPlan({ key: opts.planKey, storage: opts.storage }).items; // another tab may have planned more
+      ticks = pruneTicks(ticks, [...seenMeals, ...plan.items.map(mealId), ...stored.map(mealId)], SPARE_MEALS);
+    }
     checked = derive();
-    box.closest('.rbf-item')?.classList.toggle('rbf-done', box.checked);
+    box.closest('.rbf-item')?.classList.toggle('rbf-done', checked.has(key));
     const shown = purchase ?? list; // purchase option: count what is on screen
     const done = shown.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
     const progress = el.querySelector('[data-progress]');
@@ -369,7 +375,7 @@ export function mount(el, options = {}) {
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
       const before = currentTicks();
-      ticks = {};
+      ticks = follow ? {} : untickMeals(before, plan.items.map(mealId));
       render();
       saveTicks();
       focusOn('input[data-key]'); // the button just pressed is hidden now
