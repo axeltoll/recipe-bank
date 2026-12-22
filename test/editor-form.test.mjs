@@ -245,7 +245,7 @@ test('a saved copy from the offline worker is not taken for the recipe on disk',
       await tick(10);
       assert.deepEqual(writes, [], `${label}: nothing is written`);
       assert.equal(disk.get('alpha').summary, 'Saved in another tab.', label);
-      assert.match(f.$('.re-status').textContent, /not reachable/, label);
+      assert.equal(f.$('.re-status').textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.', label);
       assert.equal(f.editor.getRecipe().title, 'My title', `${label}: what was typed stays`);
     } finally {
       globalThis.fetch = real;

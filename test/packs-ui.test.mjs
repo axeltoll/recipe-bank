@@ -324,6 +324,26 @@ test('a failed reload after a successful import keeps the confirmation and the b
   panel.destroy();
 });
 
+test('an import the server does not answer says how to start it, in the words of the Add dialog', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch: async () => { throw new TypeError('Failed to fetch'); }, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  const status = el('[data-el="import-status"]');
+  assert.equal(status.textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.');
+  assert.equal(status.dataset.kind, 'error');
+  panel.destroy();
+});
+
 test('after a failed reload the share list offers the imported recipe and reopening the pack shows it as in the bank', async () => {
   const { element, el } = fakePanel();
   const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
