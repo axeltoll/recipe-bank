@@ -12,7 +12,8 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const { setupAdd } = await import('../public/ui/add.js');
-const { state, addQueued } = await import('../public/ui/core.js');
+const { INSTAGRAM_SHARE } = await import('../lib/video.mjs');
+const { state, addQueued, readQueue } = await import('../public/ui/core.js');
 
 const hooks = {
   renders: 0,
@@ -269,6 +270,33 @@ test('adding a video leaves the list the queue was read from alone: the late ans
   addQueued({ id: 'q-new', status: 'queued' });
   assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-new']);
   assert.deepEqual(read.map((q) => q.id), ['q-old']);
+});
+
+test('a video added here stays when an older answer is drawn, once, and goes when a newer one lacks it', () => {
+  reset();
+  const at = Date.now();
+  const read = [{ id: 'q-old', status: 'queued' }];
+  readQueue(read, at - 5000);
+  addQueued({ id: 'q-mine', status: 'queued' }, at);
+  addQueued({ id: 'q-mine', status: 'queued' }, at);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-mine'], 'an entry that is there already is not added twice');
+  readQueue(read, at - 4950);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-mine']);
+  readQueue(read, at + 1);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old']);
+});
+
+test('an Instagram share link gets the words that help with it, with and without the web page box', async () => {
+  for (const web of [false, true]) {
+    reset();
+    url.value = 'https://www.instagram.com/share/reel/BA12345678/';
+    dom.get('add-web').checked = web;
+    click('open-add');
+    submitForm();
+    pending.resolve({ ok: false, status: 400, json: async () => ({ error: INSTAGRAM_SHARE }) });
+    await flush();
+    assert.equal(error.textContent, INSTAGRAM_SHARE, `web page box: ${web}`);
+  }
 });
 
 test('with the web page box ticked, a refused link is not answered with "tick the box"', async () => {

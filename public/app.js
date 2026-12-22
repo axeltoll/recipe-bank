@@ -5,7 +5,7 @@ import { parseRoute } from '/lib/nav.mjs';
 import { sortRecipes } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
-  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers,
+  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers, readQueue,
 } from './ui/core.js';
 import { renderHome, refresh, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
@@ -51,9 +51,9 @@ async function fetchData({ strict = false } = {}) {
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
-  // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
-  if ('queue' in data) state.queue = data.queue;
   liveAt = nextLiveAt(data, liveAt);
+  // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
+  if ('queue' in data) readQueue(data.queue, liveAt.queue);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
 }
 
@@ -64,7 +64,10 @@ async function readSaved() {
   if (!r || !q) return null;
   const rj = await r.json();
   return {
-    value: { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue },
+    value: {
+      recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue,
+      stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
+    },
     at: r.headers.get(STAMP) ?? r.headers.get('date'),
   };
 }
@@ -107,7 +110,10 @@ async function load({ first = false } = {}) {
   later.then((fresh) => {
     if (mine !== loads) return;
     const action = lateAction(fresh, value, state.queue);
-    if (action === 'hide') hideSavedCopy();
+    if (action === 'hide') {
+      liveAt = nextLiveAt(fresh, liveAt); // the same content, now known to be live
+      hideSavedCopy();
+    }
     if (action !== 'offer') return;
     withdrawOffer = () => showSavedCopy(copy.at);
     offerNewer(() => {

@@ -14,7 +14,8 @@ Fixes from the review of 0.2.0, and what was added since.
   for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
   printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
   offered as newer recipes, so Show cannot empty the list. A video added or removed while the first answer is still
-  under way stays added or removed when Show is pressed, and is no reason to offer newer recipes.
+  under way stays added or removed when Show is pressed, and is no reason to offer newer recipes. A video added on the
+  page also stays when an older saved copy is drawn later.
 - **Today on Home.** When the week plan has a meal for today (else one for any day), Home starts with a Today card
   that names it, with Start cooking. No dead ends: the header shows the queue count only when something is queued, the
   week plan draws no empty days and no empty shopping list, the budget summary appears once there is something to
@@ -29,7 +30,8 @@ Fixes from the review of 0.2.0, and what was added since.
   bracket after it, a measure beside an "each", whole garlic bulbs. The gray − says what the recipe makes ("Already
   at 1 large batch").
 - **Offline copy.** The worker refreshes the saved app files only while the server ships its own version, so a weak
-  signal during an update can no longer leave a new module beside an old one it imports. It stores each answer under
+  signal during an update can no longer leave a new module beside an old one it imports, also when a slow file arrives
+  after the update went live. It stores each answer under
   its path without the query string, so a shared link such as `/?fbclid=…` cannot shadow later copies of `/`, and a
   full cache no longer turns a file the network sent into a failed request. The editor no longer takes the worker's
   saved copy for the recipe on disk when it checks for another tab's save. With neither network nor saved copy, the

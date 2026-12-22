@@ -1,7 +1,7 @@
 // The "Add video" dialog. On the local server it queues the video; on the static copy it copies a request instead.
 // Supported sources come from the PLATFORMS table in /lib/video.mjs. Other HTTPS pages are accepted only while
 // the "web page" box is ticked (allowWeb), and are labelled as a page to check rather than a verified video.
-import { parseVideoUrl } from '/lib/video.mjs';
+import { parseVideoUrl, isInstagramShare, INSTAGRAM_SHARE } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
@@ -16,6 +16,7 @@ const NOT_PUBLIC = `Not a supported link. Paste a video link from ${PLATFORM_LIS
 
 /** What to say about a refused link; `web` is true while "It's a web page" is ticked. */
 function refusal(raw, web) {
+  if (isInstagramShare(raw)) return INSTAGRAM_SHARE;
   if (!web) return UNSUPPORTED;
   return /^http:/i.test(raw.trim()) ? NOT_HTTPS : NOT_PUBLIC;
 }
