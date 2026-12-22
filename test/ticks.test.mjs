@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyPlan, addToPlan, removeFromPlan, moveInPlan, normalizePlan, undoPlanChange, mealId, newMealId, mealIdsNeeding,
-  normalizeTicks, tickedKeys, setTick, untickMeals, pruneTicks, SPARE_MEALS, mergeTicks,
+  normalizeTicks, tickedKeys, setTick, untickMeals, ticksOf, pruneTicks, SPARE_MEALS, mergeTicks,
 } from '../lib/plan.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
@@ -136,6 +136,9 @@ test('ticks: junk is dropped, unticking deletes the list, prune keeps what is as
   assert.deepEqual(pruneTicks(t, new Set(['b2'])), { chicken: ['b2'] });
   assert.deepEqual(untickMeals(t, ['a1'], 'chicken'), { chicken: ['b2'], rice: ['a1'] }, 'one key, only for these meals');
   assert.deepEqual(untickMeals(t, ['a1']), { chicken: ['b2'] }, 'every key, only for these meals');
+  assert.deepEqual(ticksOf(t, ['a1', 'z9']), { chicken: ['a1'], rice: ['a1'] }, 'what untickMeals takes away');
+  assert.deepEqual(ticksOf(t, ['z9']), {});
+  assert.deepEqual(normalizeTicks({ Chicken: ['a1'], ' chicken': ['b2', 'a1'] }), { chicken: ['a1', 'b2'] }, 'two spellings of one key are joined');
   assert.deepEqual(mergeTicks({ lime: ['c3'], rice: ['z9'] }, t), { lime: ['c3'], rice: ['a1', 'z9'], chicken: ['a1', 'b2'] });
   assert.deepEqual(t, { chicken: ['a1', 'b2'], rice: ['a1'] }, 'nothing is changed in place');
 });
@@ -306,6 +309,83 @@ test('a list mounted with a fixed plan unticks only for its own meals, one by on
   el.dispatchEvent(click());
   assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['fixweek1'] }, 'Untick all');
   fixed.destroy();
+});
+
+/** A press on Untick all, also when the button is hidden (a stale click). */
+const pressUntick = (el) => {
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: (sel) => (sel === '[data-untick]' ? {} : null) } });
+  el.dispatchEvent(click);
+};
+/** A mounted list that keeps what it offers to undo. */
+const offering = (storage, options = {}) => {
+  const el = element();
+  el.querySelector = () => null;
+  const offers = [];
+  const shop = mountShop(el, { recipes, storage, css: false, undoToast: (label, { undo }) => offers.push(undo), ...options });
+  return { el, offers, shop };
+};
+
+test('Untick all in a list with a fixed plan: Undo brings back only what it took, and nothing ticked offers nothing', () => {
+  const storage = memory();
+  writePlan({ items: [{ recipe: 'pasta', day: 'mon', id: 'wk1' }] }, { storage });
+  storage.setItem(CHECKED_KEY, JSON.stringify({ chicken: ['wk1'] }));
+  const { el, offers, shop } = offering(storage, { plan: { items: [{ recipe: 'nuggets', day: null }] } });
+  pressUntick(el);
+  assert.equal(offers.length, 0, 'nothing of this list was ticked');
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['wk1'] });
+  tickBox(el, 'chicken');
+  pressUntick(el);
+  assert.equal(offers.length, 1);
+  storage.setItem(CHECKED_KEY, '{}'); // the week's own list unticks it meanwhile
+  offers[0]();
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['nuggets|any'] }, 'the week stays unticked');
+  shop.destroy();
+});
+
+test('Untick all in the week\'s list keeps the ticks of a cleared week and of another tab\'s meal', () => {
+  const storage = memory();
+  writePlan({ items: [{ recipe: 'milk', day: 'tue', id: 'b2' }] }, { storage });
+  storage.setItem(CHECKED_KEY, JSON.stringify({ chicken: ['a1'], banana: ['b2'] })); // a1: a cleared week, its Undo still open
+  const { el, offers, shop } = offering(storage);
+  pressUntick(el);
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
+  writePlan({ items: [{ recipe: 'milk', day: 'tue', id: 'b2' }, { recipe: 'pasta', day: 'mon', id: 'a1' }] }, { storage });
+  assert.equal(isTicked(el, 'chicken'), true, 'Undo of Clear week: ticked again');
+  assert.equal(isTicked(el, 'banana'), false);
+  offers[0]();
+  assert.deepEqual(storage.json(CHECKED_KEY), { banana: ['b2'], chicken: ['a1'] });
+  shop.destroy();
+});
+
+test('a stale click on Untick all with nothing ticked changes nothing and offers nothing', () => {
+  const storage = memory();
+  writePlan({ items: [{ recipe: 'pasta', day: 'mon', id: 'z9' }] }, { storage });
+  storage.setItem(CHECKED_KEY, JSON.stringify({ chicken: ['a1'] }));
+  const { el, offers, shop } = offering(storage);
+  pressUntick(el);
+  assert.equal(offers.length, 0);
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
+  // Bought for one of two meals: the key shows open, so there is nothing to untick either.
+  writePlan({ items: [{ recipe: 'pasta', day: 'mon', id: 'a1' }, { recipe: 'nuggets', day: 'tue', id: 'z9' }] }, { storage });
+  pressUntick(el);
+  assert.equal(offers.length, 0);
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
+  shop.destroy();
+});
+
+test('a tick that could not be kept does not leave its box checked', () => {
+  const storage = memory();
+  const long = 'x'.repeat(250); // a meal planned before ids; its `<recipe>|<day>` is too long for a meal id
+  writePlan({ items: [{ recipe: long, day: 'mon' }] }, { storage });
+  const { el, shop } = offering(storage, { recipes: [recipeWith(long, 'chicken')] });
+  const box = { dataset: { key: 'chicken' }, checked: true, closest: (sel) => (sel === 'input[data-key]' ? box : null) };
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: box });
+  el.dispatchEvent(change);
+  assert.equal(isTicked(el, 'chicken'), false);
+  assert.equal(box.checked, false, 'the box shows what the list says');
+  shop.destroy();
 });
 
 test('a meal planned before ids can be ticked whatever its recipe id looks like', () => {
