@@ -424,6 +424,14 @@ export function mount(el, options = {}) {
     : shoppingListText(list, { checked: opts.copyChecked ? null : checked }));
   const pantryChips = () => [...el.querySelectorAll('[data-pantry-remove]')];
   const focusOn = (sel) => el.querySelector(sel)?.focus();
+  // The first of these that is on the page, else the list's heading or the list itself: the focus never gets lost.
+  const landOn = (...sels) => {
+    const target = sels.map((sel) => el.querySelector(sel)).find(Boolean);
+    if (target) return target.focus();
+    const list = el.querySelector('h2') ?? el.querySelector('.rbf');
+    list?.setAttribute('tabindex', '-1');
+    list?.focus();
+  };
   // purchase option: the Save button, field or Forget button of one recipe's number (`what`: save, input, forget)
   const focusServes = (what, id) => {
     const name = `serves${what[0].toUpperCase()}${what.slice(1)}`;
@@ -440,8 +448,7 @@ export function mount(el, options = {}) {
       // Untick all is hidden when what came back shows nothing ticked (the plan changed meanwhile).
       const untick = el.querySelector('[data-untick]');
       if (untick && !untick.hidden) untick.focus();
-      else if (el.querySelector('input[data-key]')) focusOn('input[data-key]');
-      else { const h = el.querySelector('h2'); h?.setAttribute('tabindex', '-1'); h?.focus(); }
+      else landOn('input[data-key]');
     },
     undoPantry(before, after, key) { // purchase option
       loadPurchaseState();
@@ -552,13 +559,13 @@ export function mount(el, options = {}) {
     if (key === opts.checkedKey) {
       if (record && lost.has('ticks')) saveTicks(); else { ticks = storedTicks(); tell('ticks', true); }
       render();
-      focusOn('input[data-key]');
+      landOn('input[data-key]', '.rbf-pantry-edit summary');
     } else if (key === opts.pantryKey) { // purchase option
       if (record && lost.has('pantry')) setPantry(pantry); else { pantry = null; tell('pantry', true); render(); }
-      focusOn('.rbf-pantry-edit summary');
+      landOn('.rbf-pantry-edit summary');
     } else if (key === opts.estimatesKey) { // purchase option
       if (record && lost.has('estimates')) setEstimates(estimates); else { estimates = null; tell('estimates', true); render(); }
-      focusOn('[data-serves-save]');
+      landOn('[data-serves-save]', 'input[data-key]', '.rbf-pantry-edit summary');
     }
   };
 
