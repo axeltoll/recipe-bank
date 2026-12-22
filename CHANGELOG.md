@@ -125,9 +125,13 @@ Fixes from the review of 0.2.0.
   `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
   folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
   The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
+- **Instagram share links.** A link from Instagram's Share button (`/share/reel/…`, `/share/p/…`) is not accepted: its
+  code is not the post's own, so it would be saved as a post that does not exist. Open it and copy the post's address.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
+  Saving works on a disk without hard links (exFAT, a phone's storage), and for a web page whose host name has an
+  underscore.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step
