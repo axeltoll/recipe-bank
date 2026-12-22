@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseVideoUrl, videoKey, embedUrl } from '../lib/video.mjs';
+import { parseVideoUrl, videoKey, embedUrl, isInstagramShare } from '../lib/video.mjs';
 import { validateRecipe } from '../lib/recipe.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -20,15 +20,20 @@ test('an Instagram link opened from a profile has the user name first and is the
   }
   // What Instagram's own Share button gives: the code is a share token, not the shortcode of the post.
   for (const u of ['https://www.instagram.com/share/reel/BAxyz_123/', 'https://www.instagram.com/share/p/BAxyz_123/',
-    'https://instagram.com/share/reel/BAxyz_123?igsh=x', 'https://www.instagram.com/share/BAxyz_123/']) {
+    'https://instagram.com/share/reel/BAxyz_123?igsh=x', 'https://www.instagram.com/share/BAxyz_123/',
+    'https://www.instagram.com/Share/reel/BAxyz_123/', 'https://m.instagram.com./SHARE/p/BAxyz_123/']) {
+    assert.equal(isInstagramShare(u), true, u);
     assert.equal(parseVideoUrl(u), null, u);
     assert.equal(web(u), null, u);
   }
   // Only "share" itself: a user name that starts with it is still a user name.
   assert.deepEqual(parseVideoUrl('https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/'), reel);
+  for (const u of ['https://www.instagram.com/share.kitchen/reel/DexeTQVzoT8/', 'https://www.facebook.com/share/r/1AbC23/', 'share', '', null]) {
+    assert.equal(isInstagramShare(u), false, String(u));
+  }
   // A profile, its reels tab, a sound page and a user name that cannot be one are not posts, and never web pages.
   for (const u of ['https://www.instagram.com/cook/', 'https://www.instagram.com/cook/reels/', 'https://www.instagram.com/reels/audio/1234567890/',
-    'https://www.instagram.com/cook/reels/audio/1234567890/', 'https://www.instagram.com/c%2Fk/reel/DexeTQVzoT8/',
+    'https://www.instagram.com/cook/reels/audio/1234567890/', 'https://www.instagram.com/reels/Audio/1234567890/', 'https://www.instagram.com/c%2Fk/reel/DexeTQVzoT8/',
     `https://www.instagram.com/${'a'.repeat(31)}/reel/DexeTQVzoT8/`]) {
     assert.equal(parseVideoUrl(u), null, u);
     assert.equal(web(u), null, u);
