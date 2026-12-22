@@ -66,7 +66,7 @@ Contrast, calculated from the hex values (WCAG 2 relative luminance). Text pairs
 Rules that keep the table true:
 
 - **Margin.** Muted, ok and warn text keeps at least 5:1 in both themes; `test/design-round2.test.mjs` enforces it. (`--muted` on `--surface-3` is 5.0 light and 5.2 dark, the thinnest pair in the palette, which is why that pairing is not allowed.)
-- **No dimming.** Text is never made quieter with `opacity`; use `--muted`. Only disabled controls and animations change opacity. Opacity on text is how a passing palette ends up below 4.5:1 without any test noticing.
+- **No dimming.** Text is never made quieter with `opacity`; use `--muted`. Only animations change opacity; a disabled button has its own colours. Opacity on text is how a passing palette ends up below 4.5:1 without any test noticing.
 - **Fill or text.** `--accent` is a fill. As text it is 4.4:1 on `--accent-soft`; accent-coloured text is `--accent-text`.
 - State is never colour alone: every badge has a text label.
 - `prefers-contrast: more` lifts `--muted` to `--ink-2`, `--line` to `--line-strong` and `--accent-text` to `--ink`. `forced-colors: active` gives controls a system-colour border, and a 2 px `Highlight` one to what is on (a pressed chip or button, the current section), because the fills are gone there.
@@ -188,7 +188,7 @@ A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
 
 ## Components
 
-- **Buttons** `.btn`: 44 px min height everywhere (no small variant on touch). Variants: `-primary` (one per view; hover is `--accent-strong`), `-quiet`, `-danger`, `-lg` (56 px). A toggle button carries `aria-pressed` and is drawn in `--accent-soft` when on. `.icon-btn` is 44 × 44 with an `aria-label`.
+- **Buttons** `.btn`: 44 px min height everywhere (no small variant on touch). Variants: `-primary` (one per view; hover is `--accent-strong`), `-quiet`, `-danger`, `-lg` (56 px). Disabled or gray with a reason, every variant looks the same: `--surface-2` fill, `--line` border, `--muted` text (5.6:1 light, 6.0:1 dark), never dimmed; `forced-colors` uses `GrayText`. A toggle button carries `aria-pressed` and is drawn in `--accent-soft` when on. `.icon-btn` is 44 × 44 with an `aria-label`.
 - **A label that phones drop** `.label-wide`: inside a button next to an icon. It is always in the accessible name; it is drawn from tablet up. Used for Add video, Copy list and Add to week.
 - **Chips** `.chip`: toggle buttons with `aria-pressed`, 44 px tall on coarse pointers and phones, 36 px with a fine pointer from desktop. 8 px apart. The feature filters' chips are drawn the same.
 - **Segmented** `.segmented`: the Has all / Has any switch, and on the Plan page (with a household profile) Creator's amounts / For your household above the shopping list (`.plan-amounts`, which print hides). The exclude ("Without") filter gets its own group right under the ingredient chips (see MOUNT-POINTS).

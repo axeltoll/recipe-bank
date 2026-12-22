@@ -257,8 +257,9 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
 .btn-danger { color: var(--danger); }
 .btn-lg { min-height: var(--tap-lg); padding: 0 var(--s-5); font-size: var(--text-lg); }
-.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
+/* Gray, whatever the variant, and still readable: colours, no opacity. After the variants, which weigh the same. */
+.btn:disabled, .btn[aria-disabled='true'] { border-color: var(--line); background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
 .icon-btn { width: var(--tap); min-width: var(--tap); padding: 0; }
 @media (hover: hover) {
   .btn:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--surface-2); }
@@ -1119,6 +1120,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 @media (forced-colors: active) {
   .btn, .chip, .ts, .timer, .card, .panel, .q-item { border-color: ButtonText; }
   .chip[aria-pressed='true'], .btn[aria-pressed='true'], .segmented button[aria-pressed='true'] { border: 2px solid Highlight; }
+  .btn:disabled, .btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
   .nav a[aria-current='page'] { border: 2px solid Highlight; }
   .badge::before, .cook-progress { forced-color-adjust: none; }
 }
