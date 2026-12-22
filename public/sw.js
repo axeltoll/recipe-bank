@@ -29,7 +29,7 @@
 // v23: lib/purchase.mjs exports the estimate helpers (parseEstimate, setEstimate, pruneEstimates ...); features/shared.mjs
 //      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
 // v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE, sayStatus and the damaged-record helpers (openRecord ...); lib/draft.mjs exports serverProblemsLine;
-//      lib/today.mjs exports msUntilMidnight.
+//      lib/today.mjs exports msUntilMidnight; lib/scale.mjs exports NUM and isSpoken, which lib/purchase.mjs imports.
 const VERSION = 'v24';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
