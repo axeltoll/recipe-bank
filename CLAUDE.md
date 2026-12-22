@@ -109,7 +109,7 @@ The full field reference, optional fields included, is `schema/recipe.schema.jso
 
 ## Recipe packs
 
-A pack is one JSON file, `{ format: "recipe-bank-pack", version: 1, title, exported, recipes: [...] }`, or a link that carries it as `#pack=<base64url>` (up to 32,000 characters). Import sorts each recipe into new, conflict (same id, other video: saved as `<id>-2`), duplicate (same video: skipped) or invalid, and only ever creates files. Packs are untrusted: `lib/pack.mjs` caps sizes and refuses `__proto__`/`constructor`/`prototype` keys, and every title must still be escaped when shown. Details: `public/features/PACKS.md`.
+A pack is one JSON file, `{ format: "recipe-bank-pack", version: 1, title, exported, recipes: [...] }`, or a link that carries it as `#pack=<base64url>` (up to 32,000 characters). Import sorts each recipe into new, conflict (same id, other video: saved as `<id>-2`), duplicate (same video: skipped) or invalid, and only ever creates files. Packs are untrusted: an import (the server and `scripts/pack.mjs`) also applies the JSON Schema, `lib/pack.mjs` caps sizes (one recipe: 500,000 bytes, the most the editor can save) and refuses `__proto__`/`constructor`/`prototype` keys, and every title must still be escaped when shown. Details: `public/features/PACKS.md`.
 
 ## Analysis pipeline
 
