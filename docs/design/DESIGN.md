@@ -262,7 +262,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 - Result counts are announced through one polite live region. A live region stays in the page and only its text changes, and only when it differs: one that is drawn again is not announced, or is announced twice. A long list is never live; one line says what changed (an opened pack; a second pack with the same title and counts is said again).
 - Tap targets are at least 44 × 44 px on phones and coarse pointers, 8 px apart. That includes links inside sentences and `summary` elements.
 - Keyboard: `/` focuses search; arrow keys, Home and End move through the card grid; Up and Down move between step timestamps; in cook mode Left and Right change step and Escape leaves.
-- Nothing depends on hover or on a `title` attribute. The basis of an amount is visible text for screen readers and a visible legend. An icon-only button has a name in words; the theme button also confirms the new theme in a toast.
+- Nothing depends on hover or on a `title` attribute. The basis of an amount is visible text (`spoken`, `on screen`, `description`) on the recipe page and in the shopping list, and so is the reason behind a *check* mark. An icon-only button has a name in words; the theme button also confirms the new theme in a toast.
 - Strings from data files and oEmbed are escaped with `esc()` before they reach `innerHTML`.
 
 ## Print

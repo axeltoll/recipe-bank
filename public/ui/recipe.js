@@ -1,6 +1,6 @@
 // Recipe page (layout type: detail): video, ingredient checklist, steps with timestamps, nutrition, gaps and notes.
 import { embedUrl } from '/lib/video.mjs';
-import { esc, mmss, formatDate, safeUrl, durations } from '/lib/format.mjs';
+import { esc, mmss, formatDate, safeUrl, durations, BASIS_LABEL, BASIS_SHORT } from '/lib/format.mjs';
 import {
   ingredientKeys, stepCount, macros, shoppingList, withShownAmounts, saveTicks, readTicks, stepNames,
 } from '/lib/catalog.mjs';
@@ -10,14 +10,6 @@ import {
 import { copyButton, undoToast } from './press.js';
 import { renderMissing } from './states.js';
 import { openCook } from './cook.js';
-
-const BASIS_LABEL = {
-  'on-screen': 'shown on screen',
-  spoken: 'said in the video',
-  description: 'from the video description',
-  unstated: 'amount not given',
-};
-const BASIS_SHORT = { 'on-screen': 'on screen', spoken: 'spoken', description: 'description' };
 
 /** The embedded player, or a link when the platform gives nothing to embed. Shared with the queue page. */
 export function player(video, title = 'Recipe video') {

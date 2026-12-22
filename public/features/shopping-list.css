@@ -77,6 +77,9 @@
 /* "amount not given" reads the same here as on the recipe page. */
 .rbf-shop .rbf-unstated { color: var(--_muted); font-style: italic; font-weight: 400; }
 .rbf-shop .rbf-from { color: var(--_muted); overflow-wrap: anywhere; }
+/* Where the amount comes from: the recipe page's words, in its small muted type. */
+.rbf-shop .rbf-basis { flex: none; color: var(--_muted); font-size: var(--text-xs, 0.75rem); }
+.rbf-shop .rbf-lines .rbf-basis { align-self: center; }
 /* Ticked: struck through in the muted colour, as on the recipe page. No opacity, so it stays readable. */
 .rbf-shop .rbf-done .rbf-key, .rbf-shop .rbf-done .rbf-lines, .rbf-shop .rbf-done .rbf-amt, .rbf-shop .rbf-done .rbf-from {
   color: var(--_muted); text-decoration: line-through;
@@ -98,7 +101,7 @@
   padding: 1px 8px; border-radius: 999px; background: var(--_warn-soft); color: var(--_warn);
   font-size: var(--text-xs, 0.75rem); font-weight: 700;
 }
-.rbf-purchase .rbf-flag-note { color: var(--_warn); }
+.rbf-purchase .rbf-flag-note { color: var(--_warn); font-size: var(--text-sm, 0.875rem); overflow-wrap: anywhere; }
 .rbf-purchase .rbf-pantry {
   display: grid; gap: calc(var(--_gap) / 2); min-width: 0;
   padding: var(--_gap); border: 1px dashed var(--_line); border-radius: var(--_radius);
