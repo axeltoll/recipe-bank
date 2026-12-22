@@ -108,6 +108,8 @@ const handWritten = (html) => text(html.replace(/<!-- gen:([\w:-]+) -->[\s\S]*?<
 const sentences = (str) => str.split(/(?<=[.!?])\s+/);
 
 test('partial means a part of the dish has no step on all three pages, as agent/RECIPE-AGENT.md says', async () => {
+  // The home page: "part of the method" would also take in a missing heat or time, which is only a gap.
+  assert.doesNotMatch(await page('index.html'), /part of the method is missing/);
   // The rule the pages follow.
   const agent = (await readFile(join(ROOT, 'agent/RECIPE-AGENT.md'), 'utf8')).replace(/\s+/g, ' ');
   assert.match(agent, /Partial: at least one part that the dish needs has no step that says how to cook or make it\./);
