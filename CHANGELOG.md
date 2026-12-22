@@ -18,6 +18,8 @@ Fixes from the review of 0.2.0, and what was added since.
 - **The shopping list shows where an amount comes from.** Small text beside the amount says `spoken`, `on screen` or
   `description`, as on the recipe page, and the reason behind a *check* mark is written out. What all sources of an item
   share is said once. The copied list stays as it was.
+- **A space around a key or tag does no harm.** A recipe with the key `" pork"` is found by the chip `pork` and hidden by
+  Without pork, and there is one chip for both. The validator still warns, and no file is rewritten.
 - **Dates have to exist.** A recipe dated `2026-02-30` or `2026-13-45` is refused, and the editor says so in a plain
   sentence. The recipe format has the same version as before: the field always meant a date.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the

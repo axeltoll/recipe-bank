@@ -90,13 +90,13 @@ test('a field the validator cannot print fails that file only; the rest and the 
   }
 });
 
-// The contract allows "chicken " and "quick ", but the filter trims what the reader picked, so the chip of such a key
-// or tag finds no recipe. A warning, not a problem: the file stays valid.
+// The contract allows "chicken " and "quick ", and the filters ignore the spaces. Still a slip in the file, so it is a
+// warning, not a problem: the file stays valid.
 test('an ingredient key or tag with whitespace at either end is a warning that names it', async () => {
   const padded = makeRecipe('padded', 1, { tags: ['quick ', 'air fryer', 'batch\t'] });
   padded.components[0].ingredients[0].key = ' egg';
-  assert.equal(filterRecipes([padded], { keys: [' egg'] }).length, 0, 'the reason for the warning');
-  assert.equal(filterRecipes([padded], { tags: ['quick '] }).length, 0, 'the reason for the warning');
+  assert.equal(filterRecipes([padded], { keys: ['egg'] }).length, 1, 'the space does no harm');
+  assert.equal(filterRecipes([padded], { tags: ['quick'] }).length, 1, 'the space does no harm');
   const dir = await tempBank([padded, makeRecipe('clean', 2)]);
   try {
     const r = await runScript('validate.mjs', ['--json'], { RECIPE_BANK_DIR: dir });
