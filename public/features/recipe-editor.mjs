@@ -17,7 +17,8 @@
 
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, slugify, parseTimestamp, formatRecipe,
-  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, draftVideo, BASES, STATUSES,
+  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, serverProblemsLine, draftVideo, BASES,
+  STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
 import { esc } from './shared.mjs';
@@ -210,7 +211,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           <h4 id="${uid}-c${c}">Part ${c + 1}${comp.name.trim() ? `: ${esc(comp.name)}` : ''}</h4>
           ${tools('component', c, c, n, label)}
         </div>
-        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part ${c + 1} name" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
+        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part name, part ${c + 1}" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
         <h5>Ingredients</h5>
         <ol class="re-list">${comp.ingredients.map((x, i) => ingredientView(x, c, i, comp.ingredients.length)).join('')}</ol>
         <button type="button" class="re-btn re-quiet re-add" data-action="add-ingredient" data-c="${c}">Add an ingredient</button>
@@ -747,9 +748,15 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         return;
       }
       if (res.status === 400 && Array.isArray(j.problems)) {
-        serverProblems = j.problems;
-        setStatus(j.error ?? 'The server found problems.');
+        serverProblems = j.problems.map(String);
+        // As text: a problem can quote the recipe. The full list is below, each one a button to its field.
+        setStatus(serverProblemsLine(serverProblems, draft, r));
         $('.re-problems').focus();
+      } else if (res.status === 404 && !created) {
+        // The file was deleted or renamed since the form opened. Writing it again is the reader's call, not a POST
+        // made behind their back: Download JSON keeps the work.
+        setStatus(`Not saved: the file recipes/${draft.original.id}.json is gone. It was deleted or renamed after you opened it. Use Download JSON to keep your work.`);
+        $('[data-action="download"]').focus();
       } else if (res.status === 409 && j.recipeId) {
         setStatus(`${esc(j.error ?? 'Already in the bank.')} <a href="#/r/${encodeURIComponent(j.recipeId)}">Open ${esc(j.recipeId)}</a>`, true);
       } else {
