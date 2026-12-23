@@ -47,10 +47,10 @@ them:
 - saving a recipe applies the JSON Schema, stray files stay out of the static build and the website's upload, and
   capture refuses a folder inside any Git repository.
 
-Later that day: #133 (this page), #134 (scaled amounts go to the nearest quarter, the basis of an amount is in words, and
-timers and dates read right), #135 (Add video says what it waits for, broken recipe files are named, a recipe just saved
-stays in the list) and #136 (pages open with their styles, imported recipes stay in the list, the header row shows where
-you are).
+Later that day: #133 (this page), #134 (scaled counts, cups and spoons go to the nearest quarter, weights and volumes
+stay exact; the basis of an amount is in words; timers and dates read right), #135 (Add video says what it waits for,
+broken recipe files are named, a recipe just saved stays in the list) and #136 (pages open with their styles, imported
+recipes stay in the list, the header row shows where you are).
 
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
@@ -86,7 +86,7 @@ pages and widths with no findings.
 
 Also live since the 7 Dec deploy: serving scaling for pack sizes with a bracket after them and
 measures beside an "each" (#82). At that deploy every amount in `recipes/` scaled to the same text as before the scaling
-changes of #74, #79 and #82; since #134 scaled amounts go to the nearest quarter.
+changes of #74, #79 and #82; since #134 counts, cups and spoons go to the nearest quarter.
 
 Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
 fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
