@@ -109,7 +109,7 @@ const sentences = (str) => str.split(/(?<=[.!?])\s+/);
 
 test('partial means a part of the dish has no step on every page that says it, as agent/RECIPE-AGENT.md says', async () => {
   // A missing method, or a part of one, would also take in a missing heat or time, which is only a gap.
-  const loose = /(part of the method|method that) is missing/;
+  const loose = /(part of the method|method that) is missing/i;
   const home = handWritten(await page('index.html'));
   assert.doesNotMatch(home, loose);
   assert.match(home, /If a part of the dish has no step, the recipe is marked partial/);
