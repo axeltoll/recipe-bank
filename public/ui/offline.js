@@ -108,10 +108,13 @@ const RELOADED = 'rb:sw-reloaded';
  * keeps running. `session` records the reload time, so a worker that keeps changing cannot reload the page in a loop:
  * a reload within `guardMs` of the last one is put off to a later route change. So is one while `busy()`: kitchen
  * timers survive a reload, but a reload would silence the ring until the next tap.
+ *
+ * While the page is `starting()` there is no such wait: its features are still to be imported, and would come from the new
+ * version. The guard holds there too.
  */
 export function reloadOnNewWorker(container, {
   reload = () => location.reload(), session, now = Date.now, guardMs = 10_000, routes = globalThis,
-  busy = () => false,
+  busy = () => false, starting = () => false,
 } = {}) {
   // Reading globalThis.sessionStorage can itself throw (storage blocked), so it is read only inside the try blocks.
   const storage = () => session ?? globalThis.sessionStorage;
@@ -121,9 +124,11 @@ export function reloadOnNewWorker(container, {
   container.addEventListener('controllerchange', () => {
     if (controlled) stale = true;
     controlled = Boolean(container.controller);
+    if (starting()) refresh();
   });
-  routes.addEventListener?.('hashchange', () => {
-    if (!stale || reloading || busy()) return;
+  routes.addEventListener?.('hashchange', () => { if (!busy()) refresh(); });
+  function refresh() {
+    if (!stale || reloading) return;
     let last = 0;
     try { last = Number(storage().getItem(RELOADED)) || 0; } catch { /* no session storage: reload anyway */ }
     if (now() - last < guardMs) return;
@@ -132,7 +137,7 @@ export function reloadOnNewWorker(container, {
     reload();
     // A reader who cancels the editor's beforeunload prompt stays on this page: a later route change may try again.
     setTimeout(() => { reloading = false; }, 0);
-  });
+  }
 }
 
 const UPDATE_FULL = 'An update of this app could not be saved: there is not enough storage on this device. Free some space, then reload the page.';
@@ -168,7 +173,8 @@ function tellOfFailedUpdate(container, isOn) {
   container.addEventListener('controllerchange', () => showUpdateNote(''));
 }
 
-export function setupOffline() {
+/** `starting()`: true until the page has imported its features (reloadOnNewWorker). */
+export function setupOffline({ starting } = {}) {
   const box = $('#offline-switch');
   const note = $('#offline-note');
   if (!box) return;
@@ -242,7 +248,7 @@ export function setupOffline() {
     if (!done) showUpdateNote('');
   });
 
-  reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });
+  reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning, starting });
   tellOfFailedUpdate(navigator.serviceWorker, () => done && box.checked);
   box.checked = done;
   box.addEventListener('change', () => apply(true));

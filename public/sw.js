@@ -38,7 +38,9 @@
 // v27: /apple-touch-icon.png is in the shell; lib/saved-copy.mjs exports createSaves; lib/video.mjs exports addingText and RESOLVE_MS;
 //      lib/catalog.mjs exports brokenReason and brokenFilesLine; ui/home.js, ui/states.js and ui/saved.js export the lines they draw
 //      (renderBroken, renderBrokenFile, showUpdateNote); ui/core.js exports finishQueued.
-const VERSION = 'v27';
+// v28: index.html links the feature stylesheets (app.js waits for them); rb.confirmSaved and createSaves().confirm also
+//      take a list, which features/packs-feature.js hands over after an import; lib/nav.mjs exports rowScroll.
+const VERSION = 'v28';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -184,7 +186,8 @@ async function fill() {
   const had = await caches.has(SHELL_CACHE); // an update that failed must not take the copy that works
   const shell = await caches.open(SHELL_CACHE);
   try {
-    await shell.addAll(SHELL);
+    // Checked with the server: an older file from the browser's HTTP cache would be a module of another version.
+    await shell.addAll(SHELL.map((path) => new Request(path, { cache: 'no-cache' })));
   } catch (e) {
     if (!had) await caches.delete(SHELL_CACHE);
     throw e;
@@ -211,12 +214,24 @@ async function tellPages(error) {
   } catch { /* no page to tell */ }
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(fill().then(() => self.skipWaiting(), async (e) => {
+// A page that starts has the older version's modules, and imports the features last: from this worker, once it is in
+// charge. The first load waits 3 s for the network at most before it draws the saved copy, so an update gives an open page
+// this long, counted from the start of the install. A page of v28 or later also reloads by itself (ui/offline.js).
+const START_MS = 10_000;
+
+async function install() {
+  const began = Date.now();
+  try {
+    await fill();
+  } catch (e) {
     await tellPages(e);
     throw e;
-  }));
-});
+  }
+  if (self.registration?.active) await new Promise((resolve) => { setTimeout(resolve, Math.max(0, began + START_MS - Date.now())); });
+  await self.skipWaiting();
+}
+
+self.addEventListener('install', (event) => event.waitUntil(install()));
 
 // From ui/offline.js, when offline use is on but nothing is saved: a browser may bring this worker back, without an
 // install, when the switch goes off and on again while a page is open.

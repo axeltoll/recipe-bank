@@ -17,6 +17,16 @@ Fixes from the review of 0.2.0, and what was added since.
 - **A recipe you just saved stays in the list.** With no network, a reload could show the older stored list without it.
   Now the recipe is put into that list, and the line says so: "Saved copy from 9 December, with 1 recipe saved since."
   A slow answer from before the save, arriving after a newer one, no longer takes the recipe off the screen.
+- **Imported recipes stay in the list too.** The same now holds for recipes from a pack when the network goes away right
+  after the import.
+- **After a save without a network, the page says what is true.** It said the recipe would show after a reload. The
+  recipe is there at once; only the rest of the list could not be refreshed.
+- **Pages open with their styles.** The buttons on Share, Household and other pages were small for a moment while the
+  page's styles were loading.
+- **The current section is in view.** On a phone, Share at the end of the header row was cut off, also on its own page.
+- **Scaling buttons stay in one row.** On a phone the last button could drop to a line of its own.
+- **An update no longer meets a page that is starting.** With offline use on, a new version waits a moment until an open
+  page has loaded, and saves every file as the server has it now, not an older one from the browser's own cache.
 - **An app update that does not fit says so.** With offline use on and the device out of storage, a line under the
   header asks to free some space and reload. It shows once per session and can be dismissed.
 - **The note above the ingredients stays true.** It said that amounts are exactly as the creator gave them, also after

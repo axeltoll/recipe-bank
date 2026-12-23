@@ -8,6 +8,7 @@ import {
   packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
 import { matchesText } from '../../lib/filter.mjs';
+import { FALLBACK } from '../../lib/saved-copy.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
 export { esc };
@@ -96,7 +97,7 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
  *   apiBase      prefix for API calls, default ''
  *   fetch        fetch implementation, default window.fetch
  *   readHash     open a #pack= link from location.hash on mount and on hashchange; default true
- *   onImported   called with the created ids after a successful import
+ *   onImported   called after a successful import with the created ids, and the recipes the server wrote
  *   explainDisabled  rb.explainDisabled(btn, reason): Import says why it is gray; without it, it is `disabled`
  *   copyButton   optional (button, text, said) => Promise<copied>, in the dashboard rb.copyButton: the Copy link
  *                button reports the copy itself, instead of the status line and the link field
@@ -192,6 +193,8 @@ export function mount(element, options = {}) {
     if (state.recipes) return state.recipes;
     const res = await fetchFn(api('recipes'));
     if (!res.ok) throw new Error(`recipes: HTTP ${res.status}`);
+    // The offline worker's empty stand-in (no network, no stored copy) is no answer: the bank is not empty.
+    if (res.headers?.has(FALLBACK)) throw new Error('recipes: no network and no saved copy');
     const body = await res.json();
     state.recipes = Array.isArray(body.recipes) ? body.recipes : [];
     return state.recipes;
@@ -359,14 +362,15 @@ export function mount(element, options = {}) {
     const created = Array.isArray(body.created) ? body.created.map(String) : [];
     const [message, kind] = importMessage(body);
     // What the server wrote: the chosen recipes it did not list as skipped, in pack order, as `created` is.
-    const notWritten = new Set((Array.isArray(body.skipped) ? body.skipped : []).map((s) => Number(s?.index)));
+    const notWritten = new Set((Array.isArray(body.skipped) ? body.skipped : []).map((s) => s?.index).filter(Number.isInteger));
     const written = plan.items.filter((i) => i.recipe && IMPORTABLE.has(i.status) && include.has(i.index) && !notWritten.has(i.index));
-    const imported = written.map((i, n) => ({ ...i.recipe, id: written.length === created.length ? created[n] : i.id }));
+    const imported = written.map((i, n) => ({ ...i.recipe, id: written.length === created.length ? created[n] : i.id }))
+      .filter((r) => created.includes(r.id));
     const previous = state.recipes;
     state.recipes = null; // reload so the plan shows the new recipes as already in the bank
     // The bank reload is not a DOM write: leaving #/packs must still pick up the new files.
     try {
-      options.onImported?.(created);
+      options.onImported?.(created, imported);
     } catch {
       // The page's own reload failing does not undo the import.
     }
@@ -374,6 +378,10 @@ export function mount(element, options = {}) {
     let bank;
     try {
       bank = await ensureRecipes();
+      // With the network gone since, the offline worker answers with the bank from before the import.
+      const known = new Set(bank.map((r) => r.id));
+      bank = [...bank, ...imported.filter((r) => !known.has(r.id))];
+      state.recipes = bank;
     } catch {
       // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new
       // and the share list offers it. With no bank loaded before, leave it unset so the next open asks again.

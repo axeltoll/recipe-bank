@@ -29,8 +29,12 @@
   padding: 8px 8px 8px var(--_gap); border-radius: var(--_ctl); background: var(--_inset);
 }
 .rbf-scale .rbf-label { margin-right: auto; color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); font-weight: 600; }
+/* The buttons stay together: with no room beside the label they move below it as one row. */
+.rbf-scale .rbf-set { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* With large text on a narrow phone the four factor buttons take two rows, and a long unit breaks (.rbf-unit). */
+.rbf-scale .rbf-set-wrap { flex-wrap: wrap; }
 .rbf-scale .rbf-target { min-width: 2.5ch; font: 650 var(--text-xl, 1.375rem) / 1 var(--font-display, Georgia, serif); text-align: center; font-variant-numeric: tabular-nums; }
-.rbf-scale .rbf-unit { color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); }
+.rbf-scale .rbf-unit { overflow-wrap: anywhere; color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); }
 
 .rbf-scale .rbf-btn {
   display: inline-flex; align-items: center; justify-content: center;

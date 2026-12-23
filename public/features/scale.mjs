@@ -79,14 +79,16 @@ export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT
     const target = serves.count * factor;
     control = `
       <span class="rbf-label">Makes</span>
+      <span class="rbf-set">
       <button type="button" class="rbf-btn rbf-step" data-step="-1" aria-label="Fewer"${target <= 1 ? ' disabled' : ''}>−</button>
       <output class="rbf-target" data-target aria-live="polite">${esc(formatFraction(target))}</output>
       <span class="rbf-unit">${esc(unitLabel(recipe.serves, serves.unit))}</span>
-      <button type="button" class="rbf-btn rbf-step" data-step="1" aria-label="More">+</button>`;
+      <button type="button" class="rbf-btn rbf-step" data-step="1" aria-label="More">+</button>
+      </span>`;
   } else {
     control = `
       <span class="rbf-label">Amounts</span>
-      ${factors.map((f) => `<button type="button" class="rbf-btn rbf-factor" data-factor="${f}" aria-pressed="${f === factor}">${esc(formatFactor(f))}</button>`).join('')}`;
+      <span class="rbf-set rbf-set-wrap">${factors.map((f) => `<button type="button" class="rbf-btn rbf-factor" data-factor="${f}" aria-pressed="${f === factor}">${esc(formatFactor(f))}</button>`).join('')}</span>`;
   }
   const note = factor === 1
     ? (serves ? 'Amounts as the creator gave them.' : 'Amounts as the creator gave them. This recipe doesn’t give a plain serving count, so scale it by a factor.')

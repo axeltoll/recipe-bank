@@ -280,6 +280,35 @@ test('the page does not wait for the font host: on a weak signal it would stay b
   assert.match(html, /<noscript><link href="https:\/\/fonts\.googleapis\.com[^>]* rel="stylesheet"><\/noscript>/);
 });
 
+test('the page links every feature stylesheet itself, after its first paint and before the app starts', async () => {
+  // Added only when a page opened, its buttons were small and its lines unstyled until the file was in.
+  const dir = join(ROOT, 'public', 'features');
+  const added = new Set();
+  for (const file of (await readdir(dir)).filter((f) => /\.m?js$/.test(f))) {
+    const text = await readFile(join(dir, file), 'utf8');
+    for (const m of text.matchAll(/new URL\(\s*'\.\/([^']+\.css)',\s*import\.meta\.url\s*\)/g)) added.add(m[1]);
+  }
+  assert.ok(added.size >= 9);
+  const linked = [...html.matchAll(/<link rel="stylesheet" href="\/features\/([^"]+)"[^>]*>/g)];
+  assert.deepEqual(linked.map((m) => m[1]).sort(), [...added].sort());
+  const main = html.indexOf('<main id="view"');
+  const app = html.indexOf('<script type="module" src="/app.js">');
+  // Home and a recipe draw with these; a slow file of another page must not hold them up.
+  const first = ['filters.css', 'today.css', 'scale.css'];
+  for (const m of linked) {
+    assert.ok(m.index > main && m.index < app, `${m[1]}: the loading page does not wait for it`);
+    if (first.includes(m[1])) assert.doesNotMatch(m[0], /media=/, `${m[1]}: the app waits for it`);
+    else assert.match(m[0], / media="print" onload="this\.media='all'">/, `${m[1]}: comes in the background`);
+  }
+  // The editor looks for its own mark before it adds the file.
+  assert.match(html, /href="\/features\/recipe-editor\.css" data-recipe-editor-css /);
+  // Another page opened first waits for its styles, but not for long.
+  assert.match(scripts.get('app.js'), /if \(hub\.route\(parseRoute\(location\.hash, hub\.routeNames\(\)\)\.name\)\) await stylesIn\(1000\);\s*booted = true;/);
+  // A stylesheet that failed is not asked for again by itself, so Try again asks with a fresh link.
+  assert.match(scripts.get('app.js'), /renderError\(\(\) => \{ renderLoading\(\); askStylesAgain\(\); boot\(\); \}\);/);
+  assert.match(scripts.get('app.js'), /if \(!link\.sheet\) link\.replaceWith\(link\.cloneNode\(\)\);/);
+});
+
 test('every element id the scripts and the stylesheet look up exists in the markup', () => {
   const defined = new Set([...`${html}\n${allJs}`.matchAll(/\bid="([a-z][a-z0-9-]*)"/g)].map((m) => m[1]));
   const fromJs = [...allJs.matchAll(/\$\(\s*['"`]#([a-z][a-z0-9-]*)/g)].map((m) => m[1]);

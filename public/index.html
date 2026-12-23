@@ -134,6 +134,18 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- The features' own styles (public/features/): the loading page above shows without them. The app starts once those
+       of Home and a recipe are in; the others come in the background, and a page of theirs that is opened first waits for
+       them a moment (stylesIn in app.js). The modules add their file only where it is missing. -->
+  <link rel="stylesheet" href="/features/filters.css">
+  <link rel="stylesheet" href="/features/today.css">
+  <link rel="stylesheet" href="/features/scale.css">
+  <link rel="stylesheet" href="/features/week-plan.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/features/shopping-list.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/features/household.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/features/budget.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/features/packs.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="/features/recipe-editor.css" data-recipe-editor-css media="print" onload="this.media='all'">
   <script type="module" src="/app.js"></script>
 </body>
 </html>

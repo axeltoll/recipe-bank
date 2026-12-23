@@ -324,6 +324,97 @@ test('a failed reload after a successful import keeps the confirmation and the b
   panel.destroy();
 });
 
+test('after an import the page gets the recipes as the server wrote them, and an older stored bank offers nothing twice', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  // The bank has another video under the id alpha, so the server writes alpha-2. The network is lost after the import:
+  // the worker answers with the bank it stored before.
+  const before = [makeRecipe('alpha', 9)];
+  const fetch = async (url) => ({
+    ok: true,
+    json: async () => (String(url).includes('/api/packs/import')
+      ? { created: ['alpha-2', 'beta'], skipped: [] }
+      : { recipes: before, invalid: [] }),
+  });
+  const calls = [];
+  const panel = mount(element, { recipes: before, static: false, fetch, readHash: false, onImported: (...args) => calls.push(args) });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][0], ['alpha-2', 'beta']);
+  assert.deepEqual(calls[0][1].map((r) => [r.id, r.video.id]), [
+    ['alpha-2', makeRecipe('alpha', 1).video.id], ['beta', makeRecipe('beta', 2).video.id]]);
+  assert.doesNotMatch(el('[data-el="plan"]').innerHTML, /data-status="(new|conflict)"/, 'nothing just imported is offered again');
+  panel.destroy();
+});
+
+/** Open `pack` in a mounted panel, press Import and wait for the end. */
+async function importPack(element, el, pack) {
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+}
+
+test('the offline worker\'s empty stand-in after an import does not empty the bank of the panel', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
+  const fetch = async (url) => (String(url).includes('/api/packs/import')
+    ? { ok: true, json: async () => ({ created: ['alpha'], skipped: [] }) }
+    : { ok: true, headers: new Headers({ 'x-rb-fallback': '1' }), json: async () => ({ recipes: [], invalid: [] }) });
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch, readHash: false });
+  await importPack(element, el, pack);
+  assert.equal(el('[data-el="import-status"]').textContent, 'Imported 1 recipe: alpha.');
+  const pick = el('[data-el="pick"]').innerHTML;
+  assert.match(pick, /data-pick="alpha"/);
+  assert.match(pick, /data-pick="beta"/, 'the recipes from before are still there to share');
+  panel.destroy();
+  // Opened without a network and without a stored copy: not "No recipes in the bank yet".
+  const fresh = fakePanel();
+  const opened = mount(fresh.element, { static: false, fetch, readHash: false });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(fresh.el('[data-el="pick"]').innerHTML, /Couldn’t load the recipes/);
+  opened.destroy();
+});
+
+test('only what the server lists as created joins the bank, and a skipped entry without a number skips nothing', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('gamma', 3)], { title: 't' }));
+  let created = ['alpha'];
+  let skipped = [];
+  const fetch = async (url) => ({ ok: true, json: async () => (String(url).includes('/api/packs/import') ? { created, skipped } : { recipes: [], invalid: [] }) });
+  const calls = [];
+  const options = { recipes: [], static: false, fetch, readHash: false, onImported: (...args) => calls.push(args[1].map((r) => r.id)) };
+  let panel = mount(element, options);
+  await importPack(element, el, pack);
+  assert.deepEqual(calls, [['alpha']]);
+  assert.doesNotMatch(el('[data-el="pick"]').innerHTML, /data-pick="gamma"/, 'the server did not write it');
+  panel.destroy();
+
+  created = ['alpha-2', 'gamma-2'];
+  skipped = [{ index: null, id: 'x', reason: 'y' }];
+  const second = fakePanel();
+  panel = mount(second.element, options);
+  await importPack(second.element, second.el, pack);
+  assert.deepEqual(calls[1], ['alpha-2', 'gamma-2']);
+  panel.destroy();
+});
+
 test('an import the server does not answer says how to start it, in the words of the Add dialog', async () => {
   const { element, el } = fakePanel();
   const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));

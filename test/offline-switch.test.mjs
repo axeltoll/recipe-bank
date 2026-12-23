@@ -317,7 +317,41 @@ test('a new worker waits with the reload while a kitchen timer runs: a reload wo
 
 test('setupOffline asks the kitchen timers before that reload', async () => {
   const source = await readFile(new URL('../public/ui/offline.js', import.meta.url), 'utf8');
-  assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
+  assert.match(source, /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning, starting \}\)/);
+});
+
+// A page that starts imports the feature modules last. With a new worker in charge by then, they would be the new
+// version's, beside the old app.js and lib/ files this page has already.
+test('a new worker taking over while the page is still starting reloads it at once, but never in a loop', () => {
+  const h = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  let starting = true;
+  const options = { ...h.options, starting: () => starting, busy: () => true };
+  reloadOnNewWorker(h.sw, options);
+  h.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(h.reloads.length, 1, 'no waiting for a route change, nor for a timer that is not drawn yet');
+
+  const again = controllerHarness({ scriptURL: `${ORIGIN}/sw.js` });
+  again.session.set('rb:sw-reloaded', h.session.get('rb:sw-reloaded'));
+  reloadOnNewWorker(again.sw, { ...again.options, starting: () => starting });
+  again.tick(2_000);
+  again.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(again.reloads.length, 0, 'another one within seconds');
+  starting = false;
+  again.tick(60_000);
+  again.navigate();
+  assert.equal(again.reloads.length, 1, 'it is made up for at a later route change');
+
+  const first = controllerHarness(null);
+  reloadOnNewWorker(first.sw, { ...first.options, starting: () => true });
+  first.take({ scriptURL: `${ORIGIN}/sw.js` });
+  assert.equal(first.reloads.length, 0, 'the first worker of a page changes no module');
+});
+
+test('the dashboard is starting until its features are in', async () => {
+  const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /setupOffline\(\{ starting: \(\) => !featuresIn \}\);/);
+  assert.match(app, /await installFeatures\(\);\s*featuresIn = true;/);
+  assert.equal(app.match(/featuresIn = true/g).length, 1);
 });
 
 test('a change made in another tab shows here too: switch, note, and what a failed change goes back to', async () => {

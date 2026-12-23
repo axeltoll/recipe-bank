@@ -1,7 +1,7 @@
 // Recipe Bank dashboard: boot, data loading, the hash router and the API handed to feature modules.
 // Views live in ui/, logic that needs no DOM in /lib/ (filtering: /lib/filter.mjs through /lib/catalog.mjs).
 // Contracts: docs/design/DESIGN.md and MOUNT-POINTS.md. Feature modules are listed in features/index.js.
-import { parseRoute } from '/lib/nav.mjs';
+import { parseRoute, rowScroll } from '/lib/nav.mjs';
 import { sortRecipes, brokenReason } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
@@ -21,6 +21,7 @@ import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
 let featuresInstalled = false;
+let featuresIn = false; // all of them imported: from here on a new worker changes no module of this page
 let current = { name: null };
 let homeScroll = 0;
 // When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
@@ -152,13 +153,18 @@ async function load({ first = false } = {}) {
   }, () => { /* still no signal: the line stays */ });
 }
 
-/** After the server confirmed a save: the recipe is in the list at once, and stays there until a newer live answer. */
-function confirmSaved(recipe) {
-  const [saved] = saves.confirm(recipe);
-  if (!saved) return;
-  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== saved.id), saved]);
-  state.invalid = state.invalid.filter((x) => x.file !== `${saved.id}.json`);
-  finishQueued([saved.video]);
+/**
+ * After the server confirmed a save (one recipe) or an import (a list): the recipes are in the list at once, and stay
+ * there until a newer live answer.
+ */
+function confirmSaved(recipes) {
+  const saved = saves.confirm(recipes);
+  if (!saved.length) return;
+  const ids = new Set(saved.map((r) => r.id));
+  const files = new Set(saved.map((r) => `${r.id}.json`));
+  state.recipes = sortRecipes([...state.recipes.filter((r) => !ids.has(r.id)), ...saved]);
+  state.invalid = state.invalid.filter((x) => !files.has(x.file));
+  finishQueued(saved.map((r) => r.video));
   renderStats();
   renderBroken();
 }
@@ -174,7 +180,26 @@ function renderNav(activeName) {
       .map((i) => `<a href="${esc(i.href)}"${i.name === active ? ' aria-current="page"' : ''}>${esc(i.label)}</a>`)
       .join('')
     : '';
+  showCurrentSection();
 }
+
+/** On a phone the sections are a row that scrolls sideways: bring one of them into view. */
+function showInRow(link) {
+  const nav = $('#nav');
+  const row = nav.getBoundingClientRect();
+  const { left, right } = link.getBoundingClientRect();
+  nav.scrollLeft = rowScroll({ left: left - row.left, right: right - row.left }, nav.clientWidth, nav.scrollLeft);
+}
+function showCurrentSection() {
+  const link = $('#nav [aria-current]');
+  if (link) showInRow(link);
+}
+// The names change width with the web font. Once the reader has touched the row, only a change of section moves it.
+let rowMoved = false;
+for (const type of ['pointerdown', 'wheel', 'focusin']) $('#nav').addEventListener(type, () => { rowMoved = true; }, { passive: true });
+document.fonts?.addEventListener?.('loadingdone', () => { if (!rowMoved) showCurrentSection(); });
+// By keyboard only: a row that moves between press and release would lose the tap.
+$('#nav').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) showInRow(e.target); });
 
 /** What a view that threw shows instead, so the route never stays on the previous view. */
 function renderFailed(next, e) {
@@ -313,11 +338,25 @@ async function installFeatures() {
 }
 
 // ---------- boot ----------
+/** Resolves when the features' stylesheets that index.html links are in, or after `ms`. */
+function stylesIn(ms) {
+  const waiting = $$('link[href^="/features/"]').filter((link) => !link.sheet);
+  const settled = waiting.map((link) => new Promise((resolve) => {
+    for (const type of ['load', 'error']) link.addEventListener(type, resolve, { once: true });
+  }));
+  return Promise.race([Promise.all(settled), new Promise((resolve) => { setTimeout(resolve, ms); })]);
+}
+
+/** A stylesheet that failed to load is not asked for again by itself, and its link stays: a fresh link asks. */
+function askStylesAgain() {
+  for (const link of $$('link[href^="/features/"]')) if (!link.sheet) link.replaceWith(link.cloneNode());
+}
+
 async function boot() {
   try {
     await load({ first: !booted && !featuresInstalled && loads === 0 });
   } catch {
-    renderError(() => { renderLoading(); boot(); });
+    renderError(() => { renderLoading(); askStylesAgain(); boot(); });
     return;
   }
   renderStats();
@@ -325,8 +364,11 @@ async function boot() {
     featuresInstalled = true;
     restoreFilters();
     await installFeatures();
+    featuresIn = true;
   }
   restoreTimers(); // the saved kitchen timers, now that the recipes are known
+  // A feature's page opened first: not a moment without its styles, and never long without the page.
+  if (hub.route(parseRoute(location.hash, hub.routeNames()).name)) await stylesIn(1000);
   booted = true;
   emit('ready', { rb });
   route();
@@ -334,7 +376,7 @@ async function boot() {
 
 setupTheme();
 setupAdd({ rerender: () => booted && route(), reload });
-setupOffline();
+setupOffline({ starting: () => !featuresIn });
 $('#skip').addEventListener('click', (e) => {
   e.preventDefault();
   view.focus();
