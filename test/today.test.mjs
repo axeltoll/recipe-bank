@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dayOf, hasSteps, pickToday } from '../lib/today.mjs';
+import * as todayLib from '../lib/today.mjs'; // msUntilMidnight, read through the namespace so the other tests run without it
 import { DAYS } from '../lib/plan.mjs';
 
 globalThis.document = {
@@ -137,6 +138,83 @@ test('mount follows the storage event of another tab', () => {
   } finally {
     delete globalThis.window;
   }
+});
+
+const HOUR = 3_600_000;
+
+test('msUntilMidnight: the time to the next local midnight, on a 24, 23 and 25 hour day', (t) => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/Stockholm'; // clocks go forward on 29 March 2026 and back on 25 October 2026
+  t.after(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
+  const { msUntilMidnight } = todayLib;
+  assert.equal(typeof msUntilMidnight, 'function');
+  assert.equal(msUntilMidnight(new Date(2026, 11, 9, 0, 0)), 24 * HOUR, 'at midnight itself: the next one, a day on');
+  assert.equal(msUntilMidnight(new Date(2026, 11, 9, 23, 0)), HOUR);
+  assert.equal(msUntilMidnight(new Date(2026, 11, 9, 23, 59, 59, 500)), 500);
+  assert.equal(msUntilMidnight(new Date(2026, 2, 29, 0, 0)), 23 * HOUR, 'spring forward: a 23 hour day');
+  assert.equal(msUntilMidnight(new Date(2026, 2, 29, 1, 30)), 21.5 * HOUR, 'before the change');
+  assert.equal(msUntilMidnight(new Date(2026, 2, 29, 12, 0)), 12 * HOUR, 'after the change');
+  assert.equal(msUntilMidnight(new Date(2026, 9, 25, 0, 0)), 25 * HOUR, 'fall back: a 25 hour day');
+  assert.equal(msUntilMidnight(new Date(2026, 9, 25, 12, 0)), 12 * HOUR);
+  for (const at of [new Date(2026, 2, 29, 0, 0), new Date(2026, 9, 25, 0, 0), new Date(2026, 11, 13, 22, 15)]) {
+    const next = new Date(at.getTime() + msUntilMidnight(at));
+    assert.equal(next.getHours(), 0, String(at));
+    assert.equal(next.getMinutes(), 0, String(at));
+    assert.notEqual(dayOf(next), dayOf(at), String(at));
+  }
+  assert.ok(Number.isNaN(msUntilMidnight(new Date(NaN))), 'a broken date gives no time');
+});
+
+/** Timers that only run when the test says so. */
+function fakeTimers() {
+  const timers = new Map();
+  let last = 0;
+  return {
+    timers,
+    setTimer: (fn, ms) => { timers.set(++last, { fn, ms }); return last; },
+    clearTimer: (id) => { timers.delete(id); },
+    fire() {
+      const [[id, { fn }]] = timers;
+      timers.delete(id);
+      fn();
+    },
+    only: () => { assert.equal(timers.size, 1, 'one timer, never a polling interval'); return [...timers.values()][0].ms; },
+  };
+}
+
+test('mount redraws at the next local midnight, and when the page comes back on a later day', () => {
+  const { el, storage, put } = stand();
+  const clock = fakeTimers();
+  let now = new Date(2026, 11, 9, 23, 0); // Wednesday, 23:00
+  el.ownerDocument.visibilityState = 'visible';
+  put(plan({ recipe: 'a', day: 'wed' }, { recipe: 'b', day: 'thu' }, { recipe: 'c', day: 'sat' }));
+  const card = mount(el, { recipes: bank, storage, css: false, now: () => now, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  assert.match(el.innerHTML, /Title a/);
+  assert.equal(clock.only(), HOUR, 'set for midnight');
+
+  now = new Date(2026, 11, 10, 0, 0);
+  clock.fire();
+  assert.match(el.innerHTML, /Title b/, 'Thursday after midnight');
+  assert.equal(clock.only(), 24 * HOUR, 'set again for the next midnight');
+
+  // A phone asleep through Friday's midnight: the page comes back on Saturday before the timer has run.
+  now = new Date(2026, 11, 12, 7, 30);
+  el.ownerDocument.visibilityState = 'hidden';
+  el.ownerDocument.listeners.visibilitychange({});
+  assert.match(el.innerHTML, /Title b/, 'a hidden page is not redrawn');
+  el.ownerDocument.visibilityState = 'visible';
+  el.ownerDocument.listeners.visibilitychange({});
+  assert.match(el.innerHTML, /Title c/, 'Saturday when it is seen again');
+  assert.equal(clock.only(), 16.5 * HOUR, 'set again from the new time');
+
+  // Back on the same day: the card is not drawn again (a focused button inside it keeps its focus).
+  el.innerHTML = 'kept';
+  el.ownerDocument.listeners.visibilitychange({});
+  assert.equal(el.innerHTML, 'kept');
+
+  card.destroy();
+  assert.equal(clock.timers.size, 0, 'unmount clears the timer');
+  assert.deepEqual(Object.keys(el.ownerDocument.listeners), []);
 });
 
 test('the installer mounts on Home only, and Start cooking opens the recipe page and then its cook mode', () => {

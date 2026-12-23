@@ -58,12 +58,12 @@
   border: 1px solid var(--_accent); border-radius: var(--_ctl);
   background: var(--_accent); color: var(--_on-accent); font: inherit; font-weight: 600; cursor: pointer;
 }
-.rb-budget-shops button, .rb-budget details button { border-color: var(--_border); background: var(--_surface); color: var(--_text); }
+.rb-budget-shops button, .rb-budget details button, .rb-budget .rb-damaged button { border-color: var(--_border); background: var(--_surface); color: var(--_text); }
 .rb-budget-shops button { flex-shrink: 0; margin: 0; color: var(--_danger); }
 .rb-budget :focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
 @media (hover: hover) {
   .rb-budget button:hover { background: var(--_accent-strong); border-color: var(--_accent-strong); }
-  .rb-budget-shops button:hover, .rb-budget details button:hover { background: var(--_inset); border-color: var(--_border); }
+  .rb-budget-shops button:hover, .rb-budget details button:hover, .rb-budget .rb-damaged button:hover { background: var(--_inset); border-color: var(--_border); }
 }
 /* Status and errors: the same two patterns in every feature module. */
 .rb-budget .rb-feature-status { margin-top: 0; color: var(--_muted); font-size: var(--text-sm, 0.875rem); }

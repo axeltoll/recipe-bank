@@ -1,16 +1,18 @@
 import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, validateProfile, servingsPerMeal, describeProfile } from '../../lib/household.mjs';
-import { esc, selected, field, numberField, decimalField, storageFor, readStored, writeStored, emit, renderNotice,
-  refuseField, allowResubmit, keepTyped } from './shared.mjs';
+import { esc, selected, field, numberField, decimalField, storageFor, openRecord, emit, renderNotice, renderDamaged,
+  startAgain, refuseField, allowResubmit, keepTyped, sayStatus, DAMAGED_NOTICE, UNKEPT_NOTICE } from './shared.mjs';
 
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
+const NEWER = 'Another tab had saved a newer household. It is shown now; make your change again.';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
 
-export function renderHousehold(profile, { message = 'Anonymous. Saved only on this device.', errors = [] } = {}) {
+/** `damaged`: the saved text when it could not be read, shown with its Start again button. */
+export function renderHousehold(profile, { message = 'Anonymous. Saved only on this device.', errors = [], damaged = null } = {}) {
   const p = normalizeProfile(profile);
   return `<section class="rb-household" aria-label="Household profile">
     <h2>Household profile</h2>
     <p>No names or accounts. Set the people you usually cook for.</p>
-    ${renderNotice(message, errors)}
+    ${renderNotice(message, errors)}${renderDamaged([{ key: HOUSEHOLD_KEY, what: 'household', text: damaged }])}
     <form data-rb-form="household">
       <fieldset><legend>People</legend><div class="rb-household-grid">
       ${Object.entries(AGE_GROUPS).map(([key, labels]) => `<label>${esc(labels[1])}
@@ -46,12 +48,31 @@ export function profileFromForm(form) {
 }
 export function mount(element, options = {}) {
   const storage = storageFor(options);
-  const stored = readStored(storage, HOUSEHOLD_KEY, defaultProfile());
+  const record = openRecord(storage, HOUSEHOLD_KEY);
+  const stored = record.read(defaultProfile());
   let profile = normalizeProfile(options.profile ?? stored.value);
-  let available = stored.available;
+  let available = stored.state === 'ok';
+  let pending = false; // a profile saved here is not in storage
+  // Saved text that cannot be read is kept as it is: Save never writes over it until the reader starts again.
+  const damaged = () => record.store.damaged(HOUSEHOLD_KEY);
+  const note = (message) => message ?? (damaged() !== null ? DAMAGED_NOTICE
+    : available ? 'Anonymous. Saved only on this device when you press Save.' : UNKEPT_NOTICE);
   const render = (errors = [], message) => {
-    element.innerHTML = renderHousehold(profile, { errors,
-      message: message ?? (available ? 'Anonymous. Saved only on this device when you press Save.' : 'Storage unavailable or unreadable. Changes work for this visit only.') });
+    element.innerHTML = renderHousehold(profile, { errors, message: note(message), damaged: damaged() });
+  };
+  /** Store the profile and give the words about it. A record another tab saved unseen by this one is loaded instead. */
+  const save = () => {
+    const result = record.write(profile);
+    if (result === 'newer') profile = normalizeProfile(record.read(null).value);
+    available = result === 'saved' || result === 'newer';
+    pending = !available;
+    return note(result === 'newer' ? NEWER : available ? 'Household saved on this device.' : undefined);
+  };
+  // The redraw replaced the form: keep keyboard focus on its Save button, and say what became of the save.
+  const redrawn = (said) => {
+    render([], said);
+    element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();
+    sayStatus(element, said);
   };
   const submit = (event) => {
     if (event.target.dataset.rbForm !== 'household') return;
@@ -68,28 +89,37 @@ export function mount(element, options = {}) {
       return;
     }
     profile = normalizeProfile(next);
-    available = writeStored(storage, HOUSEHOLD_KEY, profile);
-    render([], available ? 'Household saved on this device.' : undefined);
-    // The redraw replaced the form: keep keyboard focus on its Save button.
-    element.querySelector('[data-rb-form="household"] button[type="submit"]')?.focus();
+    redrawn(save());
     emit(element, 'recipe-bank:household-change', { profile: normalizeProfile(profile), servingsPerMeal: servingsPerMeal(profile) });
   };
+  const click = (event) => {
+    if (event.target.closest?.('[data-rb-restart]')?.dataset.rbRestart !== HOUSEHOLD_KEY) return;
+    if (!startAgain(record.store, HOUSEHOLD_KEY, 'household', options.confirm)) return;
+    if (pending) { redrawn(save()); return; } // what was entered since the page opened is saved now
+    const now = record.read(null);
+    available = now.state === 'ok';
+    if (now.value) profile = normalizeProfile(now.value); // another tab started again first
+    redrawn(note(now.value ? undefined : 'Started again. Nothing is saved yet.'));
+  };
   // Another tab saved the household: show it here too, or the next Save in this tab would put the old one back.
-  // Not while this tab cannot save, nor over a profile the page passed in.
+  // Not over a profile this tab could not save, nor over one the page passed in.
   const otherTab = (event) => {
-    if (event.key !== HOUSEHOLD_KEY || !available || options.profile) return;
-    const now = readStored(storage, HOUSEHOLD_KEY, null).value;
-    if (!now) return;
-    profile = normalizeProfile(now);
+    if (event.key !== HOUSEHOLD_KEY || pending) return;
+    const now = record.read(null);
+    if (!now.value || options.profile) return;
+    available = true;
+    profile = normalizeProfile(now.value);
     keepTyped(element, render);
   };
   globalThis.addEventListener?.('storage', otherTab);
   element.addEventListener('submit', submit);
+  element.addEventListener('click', click);
   element.addEventListener('input', allowResubmit);
   render();
   return { destroy() {
     globalThis.removeEventListener?.('storage', otherTab);
     element.removeEventListener('submit', submit);
+    element.removeEventListener('click', click);
     element.removeEventListener('input', allowResubmit);
     element.innerHTML = '';
   } };

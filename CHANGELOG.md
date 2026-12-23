@@ -134,6 +134,19 @@ Fixes from the review of 0.2.0.
   Saving works on a disk without hard links (exFAT, a phone's storage), and for a web page whose host name has an
   underscore.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
+- **Saved data that cannot be read.** A household, budget, week plan, pantry, set of ticks or "your number" whose saved
+  text is cut off is no longer replaced by the next change. The page shows the text, so it can be copied, and a "Start
+  again" button that asks first. The notice says that unsaved changes last until you leave the page. A budget or
+  household that another tab saved after a failed save here is shown, not replaced.
+- **Household and budget, spoken.** Save, Add shop, Remove and Import say what became of the change, and focus stays on
+  the button. A CSV with no shops in it says so.
+- **Scaling and times.** A written mixed number ("1-1/2 cups"), a spoken one ("1 and a half cups"), a size of one piece
+  ("2-inch piece", also with "(5 cm)" behind it) and a range with fractions scale correctly or stay as written, and so
+  does a range that runs downwards; a timer reads "1-1/2 hours" as 90
+  minutes.
+- **Recipe editor.** What the server refuses is listed as problems with a button to each field. A file that was deleted
+  or renamed meanwhile, changed elsewhere, or left failing the check by another writer is never replaced without
+  asking. Videos whose analysis failed are not counted as waiting in the queue, and the Today card moves on at midnight.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step
   lists, which fields are optional, and which rules only the JSON Schema checks.

@@ -88,19 +88,25 @@ form stays.
 ## Data
 
 - **Reads**: `GET /api/recipes` (unless `recipes` is passed) for ids, video keys and ingredient keys, and again just
-  before a `PUT`: when the recipe on disk is no longer the one that was opened (saved in another tab, analyzed again),
+  before a `PUT`: when the recipe on disk is no longer the one that was opened (saved in another tab, analyzed again, or left
+  failing the check by another writer),
   nothing is written, the status line says so, and a second **Save** replaces it. Nothing else is fetched; the
   embedded video player loads only when the user opens "Watch the video while you write" and stays open while rows
   are added, moved or removed.
 - **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that
   recipe is already on disk (a retry after a failed queue write: nothing is written, the queue entry is removed);
   `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` or, after it, the JSON Schema finds problems, `409 { error,
-  recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The editor shows server problems in its
-  problem list and links to the existing recipe on a 409. The form keeps what was typed on every error, and what is
+  recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The JSON Schema's problems read
+  `schema: <path>: <message>`. The editor shows server problems in plain words: the first three on the status line,
+  then how many more, and all of them in its problem list. On a 409 it links to the existing recipe. A `404` on PUT
+  means the file was deleted or renamed after the form opened: the status line says so and moves the focus to
+  **Download JSON**; nothing re-creates the file by itself. The form keeps what was typed on every error, and what is
   typed while a save is under way stays as an unsaved change.
 - **Never invents amounts.** A blank amount is saved as `amount: null, basis: "unstated"` ("amount not given"); the
   basis picker resets to "amount not given" when an amount is cleared, and an amount typed while the basis says
   "amount not given" is a problem to fix, as is the vague filler "some".
+- **Nutrition** is only written when something is typed in it. A panel opened with **Add nutrition** and left blank
+  is no nutrition: it is not a problem to fix and not an unsaved change.
 - **Live problems** come from `checkDraft` (the contract plus form checks: duplicate id or video, amount/basis
   mismatch, unreadable times, non-numeric nutrition). Each problem is shown in plain words by `describeProblem` (`lib/draft.mjs`): what to do in the form, never a contract path or "must be". Each problem is a button that focuses its field. Saving is
   refused while any are left.

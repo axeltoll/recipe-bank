@@ -73,6 +73,8 @@ irreversible high-cost action (nothing is paid, published or deployed from the a
 | 11 | Frosted glass | Skip | — | No full-bleed photos or video behind controls; the player is an embedded frame and the sticky bars sit over text |
 
 The editor's "Discard your changes?" and "Leave without saving?" confirms stay: unsaved edits cannot be brought back.
+**Start again**, beside a saved record that cannot be read, asks the same way: it deletes text that no Undo could show
+as anything but damaged.
 
 ## 3. Shared pieces
 

@@ -10,7 +10,7 @@ import {
   DAYS, DAY_LABELS, ANY_DAY_LABEL, emptyPlan, normalizePlan, addToPlan, removeFromPlan, moveInPlan, planByDay,
   undoPlanChange,
 } from '../../lib/plan.mjs';
-import { esc, makeStore, ensureStylesheet, emit, renderNotice } from './shared.mjs';
+import { esc, makeStore, ensureStylesheet, emit, renderNotice, renderDamaged, startAgain, sayStatus } from './shared.mjs';
 
 export const PLAN_KEY = 'rb:week-plan';
 export const PLAN_EVENT = 'rb:plan-change';
@@ -22,9 +22,9 @@ export function readPlan({ key = PLAN_KEY, storage, recipes } = {}) {
   return normalizePlan(raw, recipes ? recipes.map((r) => r.id) : null);
 }
 
-/** Store the plan; returns false when storage is unavailable. */
+/** Store the plan; returns false when storage is unavailable, or holds a plan that cannot be read (it is kept). */
 export function writePlan(plan, { key = PLAN_KEY, storage } = {}) {
-  return makeStore(storage).set(key, normalizePlan(plan));
+  return makeStore(storage, { keepDamaged: true }).set(key, normalizePlan(plan));
 }
 
 /**
@@ -46,9 +46,10 @@ const dayOptions = (selected) =>
 
 /**
  * The week plan as HTML. Pure: used by mount() and by the tests.
- * `href(recipe)` makes the link for a planned recipe.
+ * `href(recipe)` makes the link for a planned recipe. `damaged` is what renderDamaged() shows of a stored plan that
+ * cannot be read.
  */
-export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURIComponent(r.id)}`, showEmptyDays = false, title = 'Week plan', notice = '' } = {}) {
+export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURIComponent(r.id)}`, showEmptyDays = false, title = 'Week plan', notice = '', damaged = [] } = {}) {
   const byId = new Map((recipes ?? []).map((r) => [r.id, r]));
   const p = normalizePlan(plan, [...byId.keys()]);
   const byDay = planByDay(p);
@@ -82,7 +83,7 @@ export function renderWeekPlan(plan, recipes, { href = (r) => `#/r/${encodeURICo
         <p class="rbf-muted" data-count>${count === 0 ? 'Nothing planned yet' : `${count} ${count === 1 ? 'meal' : 'meals'} planned`}</p>
         ${count ? '<button type="button" class="rbf-btn rbf-btn-quiet" data-clear>Clear week</button>' : ''}
       </header>
-      ${notice ? renderNotice(notice) : ''}
+      ${notice ? renderNotice(notice) : ''}${renderDamaged(damaged)}
       <form class="rbf-add" data-add>
         <label><span>Recipe</span>
           <select name="recipe" required>
@@ -103,7 +104,8 @@ const live = new Set(); // the mounted week plans: an undo can come after the on
  * Mount the week plan into `el`.
  * options: recipes (required), plan (initial; default: the stored plan), storageKey, storage,
  *          persist (default true), href, showEmptyDays, title, css (default true), onChange(plan),
- *          undoToast(label, { undo }) (offers Undo after Remove and Clear week; without it there is none).
+ *          undoToast(label, { undo }) (offers Undo after Remove and Clear week; without it there is none),
+ *          confirm(words) (asks before Start again deletes a stored plan that cannot be read; default: the browser's).
  * Returns { getPlan, setPlan, add, update, destroy }.
  */
 export function mount(el, options = {}) {
@@ -115,7 +117,8 @@ export function mount(el, options = {}) {
   let plan = normalizePlan(opts.plan ?? readPlan({ key: opts.storageKey, storage: opts.storage }));
 
   const render = (notice = '') => {
-    el.innerHTML = renderWeekPlan(plan, recipes, { ...opts, notice });
+    const damaged = opts.persist ? [{ key: opts.storageKey, what: 'week plan', text: makeStore(opts.storage).damaged(opts.storageKey) }] : [];
+    el.innerHTML = renderWeekPlan(plan, recipes, { ...opts, notice, damaged });
   };
   // A change that storage did not keep is not applied: the plan on screen, the event and the
   // stored plan stay the same, and a notice says why.
@@ -126,6 +129,7 @@ export function mount(el, options = {}) {
     if (opts.persist && !writePlan(candidate, { key: opts.storageKey, storage: opts.storage })) {
       render(UNSAVED_NOTICE);
       refocus?.(false);
+      sayStatus(el, UNSAVED_NOTICE); // the line came with the redraw: read out only once its words change
       return false;
     }
     plan = candidate;
@@ -183,6 +187,12 @@ export function mount(el, options = {}) {
     }
     if (e.target.closest('[data-clear]') && plan.items.length) {
       if (commit(emptyPlan(), (saved) => (saved ? focusAdd() : focusClear()))) offerUndo('Week cleared', before);
+      return;
+    }
+    if (e.target.closest('[data-rb-restart]') && startAgain(makeStore(opts.storage), opts.storageKey, 'week plan', opts.confirm)) {
+      if (!opts.plan) plan = readPlan({ key: opts.storageKey, storage: opts.storage });
+      render();
+      focusAdd();
     }
   };
   const onChange = (e) => {

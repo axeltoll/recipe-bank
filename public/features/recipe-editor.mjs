@@ -17,7 +17,8 @@
 
 import {
   emptyDraft, draftFromRecipe, recipeFromDraft, checkDraft, slugify, parseTimestamp, formatRecipe,
-  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, draftVideo, BASES, STATUSES,
+  emptyIngredient, emptyStep, emptyComponent, problemField, describeProblem, serverProblemsLine, draftVideo, BASES,
+  STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
 import { esc } from './shared.mjs';
@@ -210,7 +211,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
           <h4 id="${uid}-c${c}">Part ${c + 1}${comp.name.trim() ? `: ${esc(comp.name)}` : ''}</h4>
           ${tools('component', c, c, n, label)}
         </div>
-        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part ${c + 1} name" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
+        ${field('Part name', input(`components.${c}.name`, comp.name, `aria-label="Part name, part ${c + 1}" placeholder="e.g. Chicken, Pan sauce, To serve"`))}
         <h5>Ingredients</h5>
         <ol class="re-list">${comp.ingredients.map((x, i) => ingredientView(x, c, i, comp.ingredients.length)).join('')}</ol>
         <button type="button" class="re-btn re-quiet re-add" data-action="add-ingredient" data-c="${c}">Add an ingredient</button>
@@ -436,7 +437,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     const v = draftVideo(draft);
     const src = v && embedUrl(v, { start, autoplay });
     box.innerHTML = src
-      ? `<iframe src="${esc(src)}" title="Recipe video" loading="lazy"
+      ? `<iframe src="${esc(src)}" title="${esc(`Video: ${draft.title.trim() || 'the recipe you are writing up'}`)}" loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
       : `<p class="re-hint">${v ? 'This link can\'t be embedded.' : 'Add a supported video link first.'}</p>`;
@@ -679,12 +680,17 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     setStatus(n ? `Downloaded ${a.download}. It still has ${n} problem${n === 1 ? '' : 's'}: npm run validate will list them.` : `Downloaded ${a.download}.`);
   }
 
-  /** The recipe as it is on disk right now, written like `baseline`; null when the server does not list it. */
+  /**
+   * The recipe as it is on disk right now: `now` is it written like `baseline`, or, for a file that fails the check (the
+   * server lists it under `invalid`), what is wrong with it. Null when the server does not list it.
+   */
   async function onDisk(id) {
     const res = await fetch('/api/recipes', { signal: aborter.signal });
     const j = await res.json().catch(() => ({}));
     const now = j.recipes?.find((x) => x.id === id);
-    return now ? formatRecipe(recipeFromDraft(draftFromRecipe(now))) : null;
+    if (now) return { now: formatRecipe(recipeFromDraft(draftFromRecipe(now))) };
+    const broken = j.invalid?.find((x) => x.file === `${id}.json`);
+    return broken ? { now: JSON.stringify(broken), broken: true } : null;
   }
 
   async function save() {
@@ -703,10 +709,14 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
     try {
       if (!created) {
         // A PUT replaces the whole file: another tab's save, or a new analysis, must not disappear silently.
-        const now = await onDisk(draft.original.id);
+        const { now, broken } = await onDisk(draft.original.id) ?? {};
         if (destroyed) return;
         if (now && now !== baseline && now !== formatRecipe(r) && now !== replaces) {
           replaces = now;
+          if (broken) {
+            setStatus(`The file recipes/${draft.original.id}.json was changed somewhere else since you opened it and no longer passes the check, so nothing was saved. Save again to replace it with yours.`);
+            return;
+          }
           setStatus(`This recipe was changed somewhere else since you opened it, so nothing was saved. Save again to replace that version with yours, or <a href="#/r/${encodeURIComponent(draft.original.id)}" target="_blank" rel="noopener">see it in a new tab</a>.`, true);
           return;
         }
@@ -729,6 +739,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         editing = true;
         idAuto = false;
         replaces = null;
+        serverProblems = [];
         baseline = formatRecipe(recipeFromDraft(onFile));
         bank.ids.add(saved.id);
         bank.videos.set(videoKey(saved.video), saved.id);
@@ -747,9 +758,15 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
         return;
       }
       if (res.status === 400 && Array.isArray(j.problems)) {
-        serverProblems = j.problems;
-        setStatus(j.error ?? 'The server found problems.');
+        serverProblems = j.problems.map(String);
+        // As text: a problem can quote the recipe. The full list is below, each one a button to its field.
+        setStatus(serverProblemsLine(serverProblems, draft, r));
         $('.re-problems').focus();
+      } else if (res.status === 404 && !created) {
+        // The file was deleted or renamed since the form opened. Writing it again is the reader's call, not a POST
+        // made behind their back: Download JSON keeps the work.
+        setStatus(`Not saved: the file recipes/${draft.original.id}.json is gone. It was deleted or renamed after you opened it. Use Download JSON to keep your work.`);
+        $('[data-action="download"]').focus();
       } else if (res.status === 409 && j.recipeId) {
         setStatus(`${esc(j.error ?? 'Already in the bank.')} <a href="#/r/${encodeURIComponent(j.recipeId)}">Open ${esc(j.recipeId)}</a>`, true);
       } else {

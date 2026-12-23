@@ -23,7 +23,7 @@ import {
   shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, ticksOf, pruneTicks,
   SPARE_MEALS, mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
-import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, field, keepFocusedField } from './shared.mjs';
+import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, renderDamaged, startAgain, field, keepFocusedField } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
 import {
@@ -36,7 +36,7 @@ import { normalizeProfile } from '../../lib/household.mjs'; // purchase option
 export const CHECKED_KEY = 'rb:shopping-ticks';
 // The bare list of ticked keys kept before ticks went by meal. It says nothing about meals, so it is removed once.
 export const LEGACY_CHECKED_KEY = 'rb:shopping-checked';
-export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last for this visit only.';
+export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last until you leave this page.';
 
 const BASIS_LABEL = {
   'on-screen': 'shown on screen',
@@ -46,7 +46,7 @@ const BASIS_LABEL = {
 };
 
 /** The list as HTML. Pure: used by mount() and by the tests. `checked` is a Set of ingredient keys. */
-export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '' } = {}) {
+export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '', damaged = [] } = {}) {
   if (!list.recipes.length) return ''; // nothing planned: no empty list box
   const done = list.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
   return `
@@ -59,7 +59,7 @@ export function renderShoppingList(list, checked = new Set(), { title = 'Shoppin
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
         </div>
       </header>
-      ${renderNotice(notice)}
+      ${renderNotice(notice)}${renderDamaged(damaged)}
       <p class="rbf-for">For ${list.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}`).join(', ')}</p>
       <p class="rbf-note">Amounts are as each creator gave them, listed per recipe and never added up. <i>Amount not given</i> means the video didn't say.</p>
       ${list.groups.map((g) => `
@@ -107,9 +107,9 @@ export function readPantry({ key = PANTRY_KEY, storage } = {}) {
   return raw == null ? [...DEFAULT_PANTRY] : normalizePantry(raw);
 }
 
-/** Store the pantry; returns false when storage is unavailable. */
+/** Store the pantry; returns false when storage is unavailable, or holds a pantry that cannot be read (it is kept). */
 export function writePantry(pantry, { key = PANTRY_KEY, storage } = {}) {
-  return makeStore(storage).set(key, normalizePantry(pantry));
+  return makeStore(storage, { keepDamaged: true }).set(key, normalizePantry(pantry));
 }
 
 // Your number: how many adult portions a recipe feeds, for a recipe whose `serves` gives no plain number.
@@ -125,9 +125,9 @@ export function readEstimates({ key = ESTIMATES_KEY, storage } = {}) {
   return normalizeEstimates(makeStore(storage).get(key, null));
 }
 
-/** Store the numbers; returns false when storage is unavailable. */
+/** Store the numbers; returns false when storage is unavailable, or holds numbers that cannot be read (they are kept). */
 export function writeEstimates(estimates, { key = ESTIMATES_KEY, storage } = {}) {
-  return makeStore(storage).set(key, normalizeEstimates(estimates));
+  return makeStore(storage, { keepDamaged: true }).set(key, normalizeEstimates(estimates));
 }
 
 /**
@@ -202,18 +202,19 @@ function renderPantry(pantry, leftOut, open) {
 /**
  * The purchase list (lib/purchase.mjs purchaseList()) as HTML. Pure: used by mount() and the tests.
  * `checked` is a Set of keys; options: title, href, pantry (the pantry list, shows the editor), pantryOpen, notice,
+ * damaged (stored texts that cannot be read, for renderDamaged),
  * servesForm ({ recipes, error }: shows the "how many adult portions" question under Meals; see renderEstimates).
  */
 export function renderPurchaseList(purchase, checked = new Set(), {
   title = 'Shopping list for your household', href = (id) => `#/r/${encodeURIComponent(id)}`, pantry = null, pantryOpen = false, notice = '',
-  servesForm = null,
+  damaged = [], servesForm = null,
 } = {}) {
   const pantryHtml = renderPantry(pantry, purchase.leftOut, pantryOpen);
   if (!purchase.recipes.length) {
     // Nothing planned: no empty list. The household line and the pantry stay, they are settings.
     return `
     <section class="rbf rbf-shop rbf-purchase" aria-label="${esc(title)}">
-      ${renderNotice(notice)}
+      ${renderNotice(notice)}${renderDamaged(damaged)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
       ${pantryHtml}
     </section>`;
@@ -231,7 +232,7 @@ export function renderPurchaseList(purchase, checked = new Set(), {
           <button type="button" class="rbf-btn rbf-btn-quiet" data-untick${done ? '' : ' hidden'}>Untick all</button>
         </div>
       </header>
-      ${renderNotice(notice)}
+      ${renderNotice(notice)}${renderDamaged(damaged)}
       <p class="rbf-for rbf-household">${esc(householdLine(purchase))}</p>
       <p class="rbf-for">Meals: ${purchase.recipes.map((r) => `<a href="${esc(href(r.id))}">${esc(r.title)}</a>${r.times > 1 ? ` <span class="rbf-times">×${r.times}</span>` : ''}${r.estimate ? ` <span class="rbf-feeds">${esc(feedsLabel(r.servesCount))}</span>` : ''}`).join(', ')}</p>
       ${servesForm ? renderEstimates(purchase, servesForm) : ''}
@@ -279,6 +280,7 @@ const seenMeals = new Set();
  *          planKey, checkedKey, storage, persist (default true), title, href, css (default true),
  *          copyChecked (default false: ticked items are left out of the copied text);
  *          undoToast(label, { undo }) (offers Undo after Untick all and the pantry's × and Reset);
+ *          confirm(words) (asks before Start again deletes stored text that cannot be read; default: the browser's);
  *          copyButton (optional `(button, text, said) => Promise<copied>`, in the dashboard rb.copyButton: the button
  *          reports the copy and shows the text when the clipboard is blocked, instead of this module).
  *          Purchase option: household (default false: show purchase amounts for the
@@ -296,7 +298,7 @@ export function mount(el, options = {}) {
     ...options,
   };
   if (opts.css) ensureStylesheet(new URL('./shopping-list.css', import.meta.url).href);
-  const store = makeStore(opts.storage);
+  const store = makeStore(opts.storage, { keepDamaged: true });
   const follow = !opts.plan;
   let recipes = opts.recipes ?? [];
   let plan = normalizePlan(opts.plan ?? readPlan({ key: opts.planKey, storage: opts.storage }));
@@ -321,6 +323,12 @@ export function mount(el, options = {}) {
     if (line) line.textContent = now;
   };
 
+  // What is stored but cannot be read, of what is on the page. It is kept until the reader starts again.
+  const damaged = () => (!opts.persist ? [] : [
+    { key: opts.checkedKey, what: 'ticks' },
+    ...(opts.household ? [{ key: opts.pantryKey, what: 'pantry' }, { key: opts.estimatesKey, what: 'numbers' }] : []),
+  ].map((r) => ({ ...r, text: store.damaged(r.key) })).filter((r) => r.text !== null));
+
   // ---- purchase option: state is only read when opts.household is on ----
   let followHousehold = !options.profile; // a profile passed in (at mount or through update) is kept
   let purchase = null;
@@ -339,7 +347,7 @@ export function mount(el, options = {}) {
   const renderPurchase = () => {
     loadPurchaseState();
     purchase = purchaseList(plan, recipes, profile, { pantry, servesOverride: estimates });
-    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
+    el.innerHTML = renderPurchaseList(purchase, checked, { ...opts, notice, damaged: damaged(), pantry, pantryOpen, servesForm: { recipes, error: estimateError } });
     // A redraw (another tab, the household) leaves the error at its field, but only the first draw is an alert.
     if (estimateError) estimateError = purchase.recipes.some((r) => r.id === estimateError.id && needsServesEstimate(r)) ? { ...estimateError, told: true } : null;
   };
@@ -370,7 +378,7 @@ export function mount(el, options = {}) {
     list = shoppingListForPlan(plan, recipes);
     if (opts.household) return renderPurchase(); // purchase option
     purchase = null; // purchase option
-    el.innerHTML = renderShoppingList(list, checked, { ...opts, notice });
+    el.innerHTML = renderShoppingList(list, checked, { ...opts, notice, damaged: damaged() });
   }, sent);
   const sending = (keep, fn) => {
     sent = keep;
@@ -416,6 +424,14 @@ export function mount(el, options = {}) {
     : shoppingListText(list, { checked: opts.copyChecked ? null : checked }));
   const pantryChips = () => [...el.querySelectorAll('[data-pantry-remove]')];
   const focusOn = (sel) => el.querySelector(sel)?.focus();
+  // The first of these that is on the page, else the list's heading or the list itself: the focus never gets lost.
+  const landOn = (...sels) => {
+    const target = sels.map((sel) => el.querySelector(sel)).find(Boolean);
+    if (target) return target.focus();
+    const list = el.querySelector('h2') ?? el.querySelector('.rbf');
+    list?.setAttribute('tabindex', '-1');
+    list?.focus();
+  };
   // purchase option: the Save button, field or Forget button of one recipe's number (`what`: save, input, forget)
   const focusServes = (what, id) => {
     const name = `serves${what[0].toUpperCase()}${what.slice(1)}`;
@@ -432,8 +448,7 @@ export function mount(el, options = {}) {
       // Untick all is hidden when what came back shows nothing ticked (the plan changed meanwhile).
       const untick = el.querySelector('[data-untick]');
       if (untick && !untick.hidden) untick.focus();
-      else if (el.querySelector('input[data-key]')) focusOn('input[data-key]');
-      else { const h = el.querySelector('h2'); h?.setAttribute('tabindex', '-1'); h?.focus(); }
+      else landOn('input[data-key]');
     },
     undoPantry(before, after, key) { // purchase option
       loadPurchaseState();
@@ -537,6 +552,23 @@ export function mount(el, options = {}) {
   };
   // ---- end undo ----
 
+  // Start again: what was changed on this page and not kept is stored now; else what is stored is read again.
+  const restart = (key) => {
+    const record = damaged().find((r) => r.key === key);
+    if (record && !startAgain(store, key, record.what, opts.confirm)) return;
+    if (key === opts.checkedKey) {
+      if (record && lost.has('ticks')) saveTicks(); else { ticks = storedTicks(); tell('ticks', true); }
+      render();
+      landOn('input[data-key]', '.rbf-pantry-edit summary');
+    } else if (key === opts.pantryKey) { // purchase option
+      if (record && lost.has('pantry')) setPantry(pantry); else { pantry = null; tell('pantry', true); render(); }
+      landOn('.rbf-pantry-edit summary');
+    } else if (key === opts.estimatesKey) { // purchase option
+      if (record && lost.has('estimates')) setEstimates(estimates); else { estimates = null; tell('estimates', true); render(); }
+      landOn('[data-serves-save]', 'input[data-key]', '.rbf-pantry-edit summary');
+    }
+  };
+
   const onClick = async (e) => {
     if (e.target.closest('[data-untick]')) {
       // Only the meals on this list: another tab's meal, or a cleared week whose Undo is open, keeps its ticks.
@@ -578,6 +610,11 @@ export function mount(el, options = {}) {
       return;
     }
     // ---- end purchase option ----
+    const again = e.target.closest('[data-rb-restart]');
+    if (again) {
+      restart(again.dataset.rbRestart);
+      return;
+    }
     const copyBtn = e.target.closest('[data-copy]');
     if (copyBtn) {
       const text = textNow(); // purchase option
