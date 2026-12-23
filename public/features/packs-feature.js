@@ -58,7 +58,7 @@ export function install(rb) {
         explainDisabled: rb.explainDisabled,
         onImported: (ids) => {
           if (!ids.length) return;
-          rb.reload().catch(() => rb.toast('Imported, but the list could not be reloaded'));
+          rb.reload().catch(() => rb.toast('Imported, but the list could not be reloaded. Reload the page to see them.'));
         },
       });
       if (pending) {

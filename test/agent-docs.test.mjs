@@ -60,7 +60,9 @@ test('the skill file has the frontmatter the Agent Skills format asks for', asyn
 
 test('the documented commands list every ingredient key and find the recipe of a video', { skip: process.platform === 'win32' }, async () => {
   const doc = await read('agent', 'RECIPE-AGENT.md');
-  const sh = (command) => execFileSync('sh', ['-c', command], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
+  // LC_ALL=C: the glob, grep and sort -u in the documented commands work the same on every machine (test/helpers/clean-env.mjs).
+  const sh = (command) => execFileSync('sh', ['-c', command], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } })
+    .trim().split('\n');
   const files = (await readdir(join(ROOT, 'recipes'))).filter((f) => f.endsWith('.json'));
   const recipes = await Promise.all(files.map(async (f) => JSON.parse(await read('recipes', f))));
 

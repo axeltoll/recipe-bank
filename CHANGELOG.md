@@ -5,7 +5,7 @@ was put together.
 
 ## Unreleased
 
-Fixes from the review of 0.2.0.
+Fixes from the review of 0.2.0, and what was added since.
 
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
@@ -13,7 +13,33 @@ Fixes from the review of 0.2.0.
   redrawn under the reader's hands. The worker stamps what it stores with `x-rb-saved`. Saving and reloading still wait
   for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
   printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
-  offered as newer recipes, so Show cannot empty the list.
+  offered as newer recipes, so Show cannot empty the list. A video added or removed while the first answer is still
+  under way stays added or removed when Show is pressed, and is no reason to offer newer recipes. A video added on the
+  page also stays when an older saved copy is drawn later.
+- **Today on Home.** When the week plan has a meal for today (else one for any day), Home starts with a Today card
+  that names it, with Start cooking. No dead ends: the header shows the queue count only when something is queued, the
+  week plan draws no empty days and no empty shopping list, the budget summary appears once there is something to
+  show, and the editor's list of things to fix uses plain words.
+- **Amounts for your household.** With a household profile set up, a switch above the shopping list on the Plan page
+  shows how much to buy for everyone at the table: amounts are scaled and added up where the units match, amounts
+  given only in words stay as words and are flagged, and the pantry (salt, black pepper and cooking oil unless you
+  change it) is left out.
+- **Recipe editor on a tablet.** No sideways scrolling, also with the browser's text set larger;
+  `npm run device-check` measures it.
+- **Serving scaling.** More amount shapes from real recipes scale: a number with thousands commas, a pack size with a
+  bracket after it, a measure beside an "each", whole garlic bulbs. The gray − says what the recipe makes ("Already
+  at 1 large batch").
+- **Offline copy.** The worker refreshes the saved app files only while the server ships its own version, so a weak
+  signal during an update can no longer leave a new module beside an old one it imports, also when a slow file arrives
+  after the update went live. It stores each answer under
+  its path without the query string, so a shared link such as `/?fbclid=…` cannot shadow later copies of `/`, and a
+  full cache no longer turns a file the network sent into a failed request. The editor no longer takes the worker's
+  saved copy for the recipe on disk when it checks for another tab's save. With neither network nor saved copy, the
+  first load shows "Couldn't load the recipes" with Try again instead of an empty bank, and a later reload keeps what is
+  on screen under the saved-copy line, also when the worker's stored copy is older than what the page last read live.
+  A switch-on that fails on a storage error, or online on a device short of storage, says so. The worker also
+  keeps the manifest's maskable icon, and `test/sw.test.mjs` checks what `index.html` links to and the manifest's
+  icons against its file list.
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.
@@ -89,6 +115,10 @@ Fixes from the review of 0.2.0.
 - **Search word forms.** "eggs", "lemons", "buns" and "scallions" find the singular and the other way round, and a few pairs
   mean the same (yogurt and yoghurt, cilantro and coriander, scallion and spring onion, chili and chilli, ground beef
   and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
+- **Add video.** With "It's a web page" ticked, a link that starts with `http://` is answered with "A web page link has
+  to start with https://" instead of the advice to tick the box.
+- **No answer from the server.** The recipe editor and the packs page now say "Start it with npm start, then try again",
+  as the Add dialog does.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may

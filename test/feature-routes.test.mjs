@@ -172,7 +172,7 @@ test('editor: leaving with unsaved changes asks; Cancel puts the same editor bac
   h.go('#/edit/alpha');
   const ed = h.editors[1];
   const editorPage = h.root.firstElementChild;
-  assert.notEqual(editorPage, page);
+  assert.notEqual(editorPage.page, page.page, 'a new editor page');
   ed.dirty = true;
 
   // A header link while there are changes: the reader says Cancel.
@@ -184,7 +184,7 @@ test('editor: leaving with unsaved changes asks; Cancel puts the same editor bac
   assert.deepEqual(h.rb.navigated, ['#/edit/alpha'], 'and the route goes back to the editor');
   h.go('#/edit/alpha'); // the hash change that navigate() causes
   assert.equal(h.editors.length, 2, 'no new editor');
-  assert.deepEqual(h.root.children, [editorPage], 'the same editor page is back');
+  assert.deepEqual(h.root.children.map((c) => c.page), [editorPage.page], 'the same editor page is back');
   assert.equal(h.confirms.length, 1, 'coming back does not ask again');
 
   // Another editor route asks too.
@@ -193,7 +193,7 @@ test('editor: leaving with unsaved changes asks; Cancel puts the same editor bac
   assert.equal(h.editors.length, 2);
   assert.equal(h.rb.navigated.at(-1), '#/edit/alpha');
   h.go('#/edit/alpha');
-  assert.deepEqual(h.root.children, [editorPage]);
+  assert.deepEqual(h.root.children.map((c) => c.page), [editorPage.page]);
 
   // Closing the tab: beforeunload asks while there are changes.
   const unload = { prevented: false, returnValue: undefined, preventDefault() { this.prevented = true; } };

@@ -21,6 +21,7 @@ import {
   STATUSES,
 } from '../../lib/draft.mjs';
 import { videoKey, embedUrl, PLATFORMS } from '../../lib/video.mjs';
+import { STAMP, FALLBACK } from '../../lib/saved-copy.mjs';
 import { esc } from './shared.mjs';
 
 const STATIC = typeof document !== 'undefined' && document.documentElement.dataset.static === '1';
@@ -682,10 +683,13 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
 
   /**
    * The recipe as it is on disk right now: `now` is it written like `baseline`, or, for a file that fails the check (the
-   * server lists it under `invalid`), what is wrong with it. Null when the server does not list it.
+   * server lists it under `invalid`), what is wrong with it. Null when the server does not list it. Throws when the
+   * answer is the offline worker's stored copy (x-rb-saved) or its empty stand-in (x-rb-fallback): neither says what is
+   * on disk, and a copy from before another tab's save would let the PUT replace that save unseen.
    */
   async function onDisk(id) {
     const res = await fetch('/api/recipes', { signal: aborter.signal });
+    if (res.headers?.has(STAMP) || res.headers?.has(FALLBACK)) throw new Error('no answer from the server');
     const j = await res.json().catch(() => ({}));
     const now = j.recipes?.find((x) => x.id === id);
     if (now) return { now: formatRecipe(recipeFromDraft(draftFromRecipe(now))) };
@@ -774,7 +778,7 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
       }
     } catch (e) {
       if (destroyed || e.name === 'AbortError') return;
-      setStatus('The Recipe Bank server is not reachable. Is `npm start` running?');
+      setStatus('The Recipe Bank server is not answering. Start it with npm start, then try again.');
     } finally {
       saving = false;
       if (!destroyed) refresh();

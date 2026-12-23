@@ -20,7 +20,7 @@ test('CLI queue validation requires the declared platform and matching IDs', asy
     const messages = [];
     const error = t.mock.method(console, 'error', (...args) => messages.push(args.join(' ')));
     try {
-      const url = pathToFileURL(join(fixture.dir, 'scripts/validate.mjs'));
+      const url = pathToFileURL(join(fixture.code, 'scripts/validate.mjs'));
       url.searchParams.set('run', ++run);
       await import(url.href);
       return { status: 0, output: messages.join('\n') };

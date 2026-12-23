@@ -275,7 +275,7 @@ async function requestWake() {
     wakeWanted = false;
     const current = $('#cook-wake-on');
     if (current) current.checked = false;
-    sayWake("Couldn't keep the screen on. Battery saver may be blocking it.");
+    sayWake("Couldn't keep the screen on. Battery saver may be blocking it: turn it off, or set a longer screen timeout.");
   }
 }
 

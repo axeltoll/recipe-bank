@@ -59,7 +59,8 @@ test('renderPlan: import button state and the static-copy note', () => {
   assert.match(renderPlan(plan, { include: new Set([0]), canImport: true, busy: true }), /disabled>Importing…/);
   const staticHtml = renderPlan(plan, { include: new Set([0, 1]), canImport: false });
   assert.ok(!staticHtml.includes('data-act="import"'));
-  assert.match(staticHtml, /scripts\/pack\.mjs import &lt;file&gt; --write/);
+  assert.ok(staticHtml.includes('<p class="pk-note">This online copy can’t save recipes. To import them, open the pack in a Recipe Bank on a computer of your own.</p>'), staticHtml);
+  assert.doesNotMatch(staticHtml, /npm start|scripts\/pack\.mjs/, 'no commands for a visitor to the online copy');
 });
 
 test('renderPlan shows wrapper errors escaped', () => {
@@ -320,6 +321,26 @@ test('a failed reload after a successful import keeps the confirmation and the b
   assert.match(plan, /same video as <a href="#\/r\/alpha">alpha<\/a>/);
   assert.match(plan, /same video as <a href="#\/r\/beta">beta<\/a>/, 'the bank from before the import is kept');
   assert.match(plan, /data-act="import" disabled/);
+  panel.destroy();
+});
+
+test('an import the server does not answer says how to start it, in the words of the Add dialog', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));
+  const panel = mount(element, { recipes: [makeRecipe('beta', 2)], static: false, fetch: async () => { throw new TypeError('Failed to fetch'); }, readHash: false });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+  const status = el('[data-el="import-status"]');
+  assert.equal(status.textContent, 'The Recipe Bank server is not answering. Start it with npm start, then try again.');
+  assert.equal(status.dataset.kind, 'error');
   panel.destroy();
 });
 

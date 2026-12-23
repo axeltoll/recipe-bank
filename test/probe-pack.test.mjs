@@ -1,6 +1,6 @@
 // Probes of recipe packs (lib/pack.mjs and POST /api/packs/import): export → file/link → import round
 // trips over the whole bank, hostile packs (deep nesting, prototype keys, bidi titles, huge inputs,
-// unsafe links), id conflicts and import through the API. Real bugs are marked `todo`.
+// unsafe links), id conflicts and import through the API.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -44,6 +44,7 @@ test('the whole bank exported as a file and imported into an empty bank gives th
   assert.deepEqual(plan.counts, { new: RECIPES.length, conflict: 0, duplicate: 0, invalid: 0 });
   const { files, skipped } = applyImport(plan);
   assert.equal(skipped.length, 0);
+  assert.deepEqual(files.map((f) => f.id).sort(), RECIPES.map((r) => r.id).sort(), 'one file for every recipe');
   for (const f of files) assert.equal(f.contents, canonical(f.id), f.id);
 });
 

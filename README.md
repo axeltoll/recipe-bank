@@ -14,6 +14,7 @@ Me, first: I save a lot of cooking videos and could never find the one I wanted,
 
 - **Filter by ingredient.** Pick ingredients and switch between *Has all* and *Has any*, or search by dish or creator ("eggs" finds egg, "cilantro" finds coriander). *Without* hides recipes with pork, nuts or whatever you're out of (it goes by the ingredient list, so it is not an allergy check); tag chips and a minimum protein / maximum calories filter cover recipes that state their macros.
 - **Cook from the video.** Each recipe embeds the original video where the platform allows it. Most steps have a timestamp (a "play from here" button on YouTube), and you can tick off ingredients as you go.
+- **Today.** When the week plan has a meal for today, Home starts with it and a Start cooking button.
 - **Cook mode.** One step at a time in large type, laid out for a phone in one hand: ingredients, the video and Back / Next sit at the bottom, the screen is kept awake where the browser allows it (with a switch to turn that off), and a step that states a duration gets a kitchen timer.
 - **Serving scaling.** Scale plain numbers and units (fractions, ranges, decimals); amounts given in words stay as they are, and every scaled amount is marked. With a household profile, one button scales a recipe to your household.
 - **Week plan and one shopping list.** Add recipes to the days of the week and get one list, merged by ingredient and grouped by aisle. Each recipe's amount stays in the creator's words; nothing is added up or guessed. You can still copy a single recipe's list, or print it.
@@ -62,6 +63,7 @@ npm run site:data  # regenerates site/data/showcase.js from the showcased recipe
 npm run site:sync  # rewrites the website's generated parts after editing site/data/features.json or site.json
 npm run site:check # every website page in a headless browser at five widths, both themes (report in .smoke/site/)
 npm run site:stage # copies the website into dist-site/ for upload (site/README.md, "What a deploy needs")
+npm run deploy     # builds dist/ and publishes it to Cloudflare Pages with wrangler; needs your own Cloudflare account and project
 ```
 
 Recipe packs are described in [public/features/PACKS.md](public/features/PACKS.md), the editor in [public/features/EDITOR.md](public/features/EDITOR.md).
@@ -106,7 +108,7 @@ Use the coding agent you already have to turn a supported video link into a cred
 |---|---|
 | `recipes/<id>.json` | One file per recipe. The format is documented in [CLAUDE.md](CLAUDE.md), enforced by `lib/recipe.mjs` and described in full by `schema/recipe.schema.json`. |
 | `data/queue.json` | Videos waiting for analysis. |
-| `lib/` | Shared by the server, the scripts and the browser: video-URL parsing (`video.mjs`), the recipe contract (`recipe.mjs`), migrations (`migrate.mjs`), filters (`filter.mjs`), dashboard queries (`catalog.mjs`), week plan and shopping list (`plan.mjs`), serving scaling (`scale.mjs`), household and budget (`household.mjs`, `budget.mjs`), purchase amounts and pantry (`purchase.mjs`), price snapshots with no live shop (`prices.mjs`), the editor's drafts (`draft.mjs`), recipe packs (`pack.mjs`). |
+| `lib/` | Shared by the server, the scripts and the browser: video-URL parsing (`video.mjs`), the recipe contract (`recipe.mjs`), migrations (`migrate.mjs`), filters (`filter.mjs`), dashboard queries (`catalog.mjs`), week plan and shopping list (`plan.mjs`), serving scaling (`scale.mjs`), household and budget (`household.mjs`, `budget.mjs`), purchase amounts and pantry (`purchase.mjs`), price snapshots with no live shop (`prices.mjs`), the editor's drafts (`draft.mjs`), recipe packs (`pack.mjs`), Home's Today card (`today.mjs`), the timing of Copied and Undo (`press.mjs`), the saved copy on a weak signal (`saved-copy.mjs`), word forms for search and the shopping list (`words.mjs`), kitchen timers that survive a reload (`timers.mjs`). |
 | `server.mjs` | Static files plus the JSON API: recipes (read, create, replace), the queue, pack import. |
 | `public/` | The dashboard: `app.js` (boot and router), views in `ui/`. |
 | `public/features/` | Self-contained feature modules and the small installers that put them in the dashboard. |

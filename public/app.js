@@ -5,7 +5,7 @@ import { parseRoute } from '/lib/nav.mjs';
 import { sortRecipes } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
-  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers,
+  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers, readQueue,
 } from './ui/core.js';
 import { renderHome, refresh, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
@@ -16,28 +16,44 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, withAdded, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
 let featuresInstalled = false;
 let current = { name: null };
 let homeScroll = 0;
+// When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
+let liveAt = { recipes: null, queue: null };
 
 // ---------- data ----------
-async function fetchData() {
+async function fetchData({ strict = false } = {}) {
+  const askedAt = Date.now();
   const [r, q] = await Promise.all([fetch(apiPath('recipes')), fetch(apiPath('queue'))]);
   if (!r.ok || !q.ok) throw new Error('API unavailable');
+  // `strict`, until the page has drawn its recipes once: the worker's empty stand-in (no network, no saved copy) is a
+  // failed load, so the page shows its load error rather than an empty bank.
+  if (strict) refuseStandIn(r.headers);
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
   // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
-  return { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, ...answerMarks(r.headers, q.headers) };
+  return {
+    recipes: rj.recipes,
+    invalid: rj.invalid ?? [],
+    queue: (await q.json()).queue,
+    ...answerMarks(r.headers, q.headers),
+    standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
+    stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
+    askedAt,
+  };
 }
 
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
-  state.queue = data.queue;
+  liveAt = nextLiveAt(data, liveAt);
+  // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
+  if ('queue' in data) readQueue(data.queue, liveAt.queue);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
 }
 
@@ -48,7 +64,10 @@ async function readSaved() {
   if (!r || !q) return null;
   const rj = await r.json();
   return {
-    value: { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue },
+    value: {
+      recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue,
+      stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
+    },
     at: r.headers.get(STAMP) ?? r.headers.get('date'),
   };
 }
@@ -56,7 +75,8 @@ async function readSaved() {
 /** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
 const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt) : hideSavedCopy());
 
-let loads = 0; // a reload() that finishes cancels the offer of a saved copy's newer answer
+let loads = 0; // a reload() makes a first answer that is still under way too old to offer
+let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
 
 /**
  * Read recipes and queue. Only `first` (the first load of the page, boot) races the saved copy: after 3 s without an
@@ -65,13 +85,22 @@ let loads = 0; // a reload() that finishes cancels the offer of a saved copy's n
  */
 async function load({ first = false } = {}) {
   const mine = ++loads;
+  // A reload follows a save or an import, which the answer on offer does not have: it is taken back, also when the
+  // reload then fails.
+  withdrawOffer();
+  withdrawOffer = () => {};
+  const ask = () => fetchData({ strict: !booted });
   if (!first) {
-    const data = await fetchData();
+    const fresh = await ask();
+    // After boot, a part that is the worker's empty stand-in, or a stored copy older than what is on screen, keeps
+    // what is on screen, under the saved-copy line (never an empty bank, never rolled back). Before boot, a recipes
+    // stand-in has already failed the load (strict).
+    const data = booted ? keepOnScreen(fresh, state, liveAt) : fresh;
     apply(data);
     showLine(data.savedAt);
     return;
   }
-  const { value, copy, later } = await firstAnswer({ ask: fetchData, saved: readSaved });
+  const { value, copy, later } = await firstAnswer({ ask, saved: readSaved });
   apply(value);
   if (!copy) {
     showLine(value.savedAt);
@@ -80,9 +109,19 @@ async function load({ first = false } = {}) {
   showSavedCopy(copy.at);
   later.then((fresh) => {
     if (mine !== loads) return;
-    const action = lateAction(fresh, value);
-    if (action === 'hide') hideSavedCopy();
-    else if (action === 'offer') offerNewer(() => { apply(fresh); renderStats(); route(); });
+    const action = lateAction(fresh, value, state.queue);
+    if (action === 'hide') {
+      liveAt = nextLiveAt(fresh, liveAt); // the same content, now known to be live
+      hideSavedCopy();
+    }
+    if (action !== 'offer') return;
+    withdrawOffer = () => showSavedCopy(copy.at);
+    offerNewer(() => {
+      apply(withAdded(fresh, value.queue, state.queue));
+      withdrawOffer = () => {};
+      renderStats();
+      route();
+    });
   }, () => { /* still no signal: the line stays */ });
 }
 

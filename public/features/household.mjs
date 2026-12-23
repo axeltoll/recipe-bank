@@ -2,6 +2,8 @@ import { AGE_GROUPS, DEFAULT_PORTION_FACTORS, defaultProfile, normalizeProfile, 
 import { esc, selected, field, numberField, decimalField, storageFor, openRecord, emit, renderNotice, renderDamaged,
   startAgain, refuseField, allowResubmit, keepTyped, sayStatus, DAMAGED_NOTICE, UNKEPT_NOTICE } from './shared.mjs';
 
+import { sayProfileProblem, formatServings } from '../../lib/household.mjs';
+
 export const HOUSEHOLD_KEY = 'recipe-bank:household';
 const NEWER = 'Another tab had saved a newer household. It is shown now; make your change again.';
 const factorLabel = (group, key) => (group === 'age' ? AGE_GROUPS[key][1] : key);
@@ -31,7 +33,7 @@ export function renderHousehold(profile, { message = 'Anonymous. Saved only on t
             <input name="factor.${esc(group)}.${esc(key)}" type="text" inputmode="decimal" required value="${esc(value)}"></label>`).join('')}
           </div></fieldset>`).join('')}
       </details>
-      <p><strong>${esc(describeProfile(p))}</strong><br>${esc(servingsPerMeal(p).toFixed(1))} adult-equivalent servings per meal (estimate).</p>
+      <p><strong>${esc(describeProfile(p))}</strong><br>${esc(formatServings(servingsPerMeal(p), 'adult-equivalent serving'))} per meal (estimate).</p>
       <button type="submit">Save household</button>
     </form>
   </section>`;
@@ -81,9 +83,9 @@ export function mount(element, options = {}) {
     const errors = validateProfile(next);
     if (errors.length) {
       // Keep the form values so they can be corrected; render errors without replacing inputs.
-      const said = errors.map((e) => e.replace(/^portionFactors\.(age|size)\.(\w+)/, (_, group, key) => factorLabel(group, key)));
+      const said = errors.map(sayProfileProblem);
       const status = element.querySelector('.rb-feature-status');
-      status.textContent = said.join('; '); status.setAttribute('role', 'alert');
+      status.textContent = said.join(' '); status.setAttribute('role', 'alert');
       const at = errors.findIndex((e) => e.startsWith('portionFactors.'));
       if (at !== -1) refuseField(event.target.elements.namedItem(errors[at].split(' ')[0].replace('portionFactors', 'factor')), said[at]);
       return;

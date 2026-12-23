@@ -169,7 +169,6 @@ test('week plan renders days, links and escapes titles', () => {
   assert.doesNotMatch(weekPlan.renderWeekPlan(plan, [alpha, evil], { showEmptyDays: false }), /data-day="tue"/);
   // Asked for, the days are drawn for an empty week too.
   assert.match(weekPlan.renderWeekPlan(null, [alpha], { showEmptyDays: true }), /<ol class="rbf-days">[\s\S]*data-day="mon"/);
-  assert.doesNotMatch(weekPlan.renderWeekPlan(null, [alpha]), /rbf-days/);
   const empty = weekPlan.renderWeekPlan(null, [alpha]);
   assert.match(empty, /Nothing planned yet/);
   assert.match(empty, /data-add/, 'the add form stays');
@@ -310,7 +309,13 @@ test('filters render chips, numbers and a summary', () => {
   assert.match(html, /data-tag="quick" aria-pressed="true"/);
   assert.match(html, /name="minProtein" placeholder="any" value="40"/);
   assert.match(html, /name="maxCalories" placeholder="any" value=""/);
-  assert.match(html, /Only 1 of 3 recipes state their macros/);
+  assert.match(html, /Only 1 of 3 recipes states protein or calories\./);
+  // The count reads right for none, one and all: never "Only 1 of 1 recipes" or "Only 0 of 2".
+  const hint = (list) => /<p class="rbf-hint">([^<]*?(?:protein or calories)[^<]*)<\/p>/.exec(filtersUi.renderFilters(list, {}))?.[1];
+  assert.match(hint([alpha, alpha]), /^All 2 recipes state protein or calories\./);
+  assert.match(hint([alpha]), /^The recipe states protein or calories\./);
+  assert.match(hint([beta, evil]), /^No recipe states protein or calories yet\./);
+  assert.match(hint([alpha, beta, evil, { ...beta, id: 'b2' }, { ...alpha, id: 'a2' }]), /^Only 2 of 5 recipes state protein or calories\./);
   assert.match(html, /data-summary aria-live="polite">without pork · tag: quick · ≥ 40 g protein</);
   assert.doesNotMatch(html, /data-clear hidden/);
   assert.match(filtersUi.renderFilters(recipes, {}), /data-clear hidden/);

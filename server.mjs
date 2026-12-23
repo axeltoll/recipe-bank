@@ -371,7 +371,7 @@ export function createHandler({
       const existing = recipes.find((r) => keys.has(videoKey(r.video)));
       if (existing) return json(res, 409, { error: 'Already in the bank.', recipeId: existing.id });
       const queue = await loadQueue(dirs.queueFile);
-      if (queue.some((q) => keys.has(videoKey(q.video)))) return json(res, 409, { error: 'Already waiting for analysis.' });
+      if (queue.some((q) => keys.has(videoKey(q.video)))) return json(res, 409, { error: 'Already in the queue.' });
       const entry = {
         id: randomUUID(),
         video,

@@ -14,7 +14,7 @@ test('the editor module exports mount, emits its events and imports only shared 
   const imports = [...src.matchAll(/^(?:import .*|\}) from '([^']+)'/gm)].map((m) => m[1]);
   // One helper module for every feature module (public/features/shared.mjs), plus lib/. Relative paths, like the
   // other feature modules, so the module also imports in Node (test/feature-installers.test.mjs).
-  assert.deepEqual(imports.sort(), ['../../lib/draft.mjs', '../../lib/video.mjs', './shared.mjs']);
+  assert.deepEqual(imports.sort(), ['../../lib/draft.mjs', '../../lib/saved-copy.mjs', '../../lib/video.mjs', './shared.mjs']);
   assert.doesNotMatch(src, /localStorage|sessionStorage/);
   assert.doesNotMatch(src, /the creator held details back/i);
 });

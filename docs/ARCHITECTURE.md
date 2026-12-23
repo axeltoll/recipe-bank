@@ -13,16 +13,20 @@ lib/            pure ES modules, no DOM and no fs: shared by server, scripts, br
   recipe.mjs           the contract: validateRecipe, SCHEMA_VERSION
   migrate.mjs          contract migrations         json-schema.mjs   subset JSON Schema validator
   filter.mjs           every recipe filter          catalog.mjs       dashboard queries (delegates filtering)
-  words.mjs            search word forms: singular form, phrases that mean the same (used by filter.mjs)
+  words.mjs            search word forms: singular form, phrases that mean the same (filter, plan, purchase)
   plan.mjs  scale.mjs  household.mjs  budget.mjs  draft.mjs  pack.mjs   feature logic
   purchase.mjs         purchase amounts and pantry  prices.mjs        price snapshots, no live shop
   format.mjs  nav.mjs  hub.mjs                       dashboard helpers, router maths, feature registry
+  press.mjs            Copied, gray with a reason, Undo: the timing   today.mjs   Home's Today card
+  saved-copy.mjs       the saved copy: first load on a weak signal, what a reload keeps on screen
+  timers.mjs           kitchen timers that survive a reload: stored list, ends, two tabs
         │
 server.mjs      node:http: static public/ and /lib/, JSON API (createApp)
 scripts/        validate, build-static, migrate, pack, queue, capture, doctor, smoke, device-check, site
 public/         the dashboard
   app.js               boot, data load, hash router, the rb API
-  ui/*.js              views: home, recipe, queue, cook, add dialog, theme, offline, states
+  ui/*.js              views: home, recipe, queue, cook, add dialog, theme, offline, states, press (buttons),
+                       saved (the saved-copy line); core.js holds the shared helpers
   features/index.js    the feature list
   features/*-feature.js installers: mount a module into the dashboard through rb
   features/*.mjs       self-contained modules: mount(element, options) → controller
@@ -39,8 +43,9 @@ schema/         recipe.schema.json      agent/  Recipe Agent      site/  project
 2. **Out to the dashboard.** `GET /api/recipes` reads and validates every file (invalid ones are reported, not shown);
    `GET /api/queue` marks entries whose video is now a recipe as done. The static build writes the same two answers to
    `dist/api/*.json` and marks the page `data-static="1"`; every write is then switched off.
-3. **In the browser.** `app.js` loads both, installs the features (each may add filters, routes and markup at mount
-   points), then renders the route. Filtering is `lib/filter.mjs` plus each feature filter; feature state (filters,
+3. **In the browser.** `app.js` loads both (with offline use on, the first load draws the worker's saved copy when
+   the network is silent for 3 s; `lib/saved-copy.mjs`), installs the features (each may add filters, routes and
+   markup at mount points), then renders the route. Filtering is `lib/filter.mjs` plus each feature filter; feature state (filters,
    week plan, ticked items, household, budget) stays in `localStorage`, every access wrapped in try/catch.
 
 ## Routes

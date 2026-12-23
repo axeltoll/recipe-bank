@@ -7,6 +7,7 @@
 import { mount as mountScale } from './scale.mjs';
 import { factorFor } from '../../lib/scale.mjs';
 import { householdTarget } from './household-target.js';
+import { formatServings } from '../../lib/household.mjs';
 
 /** Show a scaled recipe's amounts in the page's ingredient list, or (scaled = null) restore the creator's words. */
 export function applyAmounts(root, scaled) {
@@ -64,10 +65,10 @@ export function install(rb) {
     const target = householdTarget();
     // Only a recipe that states servings scales to a household; factorFor is null for "about 12 nuggets" (items).
     const householdFactor = target ? factorFor(recipe, target.servings) : null;
-    const servings = target ? target.servings.toFixed(1) : '';
+    const servings = target ? formatServings(target.servings) : '';
     slot.innerHTML = `<div data-scale></div>${householdFactor
-      ? `<p class="scale-household">Your household eats about ${rb.esc(servings)} servings a meal.
-          <button type="button" class="btn btn-quiet" data-scale-household>Scale to ${rb.esc(servings)}</button></p>`
+      ? `<p class="scale-household">Your household eats about ${rb.esc(servings)} per meal.
+          <button type="button" class="btn btn-quiet" data-scale-household>Scale to ${rb.esc(formatServings(target.servings, null))}</button></p>`
       : ''}`;
     scaler = mountScale(slot.querySelector('[data-scale]'), {
       recipe,

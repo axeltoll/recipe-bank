@@ -381,6 +381,41 @@ test('a stale click on Untick all with nothing ticked changes nothing and offers
   shop.destroy();
 });
 
+test('unticking one box in the week\'s list keeps the ticks of a cleared week and of another tab\'s meal', () => {
+  const storage = memory();
+  writePlan({ items: [{ recipe: 'nuggets', day: 'tue', id: 'b2' }] }, { storage });
+  storage.setItem(CHECKED_KEY, JSON.stringify({ chicken: ['a1', 'b2'] })); // a1: a cleared week, its Undo still open
+  const { el, shop } = offering(storage);
+  assert.equal(isTicked(el, 'chicken'), true);
+  tickBox(el, 'chicken', false);
+  assert.deepEqual(storage.json(CHECKED_KEY), { chicken: ['a1'] });
+  planElsewhere(storage, { recipe: 'nuggets', day: 'tue', id: 'b2' });
+  assert.equal(isTicked(el, 'chicken'), false);
+  planElsewhere(storage, { recipe: 'pasta', day: 'mon', id: 'a1' });
+  assert.equal(isTicked(el, 'chicken'), true, 'Undo of Clear week: ticked again');
+  shop.destroy();
+});
+
+test('a stale click on Untick all does nothing when the only ticked line is hidden by the pantry', () => {
+  const storage = memory();
+  writePlan({ items: [{ recipe: 'stew', day: 'mon', id: 'a1' }] }, { storage });
+  storage.setItem(CHECKED_KEY, JSON.stringify({ salt: ['a1'] }));
+  const { el, offers, shop } = offering(storage, { recipes: [recipeWith('stew', 'chicken', 'salt')], household: true, pantry: ['salt'] });
+  assert.match(el.innerHTML, /data-key="chicken"/);
+  assert.doesNotMatch(el.innerHTML, /data-key="salt"/);
+  pressUntick(el);
+  assert.equal(offers.length, 0);
+  assert.deepEqual(storage.json(CHECKED_KEY), { salt: ['a1'] });
+  // With a visible line ticked it works, and Undo brings both back.
+  tickBox(el, 'chicken');
+  pressUntick(el);
+  assert.equal(offers.length, 1);
+  assert.deepEqual(storage.json(CHECKED_KEY), {});
+  offers[0]();
+  assert.deepEqual(storage.json(CHECKED_KEY), { salt: ['a1'], chicken: ['a1'] });
+  shop.destroy();
+});
+
 test('a tick that could not be kept does not leave its box checked', () => {
   const storage = memory();
   const long = 'x'.repeat(250); // a meal planned before ids; its `<recipe>|<day>` is too long for a meal id

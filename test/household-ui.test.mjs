@@ -45,7 +45,8 @@ test('pure renderers escape all user strings including hostile shop notes and er
   assert.ok(html.includes(esc(attack))); assert.ok(!html.includes('<img'));
   assert.ok(renderHousehold(defaultProfile(), { message: attack, errors: [attack] }).includes(esc(attack)));
   assert.match(renderBudget(defaultBudget(), [], { today }), /No shops recorded yet/);
-  assert.match(renderHousehold(defaultProfile()), /2.0 adult-equivalent/);
+  assert.match(renderHousehold(defaultProfile()), /<br>2 adult-equivalent servings per meal \(estimate\)/);
+  assert.doesNotMatch(renderHousehold(defaultProfile()), /2\.0/);
 });
 
 test('storage helpers handle disabled storage, thrown getters, corrupt JSON and write failures', () => {
@@ -71,7 +72,7 @@ test('household mount saves, emits exact serving interface, validates, reloads a
   detail.profile.people.adult = 90;
   assert.equal(JSON.parse(storage.getItem(HOUSEHOLD_KEY)).people.adult, 2);
   const fresh = new Element(); mountHousehold(fresh, { storage }); assert.match(fresh.innerHTML, /2 adults/);
-  submit(root, 'household', { ...values, 'people.adult': '' }); assert.match(root.status.textContent, /people.adult/);
+  submit(root, 'household', { ...values, 'people.adult': '' }); assert.equal(root.status.textContent, 'Adults: enter a whole number from 0 to 100.');
   mounted.destroy(); assert.equal(root.innerHTML, '');
   submit(root, 'household', values); assert.equal(root.innerHTML, '');
 });
@@ -114,8 +115,9 @@ test('budget forms, currency flags, event details, household updates, remove and
   const click = new Event('click'); Object.defineProperty(click, 'target', { value: { closest: () => button } });
   root.dispatchEvent(click); assert.equal(detail.shops.length, 1); assert.equal(detail.shops[0].total, '10');
   const fresh = new Element(); mountBudget(fresh, { storage, today }); assert.match(fresh.innerHTML, /pantry/);
-  submit(root, 'budget', { period: 'year', amount: '-1', currency: 'BAD' }); assert.match(root.status.textContent, /period must/);
-  submit(root, 'shop', { date: '2026-02-30', total: '2', currency: 'SEK' }); assert.match(root.status.textContent, /real YYYY/);
+  submit(root, 'budget', { period: 'year', amount: '-1', currency: 'BAD' });
+  assert.equal(root.status.textContent, 'Amount: "-1" is not an amount: write it like 1250 or 12.50. Period: pick week or month. Currency: enter a three-letter currency code, like EUR or SEK.');
+  submit(root, 'shop', { date: '2026-02-30', total: '2', currency: 'SEK' }); assert.equal(root.status.textContent, 'Date: pick a real date.');
   mounted.destroy();
   h.dispatchEvent(new CustomEvent('recipe-bank:household-change', { detail: { profile: p } }));
   root.dispatchEvent(click); assert.equal(root.innerHTML, '');
@@ -236,17 +238,17 @@ test('budget: an amount typed with a decimal comma or spaces is stored plain; on
 
   const { said, edit } = submitControls(root, 'shop', { date: today, total: '1,250', currency: 'SEK', meals: '', note: '' });
   assert.equal(stored().shops.length, 2, 'nothing recorded');
-  assert.match(root.status.textContent, /^total "1,250" could be/);
+  assert.equal(root.status.textContent, 'Total: "1,250" could be a thousand or a decimal: write it like 1250 or 12.50.');
   assert.equal(said.total, root.status.textContent);
   assert.equal(said.shown, 'total');
   edit('currency');
   assert.equal(said.total, '', 'any change in the form lets it be sent again');
 
   const settings = submitControls(root, 'budget', { period: 'week', amount: 'free', currency: 'SEK' });
-  assert.match(settings.said.amount, /^amount "free" is not an amount/);
+  assert.equal(settings.said.amount, 'Amount: "free" is not an amount: write it like 1250 or 12.50.');
   const currency = submitControls(root, 'shop', { date: today, total: '5', currency: 'XXX', meals: '', note: '' });
   assert.equal(currency.said.shown, undefined, 'a problem of another field is not said at the total');
-  assert.match(root.status.textContent, /^currency must/);
+  assert.equal(root.status.textContent, 'Currency: enter a three-letter currency code, like EUR or SEK.');
 });
 
 test('household: portion factors take a decimal comma; one out of range is refused at its field', () => {
@@ -259,7 +261,7 @@ test('household: portion factors take a decimal comma; one out of range is refus
   for (const bad of ['12', 'much', '1,2,3', ' ']) {
     const { said } = submitControls(root, 'household', { ...profileFields(), 'factor.age.toddler': bad });
     assert.equal(said.shown, 'factor.age.toddler', bad);
-    assert.match(root.status.textContent, /^toddlers under 2 must be a number from 0\.1 to 3$/);
+    assert.equal(root.status.textContent, 'Age factor, toddlers under 2: enter a number from 0.1 to 3.');
   }
   assert.equal(stored().portionFactors.age.toddler, 0.25);
 });

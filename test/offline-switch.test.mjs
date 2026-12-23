@@ -9,9 +9,10 @@ import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 installUiResolver();
 const dom = installBrowser(['view', 'toast', 'stats', 'footer']);
 const stored = new Map();
+let writes = 0; // every change of the switch, and the sync on load, ends by storing the flag, also when it fails
 globalThis.localStorage = {
   getItem: (k) => (stored.has(k) ? stored.get(k) : null),
-  setItem: (k, v) => stored.set(k, String(v)),
+  setItem: (k, v) => { stored.set(k, String(v)); if (k === 'rb:offline') writes += 1; },
   removeItem: (k) => stored.delete(k),
 };
 globalThis.window ??= globalThis; // offline.js once read caches through window
@@ -72,20 +73,26 @@ function setup(sw, on = false) {
   stored.clear();
   if (on) stored.set('rb:offline', 'true');
   dom.get('footer').innerHTML = '<input id="offline-switch"><p id="offline-note"></p>';
+  const before = writes;
   setupOffline();
+  /** The sync on load is over. Until then a change in another tab is not shown, however long this machine takes. */
+  const settled = async () => {
+    await until(() => writes > before);
+    await wait(0);
+  };
   const box = dom.get('offline-switch');
   const toggle = (checked) => {
     box.checked = checked;
     box.dispatchEvent({ type: 'change' });
   };
-  return { box, note: dom.get('offline-note'), toggle, flag: () => stored.get('rb:offline') === 'true' };
+  return { settled, box, note: dom.get('offline-note'), toggle, flag: () => stored.get('rb:offline') === 'true' };
 }
 
 test('two quick changes whose promises settle out of order leave switch, stored flag and worker in agreement', async () => {
   // On, then off before register() answers; the switch-off's getRegistrations() answers first.
   const sw = fakeServiceWorker({ delays: { register: 30, list: 0 } });
   const s = setup(sw);
-  await wait(5);
+  await s.settled();
   s.toggle(true);
   s.toggle(false);
   await until(() => s.note.textContent);
@@ -107,10 +114,10 @@ test('two quick changes whose promises settle out of order leave switch, stored 
 test('switching off unregisters only /sw.js, not another worker on the same origin', async () => {
   const sw = fakeServiceWorker({ existing: ['/sw.js', '/other-app/sw.js'] });
   const s = setup(sw, true);
-  await wait(30);
+  await s.settled();
   assert.equal(s.box.checked, true);
   s.toggle(false);
-  await wait(30);
+  await until(() => sw.ours() === 0 && !s.flag());
   assert.equal(sw.ours(), 0);
   assert.equal(sw.others(), 1, 'the other app keeps its worker');
   assert.equal(s.flag(), false);
@@ -119,7 +126,7 @@ test('switching off unregisters only /sw.js, not another worker on the same orig
 test('a worker that ends redundant rolls the switch back and says so', async () => {
   const sw = fakeServiceWorker({ outcome: 'redundant' });
   const s = setup(sw);
-  await wait(5);
+  await s.settled();
   s.toggle(true);
   assert.equal(s.note.textContent, '', 'not reported as on while the worker is still installing');
   await until(() => s.note.textContent);
@@ -133,7 +140,7 @@ test('a failed sync on load leaves the switch off and the stored flag off', asyn
   // Private browsing can refuse getRegistrations() with a SecurityError. Offline mode was never switched on.
   const sw = fakeServiceWorker({ listFails: true });
   const s = setup(sw);
-  await wait(20);
+  await s.settled();
   assert.equal(s.box.checked, false, 'the switch is not turned on by a failure');
   assert.equal(s.flag(), false, 'stored flag');
   assert.equal(sw.ours(), 0);
@@ -144,7 +151,7 @@ test('a failed sync on load while offline mode is on says so', async () => {
   const sw = fakeServiceWorker({ existing: ['/sw.js'], listFails: true });
   sw.register = async () => { throw new DOMException('Failed to register', 'SecurityError'); };
   const s = setup(sw, true);
-  await wait(20);
+  await until(() => s.note.textContent);
   assert.equal(s.box.checked, true);
   assert.equal(s.note.textContent, 'Could not change the offline setting.');
 });
@@ -152,10 +159,10 @@ test('a failed sync on load while offline mode is on says so', async () => {
 test('a switch-off that fails puts the switch back on, with the flag and the worker still on', async () => {
   const sw = fakeServiceWorker({ existing: ['/sw.js'], listFails: true });
   const s = setup(sw, true);
-  await wait(20);
+  await s.settled();
   assert.equal(s.box.checked, true);
   s.toggle(false);
-  await wait(20);
+  await until(() => s.note.textContent.startsWith('Could not'));
   assert.equal(s.box.checked, true);
   assert.equal(s.flag(), true);
   assert.equal(sw.ours(), 1);
@@ -278,8 +285,7 @@ test('setupOffline wires the reload: a page controlled at load reloads at the ro
     for (const [key, value] of Object.entries(standIns)) {
       Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     }
-    setup(sw, true);
-    await wait(20);
+    await setup(sw, true).settled();
     sw.controller = { scriptURL: `${ORIGIN}/sw.js` };
     sw.dispatchEvent(new Event('controllerchange'));
     assert.equal(reloads.length, 0);
@@ -321,7 +327,7 @@ test('a change made in another tab shows here too: switch, note, and what a fail
   try {
     const sw = fakeServiceWorker({ existing: ['/sw.js'] });
     const s = setup(sw, true);
-    await wait(20);
+    await until(() => s.note.textContent.startsWith('On.'));
     assert.match(s.note.textContent, /^On\./);
 
     stored.set('rb:offline', 'false'); // the other tab switched it off and removed the copy
@@ -372,7 +378,7 @@ test('a worker that still has its copy is not asked to save it again', async () 
   globalThis.caches = { keys: async () => ['recipe-bank-shell-v8', 'recipe-bank-data-v8'], match: async () => ({}) };
   try {
     const s = setup(sw, true);
-    await wait(40);
+    await s.settled();
     assert.deepEqual(asked, []);
     assert.equal(s.box.checked, true);
   } finally {
@@ -431,22 +437,87 @@ test('only a change is announced: a page that loads with offline use on shows it
   try {
     const sw = () => fakeServiceWorker({ existing: ['/sw.js'] });
     const loaded = setup(sw(), true);
-    await wait(20);
+    await until(() => loaded.note.textContent.startsWith('On.'));
     assert.match(loaded.note.textContent, /^On\./, 'the note is there to read');
     assert.equal(loaded.note.getAttribute('aria-live'), null, 'and index.html has it off');
 
     loaded.toggle(false);
     assert.equal(loaded.note.getAttribute('aria-live'), 'polite', 'the reader changed it: live before the note is written');
-    await wait(20);
+    await until(() => loaded.note.textContent.startsWith('Off.'));
     assert.equal(loaded.note.textContent, 'Off. The offline copy was removed.');
 
     const other = setup(sw(), false);
-    await wait(20);
+    await other.settled();
     stored.set('rb:offline', 'true');
     heard.storage({ key: 'rb:offline' });
     assert.equal(other.note.getAttribute('aria-live'), 'polite', 'another tab changed it');
     assert.match(other.note.textContent, /^On\./);
   } finally {
     globalThis.addEventListener = before;
+  }
+});
+
+// ---------- offline audit, 14 Dec ----------
+
+// A save that hits the storage limit failed with the general sentence, which gives the reader nothing to do.
+test('a switch-on that fails on a device out of storage says so in plain words', async () => {
+  const sw = fakeServiceWorker({ outcome: 'redundant' });
+  const s = setup(sw);
+  navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+  try {
+    await s.settled();
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.box.checked, false);
+    assert.equal(s.flag(), false);
+    assert.equal(s.note.textContent, 'There is not enough storage on this device for the offline copy. Free some space, then try again.');
+
+    navigator.storage.estimate = async () => ({ usage: 1_000_000, quota: 100_000_000 });
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.note.textContent, 'Could not change the offline setting.', 'room enough: the general sentence');
+
+    navigator.storage.estimate = async () => { throw new Error('not allowed'); };
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    assert.equal(s.note.textContent, 'Could not change the offline setting.', 'no estimate: the general sentence');
+  } finally {
+    delete navigator.storage;
+  }
+});
+
+// ---------- review, 14 Dec (R-O5) ----------
+
+// Low free room alone does not make a failure a storage failure: switched on with no network, the install fails on the
+// network. Only a storage error, or a failure while the browser is online with little room left, gets the storage note.
+test('the storage note only for a storage error, or for a failure while online with little room', async () => {
+  const FULL = 'There is not enough storage on this device for the offline copy. Free some space, then try again.';
+  const FAILED = 'Could not change the offline setting.';
+  const tryOn = async (s) => {
+    s.note.textContent = '';
+    s.toggle(true);
+    await until(() => s.note.textContent);
+    return s.note.textContent;
+  };
+  const sw = fakeServiceWorker({ outcome: 'redundant' });
+  const s = setup(sw);
+  try {
+    navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+    navigator.onLine = false;
+    await s.settled();
+    assert.equal(await tryOn(s), FAILED, 'offline: the network was the cause');
+    navigator.onLine = true;
+    assert.equal(await tryOn(s), FULL, 'online with little room');
+
+    navigator.storage.estimate = async () => ({ usage: 1_000_000, quota: 100_000_000 });
+    sw.register = async () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+    assert.equal(await tryOn(s), FULL, 'a storage error, whatever the estimate');
+    navigator.onLine = false;
+    assert.equal(await tryOn(s), FULL, 'a storage error, also offline');
+  } finally {
+    delete navigator.storage;
+    delete navigator.onLine;
   }
 });

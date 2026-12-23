@@ -136,7 +136,8 @@ test('cache first: a cached file is served at once and refreshed in the backgrou
   const puts = [];
   const fresh = { ok: true, clone() { return 'FRESH-COPY'; } };
   const { listeners } = loadWorker({
-    fetch: async () => fresh,
+    // The server still ships this version of the worker (see the audit tests at the end).
+    fetch: async (req) => (req === '/sw.js' ? new Response(source) : fresh),
     caches: { has: async () => true, open: async (name) => ({ match: async () => 'CACHED', put: async (req, res) => { puts.push([name, res]); } }) },
   });
   const event = dispatchFetch(listeners, 'GET', '/styles.css');
@@ -336,6 +337,28 @@ test('an update whose signal drops after the app files keeps the recipes the old
   }
 });
 
+// A copy that already has a stamp keeps it: its own date header (here a later one) must not replace the time it was
+// saved, and a stamp must never fall back to 'unknown'.
+test('an update keeps the stamp of a copy that already has one', async () => {
+  const SAVED_AT = '2026-12-08T08:00:00.000Z';
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path.startsWith('/api/')) throw new TypeError('Failed to fetch');
+    return { ok: true, body: `new ${path}`, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { store, caches } = fakeCacheStorage(network);
+  const { listeners } = loadWorker({ fetch: network, caches });
+  store.set('recipe-bank-data-v4', new Map([['/api/recipes.json', new Response('saved recipes', { headers: {
+    'content-type': 'application/json', date: 'Thu, 10 Dec 2026 12:00:00 GMT', 'x-rb-saved': SAVED_AT,
+  } })]]));
+
+  await lifecycle(listeners, 'install');
+  await lifecycle(listeners, 'activate');
+  const res = await dispatchFetch(listeners, 'GET', '/api/recipes.json').responded;
+  assert.equal(await res.text(), 'saved recipes');
+  assert.equal(res.headers.get('x-rb-saved'), SAVED_AT, 'the stamp it was saved with, not its date header');
+});
+
 test('after the offline switch is off, a page the old worker still controls saves nothing again', async () => {
   const network = async () => ({ ok: true, body: 'live', headers: { get: () => 'application/json' }, clone() { return this; } });
   const { store, caches } = fakeCacheStorage(network);
@@ -496,9 +519,242 @@ test('install stores the data stamped too', async () => {
   assert.ok(Date.parse(data.get('/api/recipes').headers.get('x-rb-saved')));
 });
 
-test('the worker is v16 or later and caches the saved-copy files', () => {
+test('the worker is v25 or later and caches the saved-copy files and the maskable icon', () => {
   const { api } = loadWorker();
-  // v16 brought the saved-copy exports; later merges bump it further, so this asks for v16 or later.
-  assert.ok(Number(api.VERSION.slice(1)) >= 16, `the worker is v16 or later, not ${api.VERSION}`);
+  // v25 brought the maskable icon into the shell; later merges bump it further, so this asks for v25 or later.
+  assert.ok(Number(api.VERSION.slice(1)) >= 25, `the worker is v25 or later, not ${api.VERSION}`);
   assert.ok(api.SHELL.includes('/lib/saved-copy.mjs') && api.SHELL.includes('/ui/saved.js'));
+  assert.ok(api.SHELL.includes('/icon-maskable.svg'));
+});
+
+// The module crawls start at app.js and features/index.js. The page itself also loads what index.html links to, and
+// the browser reads the manifest's icons: /icon-maskable.svg was missing from SHELL that way.
+test('every same-origin file index.html links to, and every manifest icon, is precached', async () => {
+  const { api } = loadWorker();
+  const shell = new Set(api.SHELL);
+  const html = (await readFile(fileFor('/'), 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+  const linked = [...html.matchAll(/<(?:link|script)\b[^>]*\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  const local = linked.filter((href) => href.startsWith('/') && !href.startsWith('//'));
+  assert.ok(local.includes('/styles.css') && local.includes('/manifest.json') && local.includes('/app.js'), 'the crawl found the links');
+  const manifest = JSON.parse(await readFile(fileFor('/manifest.json'), 'utf8'));
+  const icons = manifest.icons.map((icon) => new URL(icon.src, `${ORIGIN}/manifest.json`).pathname);
+  assert.ok(icons.length > 0);
+  for (const path of [...local, ...icons]) assert.ok(shell.has(path), `${path} is loaded by the page but not in SHELL`);
+});
+
+// ---------- offline audit, 14 Dec ----------
+
+/** A server that answers /sw.js with `worker` (its copy of this file) and every other path with `<body> <path>`. */
+function deployed(worker, body = 'FRESH') {
+  return async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Response(worker, { headers: { 'content-type': 'text/javascript' } });
+    return new Response(`${body} ${path}`, { headers: { 'content-type': 'text/javascript' } });
+  };
+}
+
+// A release that bumps VERSION changes a module's exports. The older worker serves its copy and refreshes each file
+// in the background: refreshed one by one, a weak signal would leave a new app.js beside an old module it imports, and
+// that copy stays in charge when the new worker's install fails. The page would then not start at all offline.
+test('an older worker does not refresh its copy from a server that ships a newer version', async () => {
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(req); } }),
+  };
+  const newer = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'");
+  assert.notEqual(newer, source);
+  const old = loadWorker({ fetch: deployed(newer), caches });
+  for (const path of ['/', '/app.js', '/lib/saved-copy.mjs']) {
+    const event = dispatchFetch(old.listeners, 'GET', path);
+    assert.equal(await (await event.responded).text(), 'CACHED', `${path} comes from the copy`);
+    await Promise.all(event.waiting);
+  }
+  assert.deepEqual(puts, [], 'nothing from the newer release lands in the older copy');
+
+  const same = loadWorker({ fetch: deployed(source), caches });
+  const event = dispatchFetch(same.listeners, 'GET', '/app.js');
+  await event.responded;
+  await Promise.all(event.waiting);
+  assert.equal(puts.length, 1, 'a release with the same version is refreshed as before');
+});
+
+/** A Cache in the order the spec keeps: put removes the entry for the same URL and appends; match takes the first fit. */
+function orderedCache() {
+  const entries = [];
+  const urlOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN);
+  const fits = (a, b, ignoreSearch) => (ignoreSearch ? a.origin + a.pathname === b.origin + b.pathname : a.href === b.href);
+  const cache = {
+    entries,
+    match: async (req, { ignoreSearch = false } = {}) => entries.find(([u]) => fits(u, urlOf(req), ignoreSearch))?.[1].clone(),
+    put: async (req, res) => {
+      const u = urlOf(req);
+      const i = entries.findIndex(([v]) => v.href === u.href);
+      if (i >= 0) entries.splice(i, 1);
+      entries.push([u, res]);
+    },
+  };
+  return { cache, caches: { has: async () => true, open: async () => cache, keys: async () => [], match: cache.match } };
+}
+
+// Matching ignores the query string. Stored under its full URL, a shared link such as `/?fbclid=1` became a second
+// entry for `/`; once `/` was refreshed it moved behind that one, and the older copy was the one served from then on.
+test('a request with a query string refreshes the plain path, so an older copy cannot shadow it', async () => {
+  const shell = orderedCache();
+  await shell.cache.put('/', new Response('install'));
+  let visits = 0;
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Response(source);
+    visits += 1;
+    return new Response(`visit ${visits}`);
+  };
+  const page = loadWorker({ fetch: network, caches: shell.caches });
+  const open = async (path) => {
+    const event = dispatchFetch(page.listeners, 'GET', path);
+    const text = await (await event.responded).text();
+    await Promise.all(event.waiting);
+    return text;
+  };
+  await open('/?fbclid=1'); // served from the copy, refreshed with visit 1
+  await open('/'); // refreshed with visit 2
+  assert.equal(await open('/'), 'visit 2', 'the newest copy of / is served');
+  assert.deepEqual(shell.cache.entries.map(([u]) => u.pathname + u.search), ['/'], 'one entry per path');
+
+  const data = orderedCache();
+  let body = 'older';
+  let signal = true;
+  const api = loadWorker({
+    fetch: async () => { if (!signal) throw new TypeError('offline'); return live({ body }); },
+    caches: data.caches,
+  });
+  await dispatchFetch(api.listeners, 'GET', '/api/recipes?x=1').responded;
+  body = 'newer';
+  await dispatchFetch(api.listeners, 'GET', '/api/recipes').responded;
+  signal = false;
+  const res = await dispatchFetch(api.listeners, 'GET', '/api/recipes').responded;
+  assert.deepEqual(await res.json(), { body: 'newer' }, 'offline, the newest stored answer is given');
+});
+
+// networkFirst already keeps an answer its cache refuses. cacheFirst did not: with no copy of the file, a refused put
+// (storage full) turned the network's answer into a failed request.
+test('cache first: a file missing from the copy still reaches the page when the cache will not store it', async () => {
+  const { listeners } = loadWorker({
+    fetch: deployed(source),
+    caches: {
+      has: async () => true,
+      open: async () => ({ match: async () => undefined, put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }),
+    },
+  });
+  const res = await dispatchFetch(listeners, 'GET', '/features/packs.css').responded;
+  assert.equal(await res.text(), 'FRESH /features/packs.css');
+});
+
+// ---------- review, 14 Dec (R-O1, R-O3) ----------
+
+// A verdict on the server's version may only stand for a file whose answer was there before that check began. Reused
+// for a fixed time, a release that went live in between was stored in the older copy. Files one page load fetches
+// together still share one check.
+test('a version check is reused only for files that arrived before it began', async () => {
+  let worker = source;
+  let checks = 0;
+  let gate = null;
+  const started = [];
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') { checks += 1; return new Response(worker); }
+    started.push(path);
+    await gate;
+    return new Response(`FRESH ${path}`);
+  };
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(new URL(req).pathname); } }),
+  };
+  const { listeners } = loadWorker({ fetch: network, caches });
+  const open = async (path) => {
+    const event = dispatchFetch(listeners, 'GET', path);
+    await event.responded;
+    await Promise.all(event.waiting);
+  };
+
+  await open('/app.js');
+  assert.deepEqual(puts, ['/app.js']);
+  worker = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'"); // a release goes live
+  await open('/ui/core.js');
+  assert.deepEqual(puts, ['/app.js'], 'the file fetched after the release is not stored in the older copy');
+  assert.equal(checks, 2, 'it was checked again');
+
+  worker = source;
+  let release;
+  gate = new Promise((resolve) => { release = resolve; });
+  const batch = [dispatchFetch(listeners, 'GET', '/lib/video.mjs'), dispatchFetch(listeners, 'GET', '/lib/nav.mjs')];
+  while (started.length < 4) await new Promise((resolve) => setImmediate(resolve));
+  release();
+  for (const event of batch) { await event.responded; await Promise.all(event.waiting); }
+  assert.deepEqual(puts.slice(1).sort(), ['/lib/nav.mjs', '/lib/video.mjs']);
+  assert.equal(checks, 3, 'files fetched together share one check');
+});
+
+// Two files asked for together, one of them slow: the check started by the quick one says nothing about the slow one.
+test('a file that was asked for before a release and arrives after it is not stored in the older copy', async () => {
+  let worker = source;
+  let checks = 0;
+  const gates = {};
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') { checks += 1; return new Response(worker); }
+    await new Promise((resolve) => { gates[path] = resolve; });
+    return new Response(`FRESH ${path}`);
+  };
+  const puts = [];
+  const caches = {
+    has: async () => true,
+    open: async () => ({ match: async () => new Response('CACHED'), put: async (req) => { puts.push(new URL(req).pathname); } }),
+  };
+  const { listeners } = loadWorker({ fetch: network, caches });
+  const quick = dispatchFetch(listeners, 'GET', '/app.js');
+  const slow = dispatchFetch(listeners, 'GET', '/lib/saved-copy.mjs');
+  while (Object.keys(gates).length < 2) await new Promise((resolve) => setImmediate(resolve));
+  gates['/app.js']();
+  await Promise.all(quick.waiting);
+  assert.deepEqual(puts, ['/app.js']);
+  worker = source.replace(/const VERSION = '[^']+'/, "const VERSION = 'v999'"); // a release goes live
+  gates['/lib/saved-copy.mjs']();
+  await Promise.all(slow.waiting);
+  assert.equal(checks, 2, 'the slow file is checked again');
+  assert.deepEqual(puts, ['/app.js'], 'no mix of two versions');
+});
+
+// The page compares the stamp with the time it asked, and with the time a video was added: what the server says it
+// says about the moment of the question, not about the moment its answer is stored.
+test('a stored answer is stamped with the time it was asked for', async () => {
+  const cache = orderedCache();
+  let asked;
+  const { listeners } = loadWorker({
+    fetch: async () => { asked = Date.now(); await new Promise((resolve) => setTimeout(resolve, 40)); return live({ queue: [] }); },
+    caches: cache.caches,
+  });
+  await dispatchFetch(listeners, 'GET', '/api/queue').responded;
+  const stamp = Date.parse(cache.cache.entries[0][1].headers.get('x-rb-saved'));
+  assert.ok(stamp <= asked, `stamped ${stamp - asked} ms after it was asked`);
+});
+
+// A file missing from the copy is the page's answer. It must not wait for the version check, which has no time limit.
+test('a file missing from the copy reaches the page at once, even while the version check hangs', async () => {
+  const network = async (req) => {
+    const path = new URL(typeof req === 'string' ? req : req.url, ORIGIN).pathname;
+    if (path === '/sw.js') return new Promise(() => {}); // the signal holds this one forever
+    return new Response(`FRESH ${path}`);
+  };
+  const { listeners } = loadWorker({
+    fetch: network,
+    caches: { has: async () => true, open: async () => ({ match: async () => undefined, put: async () => {} }) },
+  });
+  const event = dispatchFetch(listeners, 'GET', '/features/today.css');
+  const answer = await Promise.race([event.responded, new Promise((resolve) => setTimeout(resolve, 500, 'still waiting'))]);
+  assert.notEqual(answer, 'still waiting');
+  assert.equal(await answer.text(), 'FRESH /features/today.css');
+  assert.equal(event.waiting.length, 1, 'the check and the store go on in waitUntil');
 });

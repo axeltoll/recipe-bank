@@ -401,8 +401,8 @@ export function mount(el, options = {}) {
     const key = box.dataset.key;
     for (const it of plan.items) seenMeals.add(mealId(it));
     const ids = mealIdsNeeding(plan, recipes, key);
-    // A list with a fixed plan speaks only for its own meals; the stored week keeps its ticks.
-    ticks = box.checked || follow ? setTick(currentTicks(), key, box.checked, ids) : untickMeals(currentTicks(), ids, key);
+    // A list speaks only for its own meals: a cleared week, another tab's meal and the week beside a fixed list keep theirs.
+    ticks = box.checked ? setTick(currentTicks(), key, true, ids) : untickMeals(currentTicks(), ids, key);
     if (box.checked && follow) {
       const stored = readPlan({ key: opts.planKey, storage: opts.storage }).items; // another tab may have planned more
       ticks = pruneTicks(ticks, [...seenMeals, ...plan.items.map(mealId), ...stored.map(mealId)], SPARE_MEALS);
@@ -574,7 +574,9 @@ export function mount(el, options = {}) {
       // Only the meals on this list: another tab's meal, or a cleared week whose Undo is open, keeps its ticks.
       const ids = plan.items.map(mealId);
       const now = currentTicks();
-      if (!tickedKeys(plan, recipes, now).size) return; // a stale click: the button is hidden with nothing ticked
+      // A stale click: the button is hidden with nothing ticked. A ticked line that the pantry hides does not count.
+      const on = tickedKeys(plan, recipes, now);
+      if (!(purchase ?? list).groups.some((g) => g.items.some((it) => on.has(it.key)))) return;
       ticks = untickMeals(now, ids);
       render();
       saveTicks();
