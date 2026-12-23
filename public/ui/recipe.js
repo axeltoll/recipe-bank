@@ -140,7 +140,7 @@ export function renderRecipe(id) {
           </div>
         </div>
         <div class="mount" id="mount-recipe-scaling" data-mount="recipe-scaling"></div>
-        <p class="legend">Amounts are exactly as the creator gave them. <i>Amount not given</i> means the video didn't say.</p>
+        ${r.components.some((c) => c.ingredients.some((i) => i.basis === 'unstated')) ? '<p class="legend"><i>Amount not given</i> means the video didn\'t say.</p>' : ''}
         ${r.components.map((c, ci) => (c.ingredients.length ? `
           ${multi ? `<h3>${esc(c.name)}</h3>` : ''}
           <ul class="ing-list">

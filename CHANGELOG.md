@@ -18,6 +18,9 @@ Fixes from the review of 0.2.0, and what was added since.
   Now the recipe is put into that list, and the line says so: "Saved copy from 9 December, with 1 recipe saved since."
 - **An app update that does not fit says so.** With offline use on and the device out of storage, a line under the
   header asks to free some space and reload. It shows once per session and can be dismissed.
+- **The note above the ingredients stays true.** It said that amounts are exactly as the creator gave them, also after
+  the recipe was scaled. The scaling control says what was changed; the note explains "amount not given" where a recipe
+  has such an amount.
 - **Beefy 5-layer burritos.** The nutrition note says that the grams add up to about 542 kcal, not 454. The figures stay
   as the creator gave them.
 - **Three amounts scaled right.** `1–1/2 cups` and `1-½ cups` are one and a half cups with any dash; doubled, 3 cups.
