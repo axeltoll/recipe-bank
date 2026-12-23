@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-14. The project agent keeps this file true: what is happening now, what comes next, and what waits on
+Updated 2026-12-23. The project agent keeps this file true: what is happening now, what comes next, and what waits on
 a decision by the owner. Plans and estimates live in [ROADMAP.md](../ROADMAP.md).
 
 ## Now
@@ -32,15 +32,27 @@ the network answers, a changed list is offered with a Show button and never draw
 and reloading still wait for the network. On #121 `npm test` ran 1380 tests: 0 fail, 1 skipped; `npm run validate`
 and the browser smoke test passed. Not checked: a real phone on a real weak signal, and a screen reader.
 
-**Approved, waiting to merge (14 Dec):** #118 (search finds singular and plural words and same-meaning phrases), #119
-(the copied shopping list names the product) and #122 (kitchen timers survive a reload, with a timer tray in the
-header). They are not on `main` yet, and the website does not list them.
+**14 Dec, merged:** #123: the review notes of #121 (the saved-copy line is announced as a status, it is not printed, and the
+offline worker's empty answer is never offered as newer recipes).
 
-**Online, 14 Dec:** the website (https://recipe-bank-site.pages.dev) serves `main` at 8f7484b, redeployed on 13 Dec
-with the owner's OK; every shipped file is the same as in `main`, and no website file has changed on `main` since. The
-read-only dashboard copy (https://recipe-bank.pages.dev) still serves `main` at 4637a1a of 11 Dec, so everything up to
-#114 is live there, and #115 to #117 and #121 are not online yet. The website went out before the dashboard copy this
-time: an exception to the 6 Dec rule that the copy is redeployed before or together with the website (see Decided).
+**23 Dec, merged:** #118 (search finds singular and plural words and same-meaning phrases), #119 (the copied shopping
+list names the product) and #122 (kitchen timers survive a reload, with a timer tray in the header). With them:
+
+- a tick on the shopping list means "bought for the meals that were planned", and a recipe without a plain serving
+  count can be scaled with your own number;
+- one meaning of "Partial", and corrected words, tags and notes on the recipe cards;
+- fixes from a fourth round of audits: the offline copy, the editor, packs, scaling, plurals, budget and household,
+  accessibility, video links, and the website's pages and showcase;
+- saving a recipe applies the JSON Schema, stray files stay out of the static build and the website's upload, and
+  capture refuses a folder inside any Git repository.
+
+[CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
+
+**Online, 23 Dec:** nothing has been published since 13 Dec. The website (https://recipe-bank-site.pages.dev) serves
+`main` at 8f7484b, and the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 4637a1a of 11 Dec.
+So the dashboard copy has everything up to #114 and nothing merged after it, and the website's own changes since
+8f7484b are not online either. On 13 Dec the website went out before the dashboard copy: an exception to the 6 Dec rule
+that the copy is redeployed before or together with the website (see Decided).
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
 redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
@@ -75,7 +87,8 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the dashboard copy from `main` for #115 to #117 and #121, when the owner says so.
+1. Redeploy the dashboard copy from `main` for everything after #114, and the website with it or after it, when the
+   owner says so.
 2. Open the live site once on a real graphics card.
 3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the

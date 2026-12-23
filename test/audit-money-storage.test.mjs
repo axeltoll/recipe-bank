@@ -1,5 +1,5 @@
-// Money audit, second part: a saved household or budget that cannot be read is kept as it is. The page says
-// "Changes work for this visit only", so a Save or an Add shop must not write over the damaged record.
+// A saved household or budget that cannot be read is kept as it is: a Save or an Add shop does not write over the
+// damaged record, and lasts until the reader leaves the page. Starting again is in damaged-records.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile } from '../lib/household.mjs';
@@ -59,12 +59,12 @@ test('readStoredState tells a stored record that cannot be read from storage tha
   assert.deepEqual(shared.readStored(() => ({ getItem: () => '{"a":1}' }), 'k', null), { value: { a: 1 }, available: true });
 });
 
-test('a damaged saved household stays byte for byte; Save works for the visit only', () => {
+test('a damaged saved household stays byte for byte; Save works until the page is left', () => {
   const storage = memoryStorage({ [HOUSEHOLD_KEY]: DAMAGED_HOUSEHOLD });
   const root = new Element();
   const mounted = mountHousehold(root, { storage });
   assert.match(root.innerHTML, /could not be read and is kept as it is/);
-  assert.match(root.innerHTML, /visit only/);
+  assert.match(root.innerHTML, /until you leave this page/);
 
   let detail;
   root.addEventListener('recipe-bank:household-change', (e) => { detail = e.detail; });
@@ -82,13 +82,13 @@ test('a damaged saved household stays byte for byte; Save works for the visit on
   assert.match(again.innerHTML, /could not be read and is kept as it is/);
 });
 
-test('a damaged saved budget stays byte for byte; Save, Add shop, Remove and Undo work for the visit only', () => {
+test('a damaged saved budget stays byte for byte; Save, Add shop, Remove and Undo work until the page is left', () => {
   const storage = memoryStorage({ [BUDGET_KEY]: DAMAGED_BUDGET });
   const undos = [];
   const root = new Element();
   const mounted = mountBudget(root, { storage, today, undoToast: (label, { undo }) => undos.push(undo) });
   assert.match(root.innerHTML, /could not be read and is kept as it is/);
-  assert.match(root.innerHTML, /visit only/);
+  assert.match(root.innerHTML, /until you leave this page/);
 
   let detail;
   root.addEventListener('recipe-bank:budget-change', (e) => { detail = e.detail; });

@@ -107,7 +107,15 @@ test('the self-hosting page says which speech-to-text program wins and what mode
 const handWritten = (html) => text(html.replace(/<!-- gen:([\w:-]+) -->[\s\S]*?<!-- \/gen:\1 -->/g, ' '));
 const sentences = (str) => str.split(/(?<=[.!?])\s+/);
 
-test('partial means a part of the dish has no step on all three pages, as agent/RECIPE-AGENT.md says', async () => {
+test('partial means a part of the dish has no step on every page that says it, as agent/RECIPE-AGENT.md says', async () => {
+  // A missing method, or a part of one, would also take in a missing heat or time, which is only a gap.
+  const loose = /(part of the method|method that) is missing/i;
+  const home = handWritten(await page('index.html'));
+  assert.doesNotMatch(home, loose);
+  assert.match(home, /If a part of the dish has no step, the recipe is marked partial/);
+  assert.match(home, /at least one part of the dish has no step that says how to make it/);
+  assert.match(home, /on its own it does not make a recipe partial/);
+  assert.doesNotMatch(handWritten(await page('recipe-format-cheatsheet.html')), loose);
   // The rule the pages follow.
   const agent = (await readFile(join(ROOT, 'agent/RECIPE-AGENT.md'), 'utf8')).replace(/\s+/g, ' ');
   assert.match(agent, /Partial: at least one part that the dish needs has no step that says how to cook or make it\./);
@@ -117,6 +125,7 @@ test('partial means a part of the dish has no step on all three pages, as agent/
 
   for (const name of ['recipe-agent.html', 'recipe-format.html', 'how-analysis-works.html']) {
     const words = handWritten(await page(name));
+    assert.doesNotMatch(words, loose, `${name}: a missing detail of the method is a gap`);
     assert.doesNotMatch(words, /missing or unreachable material is partial/, `${name}: unreachable material alone is not partial`);
     assert.doesNotMatch(words, /or the material that would show it/, `${name}: unreachable material alone is not partial`);
     assert.doesNotMatch(words, /creator withheld|creator kept back/, `${name}: the reason a step is missing does not matter`);
@@ -127,6 +136,10 @@ test('partial means a part of the dish has no step on all three pages, as agent/
   for (const name of ['recipe-agent.html', 'recipe-format.html']) {
     assert.match(handWritten(await page(name)), /queue entry is marked failed with a reason|mark the queue entry failed with a reason/, `${name}: nothing reachable means a failed queue entry`);
   }
+  // The example of a partial recipe's gap is a missing part, not a missing heat.
+  const partial = text(/<h2 id="partial">[\s\S]*?<\/p>/.exec(await page('recipe-format.html'))[0]);
+  assert.match(partial, /there is no step for the sauce/);
+  assert.doesNotMatch(partial, /oven temperature/);
   // how-analysis-works.html: the table row for unreachable material says source.evidence.
   const html = await page('how-analysis-works.html');
   assert.match(row(html, 'Material that could not be reached'), /The limit is recorded in source\.evidence\./);

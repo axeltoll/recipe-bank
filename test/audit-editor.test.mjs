@@ -66,6 +66,7 @@ test('a row that could not be read is named by its number on the form, also afte
   for (const [p, want, field] of [
     ['components[0].ingredients[0] must be an object', /^Part 2 › ingredient 2: this row could not be read/, 'components.1.ingredients.1'],
     ['components[0].steps[0] must be an object', /^Part 2 › step 1: this row could not be read/, 'components.1.steps.0'],
+    ['schema: components[0].ingredients[0]: must be object', /^Part 2 › ingredient 2: this row could not be read/, 'components.1.ingredients.1'],
   ]) {
     assert.match(describeProblem(p, d, r), want, p);
     // The editor makes it a button that focuses the row's first field.
@@ -216,6 +217,17 @@ test('the status line after a server 400 names the first few problems in plain w
   assert.match(line, /; and 2 more\.$/);
   assert.doesNotMatch(line, /schema:|must/);
   assert.equal(serverProblemsLine([problems[0]], d, r), `Not saved. The server found 1 problem: ${describeProblem(problems[0], d, r).replace(/\.$/, '')}.`);
+});
+
+test('a web address whose last host part starts with a digit is explained, not blamed on a character', () => {
+  const r = recipeFromDraft(filledDraft());
+  r.video = { platform: 'web', id: null, url: 'https://cooking.example.1a/recipe' };
+  const d = draftFromRecipe(r);
+  const [problem] = checkDraft(d);
+  const words = describeProblem(problem, d, r);
+  assert.match(words, /after the last dot has to start with a letter/);
+  assert.doesNotMatch(words, /has a character/);
+  assert.equal(describeProblem('schema: components[0]: must be object', d, r), 'One part of the recipe could not be read: remove it and add it again.');
 });
 
 /** A stand-in server: GET lists `disk`; a write gets `answer` (status, body). */

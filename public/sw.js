@@ -23,17 +23,19 @@
 // v16: lib/saved-copy.mjs exports FALLBACK and answerMarks; the empty stand-in carries x-rb-fallback.
 // v17: lib/words.mjs is new (search compares singular word forms) and lib/filter.mjs imports it.
 // v18: lib/plan.mjs exports productName and sameProduct, which lib/purchase.mjs imports.
-// v19: lib/timers.mjs is new and ui/core.js exports restoreTimers (kitchen timers survive a reload).
+// v19: lib/timers.mjs is new and ui/core.js exports restoreTimers and TIMER_NOTE (kitchen timers survive a reload).
 // v20: lib/timers.mjs exports nextPrune; lib/words.mjs exports unitStem and IRREGULAR, which lib/purchase.mjs imports.
 // v21: the editor's Partial hint and the recipe page's badge are reworded.
 // v22: lib/plan.mjs exports the meal-id and tick helpers (mealId, tickedKeys, setTick ...) that shopping-list.mjs imports.
 // v23: lib/purchase.mjs exports the estimate helpers (parseEstimate, setEstimate, pruneEstimates ...); features/shared.mjs
 //      exports keepFocusedField; features/shopping-list.mjs exports the estimate store and its messages.
-// v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE and sayStatus; lib/draft.mjs exports serverProblemsLine;
-//      lib/today.mjs exports msUntilMidnight.
-// v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen and nextLiveAt;
-//      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem.
-const VERSION = 'v25';
+// v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE, sayStatus and the damaged-record helpers (openRecord ...); lib/draft.mjs exports serverProblemsLine;
+//      lib/today.mjs exports msUntilMidnight; lib/scale.mjs exports NUM and isSpoken, which lib/purchase.mjs imports.
+// v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen, nextLiveAt, withAdded, keepAdded;
+//      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem;
+//      ui/core.js exports readQueue.
+// v26: lib/units.mjs is new; lib/scale.mjs exports quarters and factorFor; lib/format.mjs exports BASIS_SHORT.
+const VERSION = 'v26';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -131,13 +133,16 @@ function policy(method, url, origin) {
   return SHELL.includes(u.pathname) ? 'shell' : 'network';
 }
 
-// A stored answer carries the time it was stored (lib/saved-copy.mjs reads it on the page). A live answer never does.
+// A stored answer carries the time it was asked for (lib/saved-copy.mjs reads it on the page). A live answer never does.
 const STAMP = 'x-rb-saved';
 // The empty stand-in, given with no network and no stored copy, says so: the page never offers it as newer recipes.
 const FALLBACK = 'x-rb-fallback';
 
-/** A copy of an answer for the data cache, stamped with `at` (now). The caller keeps the answer it hands to the page. */
-function stamped(res, at = new Date().toISOString()) {
+/**
+ * A copy of an answer for the data cache, stamped with `at`, the time it was asked for: the answer speaks for that
+ * moment, however long it took. The caller keeps the answer it hands to the page.
+ */
+function stamped(res, at) {
   const headers = new Headers(res.headers);
   headers.set(STAMP, at);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
@@ -185,8 +190,9 @@ async function fill() {
   // Best effort: have the data ready for the first offline visit. Only one of each pair exists.
   const data = await caches.open(DATA_CACHE);
   await Promise.allSettled([...RECIPES, ...QUEUE].map(async (path) => {
+    const asked = new Date().toISOString();
     const res = await fetch(path).catch(() => null);
-    if (res?.ok && isJson(res)) return data.put(path, stamped(res));
+    if (res?.ok && isJson(res)) return data.put(path, stamped(res, asked));
     // No answer (the signal went after the shell): activate deletes the older worker's caches, so keep its copy.
     const older = await caches.match(path);
     return older && data.put(path, restamped(older));
@@ -224,30 +230,32 @@ self.addEventListener('activate', (event) => {
 // worker's set: refreshed here one at a time, a weak signal would leave a new module beside an old one it imports, and
 // this copy stays in charge when the new worker's install fails. No answer counts as another version, so nothing is
 // refreshed then.
-// A verdict stands only for a file whose own fetch began before the check began: a release that goes live later is
-// checked again. Files one page load fetches together share one check, started when the first of them arrives.
-let fetchesBegun = 0;
-let serverCheck = null; // { after: the number of file fetches begun when it started, same: Promise<boolean> }
-function sameVersionOnServer(ticket) {
-  if (!serverCheck || serverCheck.after < ticket) {
-    const same = fetch('/sw.js', { cache: 'no-store' })
-      .then(async (res) => res.ok && /\bconst VERSION = '([^']+)'/.exec(await res.text())?.[1] === VERSION)
-      .catch(() => false);
-    serverCheck = { after: fetchesBegun, same };
-  }
-  return serverCheck.same;
+// Call it when a file has arrived. A verdict stands only for files that were there before the check began: a release may
+// have gone live while a slow one was on its way. One check runs at a time; files that arrive meanwhile share the next.
+let lastCheck = Promise.resolve();
+let nextCheck = null; // the check that has not begun yet: Promise<boolean>
+function sameVersionOnServer() {
+  nextCheck ??= lastCheck = lastCheck.then(async () => {
+    nextCheck = null;
+    try {
+      const res = await fetch('/sw.js', { cache: 'no-store' });
+      return res.ok && /\bconst VERSION = '([^']+)'/.exec(await res.text())?.[1] === VERSION;
+    } catch {
+      return false;
+    }
+  });
+  return nextCheck;
 }
 
 /** The copy's file at once, else the network's. Either way the network's answer refreshes the copy in waitUntil. */
 async function cacheFirst(event, cacheName) {
   const cache = await saved(cacheName);
   const cached = await cache?.match(event.request, { ignoreSearch: true });
-  const ticket = ++fetchesBegun;
   const network = fetch(event.request);
   event.waitUntil(network.then(async (res) => {
     if (!res.ok || !cache) return;
     const copy = res.clone(); // before the page reads the body
-    if (!(await sameVersionOnServer(ticket))) return;
+    if (!(await sameVersionOnServer())) return;
     try {
       await cache.put(keyOf(event.request), copy);
     } catch { /* storage full: the page still gets the file, and a later visit tries to store it again */ }
@@ -259,6 +267,7 @@ const EMPTY = { recipes: '{"recipes":[],"invalid":[]}', queue: '{"queue":[]}' };
 
 async function networkFirst(event, kind) {
   const cache = await saved(DATA_CACHE);
+  const asked = new Date().toISOString();
   let res;
   try {
     res = await fetch(event.request);
@@ -269,7 +278,7 @@ async function networkFirst(event, kind) {
   // A network answer always wins: a cache that will not store it (quota, Vary: *) must not hide a save.
   if (res.ok && cache) {
     try {
-      await cache.put(keyOf(event.request), stamped(res.clone()));
+      await cache.put(keyOf(event.request), stamped(res.clone(), asked));
     } catch { /* keep the answer; the next visit tries to cache it again */ }
   }
   return res;

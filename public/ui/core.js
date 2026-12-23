@@ -8,6 +8,7 @@ import { spokenUnits } from '/lib/units.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute } from '/lib/nav.mjs';
+import { keepAdded } from '/lib/saved-copy.mjs';
 import { PLATFORMS, videoKey } from '/lib/video.mjs';
 import { undoToast } from './press.js';
 
@@ -31,14 +32,15 @@ export const PLATFORM_LIST = (() => {
 // The queue as it was last read, and the entries the reader removed. A removed entry stays hidden whatever re-reads
 // the queue: its DELETE is only sent when the Undo time is over, and an offline copy can be older than that.
 let queue = [];
+const added = new Map(); // id → { entry, at }: queued on this page, kept until an answer asked for later is read (keepAdded)
 const removed = new Map(); // id → { video, sent, send, endUndo }: `sent` is the DELETE as a promise, null while Undo is open
 
 export const state = {
   recipes: [],
   invalid: [],
-  /** The entries to show. Assign a list that was read from the server; add one entry with addQueued(). */
+  /** The entries to show. A list that was read goes in through readQueue(); add one entry with addQueued(). */
   get queue() { return queue.filter((q) => !removed.has(q.id)); },
-  set queue(list) { queue = list ?? []; },
+  set queue(list) { queue = [...(list ?? [])]; }, // a copy: addQueued() must not change the list that was read
   q: '',
   keys: new Set(),
   mode: 'all', // 'all' = recipe must contain every selected ingredient; 'any' = at least one
@@ -141,8 +143,14 @@ export function renderStats() {
 }
 
 /** Add the entry the server just queued. */
-export function addQueued(entry) {
-  queue.push(entry);
+export function addQueued(entry, at = Date.now()) {
+  if (!queue.some((q) => q.id === entry.id)) queue.push(entry);
+  added.set(entry.id, { entry, at });
+}
+
+/** Show a queue that was read, live or from the saved copy. `at`: the time it speaks for (ms), null when unknown. */
+export function readQueue(list, at) {
+  state.queue = keepAdded(list ?? [], added, at);
 }
 
 /**
@@ -262,7 +270,12 @@ function savedTimers() {
   try {
     const raw = localStorage.getItem(TIMERS_KEY);
     if (raw == null) return [];
-    try { return JSON.parse(raw); } catch { return []; }
+    try {
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : []; // "null" is damaged text, not blocked storage
+    } catch {
+      return [];
+    }
   } catch {
     return null;
   }

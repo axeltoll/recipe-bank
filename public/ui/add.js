@@ -1,7 +1,7 @@
 // The "Add video" dialog. On the local server it queues the video; on the static copy it copies a request instead.
 // Supported sources come from the PLATFORMS table in /lib/video.mjs. Other HTTPS pages are accepted only while
 // the "web page" box is ticked (allowWeb), and are labelled as a page to check rather than a verified video.
-import { parseVideoUrl } from '/lib/video.mjs';
+import { parseVideoUrl, isInstagramShare, INSTAGRAM_SHARE } from '/lib/video.mjs';
 import { analysisRequest } from '/lib/catalog.mjs';
 import { recipeHash } from '/lib/nav.mjs';
 import { COPIED_MS } from '/lib/press.mjs';
@@ -11,6 +11,15 @@ import { renderQueue } from './home.js';
 
 // The dialog's own words for a link it cannot take, here and for the server's 400 (whose text is for API callers).
 const UNSUPPORTED = `Not a supported video link. Paste a link from ${PLATFORM_LIST}, or tick “It's a web page” for any other site.`;
+const NOT_HTTPS = 'A web page link has to start with https://. Check the link and try again.';
+const NOT_PUBLIC = `Not a supported link. Paste a video link from ${PLATFORM_LIST}, or the full https:// address of a public web page.`;
+
+/** What to say about a refused link; `web` is true while "It's a web page" is ticked. */
+function refusal(raw, web) {
+  if (isInstagramShare(raw)) return INSTAGRAM_SHARE;
+  if (!web) return UNSUPPORTED;
+  return /^http:/i.test(raw.trim()) ? NOT_HTTPS : NOT_PUBLIC;
+}
 
 /** What the hint under the link says about a parsed link (or null). */
 function describe(video, raw) {
@@ -81,7 +90,7 @@ export function setupAdd({ rerender, reload }) {
         attempt += 1; // a copy just before no longer closes the dialog
         endCopied(submit);
         $('#add-dialog .press-copy-box')?.remove(); // it holds the request for the link before
-        err.textContent = UNSUPPORTED;
+        err.textContent = refusal(url.value, web.checked);
         return;
       }
       // The dialog closes once its button has read "Copied". A blocked clipboard shows the request in it instead, so
@@ -132,7 +141,7 @@ export function setupAdd({ rerender, reload }) {
         toast('That one is already in the bank');
         return;
       }
-      if (res.status === 400) { err.textContent = UNSUPPORTED; return; }
+      if (res.status === 400) { err.textContent = refusal(payload.url, payload.allowWeb); return; }
       if (!res.ok) { err.textContent = body.error ?? 'Could not add it. Try again.'; return; }
     } catch {
       if (!current(token)) return;

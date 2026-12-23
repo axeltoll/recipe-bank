@@ -2,7 +2,7 @@
 //
 //   site/data/features.json  ->  the feature and roadmap groups on the home page and the status notes in the
 //                                docs, so every page is complete without JavaScript
-//   site/data/site.json      ->  canonical, og:url and og:image in every page, robots.txt and sitemap.xml,
+//   site/data/site.json      ->  canonical, og:url, og:image and its alt text in every page, robots.txt, sitemap.xml,
 //                                and the live demo link (demoUrl) on the home page and in getting started
 //
 // The pages are hand-written HTML. This script only rewrites the lines between marker comments:
@@ -117,10 +117,13 @@ export function metaLines(site, page) {
   }
   // Escaped like every other value written into the pages: the checks above are not the only line of defence.
   const url = esc(pageUrl(base, page));
+  const alt = String(site?.ogImageAlt ?? '').trim();
   return [
     `<link rel="canonical" href="${url}">`,
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${esc(`${base}/${ogImagePath(site)}`)}">`,
+    // Open Graph reads og:image:alt as a detail of the og:image before it, so it comes directly after.
+    ...(alt ? [`<meta property="og:image:alt" content="${esc(alt)}">`] : []),
   ];
 }
 

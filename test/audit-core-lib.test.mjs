@@ -30,6 +30,50 @@ test('durations: whatever the dash, a whole number, a dash and a fraction under 
   assert.deepEqual(durations('Cook 1–3/2 hours'), [], 'a fraction of 1 or more after the dash is no mixed number');
 });
 
+test('durations: from nothing to a half is a range, which starts early; a fraction of nothing is no number', () => {
+  assert.deepEqual(durations('Simmer 0-1/2 hour'), [{ seconds: 5, label: '0–1/2 h' }]);
+  assert.deepEqual(durations('Simmer 0-½ hour'), [{ seconds: 5, label: '0–½ h' }]);
+  assert.deepEqual(durations('Simmer 1-0/2 hours'), []);
+});
+
+test('durations: a range that starts with a figure we do not read gives no timer, also when it ends in a fraction', () => {
+  // Before: the end of the fraction was read on its own, so ".5-3/4 hour" gave a 4 h timer.
+  for (const text of ['Simmer .5-3/4 hour', 'Simmer 0,5-1/2 hour', 'Simmer 0,5-½ hour', 'Simmer 1,5-2 1/2 hours', 'Simmer 1,5 to 2 ½ hours',
+    'Simmer 1,5–2-1/2 hours', 'Simmer 1,5-2,5 hours', 'Simmer .5-.75 hour', 'Cook 1/2/3 minutes']) assert.deepEqual(durations(text), [], text);
+  assert.deepEqual(durations('Simmer 1,5-2 1/2 hours, then rest 5 minutes'), [{ seconds: 300, label: '5 min' }], 'the rest still counts');
+  assert.deepEqual(durations('Stir well.5 minutes later, add salt'), [{ seconds: 300, label: '5 min' }], 'a full stop with no space after it');
+  assert.deepEqual(durations('Cook 2 minutes,30 seconds'), [{ seconds: 150, label: '2 min 30 sec' }]);
+});
+
+test('durations: a figure in a form we do not know gives no timer, neither from its end nor from the end of its range', () => {
+  for (const figure of ['1/2/3', '1.2.3', '1,5.2', '1.5,2', '1½/2', '½/2', '1-0/2', '1–0/2', '1,000', '.5', '1234567890123,5', '1234567890123/5', '1234567890123']) {
+    for (const text of [`Cook ${figure} minutes`, `Cook ${figure}-5 minutes`, `Cook ${figure} to 5 minutes`, `Cook ${figure} – 5 1/2 minutes`]) {
+      assert.deepEqual(durations(text), [], text);
+    }
+    assert.deepEqual(durations(`Cook ${figure} minutes, then 5 minutes`), [{ seconds: 300, label: '5 min' }], `after ${figure}`);
+  }
+  assert.deepEqual(durations('Cook 2-1/2/3 minutes'), []);
+  assert.deepEqual(durations('Cook 8-10-12 minutes'), [], 'three figures are no range');
+  // What is known still counts.
+  assert.deepEqual(durations('Cook 1/2-3/4 hour'), [{ seconds: 1800, label: '1/2–3/4 h' }]);
+  assert.deepEqual(durations('Cook 1 1/2-2 1/2 hours'), [{ seconds: 5400, label: '1 1/2–2 1/2 h' }]);
+  assert.deepEqual(durations('Cook 1-1/2-2 hours'), [{ seconds: 5400, label: '1 1/2–2 h' }]);
+  assert.deepEqual(durations('Fry at 180, 5 minutes a side'), [{ seconds: 300, label: '5 min' }]);
+});
+
+test('durations: a long hostile text takes no time', () => {
+  const n = 200_000;
+  const texts = [`1 hour${' '.repeat(n)}x 1 min`, `1 hour${' '.repeat(n)},${' '.repeat(n)}x 1 min`, `1${' '.repeat(n)}x`, `1 -${' '.repeat(n)}x`,
+    '1,'.repeat(n), '1/'.repeat(n), '1 '.repeat(n), '1-'.repeat(n), '½'.repeat(n), '.5-'.repeat(n), '1'.repeat(n), `1${'- '.repeat(n)}x`];
+  for (const text of texts) {
+    const start = performance.now();
+    durations(text);
+    const ms = performance.now() - start;
+    // A quadratic pattern needs many seconds here; the limit leaves room for a busy machine.
+    assert.ok(ms < 3000, `${JSON.stringify(text.slice(0, 12))}… took ${Math.round(ms)} ms`);
+  }
+});
+
 test('durations: a range never runs downwards; real ranges stay ranges', () => {
   assert.deepEqual(durations('Cook 10–5 minutes'), [], 'upper below lower: no timer');
   assert.deepEqual(durations('Rest 1 – 1/2 hours'), [], 'spaced, it is a range, and it runs downwards');
@@ -44,6 +88,9 @@ test('durations: a figure is read whole, never from its middle ("2,5 minutes", "
   assert.deepEqual(durations('Blanch 2,5 minutes'), []);
   assert.deepEqual(durations('Rest .5 hours'), []);
   assert.deepEqual(durations('Rest (.5 hours)'), []);
+  // The same figure as the start of a range: the end of the range alone would be a timer that rings too late.
+  for (const text of ['Cook 1,5-2 minutes', 'Cook 1,5 to 2 minutes', 'Cook 1,5 – 2,5 minutes', 'Rest .5-2 hours']) assert.deepEqual(durations(text), [], text);
+  assert.deepEqual(durations('Cook 1.5-2 minutes'), [{ seconds: 90, label: '1.5–2 min' }]);
   // A point or comma that ends a word or a sentence is not part of the figure after it.
   assert.deepEqual(durations('Stir well.5 minutes later, stir again'), [{ seconds: 300, label: '5 min' }]);
   assert.deepEqual(durations('Cook 2 minutes,30 seconds'), [{ seconds: 150, label: '2 min 30 sec' }]);

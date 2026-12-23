@@ -35,7 +35,9 @@ Fixes from the review of 0.2.0, and what was added since.
   redrawn under the reader's hands. The worker stamps what it stores with `x-rb-saved`. Saving and reloading still wait
   for the network. The web fonts no longer block drawing. After review: screen readers hear the line, it is not
   printed, a copy saved before the stamp existed still counts as a saved copy, and the worker's empty stand-in is never
-  offered as newer recipes, so Show cannot empty the list.
+  offered as newer recipes, so Show cannot empty the list. A video added or removed while the first answer is still
+  under way stays added or removed when Show is pressed, and is no reason to offer newer recipes. A video added on the
+  page also stays when an older saved copy is drawn later.
 - **Today on Home.** When the week plan has a meal for today (else one for any day), Home starts with a Today card
   that names it, with Start cooking. No dead ends: the header shows the queue count only when something is queued, the
   week plan draws no empty days and no empty shopping list, the budget summary appears once there is something to
@@ -50,7 +52,8 @@ Fixes from the review of 0.2.0, and what was added since.
   bracket after it, a measure beside an "each", whole garlic bulbs. The gray − says what the recipe makes ("Already
   at 1 large batch").
 - **Offline copy.** The worker refreshes the saved app files only while the server ships its own version, so a weak
-  signal during an update can no longer leave a new module beside an old one it imports. It stores each answer under
+  signal during an update can no longer leave a new module beside an old one it imports, also when a slow file arrives
+  after the update went live. It stores each answer under
   its path without the query string, so a shared link such as `/?fbclid=…` cannot shadow later copies of `/`, and a
   full cache no longer turns a file the network sent into a failed request. The editor no longer takes the worker's
   saved copy for the recipe on disk when it checks for another tab's save. With neither network nor saved copy, the
@@ -75,7 +78,7 @@ Fixes from the review of 0.2.0, and what was added since.
   heat and times are gaps. The no-bake bars and the smash burgers are full, the naan-rito is partial. The cards use
   British words (yoghurt, chilli, spring onions, coriander, mince), "to taste" and "a little" are amounts, and the tags
   are tidied (high protein by the 30 g rule, tex-mex, no "swedish source"; pad kra pao uses the key `thai basil`).
-  The recipe page badge says the same: "Partial recipe: the video gives no step for part of this recipe". Things bought
+  The recipe page badge says the same: "Partial recipe: part of the dish has no steps here". Things bought
   or shown already cooked are no missing part. The green bean fries lose the joke in their title. A saved Without
   "basil" no longer hides the pad kra pao, whose key is now `thai basil`.
 - **Your number, and buy N (logic).** For a recipe whose servings are not a plain number ("7 burritos"), the household
@@ -117,7 +120,8 @@ Fixes from the review of 0.2.0, and what was added since.
   `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts
   are understood; web pages need a public host name; `pin.it` links resolve through Pinterest's shortener; X oEmbed
   uses `publish.twitter.com`. Instagram links with the user name first and Pinterest pins with a title slug are
-  understood, and a sound page on Instagram is no longer taken for a post. One web page pasted twice is one source:
+  understood, and a sound page on Instagram is no longer taken for a post. A link from
+  Instagram's Share button is refused with what to do instead. One web page pasted twice is one source:
   its key drops a trailing host dot, an empty `?` or `#`, a text fragment and click-tracking pairs (`utm_*`,
   `fbclid`, `gclid`, `msclkid`), and upper-cases escapes; every other parameter and the fragment still count.
 - **Browser checks.** Chrome is killed and its profile removed on every way out (crash, unhandled rejection,
@@ -133,6 +137,10 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Search word forms.** "eggs", "lemons", "buns" and "scallions" find the singular and the other way round, and a few pairs
   mean the same (yogurt and yoghurt, cilantro and coriander, scallion and spring onion, chili and chilli, ground beef
   and minced beef). Whole words only: "peas" does not find peanut, and "olives" does not find olive oil.
+- **Add video.** With "It's a web page" ticked, a link that starts with `http://` is answered with "A web page link has
+  to start with https://" instead of the advice to tick the box.
+- **No answer from the server.** The recipe editor and the packs page now say "Start it with npm start, then try again",
+  as the Add dialog does.
 - **Pantry and shopping list.** "eggs" in the pantry leaves out the key `egg`. A list that cannot be stored says so.
 - **Recipe editor.** A save no longer overwrites a version it has not seen, and what is typed while it runs stays. The
   open video keeps playing while rows change. Problems name the row as the form numbers it, and nutrition figures may
@@ -170,10 +178,27 @@ Fixes from the review of 0.2.0, and what was added since.
   `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
   folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
   The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
+- **Instagram share links.** A link from Instagram's Share button (`/share/reel/…`, `/share/p/…`) is not accepted: its
+  code is not the post's own, so it would be saved as a post that does not exist. Open it and copy the post's address.
 - **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
   runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
   `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
+  Saving works on a disk without hard links (exFAT, a phone's storage), and for a web page whose host name has an
+  underscore.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
+- **Saved data that cannot be read.** A household, budget, week plan, pantry, set of ticks or "your number" whose saved
+  text is cut off is no longer replaced by the next change. The page shows the text, so it can be copied, and a "Start
+  again" button that asks first. The notice says that unsaved changes last until you leave the page. A budget or
+  household that another tab saved after a failed save here is shown, not replaced.
+- **Household and budget, spoken.** Save, Add shop, Remove and Import say what became of the change, and focus stays on
+  the button. A CSV with no shops in it says so.
+- **Scaling and times.** A written mixed number ("1-1/2 cups"), a spoken one ("1 and a half cups"), a size of one piece
+  ("2-inch piece", also with "(5 cm)" behind it) and a range with fractions scale correctly or stay as written, and so
+  does a range that runs downwards; a timer reads "1-1/2 hours" as 90 minutes, and a range that starts with "1,5" or
+  ".5" gives no timer instead of a wrong one.
+- **Recipe editor.** What the server refuses is listed as problems with a button to each field. A file that was deleted
+  or renamed meanwhile, changed elsewhere, or left failing the check by another writer is never replaced without
+  asking. Videos whose analysis failed are not counted as waiting in the queue, and the Today card moves on at midnight.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step
   lists, which fields are optional, and which rules only the JSON Schema checks.
