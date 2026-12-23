@@ -12,6 +12,19 @@ const ROUTE = 'plan';
 // Which amounts the shopping list shows when a household is set up: 'creator' (the default) or 'household'.
 const AMOUNTS_KEY = 'rb:plan-amounts';
 
+// The shopping list says a saved "feeds 7, your number" through this page's own status line, outside the list's mount
+// point: the list redraws all of its markup, and a live region that is drawn again is not read out (DESIGN.md). The
+// line is emptied and the words go in 50 ms later, as ui/press.js announce() does, so the same words are said again.
+function sayIn(line) {
+  let timer = null;
+  return (words) => {
+    if (!line) return;
+    clearTimeout(timer);
+    line.textContent = '';
+    timer = setTimeout(() => { line.textContent = words; }, 50);
+  };
+}
+
 // The modules are only replaced by the tests (there is no DOM in node:test).
 export function install(rb, { mountWeek = realMountWeek, mountShop = realMountShop } = {}) {
   let parts = [];
@@ -75,6 +88,7 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
                     <button type="button" data-amounts="household" aria-pressed="${household}">For your household</button>
                   </div>`
                 : ''}
+              <p class="sr-only" role="status" data-shop-said></p>
               <div data-part="list"></div>
             </div>
           </div>
@@ -82,7 +96,7 @@ export function install(rb, { mountWeek = realMountWeek, mountShop = realMountSh
       const recipes = rb.recipes();
       // One at a time, so a part that fails to mount still leaves the ones before it to unmount().
       parts.push(mountWeek(root.querySelector('[data-part="week"]'), { recipes, undoToast: rb.undoToast }));
-      const shop = mountShop(root.querySelector('[data-part="list"]'), { recipes, household, copyButton: rb.copyButton, undoToast: rb.undoToast });
+      const shop = mountShop(root.querySelector('[data-part="list"]'), { recipes, household, copyButton: rb.copyButton, undoToast: rb.undoToast, announce: sayIn(root.querySelector('[data-shop-said]')) });
       parts.push(shop);
 
       // The two-way choice: the module's purchase option on or off, remembered for the next visit.

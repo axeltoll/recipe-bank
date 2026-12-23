@@ -439,6 +439,7 @@ function planPage({ household = null, stored = {}, store = null, undoToast } = {
         choice = fakeElement({ buttons, querySelectorAll: (s) => (s === '[data-amounts]' ? buttons : []) });
         return choice;
       }
+      if (sel === '[data-shop-said]') return /data-shop-said/.test(root.innerHTML) ? (els.said ??= { textContent: 'old words' }) : null;
       const name = /^\[data-part="([a-z]+)"\]$/.exec(sel)?.[1];
       if (!name || !root.innerHTML.includes(`data-part="${name}"`)) return null;
       els[name] ??= fakeElement({ part: name });
@@ -450,7 +451,7 @@ function planPage({ household = null, stored = {}, store = null, undoToast } = {
     const btn = choice.buttons.find((b) => b.dataset.amounts === value);
     choice.listeners.click({ target: { closest: (sel) => (sel === '[data-amounts]' ? btn : null) } });
   };
-  return { rb, root, made, get choice() { return choice; }, click, shop: made.shop[0], week: made.week[0] };
+  return { rb, root, made, get choice() { return choice; }, click, shop: made.shop[0], week: made.week[0], get said() { return els.said; } };
 }
 const family = { people: { adult: 2, child6to10: 1 } };
 const pressed = (page) => Object.fromEntries(page.choice.buttons.map((b) => [b.dataset.amounts, b.attrs['aria-pressed']]));
@@ -528,6 +529,23 @@ test('the plan, shopping list and budget get the dashboard\'s Undo', async () =>
   assert.equal(page.shop.options.undoToast, page.rb.undoToast);
   const household = await readFile(new URL('../public/features/household-feature.js', import.meta.url), 'utf8');
   assert.match(household, /mountBudget\([^\n]*undoToast: rb\.undoToast/);
+});
+
+test('the shopping list says "feeds N, your number" in a status line of the Plan page that its redraws never replace', async () => {
+  const page = planPage({ household: family });
+  // The line sits in the shop column, outside the list's own mount point, which the list redraws.
+  assert.match(page.root.innerHTML, /<div data-part="shop">[\s\S]*<p class="sr-only" role="status" data-shop-said><\/p>[\s\S]*<div data-part="list"><\/div>/);
+  assert.equal(typeof page.shop.options.announce, 'function');
+  assert.equal(page.rb.announce, undefined, 'no new member of the rb API');
+  page.shop.options.announce('Nuggets: feeds 4, your number. The list is updated.');
+  assert.equal(page.said.textContent, '', 'emptied first: a live region is read when its words change');
+  await new Promise((done) => setTimeout(done, 80));
+  assert.equal(page.said.textContent, 'Nuggets: feeds 4, your number. The list is updated.');
+  // A newer message before the words went in replaces the older one.
+  page.shop.options.announce('one');
+  page.shop.options.announce('two');
+  await new Promise((done) => setTimeout(done, 80));
+  assert.equal(page.said.textContent, 'two');
 });
 
 test('household and budget: a route of their own', () => {

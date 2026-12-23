@@ -12,6 +12,8 @@
   --_accent-text: var(--rbf-accent-text, var(--rbf-accent, var(--accent-text, #9a3412)));
   --_warn: var(--rbf-warn, var(--warn, #7a4d00));
   --_warn-soft: var(--rbf-warn-soft, var(--warn-soft, transparent));
+  --_danger: var(--rbf-danger, var(--danger, #b3261e));
+  --_danger-soft: var(--rbf-danger-soft, var(--danger-soft, transparent));
   --_focus: var(--rbf-focus, var(--rbf-fg, var(--focus, #1f1a16)));
   --_radius: var(--rbf-radius, var(--r-lg, 18px));
   --_ctl: var(--rbf-control-radius, var(--r-md, 12px));
@@ -118,8 +120,33 @@
   border: 1px solid var(--_line); border-radius: var(--_ctl);
   background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-weight: 400;
 }
+/* Your number: "feeds 7, your number" in Meals, and the question under it for recipes without a plain serving count. */
+.rbf-purchase .rbf-feeds { color: var(--_fg-2); font-weight: 600; }
+/* An amount scaled with your number: a quiet word, not the check badge. */
+.rbf-purchase .rbf-yours { color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); font-style: italic; }
+.rbf-purchase .rbf-serves {
+  display: grid; gap: calc(var(--_gap) / 2); min-width: 0;
+  padding: var(--_gap); border: 1px solid var(--_rule); border-radius: var(--_radius); background: var(--_surface);
+}
+.rbf-purchase .rbf-serves h3 { margin: 0; color: var(--_accent-text); font: 700 var(--text-md, 1rem) / 1.35 var(--font-body, inherit); }
+.rbf-purchase .rbf-serves-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--_gap); }
+.rbf-purchase .rbf-serves-form { display: grid; gap: 4px; min-width: 0; }
+.rbf-purchase .rbf-serves-form label { display: grid; max-width: var(--_measure); color: var(--_fg-2); font-size: var(--text-sm, 0.875rem); }
+.rbf-purchase .rbf-serves-title { color: var(--_fg); font-weight: 600; overflow-wrap: anywhere; }
+.rbf-purchase .rbf-serves-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rbf-purchase .rbf-serves-row input {
+  width: 6em; min-width: 0; min-height: var(--_tap); padding: 0 12px;
+  border: 1px solid var(--_line); border-radius: var(--_ctl);
+  background: var(--_surface); color: var(--_fg); font: inherit; font-size: max(1em, 16px); font-variant-numeric: tabular-nums;
+}
+.rbf-purchase .rbf-serves-row input[aria-invalid="true"] { border-color: var(--_danger); }
+/* The error state of DESIGN.md: danger text on danger-soft with a 4 px left edge. It wraps at 390 px. */
+.rbf-purchase .rbf-serves-error {
+  margin: 0; max-width: var(--_measure); padding: 8px 12px; border-left: 4px solid var(--_danger); border-radius: var(--_ctl);
+  background: var(--_danger-soft); color: var(--_danger); font-size: var(--text-sm, 0.875rem); font-weight: 600; overflow-wrap: anywhere;
+}
 @media print {
-  .rbf-shop .rbf-actions, .rbf-shop .rb-feature-status, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit { display: none; }
+  .rbf-shop .rbf-actions, .rbf-shop .rb-feature-status, .rbf-shop .rbf-copy-fallback, .rbf-purchase .rbf-pantry-edit, .rbf-purchase .rbf-serves { display: none; }
   .rbf-shop .rbf-aisle { break-inside: avoid; border: 0; padding: 0; }
   .rbf-shop .rbf-item label { min-height: 0; }
 }

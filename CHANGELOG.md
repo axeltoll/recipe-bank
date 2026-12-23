@@ -33,6 +33,18 @@ Fixes from the review of 0.2.0.
   The recipe page badge says the same: "Partial recipe: part of the dish has no steps here". Things bought
   or shown already cooked are no missing part. The green bean fries lose the joke in their title. A saved Without
   "basil" no longer hides the pad kra pao, whose key is now `thai basil`.
+- **Your number, and buy N (logic).** For a recipe whose servings are not a plain number ("7 burritos"), the household
+  list can scale with how many portions the owner says it feeds, kept only in the browser (`rb:serves-estimates`) and
+  labelled "(feeds 7, your number)"; the creator's own number always wins. A count or package that is not whole (a
+  can, a bag, an egg, a tortilla) says how many to buy once all meals are added up: `0.46 can (buy 1)`. The hint goes
+  by the number as shown: `1 can`, never `1 can (buy 2)`.
+- **Your number, the form.** In "For your household", under Meals, each planned recipe without a plain serving count
+  asks "How many adult portions does this make?", with what the recipe says. Typing 7 and pressing Save or Enter scales its
+  amounts and shows "(feeds 7, your number)" in Meals and in the copied list, and every amount scaled with it says
+  "your number"; a number above 100, 0 or a word is shown as an error
+  at the field and the last good number stays. Forget, or an emptied field, removes it with Undo. A number this browser cannot keep
+  says "Not saved". A recipe where a number would scale few amounts says so. Kept only in this browser. A redraw from another tab no longer loses what
+  is being typed in this field or in the pantry field.
 - **Security.** Recipe files may only carry `http(s)` creator and video links (`validateRecipe`), so a pack with a
   `javascript:` link is reported invalid; the dashboard and the website render every link from data through a
   `safeUrl()` helper, kept in two copies that `test/safe-url.test.mjs` holds the same: `lib/format.mjs` for the

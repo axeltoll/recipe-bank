@@ -249,7 +249,7 @@ test('one recipe for two adults: halved from 4 servings, words and unstated amou
   assert.equal(item(p, 'rice').amount, '¾ cup');
   assert.equal(item(p, 'onion').amount, '½ large');
   assert.equal(item(p, 'garlic').amount, '1–1½ cloves');
-  assert.equal(item(p, 'coconut milk').amount, '½ can');
+  assert.equal(item(p, 'coconut milk').amount, '½ can (buy 1)');
 
   const chicken = item(p, 'chicken');
   assert.equal(chicken.flagged, false);
@@ -257,7 +257,7 @@ test('one recipe for two adults: halved from 4 servings, words and unstated amou
   assert.deepEqual(chicken.parts, [{ kind: 'total', unit: 'g', lo: 400, hi: 400, approx: false, text: '400 g', sources: [0] }]);
   assert.deepEqual(chicken.sources[0], {
     recipeId: 'alpha', title: 'Alpha', component: 'Main', item: 'Chicken thighs', original: '800g', basis: 'spoken', note: null,
-    times: 1, factor: 0.5, status: 'added', amount: '400g', measure: { lo: 800, hi: 800, unit: 'g', approx: false },
+    times: 1, factor: 0.5, estimate: false, status: 'added', amount: '400g', measure: { lo: 800, hi: 800, unit: 'g', approx: false },
   });
 
   const salt = item(p, 'salt');
@@ -469,7 +469,7 @@ test('a household of one toddler gets a twentieth of a recipe for four', () => {
   assert.equal(p.people, 1);
   close(p.recipes[0].factor, 0.05);
   assert.equal(item(p, 'chicken').amount, '40 g');
-  assert.equal(item(p, 'coconut milk').amount, '0.05 can');
+  assert.equal(item(p, 'coconut milk').amount, '0.05 can (buy 1)');
   assert.equal(item(p, 'garlic').amount, '0.1–0.15 clove');
   assert.equal(householdLine(p), 'For 1 toddler under 2 (0.2 servings per meal)');
 });
@@ -539,7 +539,7 @@ test('purchaseListText: grouped by aisle, flags spelled out, ticked items and pa
     '- rice: ¾ cup (Basmati rice)',
     '',
     'Oils, sauces and tins:',
-    '- coconut milk: ½ can',
+    '- coconut milk: ½ can (buy 1)',
     '',
     'Left out, you have these: cooking oil, salt',
   ].join('\n'));
@@ -737,6 +737,14 @@ test('purchaseListText: items that add nothing to the key are one product, whate
   assert.match(breasts, /^- chicken: 600 g\n {4}Chicken breasts: 500 g\n {4}Chicken thighs: 100 g$/m);
 });
 
+test('purchaseListText: with several products, the one scaled with the reader\'s number says so', () => {
+  const p = purchaseList(plan('a', 'b'), [
+    recipe('a', '4', [ing('Chicken breasts', 'chicken', '600g')], 'Pasta'),
+    recipe('b', 'about 12 nuggets', [ing('Chicken thighs', 'chicken', '680g')], 'Nuggets'),
+  ], adults(2), { servesOverride: { b: 4 } });
+  assert.match(purchaseListText(p), /^- chicken: 640 g \(uses your number\)\n {4}Chicken breasts: 300 g\n {4}Chicken thighs: 340 g \(your number\)$/m);
+});
+
 test('purchaseListText: a product with some amounts not given says so on its own line', () => {
   const text = purchaseListText(purchaseList(plan('a', 'b', 'c'), [
     recipe('a', '2', [ing('Light butter', 'butter', '100g')], 'Recipe A'),
@@ -803,4 +811,56 @@ test('over every real recipe, no household line repeats its product inside its o
     }
   }
   assert.ok(named > 100, `only ${named} named products`);
+});
+
+// ---------- "buy N": whole things you cannot buy in parts ----------
+
+test('a count or package that is not whole says how many to buy, after all meals are added up', () => {
+  const a = recipe('a', '4', [ing('Beans', 'refried beans', '1 can'), ing('Eggs', 'egg', '3'), ing('Wraps', 'tortilla', '3 tortillas'), ing('Mince', 'mince', '2 lb')]);
+  const p = purchaseList(plan('a'), [a], adults(2));
+  assert.equal(item(p, 'refried beans').amount, '½ can (buy 1)');
+  assert.equal(item(p, 'egg').amount, '1½ (buy 2)');
+  assert.equal(item(p, 'tortilla').amount, '1½ tortillas (buy 2)');
+  assert.equal(item(p, 'mince').amount, '1 lb', 'weights never get a hint');
+  assert.equal(item(p, 'refried beans').parts[0].text, '½ can (buy 1)');
+  assert.match(purchaseListText(p), /^- refried beans: ½ can \(buy 1\)/m);
+});
+
+test('buy N is rounded up from the exact total and the exact number stays', () => {
+  const eggs = recipe('eggs', '10', [ing('Eggs', 'egg', '7'), ing('Jar', 'salsa', '1 jar'), ing('Cartons', 'milk', '1 carton'), ing('Bottle', 'oil', '1 bottle')]);
+  const p = purchaseList(plan('eggs'), [eggs], adults(5));
+  assert.equal(item(p, 'egg').amount, '3½ (buy 4)');
+  assert.equal(item(p, 'salsa').amount, '½ jar (buy 1)');
+  assert.equal(item(p, 'milk').amount, '½ carton (buy 1)');
+  assert.equal(item(p, 'oil').amount, '½ bottle (buy 1)');
+});
+
+test('two halves make a whole: no hint, and no hint on grams, millilitres, pounds, cups or spoons', () => {
+  const half = (id) => recipe(id, '4', [ing('Beans', 'refried beans', '1 can'), ing('Flour', 'flour', '200g'), ing('Milk', 'milk', '1 cup'), ing('Oil', 'olive oil', '1 tbsp'), ing('Stock', 'stock', '300 ml')]);
+  const p = purchaseList(plan('one', 'two'), [half('one'), half('two')], adults(2));
+  assert.equal(item(p, 'refried beans').amount, '1 can');
+  const small = purchaseList(plan('one'), [half('one')], adults(1));
+  for (const key of ['flour', 'milk', 'olive oil', 'stock']) assert.doesNotMatch(item(small, key).amount, /buy/, key);
+  assert.equal(item(small, 'milk').amount, '¼ cup');
+  assert.equal(item(small, 'refried beans').amount, '¼ can (buy 1)');
+});
+
+test('a whole total over several meals has no hint, a part left over has', () => {
+  const a = recipe('a', '4', [ing('Beans', 'refried beans', '1 can')]);
+  const p = purchaseList(plan({ recipe: 'a', day: 'mon' }, { recipe: 'a', day: 'tue' }, { recipe: 'a', day: 'wed' }), [a], adults(2));
+  assert.equal(item(p, 'refried beans').amount, '1½ cans (buy 2)');
+});
+
+test('buy N goes by the number as shown: a total that reads whole has no hint, and N is never below what is shown', () => {
+  // 1.01 can reads "1 can": "(buy 2)" beside it would contradict it. 1.99 cans reads "2 cans": no hint either.
+  const just = recipe('just', '1', [ing('Beans', 'refried beans', '1.01 can'), ing('Tomatoes', 'tomato', '1.99 cans'), ing('Eggs', 'egg', '2.99')]);
+  const p = purchaseList(plan('just'), [just], adults(1));
+  assert.equal(item(p, 'refried beans').amount, '1 can');
+  assert.equal(item(p, 'tomato').amount, '2 cans');
+  assert.equal(item(p, 'egg').amount, '3');
+  // Not close to whole: the hint stays, rounded up from what is shown.
+  const part = recipe('part', '1', [ing('Beans', 'refried beans', '1.1 can'), ing('Eggs', 'egg', '2.5')]);
+  const q = purchaseList(plan('part'), [part], adults(1));
+  assert.equal(item(q, 'refried beans').amount, '1.1 cans (buy 2)');
+  assert.equal(item(q, 'egg').amount, '2½ (buy 3)');
 });
