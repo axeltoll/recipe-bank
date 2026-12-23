@@ -280,6 +280,24 @@ test('the page does not wait for the font host: on a weak signal it would stay b
   assert.match(html, /<noscript><link href="https:\/\/fonts\.googleapis\.com[^>]* rel="stylesheet"><\/noscript>/);
 });
 
+test('the page links every feature stylesheet itself, after its first paint and before the app starts', async () => {
+  // Added only when a page opened, its buttons were small and its lines unstyled until the file was in.
+  const dir = join(ROOT, 'public', 'features');
+  const added = new Set();
+  for (const file of (await readdir(dir)).filter((f) => /\.m?js$/.test(f))) {
+    const text = await readFile(join(dir, file), 'utf8');
+    for (const m of text.matchAll(/new URL\(\s*'\.\/([^']+\.css)',\s*import\.meta\.url\s*\)/g)) added.add(m[1]);
+  }
+  assert.ok(added.size >= 9);
+  const linked = [...html.matchAll(/<link rel="stylesheet" href="\/features\/([^"]+)"[^>]*>/g)];
+  assert.deepEqual(linked.map((m) => m[1]).sort(), [...added].sort());
+  const main = html.indexOf('<main id="view"');
+  const app = html.indexOf('<script type="module" src="/app.js">');
+  for (const m of linked) assert.ok(m.index > main && m.index < app, `${m[1]}: the loading page does not wait for it, the app does`);
+  // The editor looks for its own mark before it adds the file.
+  assert.match(html, /href="\/features\/recipe-editor\.css" data-recipe-editor-css>/);
+});
+
 test('every element id the scripts and the stylesheet look up exists in the markup', () => {
   const defined = new Set([...`${html}\n${allJs}`.matchAll(/\bid="([a-z][a-z0-9-]*)"/g)].map((m) => m[1]));
   const fromJs = [...allJs.matchAll(/\$\(\s*['"`]#([a-z][a-z0-9-]*)/g)].map((m) => m[1]);

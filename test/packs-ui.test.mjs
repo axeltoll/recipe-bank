@@ -324,6 +324,39 @@ test('a failed reload after a successful import keeps the confirmation and the b
   panel.destroy();
 });
 
+test('after an import the page gets the recipes as the server wrote them, and an older stored bank offers nothing twice', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  // The bank has another video under the id alpha, so the server writes alpha-2. The network is lost after the import:
+  // the worker answers with the bank it stored before.
+  const before = [makeRecipe('alpha', 9)];
+  const fetch = async (url) => ({
+    ok: true,
+    json: async () => (String(url).includes('/api/packs/import')
+      ? { created: ['alpha-2', 'beta'], skipped: [] }
+      : { recipes: before, invalid: [] }),
+  });
+  const calls = [];
+  const panel = mount(element, { recipes: before, static: false, fetch, readHash: false, onImported: (...args) => calls.push(args) });
+  const input = el('[data-el="file"]');
+  input.files = [{ size: pack.length, text: async () => pack }];
+  const change = new Event('change');
+  Object.defineProperty(change, 'target', { value: input });
+  element.dispatchEvent(change);
+  await new Promise((r) => setTimeout(r, 10));
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
+  element.dispatchEvent(click);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0][0], ['alpha-2', 'beta']);
+  assert.deepEqual(calls[0][1].map((r) => [r.id, r.video.id]), [
+    ['alpha-2', makeRecipe('alpha', 1).video.id], ['beta', makeRecipe('beta', 2).video.id]]);
+  assert.doesNotMatch(el('[data-el="plan"]').innerHTML, /data-status="(new|conflict)"/, 'nothing just imported is offered again');
+  panel.destroy();
+});
+
 test('an import the server does not answer says how to start it, in the words of the Add dialog', async () => {
   const { element, el } = fakePanel();
   const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1)], { title: 't' }));

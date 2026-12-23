@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { makeRecipe, ROOT } from './helpers/bank.mjs';
+import { MAX_PACK_RECIPES } from '../lib/pack.mjs';
 import { sameData, savedLine } from '../lib/saved-copy.mjs';
 import * as savedCopy from '../lib/saved-copy.mjs';
 
@@ -134,16 +135,31 @@ test('a full storage never keeps an older text of a recipe as the saved one', ()
   assert.equal(store.raw.has(KEY), false);
 });
 
-test('at most twenty saves are kept, the newest ones', () => {
+test('as many saves are kept as one pack can hold, the newest ones', () => {
   const store = fakeStore();
   const saves = page(store, TEN);
-  for (let i = 0; i < 25; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     saves.clock.at = TEN + i;
     saves.confirm(makeRecipe(`dish-${i}`, i + 1));
   }
+  saves.clock.at = TEN + 5;
+  saves.confirm(Array.from({ length: MAX_PACK_RECIPES }, (_, i) => makeRecipe(`pack-${i}`, i + 100)));
   const kept = JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id);
-  assert.equal(kept.length, 20);
-  assert.ok(kept.includes('dish-24') && !kept.includes('dish-4'));
+  assert.equal(kept.length, MAX_PACK_RECIPES);
+  assert.ok(kept.every((id) => id.startsWith('pack-')), 'the older saves give way');
+});
+
+test('an import is one save of several recipes: all are in the list after a reload without a network', () => {
+  const store = fakeStore();
+  let writes = 0;
+  const { set } = store;
+  store.set = function count(...args) { writes += 1; return set.apply(this, args); };
+  page(store, TEN).confirm([beta, gamma]);
+  assert.equal(writes, 1, 'written once, not once per recipe');
+  const reloaded = page(store, TEN + 1000);
+  assert.deepEqual(ids(reloaded.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
+  assert.equal(reloaded.since(NINE), 2);
+  assert.deepEqual(ids(reloaded.onto(live(ELEVEN, [alpha]))), ['alpha'], 'the server deleted them since');
 });
 
 test('the line says how many recipes on screen are newer than the copy', () => {
@@ -166,7 +182,9 @@ test('the dashboard: every answer and the first load\'s copy get the saves, and 
   assert.match(readSaved, /value: saves\.onto\(\{/);
   assert.match(readSaved, /stamps: \{ recipes: r\.headers\.get\(STAMP\),/);
   const confirmSaved = app.slice(app.indexOf('function confirmSaved('), app.indexOf('// ---------- router'));
-  assert.match(confirmSaved, /saves\.confirm\(recipe\);/);
+  assert.match(confirmSaved, /saves\.confirm\(saved\);/);
   const editor = await readFile(join(ROOT, 'public', 'features', 'editor-feature.js'), 'utf8');
   assert.match(editor, /if \(recipe\) rb\.confirmSaved\(recipe\);[\s\S]*await rb\.reload\(\);/);
+  const packs = await readFile(join(ROOT, 'public', 'features', 'packs-feature.js'), 'utf8');
+  assert.match(packs, /rb\.confirmSaved\(recipes\);[\s\S]*rb\.reload\(\)/);
 });

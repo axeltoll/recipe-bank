@@ -271,6 +271,25 @@ test('editor: a save that finishes while new or edit is still showing opens the 
   assert.deepEqual(h.rb.toasts, ['Recipe saved']);
 });
 
+test('editor: a save opens the recipe also when the list cannot be read again, and says only what failed', async (t) => {
+  t.after(() => { delete globalThis.confirm; delete globalThis.location; });
+  const h = editorHarness();
+  const confirmed = [];
+  h.rb.confirmSaved = (recipe) => confirmed.push(recipe.id);
+  h.rb.reload = async () => { throw new Error('offline'); };
+  h.go('#/edit/alpha');
+  for (const created of [false, true]) {
+    document.dispatchEvent(new CustomEvent('recipe-bank:recipe-saved', { detail: { id: 'alpha', created, recipe: { id: 'alpha' } } }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.deepEqual(confirmed, ['alpha', 'alpha'], 'the page has the recipe without the reload');
+  assert.deepEqual(h.rb.navigated, ['#/r/alpha', '#/r/alpha']);
+  assert.deepEqual(h.rb.toasts, [
+    'Changes saved. The rest of the list could not be refreshed.',
+    'Recipe saved. The rest of the list could not be refreshed.',
+  ]);
+});
+
 test('editor: a save that leaves newer typing unsaved stays in the editor', async (t) => {
   t.after(() => { delete globalThis.confirm; delete globalThis.location; });
   const h = editorHarness();
