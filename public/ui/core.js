@@ -65,7 +65,7 @@ export function restoreFilters() {
   const saved = store.get('rb:filters', null);
   if (!saved || typeof saved !== 'object') return;
   state.q = typeof saved.q === 'string' ? saved.q : '';
-  state.keys = new Set(Array.isArray(saved.keys) ? saved.keys.filter((k) => typeof k === 'string') : []);
+  state.keys = new Set(Array.isArray(saved.keys) ? saved.keys.filter((k) => typeof k === 'string').map((k) => k.trim()).filter(Boolean) : []);
   state.mode = saved.mode === 'any' ? 'any' : 'all';
 }
 
@@ -151,6 +151,14 @@ export function addQueued(entry, at = Date.now()) {
 /** Show a queue that was read, live or from the saved copy. `at`: the time it speaks for (ms), null when unknown. */
 export function readQueue(list, at) {
   state.queue = keepAdded(list ?? [], added, at);
+}
+
+/** Recipes for these videos were saved: the server took their entries out of the queue, so no older copy shows them. */
+export function finishQueued(videos) {
+  const keys = new Set(videos.map((v) => videoKey(v)).filter(Boolean));
+  const done = (entry) => keys.has(videoKey(entry.video));
+  for (const [id, { entry }] of added) if (done(entry)) added.delete(id);
+  queue = queue.filter((q) => !done(q));
 }
 
 /**

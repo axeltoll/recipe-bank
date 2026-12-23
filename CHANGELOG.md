@@ -35,15 +35,16 @@ Fixes from the review of 0.2.0, and what was added since.
   `1 cup and a half` stays in the creator's words. In `2 1-inch-thick steaks` only the 2 scales. A range that goes
   down, such as `3–2 cups`, stays as written.
 - **Amounts a cook can measure.** A scaled count, package, spoon or cup reads to the nearest quarter with "about":
-  `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights, metric volumes and amounts under 0.2
-  stay exact, and the shopping list still adds the exact numbers. The recipe page, cook mode and the lists say the same.
+  `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights, metric volumes, amounts under 0.2 and
+  eighths under one cup or spoon (`3/8 cup`) stay exact, and the shopping list still adds the exact numbers. The recipe page, cook mode and the lists say the same.
 - **The shopping list shows where an amount comes from.** Small text beside the amount says `spoken`, `on screen` or
   `description`, as on the recipe page, and the reason behind a *check* mark is written out. What all sources of an item
   share is said once. The copied list stays as it was.
 - **A space around a key or tag does no harm.** A recipe with the key `" pork"` is found by the chip `pork` and hidden by
   Without pork, and there is one chip for both. The validator still warns, and no file is rewritten.
-- **"1 hr 30" makes a timer of 1 h 30 min.** A bare number of 1 to 59 right after the hours is read as minutes. A
-  number that counts or measures something else (`1 hour 30 meatballs`, `1 hr 350F`) is not.
+- **"1 hr 30" makes a timer of 1 h 30 min.** A bare number of two digits, 01 to 59, right after the hours is
+  read as minutes. One digit (`1 hour 2. Bake`) and a number that counts or measures something else
+  (`1 hour 30 meatballs`, `1 hr 350F`) are not.
 - **Your number works on the recipe page too.** With a household saved, a recipe such as "7 burritos" can be scaled to
   your household there once you have typed how many it feeds, and the line says `(your number)`. Without a number it
   points to the Plan page. The creator's own serving count always wins.

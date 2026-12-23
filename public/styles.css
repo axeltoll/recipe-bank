@@ -815,8 +815,8 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
 /* On a phone each button fills its line. Room for "Looking up the title…", its longest words, so the button keeps its
    width while it waits. */
-.dialog-actions .btn { flex: 1 1 auto; }
-.dialog-actions [type='submit'] { min-width: min(15rem, 100%); }
+.dialog-actions .btn { flex: 1 1 auto; white-space: normal; }
+.dialog-actions [type='submit'] { flex-basis: 15rem; min-width: min(15rem, 100%); }
 .modal .switch { margin-top: 0; font-weight: 500; }
 .modal .switch input { width: 22px; min-height: 0; padding: 0; flex: none; }
 

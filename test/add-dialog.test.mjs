@@ -14,7 +14,7 @@ const dom = installBrowser([
 ]);
 const { setupAdd } = await import('../public/ui/add.js');
 const { addingText, parseVideoUrl, INSTAGRAM_SHARE } = await import('../lib/video.mjs');
-const { state, addQueued, readQueue } = await import('../public/ui/core.js');
+const { state, addQueued, readQueue, finishQueued } = await import('../public/ui/core.js');
 
 const hooks = {
   renders: 0,
@@ -347,8 +347,9 @@ test('the words of a cancelled add never reach the next one', async (t) => {
 test('the button has room for its longest words from the start', async () => {
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
   // Measured in Chrome: "Looking up the title…" needs 228 px. Never wider than the dialog, also with larger text.
-  assert.match(css, /\.dialog-actions \[type='submit'\] \{ min-width: min\(15rem, 100%\); \}/);
-  assert.match(css, /\.dialog-actions \.btn \{ flex: 1 1 auto; \}/, 'on a phone both buttons fill their line');
+  // It grows from 15rem, not from its words, or both buttons would jump between 480 and 767 px.
+  assert.match(css, /\.dialog-actions \[type='submit'\] \{ flex-basis: 15rem; min-width: min\(15rem, 100%\); \}/);
+  assert.match(css, /\.dialog-actions \.btn \{ flex: 1 1 auto; white-space: normal; \}/, 'large text wraps inside the button');
 });
 
 test('adding a video leaves the list the queue was read from alone: the late answer is compared with it', () => {
@@ -406,4 +407,20 @@ test('with the web page box ticked, a refused link is not answered with "tick th
     assert.match(said, /^Not a supported link\. Paste a video link from YouTube, .+ or X, or the full https:\/\/ address of a public web page\.$/, link);
   }
   dom.get('add-web').checked = false;
+});
+
+test('a video whose recipe was saved leaves the queue at once, and an older queue does not bring it back', () => {
+  const at = Date.now();
+  const video = { platform: 'youtube', id: 'testvideo51', url: 'https://www.youtube.com/shorts/testvideo51' };
+  const other = { id: 'q-other', status: 'queued', video: { platform: 'youtube', id: 'testvideo52', url: 'https://youtu.be/testvideo52' } };
+  readQueue([other], Infinity);
+  addQueued({ id: 'q-soup', status: 'queued', video }, at);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other', 'q-soup']);
+  finishQueued([{ ...video, url: 'https://youtu.be/testvideo51' }]);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other'], 'the server said the entry is gone');
+  readQueue([other], at - 5000); // no network: the stored copy from before the video was added
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other']);
+  finishQueued([undefined, {}]);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other'], 'a recipe without a video finishes nothing');
+  readQueue([], Infinity);
 });

@@ -122,7 +122,9 @@ test('a bare number right after hours is minutes', () => {
     'Bake for 1 hr 30', 'Bake 1 hour 30.', 'Roast 1 hr 30 at 160 °C', 'Simmer 1 hour 30, stirring now and then',
     'Cook (1 hr 30) and rest', 'Slow cook 1 hour 30 until tender', 'Bake 1 hr 30 minutes',
   ]) assert.deepEqual(durations(text), ninety, text);
-  assert.deepEqual(durations('Roast 2 hrs 5 or so'), [{ seconds: 7500, label: '2 h 5 min' }]);
+  assert.deepEqual(durations('Roast 2 hrs 05 or so'), [{ seconds: 7500, label: '2 h 5 min' }]);
+  assert.deepEqual(durations('Chill 23 hours 30'), [{ seconds: 84600, label: '23 h 30 min' }]);
+  assert.deepEqual(durations('Chill 24 hours 30'), [{ seconds: 86400, label: '24 h' }], 'over a day with the minutes: the hours still count');
   assert.deepEqual(durations('Bake 1 hr 30, then rest 10 minutes'), [...ninety, { seconds: 600, label: '10 min' }]);
 });
 
@@ -132,6 +134,9 @@ test('a number after hours that counts or measures something else is not minutes
     'Bake 1 hour, 30 meatballs at a time', 'Bake 1 hour 30 meatballs', 'Bake 1 hr 350F', 'Bake 1 hr 30°', 'Bake 1 hr 30 °C',
     'Bake 1 hr 50C', 'Bake 1 hr 30 F', 'Bake 1 hr 30% power', 'Bake 1 hr 30g', 'Bake 1 hr 60', 'Bake 1 hr 0', 'Bake 1 hr 30-40 pieces',
     'Bake 1 hr 2.5 cm apart', 'Bake 1 hr 1/2 covered', 'Bake 1 hour. 30 at a time', 'Fry 1 hour 30 at a time',
+    // One digit is the next step of a list or a count.
+    'Chill for 1 hour 2. Bake', 'Chill for 1 hour\n2. Bake at 180', 'Chill for 1 hour\n12. Bake', 'Stir every 1 hour 2 or 3 times', 'Fry 1 hour 4 in a batch',
+    'Stir every 1 hour 10 or 12 times',
   ]) assert.deepEqual(durations(text), hour, text);
   assert.deepEqual(durations('Rest 1 hour 30 seconds'), [{ seconds: 3630, label: '1 h 30 sec' }]);
   assert.deepEqual(durations('Bake 1.5 hours 30 at a time'), [{ seconds: 5400, label: '1.5 h' }], 'only whole hours take minutes');

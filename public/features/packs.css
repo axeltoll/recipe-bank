@@ -385,3 +385,8 @@
   font-size: 0.85em;
   overflow-wrap: anywhere;
 }
+
+/* Forced colours: the browser grays only a real `disabled`, not a gray button that keeps its reason. */
+@media (forced-colors: active) {
+  .rb-packs .pk-btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
+}

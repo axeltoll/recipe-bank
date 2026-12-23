@@ -109,3 +109,12 @@ test('a long file name wraps on a phone', async () => {
   assert.match(css, /\.broken-files \{[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /\.state p \{[^}]*overflow-wrap: anywhere;/);
 });
+
+test('the edit address of a broken file says so too, and the lines under the header rest while the filter sheet is open', async () => {
+  const read = (name) => readFile(new URL(`../public/${name}`, import.meta.url), 'utf8');
+  assert.match(await read('app.js'), /unreadable\(id\) \{[\s\S]{0,200}brokenReason\(/);
+  const editor = await read('features/editor-feature.js');
+  assert.match(editor, /const why = rb\.unreadable\?\.\(param\);\s*return missing\(root, why \? "This recipe's file could not be read" : "That recipe isn't in the bank", why\);/);
+  assert.match(editor, /\$\{why \? `<p>\$\{rb\.esc\(why\)\}<\/p>` : ''\}/, 'escaped: a file name comes from outside');
+  assert.match(await read('ui/home.js'), /for \(const el of \[\$\('#skip'\), \$\('#topbar'\), \$\('#saved-copy'\), \$\('#update-note'\),/);
+});

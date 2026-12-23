@@ -125,6 +125,16 @@ test('wrong or blocked storage does no harm', () => {
   assert.equal(saves.since(null), 1, 'only a recipe that could be read is kept');
 });
 
+test('a save dated by a clock that ran ahead is thrown away, so it cannot come back when that time arrives', () => {
+  const store = fakeStore();
+  page(store, ELEVEN).confirm(makeRecipe('beta', 2, { title: 'Old text' })); // the clock is an hour fast
+  const newer = makeRecipe('beta', 2, { title: 'Newer text' });
+  assert.deepEqual(ids(page(store, TEN).onto(live(TEN, [alpha, newer]))), ['alpha', 'beta']);
+  assert.equal(store.raw.has(KEY), false, 'nothing is left behind');
+  const later = page(store, ELEVEN + 1000).onto(stored(TEN, [alpha, newer]));
+  assert.equal(later.recipes[1].title, 'Newer text');
+});
+
 test('a full storage never keeps an older text of a recipe as the saved one', () => {
   const store = fakeStore();
   const saves = page(store, TEN);
@@ -183,6 +193,7 @@ test('the dashboard: every answer and the first load\'s copy get the saves, and 
   assert.match(readSaved, /stamps: \{ recipes: r\.headers\.get\(STAMP\),/);
   const confirmSaved = app.slice(app.indexOf('function confirmSaved('), app.indexOf('// ---------- router'));
   assert.match(confirmSaved, /saves\.confirm\(saved\);/);
+  assert.match(confirmSaved, /finishQueued\(saved\.map\(\(r\) => r\.video\)\);\s*renderStats\(\);\s*renderBroken\(\);/, 'the header and Home say the same as the list');
   const editor = await readFile(join(ROOT, 'public', 'features', 'editor-feature.js'), 'utf8');
   assert.match(editor, /if \(recipe\) rb\.confirmSaved\(recipe\);[\s\S]*await rb\.reload\(\);/);
   const packs = await readFile(join(ROOT, 'public', 'features', 'packs-feature.js'), 'utf8');
