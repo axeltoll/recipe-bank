@@ -56,8 +56,21 @@ test('a result that is exact in halves, quarters or thirds gets no about', () =>
   ]);
 });
 
-test('nothing rounds to 0: the smallest is about ¼', () => {
-  each([['1 can', 0.05, 'about ¼ can'], ['¼ tsp', 0.5, 'about ¼ tsp'], ['1 pinch', 0.01, 'about ¼ pinch']]);
+test('under a quarter the exact amount stays: a quarter would be far too much', () => {
+  each([
+    ['1/8 cup', 0.65, '0.08 cup'],
+    ['1/8 cup', 0.5, '0.06 cup'],
+    ['1/4 tsp', 0.5, '1/8 tsp'],
+    ['¼ tsp', 0.65, '0.16 tsp'],
+    ['1 can', 0.05, '0.05 can'],
+    ['1 pinch', 0.01, '0.01 pinch'],
+    ['0,3 tsp', 0.5, '0,15 tsp'],
+    ['about ¼ tsp', 0.5, 'about ⅛ tsp'],
+  ]);
+  // Both ends of a range are treated alike, and a range from nothing still starts at nothing.
+  assert.deepEqual(quarters(0.2, 0.9), { lo: 0.2, hi: 0.9, about: false });
+  assert.deepEqual(quarters(0, 0.65), { lo: 0, hi: 0.75, about: true });
+  assert.deepEqual(quarters(0.26), { lo: 0.25, hi: 0.25, about: true });
 });
 
 test('a range rounds both ends, with one about, and becomes one number when they meet', () => {
@@ -65,7 +78,7 @@ test('a range rounds both ends, with one about, and becomes one number when they
     ['2–3 cloves', 0.65, 'about 1¼–2 cloves'],
     ['1/2–1', 0.65, 'about 1/4–3/4'],
     ['10–12 cups', 0.65, 'about 6½–7¾ cups'],
-    ['1–1¼ cups', 0.2, 'about ¼ cup'],
+    ['1–1¼ cups', 0.26, 'about ¼ cup'],
     ['2–4 cans', 0.5, '1–2 cans'],
   ]);
   // One end is exactly a third, the other is not: both go to quarters, so the range never runs down.
