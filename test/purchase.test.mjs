@@ -469,8 +469,8 @@ test('a household of one toddler gets a twentieth of a recipe for four', () => {
   assert.equal(p.people, 1);
   close(p.recipes[0].factor, 0.05);
   assert.equal(item(p, 'chicken').amount, '40 g');
-  assert.equal(item(p, 'coconut milk').amount, 'about ¼ can (buy 1)');
-  assert.equal(item(p, 'garlic').amount, 'about ¼ clove');
+  assert.equal(item(p, 'coconut milk').amount, '0.05 can (buy 1)');
+  assert.equal(item(p, 'garlic').amount, '0.1–0.15 clove');
   assert.equal(householdLine(p), 'For 1 toddler under 2 (0.2 servings per meal)');
 });
 

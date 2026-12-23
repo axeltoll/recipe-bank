@@ -58,7 +58,7 @@ const scales = [
   ['3 tbsp', 1 / 3, '1 tbsp'],
   ['3', 0.5, '1½'],
   ['7', 1 / 3, '2⅓'],
-  ['1', 0.1, 'about ¼'],
+  ['1', 0.1, '0.1'],
   ['Juice of 1/2 lime', 2, 'Juice of 1 lime'],
   ['Juice of 1/2 lime', 4, 'Juice of 2 limes'],
   ['200g / 2dl', 2, '400g / 4dl'],
