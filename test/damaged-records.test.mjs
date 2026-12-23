@@ -336,6 +336,21 @@ test('shopping list: what another tab saved while Start again was asking stays',
   }
 });
 
+test('shopping list: another tab\'s pantry is shown after Start again, also in a list that was given one to begin with', () => {
+  const start = (confirmWrites) => {
+    const storage = storageOn(new Map([[PANTRY_KEY, CUT_OFF]]));
+    const confirm = () => { if (confirmWrites) storage.data.set(PANTRY_KEY, confirmWrites); return true; };
+    const el = page();
+    const list = mountShop(el, { recipes, plan: { items: [] }, storage, css: false, household: true, pantry: ['salt'], confirm });
+    el.startAgain(PANTRY_KEY);
+    const pantry = list.getPantry();
+    list.destroy();
+    return pantry;
+  };
+  assert.deepEqual(start('["olive oil"]'), ['olive oil']);
+  assert.deepEqual(start(null), ['salt'], 'nobody saved: the pantry it was given');
+});
+
 test('shopping list: Start again never leaves the focus on a button that is gone, also with nothing planned', () => {
   const marks = { 'input[data-key]': /<input[^>]*data-key=/, '.rbf-pantry-edit summary': /rbf-pantry-edit/, '[data-serves-save]': /data-serves-save/, h2: /<h2/, '.rbf': /class="rbf / };
   const focused = [];

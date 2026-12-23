@@ -45,6 +45,35 @@ test('durations: a range that starts with a figure we do not read gives no timer
   assert.deepEqual(durations('Cook 2 minutes,30 seconds'), [{ seconds: 150, label: '2 min 30 sec' }]);
 });
 
+test('durations: a figure in a form we do not know gives no timer, neither from its end nor from the end of its range', () => {
+  for (const figure of ['1/2/3', '1.2.3', '1,5.2', '1.5,2', '1½/2', '½/2', '1-0/2', '1–0/2', '1,000', '.5', '1234567890123,5', '1234567890123/5', '1234567890123']) {
+    for (const text of [`Cook ${figure} minutes`, `Cook ${figure}-5 minutes`, `Cook ${figure} to 5 minutes`, `Cook ${figure} – 5 1/2 minutes`]) {
+      assert.deepEqual(durations(text), [], text);
+    }
+    assert.deepEqual(durations(`Cook ${figure} minutes, then 5 minutes`), [{ seconds: 300, label: '5 min' }], `after ${figure}`);
+  }
+  assert.deepEqual(durations('Cook 2-1/2/3 minutes'), []);
+  assert.deepEqual(durations('Cook 8-10-12 minutes'), [], 'three figures are no range');
+  // What is known still counts.
+  assert.deepEqual(durations('Cook 1/2-3/4 hour'), [{ seconds: 1800, label: '1/2–3/4 h' }]);
+  assert.deepEqual(durations('Cook 1 1/2-2 1/2 hours'), [{ seconds: 5400, label: '1 1/2–2 1/2 h' }]);
+  assert.deepEqual(durations('Cook 1-1/2-2 hours'), [{ seconds: 5400, label: '1 1/2–2 h' }]);
+  assert.deepEqual(durations('Fry at 180, 5 minutes a side'), [{ seconds: 300, label: '5 min' }]);
+});
+
+test('durations: a long hostile text takes no time', () => {
+  const n = 200_000;
+  const texts = [`1 hour${' '.repeat(n)}x 1 min`, `1 hour${' '.repeat(n)},${' '.repeat(n)}x 1 min`, `1${' '.repeat(n)}x`, `1 -${' '.repeat(n)}x`,
+    '1,'.repeat(n), '1/'.repeat(n), '1 '.repeat(n), '1-'.repeat(n), '½'.repeat(n), '.5-'.repeat(n), '1'.repeat(n), `1${'- '.repeat(n)}x`];
+  for (const text of texts) {
+    const start = performance.now();
+    durations(text);
+    const ms = performance.now() - start;
+    // A quadratic pattern needs many seconds here; the limit leaves room for a busy machine.
+    assert.ok(ms < 3000, `${JSON.stringify(text.slice(0, 12))}… took ${Math.round(ms)} ms`);
+  }
+});
+
 test('durations: a range never runs downwards; real ranges stay ranges', () => {
   assert.deepEqual(durations('Cook 10–5 minutes'), [], 'upper below lower: no timer');
   assert.deepEqual(durations('Rest 1 – 1/2 hours'), [], 'spaced, it is a range, and it runs downwards');
