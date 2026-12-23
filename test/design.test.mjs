@@ -304,6 +304,9 @@ test('the page links every feature stylesheet itself, after its first paint and 
   assert.match(html, /href="\/features\/recipe-editor\.css" data-recipe-editor-css /);
   // Another page opened first waits for its styles, but not for long.
   assert.match(scripts.get('app.js'), /if \(hub\.route\(parseRoute\(location\.hash, hub\.routeNames\(\)\)\.name\)\) await stylesIn\(1000\);\s*booted = true;/);
+  // A stylesheet that failed is not asked for again by itself, so Try again asks with a fresh link.
+  assert.match(scripts.get('app.js'), /renderError\(\(\) => \{ renderLoading\(\); askStylesAgain\(\); boot\(\); \}\);/);
+  assert.match(scripts.get('app.js'), /if \(!link\.sheet\) link\.replaceWith\(link\.cloneNode\(\)\);/);
 });
 
 test('every element id the scripts and the stylesheet look up exists in the markup', () => {

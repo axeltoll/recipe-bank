@@ -17,7 +17,9 @@ function loadWorker(globals = {}) {
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
-  vm.runInNewContext(source, { self, URL, Response, Headers, ...globals });
+  // As in a browser, but with the path as it was given, and Node's own Request takes no relative URL.
+  class Request { constructor(url, init) { Object.assign(this, init, { url }); } }
+  vm.runInNewContext(source, { self, URL, Response, Headers, Request, ...globals });
   return { api: self.RB_SW, listeners, self };
 }
 
@@ -771,5 +773,40 @@ test('a worker that cannot save the app tells the open pages why, and still fail
     await assert.rejects(lifecycle(listeners, 'install'));
     assert.deepEqual(JSON.parse(JSON.stringify(heard)), [{ type: 'install-failed', error: name }]);
     assert.equal(asked[0].includeUncontrolled, true, 'an installing worker controls no page yet');
+  }
+});
+
+test('the app files are saved as the server has them now, past an older copy in the browser\'s HTTP cache', async () => {
+  const asked = [];
+  const network = async (req) => {
+    if (typeof req !== 'string') asked.push(req);
+    return { ok: true, headers: { get: () => 'application/json' }, clone() { return this; } };
+  };
+  const { caches } = fakeCacheStorage(network);
+  const { api, listeners } = loadWorker({ fetch: network, caches });
+  await lifecycle(listeners, 'install');
+  assert.deepEqual(asked.map((r) => r.url), [...api.SHELL]);
+  assert.ok(asked.every((r) => r.cache === 'no-cache'), 'every file is checked with the server');
+});
+
+// The page that is open has the older version's modules and imports the features last. Pages of older versions do not
+// reload while they start, so the new worker lets them finish first.
+test('an update takes over only when a page that was starting is done; a first install at once', async () => {
+  for (const [active, took, want] of [[{}, 1_000, 9_000], [{}, 30_000, 0], [null, 1_000, null]]) {
+    let clock = 1_000_000;
+    const events = [];
+    const network = async () => ({ ok: true, headers: { get: () => 'application/json' }, clone() { return this; } });
+    const { caches } = fakeCacheStorage(network);
+    const open = caches.open;
+    let opened = false;
+    caches.open = async (name) => { if (!opened) { opened = true; clock += took; } return open(name); };
+    const { self, listeners } = loadWorker({
+      fetch: network, caches, Date: class extends Date { static now() { return clock; } },
+      setTimeout: (fn, ms) => { events.push(ms); fn(); },
+    });
+    self.registration = { active };
+    self.skipWaiting = async () => { events.push('takes over'); };
+    await lifecycle(listeners, 'install');
+    assert.deepEqual(events, want === null ? ['takes over'] : [want, 'takes over'], `${took} ms`);
   }
 });
