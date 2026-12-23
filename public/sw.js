@@ -34,7 +34,7 @@
 // v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen, nextLiveAt, withAdded, keepAdded;
 //      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem;
 //      ui/core.js exports readQueue.
-// v26: lib/units.mjs is new; lib/scale.mjs exports quarters; lib/format.mjs exports BASIS_SHORT.
+// v26: lib/units.mjs is new; lib/scale.mjs exports quarters, isSizeUnit and LENGTH; lib/format.mjs exports BASIS_SHORT.
 const VERSION = 'v26';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
