@@ -41,7 +41,8 @@
 // v28: index.html links the feature stylesheets (app.js waits for them); rb.confirmSaved and createSaves().confirm also
 //      take a list, which features/packs-feature.js hands over after an import; lib/nav.mjs exports rowScroll.
 // v29: lib/saved-copy.mjs exports isLive and drawAction, no longer keepOnScreen, nextLiveAt and createSaves.
-const VERSION = 'v29';
+// v30: lib/saved-copy.mjs exports readAt.
+const VERSION = 'v30';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

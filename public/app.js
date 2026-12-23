@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, drawAction, isLive, withAdded, STAMP } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, drawAction, isLive, readAt, withAdded, STAMP } from '/lib/saved-copy.mjs';
 import { validateRecipe } from '/lib/recipe.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
@@ -47,9 +47,6 @@ async function fetchData({ strict = false } = {}) {
   };
 }
 
-/** When the server gave these recipes: now, or what the stamp of a stored copy says. */
-const readAt = (data) => (isLive(data) ? new Date(data.askedAt).toISOString() : data.savedAt ?? null);
-
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
@@ -71,6 +68,10 @@ async function readSaved() {
 let loads = 0; // a reload() makes a first answer that is still under way too old to offer
 let drawnLoad = 0; // the latest load whose answer is on screen, or the latest save (drawAction)
 let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
+function takeBackOffer() {
+  withdrawOffer();
+  withdrawOffer = () => {};
+}
 
 /** Draw the answer to load number `mine`, or keep what is on screen (drawAction). Before the first one a stand-in has failed (strict). */
 function draw(mine, answer) {
@@ -93,8 +94,7 @@ async function load({ first = false } = {}) {
   const mine = ++loads;
   // A reload follows a save or an import, which the answer on offer does not have: it is taken back, also when the
   // reload then fails.
-  withdrawOffer();
-  withdrawOffer = () => {};
+  takeBackOffer();
   const ask = () => fetchData({ strict: !booted });
   let value;
   let copy = null;
@@ -141,6 +141,7 @@ function confirmSaved(recipes) {
   const saved = [recipes].flat().filter((r) => r && typeof r === 'object' && !validateRecipe(r, r.id).length);
   if (!saved.length) return;
   drawnLoad = ++loads; // every answer that was asked for before now is too old
+  takeBackOffer(); // so is one on offer
   const ids = new Set(saved.map((r) => r.id));
   const files = new Set(saved.map((r) => `${r.id}.json`));
   state.recipes = sortRecipes([...state.recipes.filter((r) => !ids.has(r.id)), ...saved]);
