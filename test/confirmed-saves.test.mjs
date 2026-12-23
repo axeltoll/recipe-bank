@@ -123,6 +123,32 @@ test('a save that no longer fits leaves the stored ones in the store: another ta
   assert.deepEqual(ids(other.onto(stored(NINE, [alpha]))), ['alpha', 'beta']);
 });
 
+test('storage that takes nothing any more settles nothing: every tab keeps its saves', () => {
+  const store = fakeStore();
+  const other = page(store, TEN);
+  other.confirm(beta);
+  store.full = true;
+  const here = page(store, TEN + 1000);
+  here.confirm(gamma);
+  assert.deepEqual(ids(other.onto(stored(NINE, [alpha]))), ['alpha', 'beta']);
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
+  assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['beta'], 'what was stored is still there');
+});
+
+test('an edit that does not fit takes the older text out of the store, also in the same millisecond', () => {
+  for (const later of [0, 1000]) {
+    const store = fakeStore();
+    const saves = page(store, TEN);
+    saves.confirm(beta);
+    saves.confirm(gamma);
+    store.limit = store.raw.get(KEY).length;
+    saves.clock.at = TEN + later;
+    saves.confirm({ ...beta, title: 'A title that is a good deal longer than the one before' });
+    assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['gamma']);
+    assert.match(saves.onto(stored(NINE, [alpha])).recipes[1].title, /good deal longer/, 'this page has it');
+  }
+});
+
 test('an answer or a copy dated by a clock that ran ahead hides and forgets no save', () => {
   const store = fakeStore();
   const saves = page(store, TEN);
