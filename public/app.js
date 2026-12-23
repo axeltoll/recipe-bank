@@ -1,7 +1,7 @@
 // Recipe Bank dashboard: boot, data loading, the hash router and the API handed to feature modules.
 // Views live in ui/, logic that needs no DOM in /lib/ (filtering: /lib/filter.mjs through /lib/catalog.mjs).
 // Contracts: docs/design/DESIGN.md and MOUNT-POINTS.md. Feature modules are listed in features/index.js.
-import { parseRoute } from '/lib/nav.mjs';
+import { parseRoute, rowScroll } from '/lib/nav.mjs';
 import { sortRecipes } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
@@ -154,7 +154,19 @@ function renderNav(activeName) {
       .map((i) => `<a href="${esc(i.href)}"${i.name === active ? ' aria-current="page"' : ''}>${esc(i.label)}</a>`)
       .join('')
     : '';
+  showCurrentSection();
 }
+
+/** On a phone the sections are a row that scrolls sideways: bring the current one into view. */
+function showCurrentSection() {
+  const nav = $('#nav');
+  const link = nav.querySelector('[aria-current]');
+  if (!link) return;
+  const row = nav.getBoundingClientRect();
+  const { left, right } = link.getBoundingClientRect();
+  nav.scrollLeft = rowScroll({ left: left - row.left, right: right - row.left }, nav.clientWidth, nav.scrollLeft);
+}
+document.fonts?.addEventListener?.('loadingdone', showCurrentSection); // the names change width with the web font
 
 /** What a view that threw shows instead, so the route never stays on the previous view. */
 function renderFailed(next, e) {

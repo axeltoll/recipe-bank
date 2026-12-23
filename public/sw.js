@@ -39,7 +39,7 @@
 //      lib/catalog.mjs exports brokenReason and brokenFilesLine; ui/home.js, ui/states.js and ui/saved.js export the lines they draw
 //      (renderBroken, renderBrokenFile, showUpdateNote).
 // v28: index.html links the feature stylesheets; rb.confirmSaved and createSaves().confirm also take a list, which
-//      features/packs-feature.js hands over after an import.
+//      features/packs-feature.js hands over after an import; lib/nav.mjs exports rowScroll.
 const VERSION = 'v28';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
