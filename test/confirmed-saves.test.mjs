@@ -123,6 +123,99 @@ test('a save that no longer fits leaves the stored ones in the store: another ta
   assert.deepEqual(ids(other.onto(stored(NINE, [alpha]))), ['alpha', 'beta']);
 });
 
+test('storage that takes nothing any more settles nothing: every tab keeps its saves', () => {
+  const store = fakeStore();
+  const other = page(store, TEN);
+  other.confirm(beta);
+  store.full = true;
+  const here = page(store, TEN + 1000);
+  here.confirm(gamma);
+  assert.deepEqual(ids(other.onto(stored(NINE, [alpha]))), ['alpha', 'beta']);
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
+  assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['beta'], 'what was stored is still there');
+});
+
+test('an edit that does not fit takes the older text out of the store, also in the same millisecond', () => {
+  for (const later of [0, 1000]) {
+    const store = fakeStore();
+    const saves = page(store, TEN);
+    saves.confirm(beta);
+    saves.confirm(gamma);
+    store.limit = store.raw.get(KEY).length;
+    saves.clock.at = TEN + later;
+    saves.confirm({ ...beta, title: 'A title that is a good deal longer than the one before' });
+    assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['gamma']);
+    assert.match(saves.onto(stored(NINE, [alpha])).recipes[1].title, /good deal longer/, 'this page has it');
+  }
+});
+
+test('what one tab has settled is settled for a save that was never stored, and a time still to come settles nothing', () => {
+  const store = fakeStore();
+  const here = page(store, TEN);
+  store.full = true;
+  here.confirm(beta);
+  store.full = false;
+  page(store, ELEVEN).applied(ELEVEN);
+  here.clock.at = ELEVEN + 1000;
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha']);
+  // The clock is set back an hour: ELEVEN is still to come, and a save made now is not older than that answer.
+  here.clock.at = TEN;
+  here.confirm(gamma);
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha', 'gamma']);
+  here.clock.at = ELEVEN + 2000;
+  assert.deepEqual(ids(page(store, ELEVEN + 2000).onto(stored(NINE, [alpha]))), ['alpha', 'gamma'], 'nor when that time has come');
+});
+
+// Two tabs, one storage that is sometimes too small, in 400 random orders. The two rules: a save stays on the page that
+// made it until an answer from after it is drawn somewhere, and from then on no page shows it.
+test('whatever the order and the storage: no save is lost before it is settled, and none comes back after', () => {
+  let seed = 7;
+  const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const bank = [beta, gamma, makeRecipe('delta', 4)];
+  for (let round = 0; round < 400; round += 1) {
+    const store = fakeStore();
+    const pages = [page(store, TEN), page(store, TEN)];
+    const mine = [new Map(), new Map()]; // id → { at, title }, the last save each page made
+    let at = TEN;
+    let drawn = NINE;
+    const log = [];
+    for (let step = 0; step < 12; step += 1) {
+      at += 1 + random(50);
+      for (const p of pages) p.clock.at = at;
+      const who = random(2);
+      const what = random(5);
+      if (what < 2) {
+        const recipe = { ...bank[random(3)], title: `Text ${'x'.repeat(random(300))}${step}` };
+        pages[who].confirm(recipe);
+        mine[who].set(recipe.id, { at, title: recipe.title });
+        log.push(`${who} saves ${recipe.id}`);
+      } else if (what === 2) {
+        drawn = Math.max(drawn, at - random(60));
+        pages[who].applied(drawn);
+        log.push(`${who} draws`);
+      } else if (what === 3) {
+        store.limit = [Infinity, 1500, 900, 40][random(4)];
+        log.push(`limit ${store.limit}`);
+      } else {
+        pages[who] = page(store, at); // a page load: what was not stored is gone with the page
+        mine[who].clear();
+        log.push(`${who} loads`);
+      }
+      for (const n of [0, 1]) {
+        const shown = new Map(pages[n].onto(stored(NINE, [alpha])).recipes.map((r) => [r.id, r.title]));
+        const order = `round ${round}: ${log.join(', ')}`;
+        for (const [id, save] of mine[n]) {
+          if (save.at > drawn) assert.ok(shown.has(id), `${id} is lost on ${n}; ${order}`);
+          const other = mine[1 - n].get(id);
+          if (save.at > drawn && !(other?.at > save.at)) assert.equal(shown.get(id), save.title, `an older text on ${n}; ${order}`);
+        }
+        const unsettled = new Set([...mine[0], ...mine[1]].filter(([, save]) => save.at > drawn).map(([id]) => id));
+        if (!log.some((l) => l.endsWith('loads'))) for (const id of shown.keys()) assert.ok(id === 'alpha' || unsettled.has(id), `${id} is back on ${n}; ${order}`);
+      }
+    }
+  }
+});
+
 test('an answer or a copy dated by a clock that ran ahead hides and forgets no save', () => {
   const store = fakeStore();
   const saves = page(store, TEN);
@@ -163,6 +256,13 @@ test('an answer that a later load has overtaken draws only what is newer than th
   const before = { recipes: NINE, queue: NINE };
   assert.equal(savedCopy.keepOnScreen(old, shown, before, true), old);
   assert.equal(savedCopy.keepOnScreen(old, shown, { recipes: null, queue: null }, true), old, 'a screen of unknown time');
+  // A copy stored while the clock ran an hour ahead is of unknown time, so older than what was read live.
+  const ahead = stored(ELEVEN, [alpha, gamma]);
+  for (const overtaken of [false, true]) {
+    assert.equal(savedCopy.keepOnScreen(ahead, shown, liveAt, overtaken, TEN + 5000).kept.recipes, true);
+    assert.equal(savedCopy.keepOnScreen(ahead, shown, liveAt, overtaken, ELEVEN), ahead, 'at eleven it is news');
+  }
+  assert.deepEqual(savedCopy.nextLiveAt(ahead, {}, TEN + 5000), { recipes: null, queue: null });
   // Not overtaken: a live answer is drawn whatever the clock says, or one set back would stop every reload.
   assert.equal(savedCopy.keepOnScreen(old, shown, liveAt), old);
 });
@@ -299,8 +399,8 @@ test('the dashboard: what is drawn gets the saves, only what is drawn settles th
   assert.match(part('function apply(', '/** The copy the worker stored'), /liveAt = nextLiveAt\(data, liveAt\);\s*saves\.applied\(liveAt\.recipes\);/);
   const load = part('async function load(', 'function confirmSaved(');
   const draw = part('function draw(', '/**\n * Read recipes and queue.');
-  assert.match(draw, /const overtaken = mine < drawnLoad;\s*const data = saves\.onto\(drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer, liveAt\);\s*drawnLoad = Math\.max\(drawnLoad, mine\);\s*apply\(data\);/);
-  assert.match(draw, /if \(!overtaken \|\| !data\.kept\?\.recipes\) showLine\(data\.savedAt\);/, 'a later load has said what the line says');
+  assert.match(draw, /const overtaken = mine < drawnLoad;\s*const data = drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer;\s*drawnLoad = Math\.max\(drawnLoad, mine\);/);
+  assert.match(draw, /if \(overtaken && data\.kept\?\.recipes\) \{\s*apply\(data\);[^}]*return;\s*\}\s*apply\(saves\.onto\(data, liveAt\)\);\s*showLine\(data\.savedAt\);/, 'the recipes and the line that counts them change together, or not at all');
   assert.match(load, /if \(!copy\) \{\s*draw\(mine, value\);\s*return;/, 'a reload, and a first load answered in time');
   assert.match(load, /catch \(error\) \{\s*if \(mine < drawnLoad\) return;[^\n]*\n\s*throw error;/, 'overtaken: a failure is no news');
   assert.match(load, /if \(mine < drawnLoad\) return;[^\n]*\n\s*drawnLoad = mine;\s*const drawn = saves\.onto\(value\);\s*apply\(drawn\);/, 'nor is the saved copy');
