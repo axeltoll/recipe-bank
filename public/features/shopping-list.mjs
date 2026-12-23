@@ -566,7 +566,12 @@ export function mount(el, options = {}) {
       render();
       landOn('input[data-key]', '.rbf-pantry-edit summary');
     } else if (key === opts.pantryKey) { // purchase option
-      if (mine && lost.has('pantry')) setPantry(pantry); else { pantry = null; tell('pantry', true); render(); }
+      if (mine && lost.has('pantry')) setPantry(pantry); else {
+        // Another tab's pantry counts more than the one this list was given to begin with.
+        pantry = mine || !opts.persist ? null : readPantry({ key: opts.pantryKey, storage: opts.storage });
+        tell('pantry', true);
+        render();
+      }
       landOn('.rbf-pantry-edit summary');
     } else if (key === opts.estimatesKey) { // purchase option
       if (mine && lost.has('estimates')) setEstimates(estimates); else { estimates = null; tell('estimates', true); render(); }
