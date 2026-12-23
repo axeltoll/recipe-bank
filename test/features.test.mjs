@@ -218,7 +218,10 @@ test('scale renders servings or factors and marks what changed', () => {
   // On a phone the buttons move below the label together, never the last one alone.
   const css = readFileSync(new URL('../public/features/scale.css', import.meta.url), 'utf8');
   assert.match(one, /<span class="rbf-set">\s*<button[^>]*data-step="-1"[\s\S]*data-step="1"[^>]*>\+<\/button>\s*<\/span>/);
-  assert.match(factors, /<span class="rbf-set">(?:<button[^>]*data-factor="[\d.]+"[^>]*>[^<]*<\/button>){4}<\/span>/);
+  assert.match(factors, /<span class="rbf-set rbf-set-wrap">(?:<button[^>]*data-factor="[\d.]+"[^>]*>[^<]*<\/button>){4}<\/span>/);
+  // Large text on a narrow phone: a long unit breaks and the factor buttons wrap, so the page never scrolls sideways.
+  assert.match(css, /\.rbf-scale \.rbf-set-wrap \{ flex-wrap: wrap; \}/);
+  assert.match(css, /\.rbf-scale \.rbf-unit \{[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /\.rbf-scale \.rbf-set \{ display: flex; align-items: center; gap: 8px; min-width: 0; \}/);
   assert.doesNotMatch(scaleUi.renderScale(alpha, 1, { list: false }), /rbf-scale-list/);
   assert.match(scaleUi.renderScale({ ...alpha, serves: '1' }, 1), /data-step="-1" aria-label="Fewer" disabled/);

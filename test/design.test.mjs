@@ -293,9 +293,17 @@ test('the page links every feature stylesheet itself, after its first paint and 
   assert.deepEqual(linked.map((m) => m[1]).sort(), [...added].sort());
   const main = html.indexOf('<main id="view"');
   const app = html.indexOf('<script type="module" src="/app.js">');
-  for (const m of linked) assert.ok(m.index > main && m.index < app, `${m[1]}: the loading page does not wait for it, the app does`);
+  // Home and a recipe draw with these; a slow file of another page must not hold them up.
+  const first = ['filters.css', 'today.css', 'scale.css'];
+  for (const m of linked) {
+    assert.ok(m.index > main && m.index < app, `${m[1]}: the loading page does not wait for it`);
+    if (first.includes(m[1])) assert.doesNotMatch(m[0], /media=/, `${m[1]}: the app waits for it`);
+    else assert.match(m[0], / media="print" onload="this\.media='all'">/, `${m[1]}: comes in the background`);
+  }
   // The editor looks for its own mark before it adds the file.
-  assert.match(html, /href="\/features\/recipe-editor\.css" data-recipe-editor-css>/);
+  assert.match(html, /href="\/features\/recipe-editor\.css" data-recipe-editor-css /);
+  // Another page opened first waits for its styles, but not for long.
+  assert.match(scripts.get('app.js'), /if \(hub\.route\(parseRoute\(location\.hash, hub\.routeNames\(\)\)\.name\)\) await stylesIn\(1000\);\s*booted = true;/);
 });
 
 test('every element id the scripts and the stylesheet look up exists in the markup', () => {
