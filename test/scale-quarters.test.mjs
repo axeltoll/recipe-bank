@@ -45,8 +45,16 @@ test('weights and metric volumes stay as they are', () => {
   ]);
 });
 
-test('a result that is exact in halves, quarters or thirds gets no about', () => {
+test('a result that is exact in halves, thirds, quarters or eighths gets no about', () => {
   each([
+    // Three eighths is a quarter cup and two spoons. "About ½" would be a third too much.
+    ['3/4 cup', 0.5, '3/8 cup'],
+    ['1/8 cup', 3, '3/8 cup'],
+    ['¾ tsp', 0.5, '⅜ tsp'],
+    ['1/4 cup', 1.5, '3/8 cup'],
+    ['1/2–3/4 cup', 0.5, '1/4–3/8 cup'],
+    ['0.75 cup', 0.5, '0.375 cup'],
+    ['0,25 tsp', 0.5, '0,125 tsp'],
     ['1 can', 0.5, '½ can'],
     ['1 can', 0.75, '¾ can'],
     ['1/3 cup', 2, '2/3 cup'],
@@ -119,7 +127,21 @@ test('the household list adds exact values and rounds only what it shows', () =>
   assert.equal(item(listFor(...thrice), 'oil').amount, 'about 3¼ tbsp');
 });
 
+test('an amount far longer than any creator writes stays as it is, and costs no time', () => {
+  const start = performance.now();
+  for (const part of ['1 (', '1 ', '½', '1-', '1/2 ', '/ ', '1 large ']) {
+    const text = part.repeat(100_000);
+    const { amount, scaled, reason } = scaleAmount(text, 0.65);
+    assert.ok(amount === text && !scaled && reason === 'words', part);
+    assert.equal(item(listFor(recipe('r', '4', [['beans', text]])), 'beans').check != null, true, part);
+  }
+  assert.ok(performance.now() - start < 2000);
+  assert.equal(scaleAmount(`2 cans, ${'drained '.repeat(20)}`, 2).scaled, true, 'a long note is still an amount');
+});
+
 test('buy N follows the number shown', () => {
+  // 9/8 of a can is shown as it is, so the second can is asked for; 1.11 cans read "about 1".
+  assert.equal(item(listFor(recipe('r', '2.6', [['beans', '1⅛ cans']])), 'beans').amount, '1⅛ cans (buy 2)');
   const can = (amount) => item(listFor(recipe('r', '4', [['beans', amount]])), 'beans').amount;
   assert.equal(can('0.7 can'), 'about ½ can (buy 1)');
   assert.equal(can('1.6 cans'), 'about 1 can');
