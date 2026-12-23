@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { validateRecipe } from '../lib/recipe.mjs';
-import { draftFromRecipe, checkDraft, describeProblem } from '../lib/draft.mjs';
+import { draftFromRecipe, checkDraft, describeProblem, problemField } from '../lib/draft.mjs';
 
 const file = new URL('../recipes/gochujang-chicken-thighs.json', import.meta.url);
 const base = JSON.parse(await readFile(file, 'utf8'));
@@ -24,6 +24,7 @@ test('the editor says it in a plain sentence, at its field', () => {
   for (const field of ['uploaded', 'analyzed']) {
     const d = draftFromRecipe({ ...base, [field]: '2026-02-30' });
     const problem = checkDraft(d).find((p) => String(p).startsWith(field));
+    assert.equal(problemField(problem, d), field);
     const said = describeProblem(problem, d);
     assert.match(said, /is not on the calendar/);
     assert.doesNotMatch(said, /must be|YYYY/);
