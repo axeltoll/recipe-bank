@@ -294,6 +294,7 @@ test('an import is one save of several recipes: all are in the list after a relo
   const reloaded = page(store, TEN + 1000);
   assert.deepEqual(ids(reloaded.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
   assert.equal(reloaded.since(NINE, [alpha, beta, gamma]), 2);
+  reloaded.clock.at = ELEVEN;
   assert.deepEqual(ids(reloaded.onto(live(ELEVEN, [alpha]))), ['alpha'], 'the server deleted them since');
 });
 
