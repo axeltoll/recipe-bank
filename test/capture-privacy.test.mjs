@@ -143,7 +143,8 @@ test('a stray file in the Git worktree metadata is skipped, not an error', async
 
 // The project's own images outside docs/, by exact path: the website's social preview, exported from
 // site/assets/og.svg (site/README.md, "Publishing settings"). Not a frame from anyone's video.
-const OWN_IMAGES = new Set(['site/assets/og.png']);
+// The project's own images, by exact path. The iPhone icon is public/icon-maskable.svg as a PNG.
+const OWN_IMAGES = new Set(['site/assets/og.png', 'public/apple-touch-icon.png']);
 
 function captureLikeFiles(files) {
   return files.filter((file) => /\.(vtt|srt|aac|mp3|m4a|wav|flac|ogg|opus|aiff|wma|mp4|mkv|mov|webm|avi|flv|m4v)$/i.test(file)
@@ -156,6 +157,8 @@ test('tracked-content guard rejects subtitles/audio/video anywhere and frame ima
   // The exemption is one exact path: another image next to it, or a video under the same name, still fails.
   assert.deepEqual(captureLikeFiles(['site/assets/og.png', 'site/assets/frame.png', 'site/og.png', 'site/assets/og.png.mp4']),
     ['site/assets/frame.png', 'site/og.png', 'site/assets/og.png.mp4']);
+  assert.deepEqual(captureLikeFiles(['public/apple-touch-icon.png', 'public/frame.png', 'public/icons/apple-touch-icon.png', 'public/apple-touch-icon.png.webm']),
+    ['public/frame.png', 'public/icons/apple-touch-icon.png', 'public/apple-touch-icon.png.webm']);
   // A source archive or a "Download ZIP" has no .git: there is no tracked-file list to check (SELF-HOSTING.md).
   if (!existsSync(path.join(ROOT, '.git'))) {
     t.skip('not a git checkout: the tracked-file half needs git');
