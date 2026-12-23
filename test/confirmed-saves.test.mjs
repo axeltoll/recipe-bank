@@ -150,6 +150,23 @@ test('an edit that does not fit takes the older text out of the store, also in t
   }
 });
 
+test('the stored saves that still hold are never missing in between, not even when the list gets shorter', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  saves.clock.at = TEN + 500;
+  saves.confirm(gamma);
+  store.limit = store.raw.get(KEY).length;
+  let removed = 0;
+  const { remove } = store;
+  store.remove = function count(k) { if (k === KEY) removed += 1; return remove.call(this, k); };
+  saves.clock.at = TEN + 1000;
+  saves.confirm({ ...beta, title: 'A title that is a good deal longer than the one before' });
+  saves.applied(TEN + 200);
+  assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['gamma']);
+  assert.equal(removed, 0);
+});
+
 test('what one tab has settled is settled for a save that was never stored, and a time still to come settles nothing', () => {
   const store = fakeStore();
   const here = page(store, TEN);
