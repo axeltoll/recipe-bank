@@ -652,7 +652,7 @@ test('scaleAmount and parseMeasure read the same lead-in words', async () => {
 test('an amount that rounds back to the same text is still added up', () => {
   const p = purchaseList(plan('a', 'b'), [recipe('a', '99', [ing('Rice', 'rice', '1 cup')]), recipe('b', '99', [ing('Rice', 'rice', '2 cups')])], adults(100));
   assert.equal(p.servings, 100);
-  assert.equal(item(p, 'rice').amount, '3.03 cups');
+  assert.equal(item(p, 'rice').amount, 'about 3 cups');
   assert.deepEqual(item(p, 'rice').flags, []);
   assert.deepEqual(item(p, 'rice').sources.map((s) => s.status), ['added', 'added']);
 });
@@ -863,4 +863,13 @@ test('buy N goes by the number as shown: a total that reads whole has no hint, a
   const q = purchaseList(plan('part'), [part], adults(1));
   assert.equal(item(q, 'refried beans').amount, '1.1 cans (buy 2)');
   assert.equal(item(q, 'egg').amount, '2½ (buy 3)');
+});
+
+test('a household share of a heaped spoon or a level cup keeps eighths, as on the recipe page', () => {
+  const r = recipe('spoons', '4', [ing('Cumin', 'cumin', '3/4 heaped tsp'), ing('Oats', 'oats', '3/4 level cup'), ing('Zinc', 'zinc', '11 milligrams')]);
+  const p = purchaseList(plan('spoons'), [r], adults(2));
+  const text = JSON.stringify(p); // the list and the pantry
+  assert.match(text, /"⅜ heaped tsp/);
+  assert.match(text, /"⅜ level cup/);
+  assert.match(text, /"5\.5 milligrams/);
 });

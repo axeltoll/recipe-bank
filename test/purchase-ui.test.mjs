@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import * as ui from '../public/features/shopping-list.mjs';
-import { purchaseList, DEFAULT_PANTRY } from '../lib/purchase.mjs';
+import { purchaseList, purchaseListText, DEFAULT_PANTRY } from '../lib/purchase.mjs';
 import { shoppingListForPlan } from '../lib/plan.mjs';
 import { defaultProfile } from '../lib/household.mjs';
 
@@ -41,9 +41,9 @@ test('purchase list renders the household, amounts to buy, creator amounts and f
   assert.match(html, /Meals: <a href="#\/r\/alpha">Alpha<\/a>, <a href="#\/r\/beta">Beta<\/a>/);
   assert.match(html, /1 of 3 ticked/);
   assert.match(html, /<li class="rbf-item rbf-done">\s*<label>\s*<input type="checkbox" data-key="pork" checked>/);
-  assert.match(html, /<span class="rbf-amt rbf-buy">520 g \+ 2 per person<\/span>/);
-  assert.match(html, /<span class="rbf-check" title="servings not stated, shown as written">check<\/span>/);
-  assert.match(html, /<span class="rbf-check" title="given in words, shown as written">check<\/span>/);
+  assert.match(html, /<span class="rbf-amt rbf-buy"><span aria-hidden="true">520 g \+ 2 per person<\/span><span class="rbf-said">520 grams \+ 2 per person<\/span><\/span>/);
+  assert.match(html, /<span class="rbf-check">check<\/span>\s*<\/label>/, 'mixed sources: the reason is on its line');
+  assert.match(html, /<span class="rbf-check">check<\/span>\s*<span class="rbf-flag-note">given in words, shown as written<\/span>/);
   assert.match(html, />800g → 520g<\/span>/);
   assert.match(html, /<span class="rbf-flag-note">servings not stated, shown as written<\/span>/);
   assert.match(html, /Not scaled: Beta \(servings not stated, shown as written\)\./);
@@ -350,4 +350,60 @@ test('a tick or a pantry change that storage does not keep is said once, at the 
     assert.ok(!el.innerHTML.includes(ui.VISIT_NOTICE));
     memoryOnly.destroy();
   });
+});
+
+// ---------- where an amount comes from, as text on the page ----------
+
+const by = (item, key, amount, basis) => ({ item, key, amount, basis: amount == null ? 'unstated' : basis });
+const dish = (id, serves, ...ingredients) => ({ id, title: id, serves, components: [{ name: 'All', steps: [], ingredients }] });
+const plan = (...ids) => ({ items: ids.map((recipe) => ({ recipe, day: null })) });
+const basisWords = (html) => [...html.matchAll(/<span class="rbf-basis">([^<]*)<\/span>/g)].map((m) => m[1]);
+const itemHtml = (html, key) => html.split('<li class="rbf-item').find((x) => x.includes(`data-key="${key}"`));
+const soup = dish('soup', '2', by('Rice', 'rice', '200 g', 'spoken'), by('Leek', 'leek', '2', 'on-screen'), by('Dill', 'dill', null));
+const stew = dish('stew', '2', by('Rice', 'rice', '100 g', 'spoken'), by('Leek', 'leek', '1', 'description'), by('Beans', 'beans', 'a few', 'spoken'));
+
+test('the household list says where an amount comes from: once when all sources share it, else on each line', () => {
+  const html = ui.renderPurchaseList(purchaseList(plan('soup', 'stew'), [soup, stew], defaultProfile(), { pantry: [] }));
+  const rice = itemHtml(html, 'rice');
+  assert.deepEqual(basisWords(rice), ['spoken'], 'both said it: one word');
+  assert.ok(rice.indexOf('rbf-basis') < rice.indexOf('</label>'), 'beside the total');
+  const leek = itemHtml(html, 'leek');
+  assert.deepEqual(basisWords(leek), ['on screen', 'description']);
+  assert.ok(leek.indexOf('rbf-basis') > leek.indexOf('</label>'), 'on the lines, because they differ');
+  assert.deepEqual(basisWords(itemHtml(html, 'dill')), [], 'amount not given has no source to name');
+  assert.doesNotMatch(html, /rbf-amt[^>]*title=/, 'nothing is left in a title only');
+});
+
+test('the plain list says it too', () => {
+  const html = ui.renderShoppingList(shoppingListForPlan(plan('soup', 'stew'), [soup, stew]));
+  assert.deepEqual(basisWords(itemHtml(html, 'rice')), ['spoken']);
+  assert.deepEqual(basisWords(itemHtml(html, 'leek')), ['on screen', 'description']);
+  assert.deepEqual(basisWords(itemHtml(html, 'beans')), ['spoken']);
+  assert.deepEqual(basisWords(itemHtml(html, 'dill')), []);
+  assert.doesNotMatch(html, /rbf-amt[^>]*title=/);
+});
+
+test('the reason behind a check mark is text: once beside the mark when every source has it, else on the lines', () => {
+  const p = purchaseList(plan('soup', 'stew'), [soup, stew, dish('x', '2')], defaultProfile(), { pantry: [] });
+  const beans = itemHtml(ui.renderPurchaseList(p), 'beans');
+  assert.match(beans, /<span class="rbf-check">check<\/span>\s*<span class="rbf-flag-note">given in words, shown as written<\/span>\s*<\/label>/);
+  assert.equal(beans.match(/rbf-flag-note/g).length, 1, 'not said again on the line');
+  const dill = itemHtml(ui.renderPurchaseList(p), 'dill');
+  assert.match(dill, /<span class="rbf-check">check<\/span>/);
+  assert.doesNotMatch(dill, /rbf-flag-note/, 'the amount itself says "amount not given"');
+});
+
+test('the copied text does not say where an amount comes from', () => {
+  const p = purchaseList(plan('soup', 'stew'), [soup, stew], defaultProfile(), { pantry: [] });
+  assert.doesNotMatch(purchaseListText(p, { sources: true }), /spoken|on screen|description/);
+});
+
+test('the words are the recipe page\'s own, and the stylesheet mutes them without opacity', async () => {
+  const page = await readFile(resolve('public/ui/recipe.js'), 'utf8');
+  assert.match(page, /BASIS_SHORT[^;]*from '\/lib\/format\.mjs'/, 'one table for both');
+  const css = await readFile(resolve('public/features/shopping-list.css'), 'utf8');
+  const rule = css.match(/\.rbf-shop \.rbf-basis \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /color: var\(--_muted\)/);
+  assert.match(rule, /font-size: var\(--text-xs/);
+  assert.doesNotMatch(rule, /opacity/);
 });

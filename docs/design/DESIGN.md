@@ -174,6 +174,10 @@ The queued-video page uses the same areas with `media`, `head` and one status pa
 
 `#/plan`, `#/household` and `#/packs` use one frame: `.feature-page` with a `.feature-head` (an `h1` in `--text-3xl`, a measure-capped intro) and the module below. Two modules on a page sit in `.feature-cols`: one column below desktop, two from desktop. The packs module makes its own two columns (Share, Import) from desktop.
 
+### Units for a screen reader
+
+A unit is drawn short and read as a word: `2 tbsp` is read as "2 tablespoons". `lib/units.mjs` holds the table (tbsp, tsp, g, kg, ml, l, oz, lb, cm, min, h). The drawn text is `aria-hidden` and the words stand beside it, visually hidden, so an amount is read once. This holds for amounts, steps and timers on the recipe page and in cook mode, and for the amounts in the shopping list.
+
 ### Cook mode
 
 A full-window `<dialog>` over the recipe, laid out for a phone held in one hand.
@@ -236,7 +240,7 @@ Where they appear:
 
 ## Kitchen timers
 
-A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
+A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "1 hour 30 minutes", "1 hr 30", "5 more minutes") gets a timer chip, on the recipe page and in cook mode. The parsing is `durations()` in `lib/format.mjs`; it never guesses, so "half an hour" or "a few minutes" gives no chip. A range runs for its lower bound.
 
 - A tap starts it, another stops it, a tap on a finished one clears it.
 - The same timer shows on the recipe page and in cook mode. In cook mode, timers of other steps are listed in the foot; a timer of another recipe names that recipe.
@@ -262,7 +266,7 @@ A step that states a duration in figures ("simmer for 10 minutes", "3-4 mins", "
 - Result counts are announced through one polite live region. A live region stays in the page and only its text changes, and only when it differs: one that is drawn again is not announced, or is announced twice. A long list is never live; one line says what changed (an opened pack; a second pack with the same title and counts is said again).
 - Tap targets are at least 44 × 44 px on phones and coarse pointers, 8 px apart. That includes links inside sentences and `summary` elements.
 - Keyboard: `/` focuses search; arrow keys, Home and End move through the card grid; Up and Down move between step timestamps; in cook mode Left and Right change step and Escape leaves.
-- Nothing depends on hover or on a `title` attribute. The basis of an amount is visible text for screen readers and a visible legend. An icon-only button has a name in words; the theme button also confirms the new theme in a toast.
+- Nothing depends on hover or on a `title` attribute. The basis of an amount is visible text (`spoken`, `on screen`, `description`) on the recipe page and in the shopping list, and so is the reason behind a *check* mark. An icon-only button has a name in words; the theme button also confirms the new theme in a toast.
 - Strings from data files and oEmbed are escaped with `esc()` before they reach `innerHTML`.
 
 ## Print

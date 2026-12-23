@@ -101,9 +101,11 @@ Controller: `getFactor()`, `setFactor(f)`, `getRecipe()` (scaled copy), `update(
 
 Event `rb:scale-change`, `detail: { factor, recipe }`: `recipe` is a scaled copy. Each ingredient in it has `amount` (what to show), `originalAmount` (the creator's words), `scaled` (boolean) and `scaleReason` (`scaled`, `same`, `words`, `per-unit` or `unstated`).
 
+**Scale to your household** (`scale-feature.js`, only with a saved household profile): one button sets the factor to the household's servings per meal divided by the recipe's plain serving count. A recipe without such a count uses the reader's own number from `rb:serves-estimates` and says so ("This recipe feeds 7 (your number)."); without a number there is a link to the Plan page, where it is typed. See [PURCHASE.md](PURCHASE.md), *Your number*.
+
 Using your own ingredient list: listen for the event (or call `scaleRecipe(recipe, factor)` from `/lib/scale.mjs`) and render each amount with the exported `amountHtml(ingredient, factor)`, which marks scaled amounts (badge plus "creator: …") and amounts kept in words ("not scaled").
 
-What gets scaled: plain numbers and units, including fractions (`1/2`, `½`), mixed numbers (`1 1/2`, `1½`), decimals (`1.5`, `1,5`) and ranges (`2–3`, `1/2–1`, `2 to 3`); count words agree (`1 can` → `2 cans`). Kept as written: words (`a good amount`, `a couple`, `½ a garlic head`), rates (`2 per person`, `20 g per roll`), percentages and pack sizes (`2 x 400g`: only the 2 scales). Steps and nutrition are never changed.
+What gets scaled: plain numbers and units, including fractions (`1/2`, `½`), mixed numbers (`1 1/2`, `1½`), decimals (`1.5`, `1,5`) and ranges (`2–3`, `1/2–1`, `2 to 3`); count words agree (`1 can` → `2 cans`). A scaled count, package, spoon or cup is shown to the nearest quarter with "about" (`3 cloves` × 0.65 → `about 2 cloves`), unless it is exact in halves, thirds or quarters, an exact eighth under one cup or spoon (`3/4 cup` × 0.5 → `3/8 cup`), or under 0.2; weights and metric volumes are not. Kept as written: words (`a good amount`, `a couple`, `½ a garlic head`), rates (`2 per person`, `20 g per roll`), percentages and pack sizes (`2 x 400g`: only the 2 scales). Steps and nutrition are never changed.
 
 ## filters.mjs
 

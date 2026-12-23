@@ -23,6 +23,8 @@ import {
   shoppingListForPlan, shoppingListText, lineAmount, normalizePlan, mealId, normalizeTicks, tickedKeys, setTick, untickMeals, ticksOf, pruneTicks,
   SPARE_MEALS, mergeTicks, mealIdsNeeding, undoListChange,
 } from '../../lib/plan.mjs';
+import { BASIS_SHORT } from '../../lib/format.mjs';
+import { unitsHtml } from '../../lib/units.mjs';
 import { esc, makeStore, ensureStylesheet, emit, copyText, renderNotice, renderDamaged, startAgain, field, keepFocusedField } from './shared.mjs';
 import { PLAN_KEY, PLAN_EVENT, readPlan } from './week-plan.mjs';
 // purchase option
@@ -38,12 +40,17 @@ export const CHECKED_KEY = 'rb:shopping-ticks';
 export const LEGACY_CHECKED_KEY = 'rb:shopping-checked';
 export const VISIT_NOTICE = 'Storage unavailable or unreadable. Ticks, pantry changes and your numbers last until you leave this page.';
 
-const BASIS_LABEL = {
-  'on-screen': 'shown on screen',
-  spoken: 'said in the video',
-  description: 'from the video description',
-  unstated: 'amount not given',
-};
+/** What every one of `list` gives for `read`, or null when they differ (or there are none). */
+const shared = (list, read) => (list.length && list.every((x) => read(x) === read(list[0])) ? read(list[0]) : null);
+
+/** Where an amount comes from, in the recipe page's words. Nothing for an amount that was not given. */
+const basisHtml = (basis) => (Object.hasOwn(BASIS_SHORT, basis ?? '') ? `<span class="rbf-basis">${esc(BASIS_SHORT[basis])}</span>` : '');
+
+/** An amount as it is drawn, with its units as words for a screen reader. */
+const amountText = (amount) => unitsHtml(amount, 'rbf-said');
+
+/** Why an amount is marked "check". Nothing for "amount not given": the amount itself says that. */
+const reasonHtml = (flag) => (flag !== 'unstated' && Object.hasOwn(FLAGS, flag ?? '') ? `<span class="rbf-flag-note">${esc(FLAGS[flag])}</span>` : '');
 
 /** The list as HTML. Pure: used by mount() and by the tests. `checked` is a Set of ingredient keys. */
 export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '', damaged = [] } = {}) {
@@ -69,21 +76,27 @@ export function renderShoppingList(list, checked = new Set(), { title = 'Shoppin
         <section class="rbf-aisle" data-aisle="${esc(g.aisle)}">
           <h3>${esc(g.label)}</h3>
           <ul class="rbf-items">
-            ${g.items.map((it) => `
+            ${g.items.map((it) => {
+              // One line says it beside its amount; several that agree say it once, beside the name.
+              const basis = it.lines.length > 1 ? shared(it.lines, (l) => l.basis) : null;
+              return `
               <li class="rbf-item${checked.has(it.key) ? ' rbf-done' : ''}">
                 <label>
                   <input type="checkbox" data-key="${esc(it.key)}"${checked.has(it.key) ? ' checked' : ''}>
                   <span class="rbf-key">${esc(it.key)}</span>
                   ${it.recipes > 1 ? `<span class="rbf-count">${it.recipes} recipes</span>` : ''}
+                  ${basisHtml(basis)}
                 </label>
                 <ul class="rbf-lines">
                   ${it.lines.map((l) => `
                     <li>
-                      <span class="rbf-amt${l.amount == null ? ' rbf-unstated' : ''}" title="${esc(BASIS_LABEL[l.basis] ?? '')}">${esc(lineAmount(l))}</span>
+                      <span class="rbf-amt${l.amount == null ? ' rbf-unstated' : ''}">${amountText(lineAmount(l))}</span>
+                      ${basis ? '' : basisHtml(l.basis)}
                       <span class="rbf-from">${esc(l.item)} · ${esc(l.title)}${it.lines.filter((x) => x.recipeId === l.recipeId).length > 1 ? ` (${esc(l.component)})` : ''}</span>
                     </li>`).join('')}
                 </ul>
-              </li>`).join('')}
+              </li>`;
+            }).join('')}
           </ul>
         </section>`).join('')}
       <p class="rbf-copy-fallback" hidden><label>Copy this list<textarea readonly rows="8"></textarea></label></p>
@@ -245,25 +258,32 @@ export function renderPurchaseList(purchase, checked = new Set(), {
         <section class="rbf-aisle" data-aisle="${esc(g.aisle)}">
           <h3>${esc(g.label)}</h3>
           <ul class="rbf-items">
-            ${g.items.map((it) => `
+            ${g.items.map((it) => {
+              // What every source shares is said once, beside the total; else each line says its own.
+              const basis = shared(it.sources, (s) => s.basis);
+              const reason = shared(it.sources, (s) => s.status);
+              return `
               <li class="rbf-item${checked.has(it.key) ? ' rbf-done' : ''}">
                 <label>
                   <input type="checkbox" data-key="${esc(it.key)}"${checked.has(it.key) ? ' checked' : ''}>
                   <span class="rbf-key">${esc(it.key)}</span>
-                  <span class="rbf-amt rbf-buy${it.amount == null ? ' rbf-unstated' : ''}">${esc(it.amount ?? 'amount not given')}</span>
+                  <span class="rbf-amt rbf-buy${it.amount == null ? ' rbf-unstated' : ''}">${amountText(it.amount ?? 'amount not given')}</span>
+                  ${basisHtml(basis)}
                   ${it.estimate ? '<span class="rbf-yours">uses your number</span>' : ''}
-                  ${it.flagged ? `<span class="rbf-check" title="${esc(it.flags.map((f) => FLAGS[f]).join('; '))}">check</span>` : ''}
+                  ${it.flagged ? `<span class="rbf-check">check</span>${reasonHtml(reason)}` : ''}
                 </label>
                 <ul class="rbf-lines">
                   ${it.sources.map((s) => `
                     <li>
-                      <span class="rbf-amt${s.original == null ? ' rbf-unstated' : ''}" title="${esc(BASIS_LABEL[s.basis] ?? '')}">${esc(sourceAmount(s))}</span>
+                      <span class="rbf-amt${s.original == null ? ' rbf-unstated' : ''}">${amountText(sourceAmount(s))}</span>
+                      ${basis ? '' : basisHtml(s.basis)}
                       ${s.estimate ? `<span class="rbf-yours">${esc(YOURS_SOURCE)}</span>` : ''}
                       <span class="rbf-from">${esc(s.item)} · ${esc(s.title)}${s.times > 1 ? ` ×${s.times}` : ''}</span>
-                      ${Object.hasOwn(FLAGS, s.status) && s.status !== 'unstated' ? `<span class="rbf-flag-note">${esc(FLAGS[s.status])}</span>` : ''}
+                      ${reason ? '' : reasonHtml(s.status)}
                     </li>`).join('')}
                 </ul>
-              </li>`).join('')}
+              </li>`;
+            }).join('')}
           </ul>
         </section>`).join('')}
       ${pantryHtml}

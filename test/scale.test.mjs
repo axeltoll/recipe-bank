@@ -195,7 +195,7 @@ test('a total, or a cup or spoon, scales even after a container', () => {
   }
   assert.equal(scaleAmount('2 jars (about 2 cups)', 0.5).amount, '1 jar (about 1 cup)');
   assert.equal(scaleAmount('1 can (1½ cups) coconut milk', 0.5).amount, '½ can (¾ cup) coconut milk');
-  assert.equal(scaleAmount('1 bag (about 6 cups) spinach', 6.1 / 6).amount, '1 bag (about 6.1 cups) spinach');
+  assert.equal(scaleAmount('1 bag (about 6 cups) spinach', 6.1 / 6).amount, 'about 1 bag (about 6 cups) spinach');
   // "each" is still one container, so the cup stays.
   assert.equal(scaleAmount('2 cans (1 cup each)', 2).amount, '4 cans (1 cup each)');
 });
@@ -218,7 +218,7 @@ test('a pack size written "oz." stays the size of one can', () => {
   assert.equal(scaleAmount('1 15 oz. can', 2).amount, '2 15 oz. cans');
   assert.equal(scaleAmount('1 15 oz. can', 0.5).amount, '½ 15 oz. can');
   const household = scaleAmount('1 15 oz. can', 6.1 / 6);
-  assert.equal(household.amount, '1 15 oz. can');
+  assert.equal(household.amount, 'about 1 15 oz. can');
   assert.equal(household.scaled, true);
 });
 
@@ -237,9 +237,9 @@ test('a bare pack size keeps its weight when the unit is spelled out', () => {
 });
 
 test('the count word agrees with the number as shown, after rounding', () => {
-  assert.equal(scaleAmount('1½ cups', 0.67).amount, '1 cup'); // 1.005 is shown as 1
-  assert.equal(scaleAmount('2 cans', 0.505).amount, '1 can');
-  assert.equal(scaleAmount('1 cup', 1.01).amount, '1 cup');
+  assert.equal(scaleAmount('1½ cups', 0.67).amount, 'about 1 cup'); // 1.005 is shown as 1
+  assert.equal(scaleAmount('2 cans', 0.505).amount, 'about 1 can');
+  assert.equal(scaleAmount('1 cup', 1.01).amount, 'about 1 cup');
   assert.equal(scaleAmount('1 cup', 1.5).amount, '1½ cups');
   assert.equal(scaleAmount('2 cans', 0.5).amount, '1 can');
 });
@@ -254,7 +254,7 @@ test('leaves words, rates and missing amounts exactly as they were', () => {
 });
 
 test('a number that rounds back to the same text was still scaled', () => {
-  for (const amount of ['1 cup', '1 tsp']) {
+  for (const amount of ['about 1 cup', 'about 1 tsp']) {
     const r = scaleAmount(amount, 6.1 / 6);
     assert.equal(r.amount, amount, amount);
     assert.equal(r.reason, 'scaled', amount);
@@ -370,7 +370,7 @@ test('only a plain whole count is counted again inside a bracket', () => {
     ['1/2 pack (2 x 200g)', '1 pack (2 x 200g)'],
     ['1 1/2 packs (2 x 200g)', '3 packs (2 x 200g)'],
     ['1-2 packs (2 x 200g)', '2-4 packs (2 x 200g)'],
-    ['1.2 packs (2 x 200g)', '2.4 packs (2 x 200g)'],
+    ['1.2 packs (2 x 200g)', 'about 2.5 packs (2 x 200g)'],
   ]) assert.equal(scaleAmount(amount, 2).amount, expected, amount);
 });
 
@@ -525,10 +525,10 @@ test('a size with no count scales as a measure and leaves the container word as 
 // #42: "1⁄2 cup" (fraction slash) that rounds back to the same amount keeps the creator's text, so the row is not
 // marked as changed.
 test('an amount that rounds back to itself keeps the creator\'s own characters', () => {
-  const r = scaleAmount('1\u20442 cup', 6.1 / 6);
-  assert.equal(r.amount, '1\u20442 cup');
+  const r = scaleAmount('about 1\u20442 cup', 6.1 / 6);
+  assert.equal(r.amount, 'about 1\u20442 cup');
   assert.equal(r.scaled, true);
-  const ing = { item: 'Milk', key: 'milk', amount: '1\u20442 cup', basis: 'on-screen' };
+  const ing = { item: 'Milk', key: 'milk', amount: 'about 1\u20442 cup', basis: 'on-screen' };
   assert.doesNotMatch(amountHtml(scaleIngredient(ing, 6.1 / 6), 6.1 / 6), /rbf-scaled/);
   const recipe = { id: 'p', title: 'P', serves: '6', components: [{ name: 'M', steps: [], ingredients: [ing] }] };
   assert.doesNotMatch(renderScale(recipe, 6.1 / 6), /rbf-scaled/);
@@ -2272,4 +2272,19 @@ test('a count word one word after the count agrees when it is a container or par
     ['100 g garlic cloves', 0.5, '50 g garlic cloves'],
     ['2 cans tomatoes', 0.5, '1 can tomatoes'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
+});
+
+test('a word before the spoon or cup changes no rounding: eighths under one stay', () => {
+  for (const [amount, factor, want] of [
+    ['3/4 heaped tsp', 0.5, '3/8 heaped tsp'], ['¾ level cup', 0.5, '⅜ level cup'], ['3/4 scant cup', 0.5, '3/8 scant cup'],
+    ['3/4 tsp', 0.5, '3/8 tsp'], ['3 heaped tsp', 0.65, 'about 2 heaped tsp'], ['3/4 large onion', 0.5, 'about 1/2 large onion'],
+  ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
+});
+
+test('a weight or volume written out is as exact as its short form', () => {
+  for (const [amount, factor, want] of [
+    ['10 fl oz', 0.65, '6.5 fl oz'], ['1 fl oz', 0.65, '0.65 fl oz'], ['10 fluid ounces', 0.65, '6.5 fluid ounces'],
+    ['10 ounces', 0.65, '6.5 ounces'], ['1 ounce', 0.65, '0.65 ounce'], ['11 milligrams', 0.65, '7.15 milligrams'],
+    ['751 milligrams', 0.65, '488 milligrams'], ['1 1/2 ounces', 0.5, '3/4 ounces'],
+  ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
 });

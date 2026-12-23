@@ -219,6 +219,18 @@ test('scaling: scaled amounts replace the text and are marked; the creator\'s wo
   assert.equal(spans[0].dataset.scaled, undefined);
 });
 
+test('scaling: the words for a screen reader follow the amount, there and back', () => {
+  const span = amtSpan(0, 0, '800g');
+  const said = { textContent: '800 grams' };
+  const { querySelector } = span;
+  span.querySelector = (sel) => (sel === '.ing-amt-said' ? said : querySelector(sel));
+  const root = { querySelectorAll: () => [span] };
+  applyAmounts(root, scaleRecipe(alpha, 2));
+  assert.equal(said.textContent, '1600 grams');
+  applyAmounts(root, null);
+  assert.equal(said.textContent, '800 grams');
+});
+
 test('scaling: kept amounts are marked not scaled on the recipe page and in cook mode, and the mark goes at the original factor', () => {
   const page = [amtSpan(0, 0, '800g'), amtSpan(0, 1, 'a pinch'), amtSpan(0, 2, null)];
   const cook = [amtSpan(0, 0, '800g'), amtSpan(0, 1, 'a pinch'), amtSpan(0, 2, null)];
@@ -332,6 +344,52 @@ test('scaling: with a saved household, the household button is offered for servi
     for (const serves of ['about 12 nuggets', '9 rolls', '4 large burritos', 'Makes a big meal — 4 big burritos', null]) {
       assert.equal(view(serves).offered, false, `${serves}: no household button`);
     }
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete globalThis.localStorage;
+  }
+});
+
+// The number typed under the shopping list ("feeds 7") also drives the recipe page.
+test('scaling: a recipe without a serving count uses the number typed for it, marked as the reader\'s own', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const household = JSON.stringify({ people: { adult: 2 } });
+  const view = (serves, numbers, saved = household) => {
+    const getItem = (k) => {
+      if (k === 'recipe-bank:household') return saved;
+      if (k !== 'rb:serves-estimates') return null;
+      if (numbers instanceof Error) throw numbers;
+      return numbers;
+    };
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem } });
+    const inner = fakeElement();
+    const button = fakeElement();
+    const slot = fakeElement({
+      querySelector: (sel) => (sel === '[data-scale]' ? inner : sel === '[data-scale-household]' && /data-scale-household/.test(slot.innerHTML) ? button : null),
+    });
+    const recipe = { ...alpha, serves };
+    const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
+    installScale(rb);
+    rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
+    button.listeners.click?.();
+    return { html: slot.innerHTML, control: inner.innerHTML };
+  };
+  try {
+    for (const serves of ['7 burritos', null]) {
+      const { html, control } = view(serves, JSON.stringify({ alpha: 8 }));
+      assert.match(html, /data-scale-household/);
+      assert.match(html, /This recipe feeds 8 \(your number\)\./);
+      assert.ok(control.includes(`Scaled ${esc(formatFactor(2 / 8))}`), `${serves}: 2 of 8 portions`);
+    }
+    const stated = view('4', JSON.stringify({ alpha: 8 }));
+    assert.doesNotMatch(stated.html, /your number|#\/plan/, 'the creator\'s number wins');
+    assert.ok(stated.control.includes(`Scaled ${esc(formatFactor(2 / 4))}`));
+    for (const numbers of [null, '{}', 'not json', '[1]', '{"alpha":"lots"}', new Error('blocked')]) {
+      const { html } = view(null, numbers);
+      assert.doesNotMatch(html, /data-scale-household|your number/, 'no number: no button');
+      assert.match(html, /<a href="#\/plan">Plan page<\/a>/, 'but a pointer to where it is typed');
+    }
+    assert.doesNotMatch(view(null, JSON.stringify({ alpha: 8 }), null).html, /scale-household/, 'no household: as before');
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before);
     else delete globalThis.localStorage;

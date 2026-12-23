@@ -113,7 +113,10 @@ export function mount(element, { recipe, video, readOnly = STATIC, recipes, expl
       if (!r || typeof r !== 'object') continue;
       ids.add(r.id);
       videos.set(videoKey(r.video), r.id);
-      for (const c of r.components ?? []) for (const i of c.ingredients ?? []) if (i?.key) counts.set(i.key, (counts.get(i.key) ?? 0) + 1);
+      for (const c of r.components ?? []) for (const i of c.ingredients ?? []) {
+        const key = String(i?.key ?? '').trim();
+        if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
     }
     bank = { ids, videos, keys: [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k) };
     // Update in place: a full render here would take focus away from someone already typing.

@@ -7,6 +7,30 @@ was put together.
 
 Fixes from the review of 0.2.0, and what was added since.
 
+- **Beefy 5-layer burritos.** The nutrition note says that the grams add up to about 542 kcal, not 454. The figures stay
+  as the creator gave them.
+- **Three amounts scaled right.** `1–1/2 cups` and `1-½ cups` are one and a half cups with any dash; doubled, 3 cups.
+  `1 cup and a half` stays in the creator's words. In `2 1-inch-thick steaks` only the 2 scales. A range that goes
+  down, such as `3–2 cups`, stays as written.
+- **Amounts a cook can measure.** A scaled count, package, spoon or cup reads to the nearest quarter with "about":
+  `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights, volumes, lengths, amounts under 0.2
+  and eighths under one cup or spoon (`3/8 cup`) stay exact, and the shopping list still adds the exact numbers. The
+  recipe page, cook mode and the lists say the same.
+- **The shopping list shows where an amount comes from.** Small text beside the amount says `spoken`, `on screen` or
+  `description`, as on the recipe page, and the reason behind a *check* mark is written out. What all sources of an item
+  share is said once. The copied list stays as it was.
+- **A space around a key or tag does no harm.** A recipe with the key `" pork"` is found by the chip `pork` and hidden by
+  Without pork, and there is one chip for both. The validator still warns, and no file is rewritten.
+- **"1 hr 30" makes a timer of 1 h 30 min.** A bare number of two digits, 01 to 59, right after the hours is
+  read as minutes. One digit (`1 hour 2. Bake`) and a number that counts or measures something else
+  (`1 hour 30 meatballs`, `1 hr 350F`) are not.
+- **Your number works on the recipe page too.** With a household saved, a recipe such as "7 burritos" can be scaled to
+  your household there once you have typed how many it feeds, and the line says `(your number)`. Without a number it
+  points to the Plan page. The creator's own serving count always wins.
+- **Units are read as words.** A screen reader says "2 tablespoons" where the page shows `2 tbsp`, once, on the recipe
+  page, in cook mode and in the shopping list. What is on the screen stays the same.
+- **Dates have to exist.** A recipe dated `2026-02-30` or `2026-13-45` is refused, and the editor says so in a plain
+  sentence. The recipe format has the same version as before: the field always meant a date.
 - **Weak signal.** With offline use on, the first load of the page draws the saved copy of the recipe list when the
   network has not answered after 3 seconds, under the line "Saved copy from 9 December." When the network answers,
   the line goes if nothing changed; otherwise "Newer recipes have arrived." with a Show button, and the list is never
@@ -62,7 +86,7 @@ Fixes from the review of 0.2.0, and what was added since.
 - **Your number, and buy N (logic).** For a recipe whose servings are not a plain number ("7 burritos"), the household
   list can scale with how many portions the owner says it feeds, kept only in the browser (`rb:serves-estimates`) and
   labelled "(feeds 7, your number)"; the creator's own number always wins. A count or package that is not whole (a
-  can, a bag, an egg, a tortilla) says how many to buy once all meals are added up: `0.46 can (buy 1)`. The hint goes
+  can, a bag, an egg, a tortilla) says how many to buy once all meals are added up: `about ½ can (buy 1)`. The hint goes
   by the number as shown: `1 can`, never `1 can (buy 2)`.
 - **Your number, the form.** In "For your household", under Meals, each planned recipe without a plain serving count
   asks "How many adult portions does this make?", with what the recipe says. Typing 7 and pressing Save or Enter scales its

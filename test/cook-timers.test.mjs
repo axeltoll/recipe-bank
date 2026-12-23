@@ -164,7 +164,7 @@ test('a timer of another recipe names that recipe, in cook mode and when it ends
   assert.deepEqual(tray.chips().map((c) => c.text), ['Plain rice · Step 3 · 5:00'], 'the stew has a step 3 as well');
   t.mock.timers.tick(300_000);
   assert.equal(dom.get('toast').textContent, 'Timer done: 5 min (Plain rice · Step 3)');
-  assert.equal(live.textContent, 'Timer done: 5 min (Plain rice · Step 3)');
+  assert.equal(live.textContent, 'Timer done: 5 minutes (Plain rice · Step 3)', 'the line only a screen reader gets has the unit as a word');
   assert.deepEqual(tray.chips().map((c) => c.text), ['Plain rice · Step 3 · 5 min done']);
   clearTimers();
   closeCook();

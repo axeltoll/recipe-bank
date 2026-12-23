@@ -66,6 +66,9 @@ const RULES = [
   { line: 'summary is required', expect: 'summary is required', schema: '/required', bad: mutate((r) => { delete r.summary; }) },
   { line: 'analyzed must be YYYY-MM-DD', expect: 'analyzed must be', schema: '/properties/analyzed/pattern', bad: mutate((r) => { r.analyzed = '2026-1-1'; }) },
   { line: 'uploaded must be YYYY-MM-DD', expect: 'uploaded must be', schema: '/properties/uploaded/pattern', bad: mutate((r) => { r.uploaded = 'yesterday'; }) },
+  // A pattern cannot count the days of a month, so these two are the contract's alone.
+  { line: 'analyzed must be a real', expect: 'analyzed must be a real calendar date', schema: null, why: 'a pattern cannot tell 2026-02-30 from a real date', bad: mutate((r) => { r.analyzed = '2026-02-30'; }) },
+  { line: 'uploaded must be a real', expect: 'uploaded must be a real calendar date', schema: null, why: 'a pattern cannot tell 2026-13-45 from a real date', bad: mutate((r) => { r.uploaded = '2026-13-45'; }) },
   {
     line: 'video.url must be', expect: 'video.url must be', exact: false,
     schema: ['/$defs/video/properties/url/pattern', '/$defs/video/allOf/0/then/properties/url/pattern'],
@@ -121,7 +124,7 @@ for (const rule of RULES) {
     assert.ok(errs.some((e) => e.includes(rule.expect)), `validateRecipe should say "${rule.expect}", got ${JSON.stringify(errs)}`);
     if (rule.schema === null) {
       assert.ok(rule.why, 'an inexpressible rule says why');
-      assert.ok(schemaOk(value), 'the document itself is valid; only the filename is wrong');
+      assert.ok(schemaOk(value), 'the schema cannot say this rule, so it accepts the document');
       return;
     }
     for (const p of [].concat(rule.schema)) assert.notEqual(at(p), undefined, `schema has ${p}`);

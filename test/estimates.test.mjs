@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   purchaseList, purchaseListText, needsServesEstimate, parseEstimate, formatEstimate, normalizeEstimates, setEstimate,
-  MAX_ESTIMATE, MAX_ESTIMATES, undoEstimate, scalableAmounts, estimateChangesLittle, pruneEstimates,
+  MAX_ESTIMATE, MAX_ESTIMATES, undoEstimate, scalableAmounts, estimateChangesLittle, pruneEstimates, householdFactor,
 } from '../lib/purchase.mjs';
 import { defaultProfile } from '../lib/household.mjs';
 
@@ -124,12 +124,12 @@ test('Beefy 5-Layer Burritos: 2 adults and 2 children of 6 to 10, feeds 7', asyn
   assert.equal(p.recipes[0].estimate, true);
   assert.equal(p.recipes[0].servesCount, 7);
   assert.equal(item(p, 'minced beef').amount, '0.91 lb');
-  assert.equal(item(p, 'tortilla').amount, '3.2 (buy 4)');
-  assert.equal(item(p, 'refried beans').amount, '0.46 can (buy 1)');
+  assert.equal(item(p, 'tortilla').amount, 'about 3¼ (buy 4)');
+  assert.equal(item(p, 'refried beans').amount, 'about ½ can (buy 1)');
   assert.equal(item(p, 'greek yoghurt').amount, '128 g', 'no hint on grams');
   const text = purchaseListText(p);
   assert.match(text, /^Meals: High-Protein Beefy 5-Layer Burritos \(feeds 7, your number\)$/m);
-  assert.match(text, /^- tortilla: 3\.2 \(buy 4\)/m);
+  assert.match(text, /^- tortilla: about 3¼ \(buy 4\)/m);
 });
 
 test('the estimate key is documented where the browser storage is listed', async () => {
@@ -208,4 +208,14 @@ test('pruneEstimates keeps only the numbers of recipes that are in the bank', ()
   assert.deepEqual(pruneEstimates({ wraps: 3, gone: 2, nuggets: 6 }, ['wraps', 'nuggets', 'pasta']), { wraps: 3, nuggets: 6 });
   assert.deepEqual(pruneEstimates(JSON.parse('{"__proto__":2,"wraps":"x","nuggets":4}'), ['nuggets']), { nuggets: 4 });
   assert.deepEqual(pruneEstimates({ wraps: 3 }, null), {});
+});
+
+test('householdFactor: the creator\'s number wins, then the reader\'s own, else nothing to scale by', () => {
+  assert.deepEqual(householdFactor(pasta, 2, { pasta: 10 }), { factor: 0.5, estimate: null });
+  assert.deepEqual(householdFactor(wraps, 2, { wraps: 8 }), { factor: 0.25, estimate: 8 });
+  assert.deepEqual(householdFactor(nuggets, 3, { nuggets: '1,5' }), { factor: 2, estimate: 1.5 }, 'items, not servings');
+  assert.equal(householdFactor(wraps, 2, {}), null);
+  for (const junk of [null, 'x', [], { wraps: 'lots' }, { wraps: 0 }, { wraps: 1e9 }]) assert.equal(householdFactor(wraps, 2, junk), null, JSON.stringify(junk));
+  assert.equal(householdFactor({ ...wraps, id: 'constructor' }, 2, {}), null, 'no number comes from the prototype');
+  assert.equal(householdFactor(wraps, 0, { wraps: 8 }), null);
 });

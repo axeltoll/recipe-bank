@@ -5,7 +5,10 @@ import { join, resolve } from 'node:path';
 import {
   normalizeFilter, isFiltering, matchesSearch, matchesIngredients, matchesWithout, matchesTags, matchesNutrition,
   matchesFilter, filterRecipes, keyCounts, tagCounts, statedNutrition, statesMacros, nutritionRange, describeFilter,
+  ingredientKeys,
 } from '../lib/filter.mjs';
+import { previewKeys } from '../lib/catalog.mjs';
+import { shoppingList } from '../lib/plan.mjs';
 
 const recipe = (id, keys, { tags = [], nutrition = null, title = id } = {}) => ({
   id, title, summary: `${title} summary`, creator: { name: 'Some Creator' }, tags, nutrition,
@@ -161,4 +164,18 @@ test('same results as the dashboard’s original filter on every real recipe', a
   for (const s of states) {
     assert.deepEqual(ids(recipes.filter((r) => matchesFilter(r, s))), ids(recipes.filter((r) => legacyMatches(r, s))), JSON.stringify({ ...s, keys: [...s.keys] }));
   }
+});
+
+test('spaces around a key or tag do no harm: one chip, and every filter finds the recipe', () => {
+  const padded = recipe('padded', [' pork', 'pork', 'rice ', '  '], { tags: [' quick', 'quick', 'thai\t', ' '] });
+  const bank = [padded, padKraPao];
+  assert.deepEqual(ingredientKeys(padded), ['pork', 'rice'], 'a blank key is no chip');
+  assert.deepEqual(keyCounts(bank).filter(([k]) => k.includes('pork') || k.includes('rice')), [['pork', 2], ['rice', 2]]);
+  assert.deepEqual(tagCounts(bank), [['thai', 2], ['pork', 1], ['quick', 1]]);
+  assert.deepEqual(ids(filterRecipes(bank, { keys: ['pork'] })), ['padded', 'pad-kra-pao']);
+  assert.deepEqual(ids(filterRecipes([padded, burrito], { without: ['pork'] })), ['burrito']);
+  assert.deepEqual(ids(filterRecipes(bank, { tags: ['quick', 'thai'] })), ['padded']);
+  assert.deepEqual(previewKeys(padded, ['rice']).shown, [{ key: 'rice', hit: true }, { key: 'pork', hit: false }]);
+  assert.deepEqual(shoppingList([padded]).groups.flatMap((g) => g.items.map((i) => i.key)).filter(Boolean).sort(), ['pork', 'rice']);
+  assert.equal(padded.components[0].ingredients[0].key, ' pork', 'the recipe itself is not rewritten');
 });
