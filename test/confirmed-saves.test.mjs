@@ -68,6 +68,7 @@ test('the network\'s own answer from after the save wins, and ends the memory: a
   saves.confirm(beta);
   const fresh = live(ELEVEN, [alpha]);
   assert.equal(saves.onto(fresh), fresh, 'deleted since: drawn as it came');
+  saves.applied(ELEVEN);
   assert.equal(store.raw.has(KEY), false);
   assert.deepEqual(ids(saves.onto(stored(NINE, [alpha]))), ['alpha'], 'nor in a later old copy');
   assert.deepEqual(ids(page(store, ELEVEN).onto(stored(NINE, [alpha]))), ['alpha'], 'nor after a reload');
@@ -77,8 +78,44 @@ test('another tab that still remembers the save does not bring it back over a co
   const store = fakeStore();
   const here = page(store, TEN);
   here.confirm(beta);
-  page(store, ELEVEN).onto(live(ELEVEN, [alpha])); // the other tab read live; the worker stored that answer
+  page(store, ELEVEN).applied(ELEVEN); // the other tab drew a live answer; the worker stored it
   assert.deepEqual(ids(here.onto(stored(ELEVEN + 50, [alpha]))), ['alpha']);
+});
+
+// An answer can come and not be drawn: "Newer recipes have arrived" waits for Show, and a reload overtakes a first load.
+test('an answer that is not drawn forgets no save: the screen, the line and a reload without a network keep it', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  saves.onto(live(ELEVEN, [alpha, beta, gamma])); // offered, not shown
+  assert.equal(saves.since(NINE, [alpha, beta]), 1, 'the line still counts it');
+  assert.deepEqual(ids(page(store, ELEVEN).onto(stored(NINE, [alpha]))), ['alpha', 'beta'], 'and so does the next page');
+  saves.applied(null);
+  assert.equal(store.raw.has(KEY), true, 'a copy of unknown time settles nothing');
+  saves.applied(ELEVEN); // Show
+  assert.equal(store.raw.has(KEY), false);
+  assert.equal(saves.since(NINE, [alpha, beta, gamma]), 0);
+});
+
+test('a save from another tab is put into the list that stays on screen, and the line counts only what is on it', () => {
+  const store = fakeStore();
+  const here = page(store, TEN + 1000);
+  const liveAt = { recipes: TEN, queue: TEN };
+  const shown = { recipes: [alpha, gamma], invalid: [], queue: [{ id: 'q', video: gamma.video }] };
+  page(store, TEN - 1000).confirm(makeRecipe('old', 9)); // before this page last read live: deleted since
+  page(store, TEN + 500).confirm(beta);
+  const old = { recipes: false, queue: false };
+  const kept = savedCopy.keepOnScreen(stored(NINE, [alpha], { standIn: old }), shown, liveAt);
+  assert.equal(kept.recipes, shown.recipes, 'the copy is older than the screen');
+  const data = here.onto(kept, liveAt);
+  assert.deepEqual(ids(data), ['alpha', 'beta', 'gamma']);
+  assert.ok(!('queue' in data), 'a kept queue is still left to the page');
+  assert.deepEqual(savedCopy.nextLiveAt(data, liveAt), liveAt);
+  assert.equal(here.since(TEN, data.recipes), 1);
+  assert.equal(here.since(TEN, shown.recipes), 0, 'not on screen, not counted');
+  page(store, TEN + 800).confirm({ ...beta, title: 'Second' });
+  here.onto(kept, liveAt); // read, but not drawn
+  assert.equal(here.since(TEN, data.recipes), 0, 'the text on screen is not the one saved last');
 });
 
 test('an answer asked for before the save does not hide it', () => {
@@ -95,7 +132,7 @@ test('a copy of unknown time counts as older; only the last save of a recipe is 
   saves.confirm({ ...beta, title: 'Second' });
   const data = saves.onto(answer([alpha], { stamps: { recipes: 'unknown', queue: null } }));
   assert.deepEqual(data.recipes.map((r) => r.title), ['Recipe alpha', 'Second']);
-  assert.equal(saves.since(null), 1);
+  assert.equal(saves.since(null, data.recipes), 1);
 });
 
 test('with the save put in, a live answer that holds the same is not called newer', () => {
@@ -119,9 +156,10 @@ test('wrong or blocked storage does no harm', () => {
   const saves = page(blocked, TEN);
   saves.confirm(beta);
   assert.deepEqual(ids(saves.onto(old)), ['alpha', 'beta'], 'this page still knows');
-  assert.doesNotThrow(() => saves.confirm(undefined));
-  assert.doesNotThrow(() => saves.confirm({ id: 'x' }));
-  assert.equal(saves.since(null), 1, 'only a recipe that could be read is kept');
+  // What confirm() gives back is what the page puts into its list.
+  for (const bad of [undefined, null, 'x', { id: 'x' }]) assert.deepEqual(saves.confirm(bad), []);
+  assert.deepEqual(saves.confirm(beta), [beta]);
+  assert.equal(saves.since(null, [alpha, beta]), 1, 'only a recipe that could be read is kept');
 });
 
 test('a save dated by a clock that ran ahead is thrown away, so it cannot come back when that time arrives', () => {
@@ -159,7 +197,7 @@ test('at most twenty saves are kept, the newest ones', () => {
 test('the line says how many recipes on screen are newer than the copy', () => {
   const saves = page(fakeStore(), TEN);
   saves.confirm(beta);
-  assert.deepEqual([saves.since(NINE), saves.since(TEN), saves.since(null)], [1, 0, 1]);
+  assert.deepEqual([NINE, TEN, null].map((at) => saves.since(at, [alpha, beta])), [1, 0, 1]);
   const now = new Date(2026, 11, 20, 16, 0);
   const at = new Date(2026, 11, 9, 10, 0).toISOString();
   assert.equal(savedLine(at, now, 1), 'Saved copy from 9 December, with 1 recipe saved since.');
@@ -168,16 +206,23 @@ test('the line says how many recipes on screen are newer than the copy', () => {
   assert.equal(savedLine(at, now, 0), 'Saved copy from 9 December.');
 });
 
-test('the dashboard: every answer and the first load\'s copy get the saves, and the editor reports its save before the reload', async () => {
+test('the dashboard: what is drawn gets the saves, only what is drawn settles them, and the editor reports its save before the reload', async () => {
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
-  const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
-  assert.match(fetchData, /return saves\.onto\(\{/);
-  const readSaved = app.slice(app.indexOf('async function readSaved('), app.indexOf('/** The line follows'));
-  assert.match(readSaved, /value: saves\.onto\(\{/);
+  const part = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
+  assert.doesNotMatch(part('async function fetchData(', 'function apply('), /saves\./, 'reading an answer changes nothing');
+  assert.match(part('function apply(', '/** The copy the worker stored'), /liveAt = nextLiveAt\(data, liveAt\);\s*saves\.applied\(liveAt\.recipes\);/);
+  const load = part('async function load(', 'function confirmSaved(');
+  assert.match(load, /const data = saves\.onto\(booted \? keepOnScreen\(fresh, state, liveAt\) : fresh, liveAt\);\s*apply\(data\);/);
+  assert.match(load, /const drawn = saves\.onto\(value\);\s*apply\(drawn\);/);
+  assert.match(load, /lateAction\(saves\.onto\(fresh\), drawn, state\.queue\)/);
+  assert.match(load, /apply\(saves\.onto\(withAdded\(fresh, drawn\.queue, state\.queue\)\)\);/);
+  assert.equal(app.match(/saves\.since\(/g).length, 1, 'one count, of what is on screen');
+  assert.match(app, /saves\.since\(liveAt\.recipes, state\.recipes\)/);
+  const readSaved = part('async function readSaved(', '/** The line follows');
   assert.match(readSaved, /stamps: \{ recipes: r\.headers\.get\(STAMP\),/);
   const confirmSaved = app.slice(app.indexOf('function confirmSaved('), app.indexOf('// ---------- router'));
-  assert.match(confirmSaved, /saves\.confirm\(recipe\);/);
-  assert.match(confirmSaved, /finishQueued\(\[recipe\.video\]\);\s*renderStats\(\);\s*renderBroken\(\);/, 'the header and Home say the same as the list');
+  assert.match(confirmSaved, /const \[saved\] = saves\.confirm\(recipe\);\s*if \(!saved\) return;/, 'nothing that is no recipe gets into the list');
+  assert.match(confirmSaved, /finishQueued\(\[saved\.video\]\);\s*renderStats\(\);\s*renderBroken\(\);/, 'the header and Home say the same as the list');
   const editor = await readFile(join(ROOT, 'public', 'features', 'editor-feature.js'), 'utf8');
   assert.match(editor, /if \(recipe\) rb\.confirmSaved\(recipe\);[\s\S]*await rb\.reload\(\);/);
 });
