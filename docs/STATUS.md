@@ -54,12 +54,18 @@ you are).
 
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
-**Online, 23 Dec:** the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 0786e60 since 21:30, so
-everything up to #136 is online. The website (https://recipe-bank-site.pages.dev) serves cc030cb since the morning; no
-file under `site/` has changed after it. Checked in Chrome on the live addresses after the evening upload: the pages,
-all 24 recipes included, show the same as `main`; the smoke test, the device check, the shopping-list ticks check and the
-form check pass. The website check (120 visits) passed in the morning. Not checked: a real phone, a screen reader,
-Safari, Firefox, and the 3D mark on the live website.
+**Online since 23 Dec** (times in UTC):
+
+- The read-only dashboard copy, https://recipe-bank.pages.dev, serves `main` at 0786e60 since 13:30. Checked there in
+  Chrome after that upload: every page, all 24 recipes included, shows the same text and links as `main`; the smoke
+  test, the device check, the shopping-list ticks check and a check of the forms that work on a read-only copy (how many
+  a recipe feeds, starting again with saved data that cannot be read) pass.
+- The website, https://recipe-bank-site.pages.dev, serves cc030cb since 01:32. After the 13:30 upload its pages were
+  compared again and show the same text and links as `main`; the website check (120 visits) passed after its own upload.
+
+No file under `site/` has changed since cc030cb, so both addresses have what `main` had at #136. Saving, importing and
+queueing need your own server; a read-only copy does not do them. Not checked: a real phone, a screen reader, Safari,
+Firefox, and the 3D mark on the live website.
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
 redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
@@ -79,8 +85,8 @@ notes, code-audit fixes, status updates and the household amounts (#60 to #85). 
 pages and widths with no findings.
 
 Also live since the 7 Dec deploy: serving scaling for pack sizes with a bracket after them and
-measures beside an "each" (#82). Every amount in `recipes/` scales to the same text as before the scaling changes of
-#74, #79 and #82.
+measures beside an "each" (#82). At that deploy every amount in `recipes/` scaled to the same text as before the scaling
+changes of #74, #79 and #82; since #134 scaled amounts go to the nearest quarter.
 
 Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
 fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
@@ -102,11 +108,11 @@ and it stays sharp after a resize.
 
 ## Decided
 
-- **23 Dec, 21:30: the dashboard copy is redeployed** from 0786e60 (the owner's OK). The mark of this deployment is its
-  source commit and time; the way back is the one before it, 1a47856f.
-- **23 Dec: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment 1a47856f for
-  the copy and 1a3584a0 for the website. The way back is the deployment before each: 35a999e0 for the copy
-  and f335b74d for the website. The exception of 13 Dec below ends with it.
+- **23 Dec, 13:30 UTC: the dashboard copy is redeployed** from 0786e60 (the owner's OK). The upload printed no
+  deployment id, so commit and time identify it. The way back for the copy is the deployment before it, 1a47856f.
+- **23 Dec, 01:32 UTC: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment
+  1a47856f for the copy, replaced at 13:30, and 1a3584a0 for the website, which is still online. The way back for the
+  website is the deployment before it, f335b74d. The exception of 13 Dec below ends with this deploy.
 - **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
   are byte for byte the same as in `main`, and an unknown address still answers 404. The dashboard copy was not
   redeployed with it, an exception to the 6 Dec rule below: until 23 Dec, the Live demo button opened the copy of
