@@ -219,6 +219,18 @@ test('scaling: scaled amounts replace the text and are marked; the creator\'s wo
   assert.equal(spans[0].dataset.scaled, undefined);
 });
 
+test('scaling: the words for a screen reader follow the amount, there and back', () => {
+  const span = amtSpan(0, 0, '800g');
+  const said = { textContent: '800 grams' };
+  const { querySelector } = span;
+  span.querySelector = (sel) => (sel === '.ing-amt-said' ? said : querySelector(sel));
+  const root = { querySelectorAll: () => [span] };
+  applyAmounts(root, scaleRecipe(alpha, 2));
+  assert.equal(said.textContent, '1600 grams');
+  applyAmounts(root, null);
+  assert.equal(said.textContent, '800 grams');
+});
+
 test('scaling: kept amounts are marked not scaled on the recipe page and in cook mode, and the mark goes at the original factor', () => {
   const page = [amtSpan(0, 0, '800g'), amtSpan(0, 1, 'a pinch'), amtSpan(0, 2, null)];
   const cook = [amtSpan(0, 0, '800g'), amtSpan(0, 1, 'a pinch'), amtSpan(0, 2, null)];

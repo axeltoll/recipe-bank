@@ -15,7 +15,7 @@ test('every unit in the table has a spoken form, one or many', () => {
   for (const [text, said] of [
     ['2 tbsp', '2 tablespoons'], ['1 tbsp', '1 tablespoon'], ['½ tsp', '½ teaspoon'], ['1/2 tsp', '1/2 teaspoon'],
     ['1½ tbsp', '1½ tablespoons'], ['1 1/2 tbsp', '1 1/2 tablespoons'], ['about ¼ tsp', 'about ¼ teaspoon'],
-    ['680g', '680 grams'], ['1 g', '1 gram'], ['1.2 kg', '1.2 kilograms'], ['1,000 g', '1,000 grams'], ['30ml', '30 millilitres'], ['1 l', '1 litre'],
+    ['680g', '680 grams'], ['1 g', '1 gram'], ['1.2 kg', '1.2 kilograms'], ['1,000 g', '1,000 grams'], ['1,000.0 g', '1,000.0 grams'], ['1,250.5 g', '1,250.5 grams'], ['30ml', '30 millilitres'], ['1 l', '1 litre'],
     ['2 L', '2 litres'], ['16 oz', '16 ounces'], ['1 lb', '1 pound'], ['2 lbs', '2 pounds'], ['5 cm', '5 centimetres'],
     ['1 h 30 min', '1 hour 30 minutes'], ['3–4 min', '3–4 minutes'], ['2–3 oz per patty', '2–3 ounces per patty'],
     ['1/2–1 tbsp', '1/2–1 tablespoon'], ['3 tbsp (15g)', '3 tablespoons (15 grams)'], ['a 14-oz can', 'a 14-ounce can'],

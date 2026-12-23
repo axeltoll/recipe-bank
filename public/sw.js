@@ -34,7 +34,7 @@
 // v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen, nextLiveAt, withAdded, keepAdded;
 //      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem;
 //      ui/core.js exports readQueue.
-// v26: lib/units.mjs is new; lib/scale.mjs exports quarters; lib/format.mjs exports BASIS_SHORT.
+// v26: lib/units.mjs is new; lib/scale.mjs exports quarters, isSizeUnit and LENGTH; lib/format.mjs exports BASIS_SHORT.
 // v27: /apple-touch-icon.png is in the shell; lib/saved-copy.mjs exports createSaves; lib/video.mjs exports addingText and RESOLVE_MS;
 //      lib/catalog.mjs exports brokenReason and brokenFilesLine; ui/home.js, ui/states.js and ui/saved.js export the lines they draw
 //      (renderBroken, renderBrokenFile, showUpdateNote); ui/core.js exports finishQueued.

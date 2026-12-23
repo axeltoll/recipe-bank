@@ -166,6 +166,25 @@ test('the household list keeps three eighths of a cup too', () => {
 });
 
 test('a sum of amounts that were not scaled is not rounded', () => {
-  const two = ['a', 'b', 'c'].map((id) => recipe(id, '2.6', [['oil', '⅛ cup']]));
-  assert.equal(item(listFor(...two), 'oil').amount, '⅜ cup');
+  const three = ['a', 'b', 'c'].map((id) => recipe(id, '2.6', [['oil', '0.4 cup']]));
+  assert.equal(item(listFor(...three), 'oil').amount, '1.2 cups'); // rounded, it would say about 1¼
+});
+
+test('a volume, weight or length is exact on the shopping list too, as on the recipe page', () => {
+  for (const [amount, want] of [
+    ['12 fl oz', '7.8 fl oz'], ['12 fluid ounces', '7.8 fl oz'], ['500 mg', '325 mg'], ['750 mg', '488 mg'], ['7 cm', '4.55 cm'],
+  ]) {
+    assert.equal(item(listFor(recipe('r', '4', [['milk', amount]])), 'milk').amount, want, amount);
+  }
+  assert.equal(scaleAmount('12 fl oz', 0.65).amount, '7.8 fl oz');
+  assert.equal(item(listFor(recipe('r', '4', [['fish', '1 400 g can']])), 'fish').amount.startsWith('about ¾'), true, 'a pack is still counted');
+});
+
+test('a scaled number keeps the thousands comma it was written with, also after a decimal', () => {
+  each([
+    ['1,500.5 cups', 2, '3,001 cups'],
+    ['1,000.2 cups', 1.5, 'about 1,500.25 cups'],
+    ['1,500 cups', 2, '3,000 cups'],
+    ['1,5 dl', 2, '3 dl'],
+  ]);
 });
