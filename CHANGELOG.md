@@ -16,6 +16,7 @@ Fixes from the review of 0.2.0, and what was added since.
   recipe says the same instead of "isn't in the bank".
 - **A recipe you just saved stays in the list.** With no network, a reload could show the older stored list without it.
   Now the recipe is put into that list, and the line says so: "Saved copy from 9 December, with 1 recipe saved since."
+  A slow answer from before the save, arriving after a newer one, no longer takes the recipe off the screen.
 - **Imported recipes stay in the list too.** The same now holds for recipes from a pack when the network goes away right
   after the import.
 - **After a save without a network, the page says what is true.** It said the recipe would show after a reload. The

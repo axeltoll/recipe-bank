@@ -85,7 +85,23 @@ const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, savedSince()) : 
 const savedSince = () => saves.since(liveAt.recipes, state.recipes);
 
 let loads = 0; // a reload() makes a first answer that is still under way too old to offer
+let drawnLoad = 0; // the latest load whose answer is on screen: an earlier one that answers after it is overtaken
 let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
+
+/**
+ * Draw the answer to load number `mine`. Once something is on screen, a part that is the worker's empty stand-in, or a
+ * stored copy older than the screen, keeps what is on screen, under the saved-copy line (never an empty bank, never
+ * rolled back). So does an overtaken answer that is older than the screen, and then the line stays as it is: the later
+ * load has set it. Before that, a recipes stand-in has already failed the load (strict). Saves go onto what is drawn,
+ * also those of another tab.
+ */
+function draw(mine, answer) {
+  const overtaken = mine < drawnLoad;
+  const data = saves.onto(drawnLoad ? keepOnScreen(answer, state, liveAt, overtaken) : answer, liveAt);
+  drawnLoad = Math.max(drawnLoad, mine);
+  apply(data);
+  if (!overtaken || !data.kept?.recipes) showLine(data.savedAt);
+}
 
 /**
  * Read recipes and queue. Only `first` (the first load of the page, boot) races the saved copy: after 3 s without an
@@ -99,23 +115,24 @@ async function load({ first = false } = {}) {
   withdrawOffer();
   withdrawOffer = () => {};
   const ask = () => fetchData({ strict: !booted });
-  if (!first) {
-    const fresh = await ask();
-    // After boot, a part that is the worker's empty stand-in, or a stored copy older than what is on screen, keeps
-    // what is on screen, under the saved-copy line (never an empty bank, never rolled back). Before boot, a recipes
-    // stand-in has already failed the load (strict). Saves go onto what is drawn, also those of another tab.
-    const data = saves.onto(booted ? keepOnScreen(fresh, state, liveAt) : fresh, liveAt);
-    apply(data);
-    showLine(data.savedAt);
+  let value;
+  let copy = null;
+  let later;
+  try {
+    if (first) ({ value, copy, later } = await firstAnswer({ ask, saved: readSaved }));
+    else value = await ask();
+  } catch (error) {
+    if (mine < drawnLoad) return; // a later load is on screen: nothing is missing
+    throw error;
+  }
+  if (!copy) {
+    draw(mine, value);
     return;
   }
-  const { value, copy, later } = await firstAnswer({ ask, saved: readSaved });
+  if (mine < drawnLoad) return; // a reload was faster than this saved copy
+  drawnLoad = mine;
   const drawn = saves.onto(value);
   apply(drawn);
-  if (!copy) {
-    showLine(drawn.savedAt);
-    return;
-  }
   showSavedCopy(copy.at, savedSince());
   later.then((fresh) => {
     if (mine !== loads) return;

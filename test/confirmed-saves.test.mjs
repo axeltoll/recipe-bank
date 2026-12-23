@@ -16,13 +16,14 @@ const TEN = Date.parse('2026-12-20T10:00:00.000Z');
 const ELEVEN = Date.parse('2026-12-20T11:00:00.000Z');
 const iso = (ms) => new Date(ms).toISOString();
 
-/** `store` of public/ui/core.js over a Map: JSON text, and it never throws. `full` refuses every write. */
+/** `store` of public/ui/core.js over a Map: JSON text, and it never throws. `full` refuses every write, `limit` a longer text. */
 function fakeStore(raw = new Map()) {
   return {
     raw,
     full: false,
+    limit: Infinity,
     get(k, fallback) { try { return JSON.parse(raw.get(k)) ?? fallback; } catch { return fallback; } },
-    set(k, v) { if (!this.full) raw.set(k, JSON.stringify(v)); },
+    set(k, v) { const text = JSON.stringify(v); if (!this.full && text.length <= this.limit) raw.set(k, text); },
     remove(k) { raw.delete(k); },
   };
 }
@@ -68,6 +69,7 @@ test('the network\'s own answer from after the save wins, and ends the memory: a
   const saves = page(store, TEN);
   saves.confirm(beta);
   const fresh = live(ELEVEN, [alpha]);
+  saves.clock.at = ELEVEN;
   assert.equal(saves.onto(fresh), fresh, 'deleted since: drawn as it came');
   saves.applied(ELEVEN);
   assert.equal(store.raw.has(KEY), false);
@@ -80,7 +82,90 @@ test('another tab that still remembers the save does not bring it back over a co
   const here = page(store, TEN);
   here.confirm(beta);
   page(store, ELEVEN).applied(ELEVEN); // the other tab drew a live answer; the worker stored it
+  here.clock.at = ELEVEN + 1000;
   assert.deepEqual(ids(here.onto(stored(ELEVEN + 50, [alpha]))), ['alpha']);
+});
+
+// The copy can be older than the answer the other tab drew: the worker could not store that one.
+test('a save another tab has settled is gone here too, and is not written back with the next save', () => {
+  const store = fakeStore();
+  const here = page(store, TEN);
+  here.confirm(beta);
+  page(store, ELEVEN).applied(ELEVEN); // beta was deleted, and the other tab drew the list without it
+  here.clock.at = ELEVEN + 1000;
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha']);
+  here.confirm(gamma);
+  assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['gamma']);
+  assert.deepEqual(ids(page(store, ELEVEN + 2000).onto(stored(NINE, [alpha]))), ['alpha', 'gamma']);
+});
+
+test('a save that could not be stored is kept by this page, beside what another tab stores', () => {
+  const store = fakeStore();
+  const here = page(store, TEN);
+  store.full = true;
+  here.confirm(beta);
+  store.full = false;
+  page(store, TEN + 500).confirm(gamma);
+  here.clock.at = TEN + 1000;
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
+  here.applied(TEN + 800);
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha'], 'settled here');
+  assert.equal(store.raw.has(KEY), false);
+});
+
+test('a save that no longer fits leaves the stored ones in the store: another tab does not take them for settled', () => {
+  const store = fakeStore();
+  const other = page(store, TEN);
+  other.confirm(beta);
+  store.limit = store.raw.get(KEY).length;
+  const here = page(store, TEN + 1000);
+  here.confirm(gamma);
+  assert.deepEqual(ids(here.onto(stored(NINE, [alpha]))), ['alpha', 'beta', 'gamma']);
+  assert.deepEqual(ids(other.onto(stored(NINE, [alpha]))), ['alpha', 'beta']);
+});
+
+test('an answer or a copy dated by a clock that ran ahead hides and forgets no save', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  assert.deepEqual(ids(saves.onto(stored(ELEVEN, [alpha]))), ['alpha', 'beta']);
+  saves.applied(ELEVEN);
+  assert.equal(saves.since(ELEVEN, [alpha, beta]), 1);
+  assert.equal(store.raw.has(KEY), true);
+});
+
+test('what is no recipe changes nothing in the store, also when it is full', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  store.full = true;
+  assert.deepEqual(saves.confirm({ id: 'x' }), []);
+  assert.deepEqual(JSON.parse(store.raw.get(KEY)).map((s) => s.recipe.id), ['beta']);
+});
+
+// Two reloads at once: the one asked first is answered last, with a list from before the save the other one settled.
+test('an answer that a later load has overtaken draws only what is newer than the screen', () => {
+  const store = fakeStore();
+  const saves = page(store, TEN);
+  saves.confirm(beta);
+  saves.clock.at = TEN + 5000;
+  saves.applied(TEN + 1000); // the later load, asked at TEN + 1000, is drawn
+  const liveAt = { recipes: TEN + 1000, queue: TEN + 1000 };
+  const shown = { recipes: [alpha, beta], invalid: [], queue: [] };
+  const old = live(TEN - 1000, [alpha, gamma], { queue: [{ id: 'q', video: gamma.video }] });
+  const late = savedCopy.keepOnScreen(old, shown, liveAt, true);
+  assert.deepEqual(ids(saves.onto(late, liveAt)), ['alpha', 'beta'], 'the saved recipe stays, the deleted one stays away');
+  assert.ok(!('queue' in late), 'the queue too');
+  assert.deepEqual(late.kept, { recipes: true, queue: true });
+  assert.deepEqual(savedCopy.nextLiveAt(late, liveAt), liveAt, 'and the screen keeps its time');
+  const same = live(TEN + 1000, [alpha]);
+  assert.equal(savedCopy.keepOnScreen(same, shown, liveAt, true).kept.recipes, true, 'asked in the same millisecond: the later load wins');
+  // The later load got only an old copy, so the screen is older than this answer: it is news.
+  const before = { recipes: NINE, queue: NINE };
+  assert.equal(savedCopy.keepOnScreen(old, shown, before, true), old);
+  assert.equal(savedCopy.keepOnScreen(old, shown, { recipes: null, queue: null }, true), old, 'a screen of unknown time');
+  // Not overtaken: a live answer is drawn whatever the clock says, or one set back would stop every reload.
+  assert.equal(savedCopy.keepOnScreen(old, shown, liveAt), old);
 });
 
 // An answer can come and not be drawn: "Newer recipes have arrived" waits for Show, and a reload overtakes a first load.
@@ -88,6 +173,7 @@ test('an answer that is not drawn forgets no save: the screen, the line and a re
   const store = fakeStore();
   const saves = page(store, TEN);
   saves.confirm(beta);
+  saves.clock.at = ELEVEN;
   saves.onto(live(ELEVEN, [alpha, beta, gamma])); // offered, not shown
   assert.equal(saves.since(NINE, [alpha, beta]), 1, 'the line still counts it');
   assert.deepEqual(ids(page(store, ELEVEN).onto(stored(NINE, [alpha]))), ['alpha', 'beta'], 'and so does the next page');
@@ -229,8 +315,12 @@ test('the dashboard: what is drawn gets the saves, only what is drawn settles th
   assert.doesNotMatch(part('async function fetchData(', 'function apply('), /saves\./, 'reading an answer changes nothing');
   assert.match(part('function apply(', '/** The copy the worker stored'), /liveAt = nextLiveAt\(data, liveAt\);\s*saves\.applied\(liveAt\.recipes\);/);
   const load = part('async function load(', 'function confirmSaved(');
-  assert.match(load, /const data = saves\.onto\(booted \? keepOnScreen\(fresh, state, liveAt\) : fresh, liveAt\);\s*apply\(data\);/);
-  assert.match(load, /const drawn = saves\.onto\(value\);\s*apply\(drawn\);/);
+  const draw = part('function draw(', '/**\n * Read recipes and queue.');
+  assert.match(draw, /const overtaken = mine < drawnLoad;\s*const data = saves\.onto\(drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer, liveAt\);\s*drawnLoad = Math\.max\(drawnLoad, mine\);\s*apply\(data\);/);
+  assert.match(draw, /if \(!overtaken \|\| !data\.kept\?\.recipes\) showLine\(data\.savedAt\);/, 'a later load has said what the line says');
+  assert.match(load, /if \(!copy\) \{\s*draw\(mine, value\);\s*return;/, 'a reload, and a first load answered in time');
+  assert.match(load, /catch \(error\) \{\s*if \(mine < drawnLoad\) return;[^\n]*\n\s*throw error;/, 'overtaken: a failure is no news');
+  assert.match(load, /if \(mine < drawnLoad\) return;[^\n]*\n\s*drawnLoad = mine;\s*const drawn = saves\.onto\(value\);\s*apply\(drawn\);/, 'nor is the saved copy');
   assert.match(load, /lateAction\(saves\.onto\(fresh\), drawn, state\.queue\)/);
   assert.match(load, /apply\(saves\.onto\(withAdded\(fresh, drawn\.queue, state\.queue\)\)\);/);
   assert.equal(app.match(/saves\.since\(/g).length, 1, 'one count, of what is on screen');
