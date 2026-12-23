@@ -39,7 +39,7 @@ import { mount } from '/features/packs.mjs';
 
 const panel = mount(document.querySelector('#packs'), {
   recipes: state.recipes,                 // optional; fetched from /api/recipes(.json) when missing
-  onImported: (ids) => reloadRecipes(),   // optional; called with the created ids
+  onImported: (ids) => reloadRecipes(),   // optional; called with the created ids and recipes
 });
 // later
 panel.destroy();
@@ -52,7 +52,7 @@ panel.destroy();
 | `apiBase` | `''` | Prefix for `/api/…` calls. |
 | `fetch` | `window.fetch` | For tests or a wrapped fetch. |
 | `readHash` | `true` | Open a `#pack=…` link from `location.hash` on mount and on `hashchange`. |
-| `onImported` | none | Called with the list of created recipe ids. |
+| `onImported` | none | Called with the list of created recipe ids and the recipes as the server wrote them. |
 | `explainDisabled` | none | `rb.explainDisabled` from the dashboard: with nothing ticked, the gray **Import** stays focusable and says "Tick at least one recipe" (or that no recipe in the pack can be imported). Without it, and always while an import runs, the button is natively `disabled`. |
 | `copyButton` | none | `(button, text, said) => Promise<copied>`; the dashboard passes `rb.copyButton`. Copy link then reports the copy on the button, and what opening a link allows is a fixed line below it. Without it, the status line and a link field do both. |
 

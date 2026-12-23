@@ -96,7 +96,7 @@ export function renderPlan(plan, { include = new Set(), canImport = false, busy 
  *   apiBase      prefix for API calls, default ''
  *   fetch        fetch implementation, default window.fetch
  *   readHash     open a #pack= link from location.hash on mount and on hashchange; default true
- *   onImported   called with the created ids after a successful import
+ *   onImported   called after a successful import with the created ids, and the recipes the server wrote
  *   explainDisabled  rb.explainDisabled(btn, reason): Import says why it is gray; without it, it is `disabled`
  *   copyButton   optional (button, text, said) => Promise<copied>, in the dashboard rb.copyButton: the Copy link
  *                button reports the copy itself, instead of the status line and the link field
@@ -366,7 +366,7 @@ export function mount(element, options = {}) {
     state.recipes = null; // reload so the plan shows the new recipes as already in the bank
     // The bank reload is not a DOM write: leaving #/packs must still pick up the new files.
     try {
-      options.onImported?.(created);
+      options.onImported?.(created, imported.filter((r) => created.includes(r.id)));
     } catch {
       // The page's own reload failing does not undo the import.
     }
@@ -374,6 +374,10 @@ export function mount(element, options = {}) {
     let bank;
     try {
       bank = await ensureRecipes();
+      // With the network gone since, the offline worker answers with the bank from before the import.
+      const known = new Set(bank.map((r) => r.id));
+      bank = [...bank, ...imported.filter((r) => !known.has(r.id))];
+      state.recipes = bank;
     } catch {
       // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new
       // and the share list offers it. With no bank loaded before, leave it unset so the next open asks again.

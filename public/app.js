@@ -130,11 +130,17 @@ async function load({ first = false } = {}) {
   }, () => { /* still no signal: the line stays */ });
 }
 
-/** After the server confirmed a save: the recipe is in the list at once, and stays there until a newer live answer. */
-function confirmSaved(recipe) {
-  saves.confirm(recipe);
-  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== recipe.id), recipe]);
-  state.invalid = state.invalid.filter((x) => x.file !== `${recipe.id}.json`);
+/**
+ * After the server confirmed a save (one recipe) or an import (a list): the recipes are in the list at once, and stay
+ * there until a newer live answer.
+ */
+function confirmSaved(recipes) {
+  const saved = [recipes].flat();
+  saves.confirm(saved);
+  const ids = new Set(saved.map((r) => r.id));
+  const files = new Set(saved.map((r) => `${r.id}.json`));
+  state.recipes = sortRecipes([...state.recipes.filter((r) => !ids.has(r.id)), ...saved]);
+  state.invalid = state.invalid.filter((x) => !files.has(x.file));
 }
 
 // ---------- router ----------

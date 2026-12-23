@@ -147,7 +147,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.addRoute(name, def)` | Register a hash route (below). Returns a function that removes it. |
 | `rb.navigate(hash)` | Go to a hash, e.g. `rb.navigate('#/plan')`. |
 | `rb.reload()` | Re-read recipes and the queue from the API (after a feature wrote a recipe file) and update the header count. Resolves when done; navigate or `rb.refresh()` afterwards to redraw. |
-| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, before `rb.reload()`. The recipe is in `rb.recipes()` at once and stays in the list when the reload, or the next page load, only gets a copy stored before the save. A live answer from after the save ends that, so a recipe deleted later does not come back. |
+| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, or with the list of recipes an import wrote, before `rb.reload()`. The recipe is in `rb.recipes()` at once and stays in the list when the reload, or the next page load, only gets a copy stored before the save. A live answer from after the save ends that, so a recipe deleted later does not come back. |
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |
@@ -205,7 +205,7 @@ self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `PURCHASE.md`, `
 | `scale-feature.js` | `scale.mjs` | `recipe-scaling` plus the `.ing-amt` hooks, on `rb:view` for `name === 'recipe'`; a "Scale to your household" button when a household profile is saved (for a recipe without a plain serving count: with the reader's own number, or a link to where it is typed) |
 | `plan-feature.js` | `week-plan.mjs`, `shopping-list.mjs` | `addRoute('plan', …)` (week plan beside the combined shopping list; with a household profile, a Creator's amounts / For your household switch that turns on the list's purchase option, stored in `rb:plan-amounts`), `card-actions` and `recipe-actions` ("Add to week") |
 | `household-feature.js` | `household.mjs`, `budget.mjs` | `addRoute('household', …)` |
-| `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack |
+| `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack; `rb.confirmSaved(recipes)`, then `rb.reload()` after an import |
 | `today-feature.js` | `today.mjs` | `home-top`, on `rb:view` for `name === 'home'`: the meal planned for today (else one for any day) with "Start cooking", which opens that recipe and presses its own Start cooking button; nothing when the plan has neither |
 | `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.confirmSaved(recipe)`, then `rb.reload()` after a save |
 

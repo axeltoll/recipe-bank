@@ -126,13 +126,13 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     // next one. Remember the hash and open the recipe only when the reader is still here, with nothing
     // typed since the save: the editor keeps that as an unsaved change, and opening the recipe would ask to drop it.
     const hash = currentHash();
+    const said = created ? 'Recipe saved' : 'Changes saved';
     try {
       await rb.reload();
+      rb.toast(said);
     } catch {
-      rb.toast('Saved, but the list could not be reloaded. Reload the page to see it.');
-      return;
+      rb.toast(`${said}. The rest of the list could not be refreshed.`); // the saved recipe itself is in it
     }
-    rb.toast(created ? 'Recipe saved' : 'Changes saved');
     if (id && currentHash() === hash && !editor?.isDirty()) rb.navigate(`#/r/${encodeURIComponent(id)}`);
   });
 

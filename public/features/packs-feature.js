@@ -56,9 +56,10 @@ export function install(rb) {
         copyButton: rb.copyButton,
         readHash: false, // this file hands links over (above)
         explainDisabled: rb.explainDisabled,
-        onImported: (ids) => {
+        onImported: (ids, recipes) => {
           if (!ids.length) return;
-          rb.reload().catch(() => rb.toast('Imported, but the list could not be reloaded. Reload the page to see them.'));
+          rb.confirmSaved(recipes); // with no network the reload below gives a copy from before the import
+          rb.reload().catch(() => rb.toast('Imported. The rest of the list could not be refreshed.'));
         },
       });
       if (pending) {
