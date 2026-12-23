@@ -148,6 +148,33 @@ test('"1 hr 30" at the end of a line is an hour and a half, as at the end of the
   for (const text of ['Cook 1 hr 30\nNext step', 'Cook 1 hr 30 \r\nNext step', 'Cook 1 hr 30\n\n2. Rest']) assert.deepEqual(durations(text), ninety, text);
 });
 
+// The number may have its unit on the next line: then it is that duration's number, not the minutes of the hour before it.
+test('a number after hours whose unit is on the next line is counted once', () => {
+  const [hour, ninety] = [{ seconds: 3600, label: '1 h' }, { seconds: 5400, label: '1 h 30 min' }];
+  for (const br of ['\n', '\r\n', ' \n ', '\n\n']) {
+    assert.deepEqual(durations(`Cook 1 hr 30${br}seconds`), [{ seconds: 3630, label: '1 h 30 sec' }], JSON.stringify(br));
+    assert.deepEqual(durations(`Cook 1 hr 30${br}minutes`), [ninety], JSON.stringify(br));
+    assert.deepEqual(durations(`Cook 1 hr 30${br}more minutes`), [ninety], JSON.stringify(br));
+    assert.deepEqual(durations(`Cook 1 hr 30${br}-40 minutes`), [hour, { seconds: 1800, label: '30–40 min' }], JSON.stringify(br));
+    assert.deepEqual(durations(`Cook 1 hr 30${br}to 40 minutes`), [hour, { seconds: 1800, label: '30–40 min' }], JSON.stringify(br));
+    assert.deepEqual(durations(`Cook 1 hr 02${br}hours`), [hour, { seconds: 7200, label: '02 h' }], JSON.stringify(br));
+  }
+  assert.deepEqual(durations('Cook 1 hr 30\nRest 10\nminutes'), [ninety, { seconds: 600, label: '10 min' }], 'the next duration has its own number');
+  assert.deepEqual(durations('Cook 1 hr 30\n10 minutes rest'), [ninety, { seconds: 600, label: '10 min' }]);
+});
+
+test('"1-to-2" is a range; "to" twice or with a dash is none, and never a timer for the second figure', () => {
+  assert.deepEqual(durations('a 1-to-2 minute rest'), [{ seconds: 60, label: '1–2 min' }]);
+  assert.deepEqual(durations('Cook 10-to-12 minutes'), [{ seconds: 600, label: '10–12 min' }]);
+  for (const text of ['Cook 1 to - 2 minutes', 'Cook 1 - to 2 minutes', 'Cook 1 to to 2 minutes', 'Cook 1 to-to 2 minutes']) assert.deepEqual(durations(text), [], text);
+  assert.deepEqual(durations('Go to 2 minutes'), [{ seconds: 120, label: '2 min' }], 'after a word it is a word');
+  const start = performance.now();
+  durations(`1${' to'.repeat(30_000)} 2 minutes`);
+  durations(`${'1 to '.repeat(20_000)}2 minutes`);
+  durations(`1${' to -'.repeat(20_000)}x2 minutes`);
+  assert.ok(performance.now() - start < 1000, 'a long run stays fast');
+});
+
 test('two dashes are no range this reads, and never a timer for the second figure', () => {
   for (const text of ['Cook 1--2 minutes', 'Cook 1––2 minutes', 'Cook 1 — - 2 minutes', 'Cook 10 -- 12 minutes']) assert.deepEqual(durations(text), [], text);
   assert.deepEqual(durations('Stir well -- 2 minutes'), [{ seconds: 120, label: '2 min' }], 'after a word it is a dash');

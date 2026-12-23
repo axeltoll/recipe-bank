@@ -864,3 +864,12 @@ test('buy N goes by the number as shown: a total that reads whole has no hint, a
   assert.equal(item(q, 'refried beans').amount, '1.1 cans (buy 2)');
   assert.equal(item(q, 'egg').amount, '2½ (buy 3)');
 });
+
+test('a household share of a heaped spoon or a level cup keeps eighths, as on the recipe page', () => {
+  const r = recipe('spoons', '4', [ing('Cumin', 'cumin', '3/4 heaped tsp'), ing('Oats', 'oats', '3/4 level cup'), ing('Zinc', 'zinc', '11 milligrams')]);
+  const p = purchaseList(plan('spoons'), [r], adults(2));
+  const text = JSON.stringify(p); // the list and the pantry
+  assert.match(text, /"⅜ heaped tsp/);
+  assert.match(text, /"⅜ level cup/);
+  assert.match(text, /"5\.5 milligrams/);
+});

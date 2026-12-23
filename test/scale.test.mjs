@@ -2273,3 +2273,18 @@ test('a count word one word after the count agrees when it is a container or par
     ['2 cans tomatoes', 0.5, '1 can tomatoes'],
   ]) assert.equal(scaleAmount(text, factor).amount, want, `${text} at ${factor}`);
 });
+
+test('a word before the spoon or cup changes no rounding: eighths under one stay', () => {
+  for (const [amount, factor, want] of [
+    ['3/4 heaped tsp', 0.5, '3/8 heaped tsp'], ['¾ level cup', 0.5, '⅜ level cup'], ['3/4 scant cup', 0.5, '3/8 scant cup'],
+    ['3/4 tsp', 0.5, '3/8 tsp'], ['3 heaped tsp', 0.65, 'about 2 heaped tsp'], ['3/4 large onion', 0.5, 'about 1/2 large onion'],
+  ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
+});
+
+test('a weight or volume written out is as exact as its short form', () => {
+  for (const [amount, factor, want] of [
+    ['10 fl oz', 0.65, '6.5 fl oz'], ['1 fl oz', 0.65, '0.65 fl oz'], ['10 fluid ounces', 0.65, '6.5 fluid ounces'],
+    ['10 ounces', 0.65, '6.5 ounces'], ['1 ounce', 0.65, '0.65 ounce'], ['11 milligrams', 0.65, '7.15 milligrams'],
+    ['751 milligrams', 0.65, '488 milligrams'], ['1 1/2 ounces', 0.5, '3/4 ounces'],
+  ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
+});
