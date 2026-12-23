@@ -47,7 +47,10 @@ const BASIS_LABEL = {
 
 /** The list as HTML. Pure: used by mount() and by the tests. `checked` is a Set of ingredient keys. */
 export function renderShoppingList(list, checked = new Set(), { title = 'Shopping list', href = (id) => `#/r/${encodeURIComponent(id)}`, notice = '', damaged = [] } = {}) {
-  if (!list.recipes.length) return ''; // nothing planned: no empty list box
+  if (!list.recipes.length) { // nothing planned: no empty list box, only what could not be read
+    const lost = renderDamaged(damaged);
+    return lost && `<section class="rbf rbf-shop" aria-label="${esc(title)}">${renderNotice(notice)}${lost}</section>`;
+  }
   const done = list.groups.reduce((n, g) => n + g.items.filter((it) => checked.has(it.key)).length, 0);
   return `
     <section class="rbf rbf-shop" aria-label="${esc(title)}">
@@ -424,13 +427,13 @@ export function mount(el, options = {}) {
     : shoppingListText(list, { checked: opts.copyChecked ? null : checked }));
   const pantryChips = () => [...el.querySelectorAll('[data-pantry-remove]')];
   const focusOn = (sel) => el.querySelector(sel)?.focus();
-  // The first of these that is on the page, else the list's heading or the list itself: the focus never gets lost.
+  // The first of these that is on the page, else the list's heading, the list or its place: the focus never gets lost.
   const landOn = (...sels) => {
     const target = sels.map((sel) => el.querySelector(sel)).find(Boolean);
     if (target) return target.focus();
-    const list = el.querySelector('h2') ?? el.querySelector('.rbf');
-    list?.setAttribute('tabindex', '-1');
-    list?.focus();
+    const list = el.querySelector('h2') ?? el.querySelector('.rbf') ?? el;
+    list.setAttribute('tabindex', '-1');
+    list.focus();
   };
   // purchase option: the Save button, field or Forget button of one recipe's number (`what`: save, input, forget)
   const focusServes = (what, id) => {
@@ -552,19 +555,21 @@ export function mount(el, options = {}) {
   };
   // ---- end undo ----
 
-  // Start again: what was changed on this page and not kept is stored now; else what is stored is read again.
+  // Start again: what was changed on this page and not kept is stored now; else what is stored is read again, also when
+  // another tab started again and saved while this one was asking.
   const restart = (key) => {
     const record = damaged().find((r) => r.key === key);
     if (record && !startAgain(store, key, record.what, opts.confirm)) return;
+    const mine = record && store.get(key, null) === null;
     if (key === opts.checkedKey) {
-      if (record && lost.has('ticks')) saveTicks(); else { ticks = storedTicks(); tell('ticks', true); }
+      if (mine && lost.has('ticks')) saveTicks(); else { ticks = storedTicks(); tell('ticks', true); }
       render();
       landOn('input[data-key]', '.rbf-pantry-edit summary');
     } else if (key === opts.pantryKey) { // purchase option
-      if (record && lost.has('pantry')) setPantry(pantry); else { pantry = null; tell('pantry', true); render(); }
+      if (mine && lost.has('pantry')) setPantry(pantry); else { pantry = null; tell('pantry', true); render(); }
       landOn('.rbf-pantry-edit summary');
     } else if (key === opts.estimatesKey) { // purchase option
-      if (record && lost.has('estimates')) setEstimates(estimates); else { estimates = null; tell('estimates', true); render(); }
+      if (mine && lost.has('estimates')) setEstimates(estimates); else { estimates = null; tell('estimates', true); render(); }
       landOn('[data-serves-save]', 'input[data-key]', '.rbf-pantry-edit summary');
     }
   };

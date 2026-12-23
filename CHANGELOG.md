@@ -172,8 +172,8 @@ Fixes from the review of 0.2.0, and what was added since.
   the button. A CSV with no shops in it says so.
 - **Scaling and times.** A written mixed number ("1-1/2 cups"), a spoken one ("1 and a half cups"), a size of one piece
   ("2-inch piece", also with "(5 cm)" behind it) and a range with fractions scale correctly or stay as written, and so
-  does a range that runs downwards; a timer reads "1-1/2 hours" as 90
-  minutes.
+  does a range that runs downwards; a timer reads "1-1/2 hours" as 90 minutes, and a range that starts with "1,5" or
+  ".5" gives no timer instead of a wrong one.
 - **Recipe editor.** What the server refuses is listed as problems with a button to each field. A file that was deleted
   or renamed meanwhile, changed elsewhere, or left failing the check by another writer is never replaced without
   asking. Videos whose analysis failed are not counted as waiting in the queue, and the Today card moves on at midnight.
