@@ -668,3 +668,44 @@ test('import posts the pack as the file gave it, so canonical links cannot push 
   assert.equal(el('[data-el="import-status"]').dataset.kind, 'ok');
   panel.destroy();
 });
+
+// The worker's copy can be from before several saves: the list the panel has is newer.
+test('an old stored copy after an import does not take an earlier save out of the panel', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('gamma', 3)], { title: 't' }));
+  const fetch = async (url) => (String(url).includes('/api/packs/import')
+    ? { ok: true, json: async () => ({ created: ['gamma'], skipped: [] }) }
+    : { ok: true, headers: new Headers({ 'x-rb-saved': '2026-12-09T09:00:00.000Z' }), json: async () => ({ recipes: [makeRecipe('alpha', 1)], invalid: [] }) });
+  const panel = mount(element, { recipes: [makeRecipe('alpha', 1), makeRecipe('beta', 2), makeRecipe('gamma', 9)], static: false, fetch, readHash: false });
+  await importPack(element, el, pack);
+  const pick = el('[data-el="pick"]').innerHTML;
+  for (const id of ['alpha', 'beta', 'gamma']) assert.equal(pick.match(new RegExp(`data-pick="${id}"`, 'g'))?.length, 1, id);
+  panel.destroy();
+  // With no list from before, the copy is what there is.
+  const fresh = fakePanel();
+  const opened = mount(fresh.element, { static: false, fetch, readHash: false });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(fresh.el('[data-el="pick"]').innerHTML, /data-pick="alpha"/);
+  opened.destroy();
+});
+
+test('a tick changed while the import runs changes nothing about what was imported', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  let sent;
+  const calls = [];
+  const fetch = async (url, options) => {
+    if (!String(url).includes('/api/packs/import')) return { ok: true, json: async () => ({ recipes: [], invalid: [] }) };
+    sent = JSON.parse(options.body).include;
+    const untick = new Event('change');
+    const box = { checked: false, dataset: { include: '0' }, closest: (s) => (s.includes('include') ? box : null), matches: (s) => s.includes('include') };
+    Object.defineProperty(untick, 'target', { value: box });
+    element.dispatchEvent(untick);
+    return { ok: true, json: async () => ({ created: ['alpha-2', 'beta-2'], skipped: [] }) };
+  };
+  const panel = mount(element, { recipes: [], static: false, fetch, readHash: false, onImported: (ids, recipes) => calls.push(recipes.map((r) => r.id)) });
+  await importPack(element, el, pack);
+  assert.deepEqual(sent, [0, 1]);
+  assert.deepEqual(calls, [['alpha-2', 'beta-2']]);
+  panel.destroy();
+});

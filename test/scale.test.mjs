@@ -2288,3 +2288,10 @@ test('a weight or volume written out is as exact as its short form', () => {
     ['751 milligrams', 0.65, '488 milligrams'], ['1 1/2 ounces', 0.5, '3/4 ounces'],
   ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
 });
+
+test('a word before a weight, volume or length changes no rounding: it stays exact', () => {
+  for (const [amount, factor, want] of [
+    ['1 generous oz', 0.65, '0.65 generous oz'], ['1 generous fl oz', 0.65, '0.65 generous fl oz'], ['11 level ml', 0.65, '7.15 level ml'],
+    ['3 generous onions', 0.65, 'about 2 generous onions'],
+  ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
+});
