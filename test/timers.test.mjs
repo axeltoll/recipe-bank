@@ -192,7 +192,7 @@ test('the header tray, the shell, the offline wait and the rule-8 text are wired
   // v19 brought lib/timers.mjs; later merges bump it further, so this asks for v19 or later, not an exact number.
   const version = Number(/const VERSION = 'v(\d+)'/.exec(await read('public', 'sw.js'))?.[1]);
   assert.ok(version >= 19, `the worker is v19 or later, not v${version}`);
-  assert.match(await read('public', 'ui', 'offline.js'), /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning \}\)/);
+  assert.match(await read('public', 'ui', 'offline.js'), /reloadOnNewWorker\(navigator\.serviceWorker, \{ busy: timersRunning, starting \}\)/);
   const core = await read('public', 'ui', 'core.js');
   assert.match(core, /TIMER_NOTE = 'A timer rings only while this page is open on the screen\.'/);
   assert.match(await read('public', 'ui', 'recipe.js'), /class="timer-note">\$\{TIMER_NOTE\}/);
