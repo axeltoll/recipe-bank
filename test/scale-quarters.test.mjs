@@ -56,7 +56,7 @@ test('a result that is exact in halves, quarters or thirds gets no about', () =>
   ]);
 });
 
-test('under a quarter the exact amount stays: a quarter would be far too much', () => {
+test('well under a quarter the exact amount stays: a quarter would be far too much', () => {
   each([
     ['1/8 cup', 0.65, '0.08 cup'],
     ['1/8 cup', 0.5, '0.06 cup'],
@@ -68,7 +68,8 @@ test('under a quarter the exact amount stays: a quarter would be far too much', 
     ['about ¼ tsp', 0.5, 'about ⅛ tsp'],
   ]);
   // Both ends of a range are treated alike, and a range from nothing still starts at nothing.
-  assert.deepEqual(quarters(0.2, 0.9), { lo: 0.2, hi: 0.9, about: false });
+  assert.deepEqual(quarters(0.19, 0.9), { lo: 0.19, hi: 0.9, about: false });
+  assert.deepEqual(quarters(0.2), { lo: 0.25, hi: 0.25, about: true }, 'near enough to a quarter');
   assert.deepEqual(quarters(0, 0.65), { lo: 0, hi: 0.75, about: true });
   assert.deepEqual(quarters(0.26), { lo: 0.25, hi: 0.25, about: true });
 });
