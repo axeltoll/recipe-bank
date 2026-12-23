@@ -103,7 +103,7 @@ Event `rb:scale-change`, `detail: { factor, recipe }`: `recipe` is a scaled copy
 
 Using your own ingredient list: listen for the event (or call `scaleRecipe(recipe, factor)` from `/lib/scale.mjs`) and render each amount with the exported `amountHtml(ingredient, factor)`, which marks scaled amounts (badge plus "creator: …") and amounts kept in words ("not scaled").
 
-What gets scaled: plain numbers and units, including fractions (`1/2`, `½`), mixed numbers (`1 1/2`, `1½`), decimals (`1.5`, `1,5`) and ranges (`2–3`, `1/2–1`, `2 to 3`); count words agree (`1 can` → `2 cans`). A scaled count, package, spoon or cup is shown to the nearest quarter with "about" (`3 cloves` × 0.65 → `about 2 cloves`), unless it is exact in halves, quarters or thirds; weights and metric volumes are not. Kept as written: words (`a good amount`, `a couple`, `½ a garlic head`), rates (`2 per person`, `20 g per roll`), percentages and pack sizes (`2 x 400g`: only the 2 scales). Steps and nutrition are never changed.
+What gets scaled: plain numbers and units, including fractions (`1/2`, `½`), mixed numbers (`1 1/2`, `1½`), decimals (`1.5`, `1,5`) and ranges (`2–3`, `1/2–1`, `2 to 3`); count words agree (`1 can` → `2 cans`). A scaled count, package, spoon or cup is shown to the nearest quarter with "about" (`3 cloves` × 0.65 → `about 2 cloves`), unless it is exact in halves, quarters or thirds or under a quarter; weights and metric volumes are not. Kept as written: words (`a good amount`, `a couple`, `½ a garlic head`), rates (`2 per person`, `20 g per roll`), percentages and pack sizes (`2 x 400g`: only the 2 scales). Steps and nutrition are never changed.
 
 ## filters.mjs
 
