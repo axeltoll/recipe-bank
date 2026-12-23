@@ -160,16 +160,23 @@ function renderNav(activeName) {
   showCurrentSection();
 }
 
-/** On a phone the sections are a row that scrolls sideways: bring the current one into view. */
-function showCurrentSection() {
+/** On a phone the sections are a row that scrolls sideways: bring one of them into view. */
+function showInRow(link) {
   const nav = $('#nav');
-  const link = nav.querySelector('[aria-current]');
-  if (!link) return;
   const row = nav.getBoundingClientRect();
   const { left, right } = link.getBoundingClientRect();
   nav.scrollLeft = rowScroll({ left: left - row.left, right: right - row.left }, nav.clientWidth, nav.scrollLeft);
 }
-document.fonts?.addEventListener?.('loadingdone', showCurrentSection); // the names change width with the web font
+function showCurrentSection() {
+  const link = $('#nav [aria-current]');
+  if (link) showInRow(link);
+}
+// The names change width with the web font. Once the reader has touched the row, only a change of section moves it.
+let rowMoved = false;
+for (const type of ['pointerdown', 'wheel', 'focusin']) $('#nav').addEventListener(type, () => { rowMoved = true; }, { passive: true });
+document.fonts?.addEventListener?.('loadingdone', () => { if (!rowMoved) showCurrentSection(); });
+// By keyboard only: a row that moves between press and release would lose the tap.
+$('#nav').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) showInRow(e.target); });
 
 /** What a view that threw shows instead, so the route never stays on the previous view. */
 function renderFailed(next, e) {
@@ -308,6 +315,15 @@ async function installFeatures() {
 }
 
 // ---------- boot ----------
+/** Resolves when the features' stylesheets that index.html links are in, or after `ms`. */
+function stylesIn(ms) {
+  const waiting = $$('link[href^="/features/"]').filter((link) => !link.sheet);
+  const settled = waiting.map((link) => new Promise((resolve) => {
+    for (const type of ['load', 'error']) link.addEventListener(type, resolve, { once: true });
+  }));
+  return Promise.race([Promise.all(settled), new Promise((resolve) => { setTimeout(resolve, ms); })]);
+}
+
 async function boot() {
   try {
     await load({ first: !booted && !featuresInstalled && loads === 0 });
@@ -322,6 +338,8 @@ async function boot() {
     await installFeatures();
   }
   restoreTimers(); // the saved kitchen timers, now that the recipes are known
+  // A feature's page opened first: not a moment without its styles, and never long without the page.
+  if (hub.route(parseRoute(location.hash, hub.routeNames()).name)) await stylesIn(1000);
   booted = true;
   emit('ready', { rb });
   route();

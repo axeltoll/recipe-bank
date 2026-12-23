@@ -3,7 +3,7 @@
 Five self-contained UI modules for the dashboard. The dashboard mounts them through small installers listed in `features/index.js` (`filters-feature.js`, `scale-feature.js`, `plan-feature.js`, `today-feature.js`; see section 5 of `docs/design/MOUNT-POINTS.md`), and `public/styles.css` maps their `--rbf-*` properties to the design tokens. They also work on any other page. Each one:
 
 - is a plain ES module with a `mount(element, options)` function that renders into `element` and returns a small controller (`update`, `destroy`, …);
-- brings its own small stylesheet: the dashboard's `index.html` links it, and on any other page the module adds it (pass `css: false` to skip that and style it yourself);
+- brings its own small stylesheet: the dashboard's `index.html` links it (in the background, unless Home or a recipe needs it), and on any other page the module adds it (pass `css: false` to skip that and style it yourself);
 - takes its colours and spacing from CSS custom properties (below), so it follows whatever theme the page sets;
 - keeps its logic in `lib/` (`plan.mjs`, `filter.mjs`, `scale.mjs`, `today.mjs`), which is tested with `npm test`;
 - escapes every string that comes from a recipe file;

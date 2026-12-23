@@ -88,7 +88,7 @@ export function renderScale(recipe, factor = 1, { list = true, factors = DEFAULT
   } else {
     control = `
       <span class="rbf-label">Amounts</span>
-      <span class="rbf-set">${factors.map((f) => `<button type="button" class="rbf-btn rbf-factor" data-factor="${f}" aria-pressed="${f === factor}">${esc(formatFactor(f))}</button>`).join('')}</span>`;
+      <span class="rbf-set rbf-set-wrap">${factors.map((f) => `<button type="button" class="rbf-btn rbf-factor" data-factor="${f}" aria-pressed="${f === factor}">${esc(formatFactor(f))}</button>`).join('')}</span>`;
   }
   const note = factor === 1
     ? (serves ? 'Amounts as the creator gave them.' : 'Amounts as the creator gave them. This recipe doesn’t give a plain serving count, so scale it by a factor.')
