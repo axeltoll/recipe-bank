@@ -2291,7 +2291,18 @@ test('a weight or volume written out is as exact as its short form', () => {
 
 test('a word before a weight, volume or length changes no rounding: it stays exact', () => {
   for (const [amount, factor, want] of [
-    ['1 generous oz', 0.65, '0.65 generous oz'], ['1 generous fl oz', 0.65, '0.65 generous fl oz'], ['11 level ml', 0.65, '7.15 level ml'],
+    ['1 generous oz', 0.65, '0.65 generous oz'], ['1 generous fl oz', 0.65, '0.65 generous fl oz'], ['11 level ml', 0.65, '7.15 level ml'], ['7 generous cm', 0.65, '4.55 generous cm'],
     ['3 generous onions', 0.65, 'about 2 generous onions'],
   ]) assert.equal(scaleAmount(amount, factor).amount, want, amount);
+});
+
+// The word stands between the number and its unit and changes nothing else: brackets, packs and plurals too.
+test('an amount with a word before its unit scales as the same amount without it', () => {
+  const units = ['g', 'lb', 'oz', 'fl oz', 'ounces', 'ml', 'cm'];
+  const tails = ['', ' can', ' (450 g) can', ' (450 g)', ', chopped', ' tin of tomatoes', ' (2 cups)', ' piece', ' / 200 g'];
+  for (const n of ['1', '2', '1.5', '3/4', '2-3']) for (const u of units) for (const t of tails) for (const k of [0.5, 0.65, 2, 3]) {
+    const plain = scaleAmount(`${n} ${u}${t}`, k).amount;
+    const word = scaleAmount(`${n} generous ${u}${t}`, k).amount;
+    assert.equal(word.replace(' generous', ''), plain, `${n} generous ${u}${t} x ${k}`);
+  }
 });

@@ -681,11 +681,20 @@ test('an old stored copy after an import does not take an earlier save out of th
   const pick = el('[data-el="pick"]').innerHTML;
   for (const id of ['alpha', 'beta', 'gamma']) assert.equal(pick.match(new RegExp(`data-pick="${id}"`, 'g'))?.length, 1, id);
   panel.destroy();
-  // With no list from before, the copy is what there is.
+  // With no list from before (it could not be read), the copy is what there is, with what was imported.
   const fresh = fakePanel();
-  const opened = mount(fresh.element, { static: false, fetch, readHash: false });
-  await new Promise((r) => setTimeout(r, 10));
-  assert.match(fresh.el('[data-el="pick"]').innerHTML, /data-pick="alpha"/);
+  let sent = false;
+  const late = async (url) => {
+    if (String(url).includes('/api/packs/import')) sent = true;
+    else if (!sent) throw new Error('offline');
+    return fetch(url);
+  };
+  const opened = mount(fresh.element, { static: false, fetch: late, readHash: false });
+  await importPack(fresh.element, fresh.el, pack);
+  assert.equal(sent, true);
+  assert.equal(fresh.el('[data-el="import-status"]').textContent, 'Imported 1 recipe: gamma.');
+  const both = fresh.el('[data-el="pick"]').innerHTML;
+  for (const id of ['alpha', 'gamma']) assert.equal(both.match(new RegExp(`data-pick="${id}"`, 'g'))?.length, 1, id);
   opened.destroy();
 });
 

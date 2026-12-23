@@ -349,8 +349,7 @@ test('a new worker taking over while the page is still starting reloads it at on
 
 test('the dashboard is starting until its features are in', async () => {
   const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
-  // What is typed in Add video, which works from the first moment, is not lost: the reload waits for the next page.
-  assert.match(app, /setupOffline\(\{ starting: \(\) => !featuresIn && !\$\('#add-dialog'\)\.open \}\);/);
+  assert.match(app, /setupOffline\(\{ starting: \(\) => !featuresIn \}\);/);
   assert.match(app, /await installFeatures\(\);\s*featuresIn = true;/);
   assert.equal(app.match(/featuresIn = true/g).length, 1);
 });
