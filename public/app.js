@@ -21,6 +21,7 @@ import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
 let featuresInstalled = false;
+let featuresIn = false; // all of them imported: from here on a new worker changes no module of this page
 let current = { name: null };
 let homeScroll = 0;
 // When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
@@ -329,11 +330,16 @@ function stylesIn(ms) {
   return Promise.race([Promise.all(settled), new Promise((resolve) => { setTimeout(resolve, ms); })]);
 }
 
+/** A stylesheet that failed to load is not asked for again by itself, and its link stays: a fresh link asks. */
+function askStylesAgain() {
+  for (const link of $$('link[href^="/features/"]')) if (!link.sheet) link.replaceWith(link.cloneNode());
+}
+
 async function boot() {
   try {
     await load({ first: !booted && !featuresInstalled && loads === 0 });
   } catch {
-    renderError(() => { renderLoading(); boot(); });
+    renderError(() => { renderLoading(); askStylesAgain(); boot(); });
     return;
   }
   renderStats();
@@ -341,6 +347,7 @@ async function boot() {
     featuresInstalled = true;
     restoreFilters();
     await installFeatures();
+    featuresIn = true;
   }
   restoreTimers(); // the saved kitchen timers, now that the recipes are known
   // A feature's page opened first: not a moment without its styles, and never long without the page.
@@ -352,7 +359,7 @@ async function boot() {
 
 setupTheme();
 setupAdd({ rerender: () => booted && route(), reload });
-setupOffline();
+setupOffline({ starting: () => !featuresIn });
 $('#skip').addEventListener('click', (e) => {
   e.preventDefault();
   view.focus();

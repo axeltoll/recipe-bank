@@ -24,6 +24,8 @@ Fixes from the review of 0.2.0, and what was added since.
   page's styles were loading.
 - **The current section is in view.** On a phone, Share at the end of the header row was cut off, also on its own page.
 - **Scaling buttons stay in one row.** On a phone the last button could drop to a line of its own.
+- **An update no longer meets a page that is starting.** With offline use on, a new version waits a moment until an open
+  page has loaded, and saves every file as the server has it now, not an older one from the browser's own cache.
 - **An app update that does not fit says so.** With offline use on and the device out of storage, a line under the
   header asks to free some space and reload. It shows once per session and can be dismissed.
 - **The note above the ingredients stays true.** It said that amounts are exactly as the creator gave them, also after
