@@ -40,7 +40,8 @@
 //      (renderBroken, renderBrokenFile, showUpdateNote); ui/core.js exports finishQueued.
 // v28: index.html links the feature stylesheets (app.js waits for them); rb.confirmSaved and createSaves().confirm also
 //      take a list, which features/packs-feature.js hands over after an import; lib/nav.mjs exports rowScroll.
-const VERSION = 'v28';
+// v29: no new export; lib/saved-copy.mjs also stores rb:saves-settled, which settles saves in every tab.
+const VERSION = 'v29';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
