@@ -141,17 +141,26 @@ const UPDATE_TOLD = 'rb:update-told';
 /**
  * An update that cannot be saved leaves the older version in charge, in silence. The new worker says what stopped it
  * (public/sw.js): for lack of storage the reader is told, once per session. A failed fetch (a TypeError) says nothing,
- * whatever the room: the browser tries again. `isOn()` keeps a failed switch-on to its own note in the footer.
+ * whatever the room: the browser tries again; and offline the room is not taken for the reason. `isOn()` and olderInCharge()
+ * keep a failed switch-on, or a failed save on load with no worker left, to its own note in the footer.
  */
 function tellOfFailedUpdate(container, isOn) {
+  const olderInCharge = async () => {
+    try {
+      return (await container.getRegistrations()).some((reg) => reg.active && isOurs(reg));
+    } catch {
+      return Boolean(container.controller);
+    }
+  };
   let told = false;
   const toldBefore = () => {
     try { return told || sessionStorage.getItem(UPDATE_TOLD) === '1'; } catch { return told; }
   };
   container.addEventListener('message', async ({ data }) => {
     if (data?.type !== 'install-failed' || !isOn() || toldBefore()) return;
-    const full = data.error === 'QuotaExceededError' || (data.error !== 'TypeError' && (await outOfRoom()));
-    if (!full || !isOn() || toldBefore()) return;
+    const full = data.error === 'QuotaExceededError'
+      || (data.error !== 'TypeError' && navigator.onLine !== false && (await outOfRoom()));
+    if (!full || !(await olderInCharge()) || !isOn() || toldBefore()) return;
     told = true;
     try { sessionStorage.setItem(UPDATE_TOLD, '1'); } catch { /* blocked storage: once per page load */ }
     showUpdateNote(UPDATE_FULL);
@@ -196,6 +205,7 @@ export function setupOffline() {
         await Promise.all(regs.filter(isOurs).map((r) => r.unregister()));
         await removeCopies();
         if (current()) note.textContent = announce ? 'Off. The offline copy was removed.' : '';
+        showUpdateNote(''); // there is no older version left to update
       }
       done = on;
       store.set(KEY, on);
@@ -229,6 +239,7 @@ export function setupOffline() {
     box.checked = done;
     live();
     note.textContent = done ? ON : '';
+    if (!done) showUpdateNote('');
   });
 
   reloadOnNewWorker(navigator.serviceWorker, { busy: timersRunning });

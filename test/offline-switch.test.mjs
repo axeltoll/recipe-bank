@@ -529,8 +529,8 @@ test('the storage note only for a storage error, or for a failure while online w
 const UPDATE_FULL = 'An update of this app could not be saved: there is not enough storage on this device. Free some space, then reload the page.';
 
 /** A page with offline use set to `on` and a worker that can send it messages; `session` is its session storage. */
-async function updatePage({ on = true, session = new Map(), blocked = false } = {}) {
-  const sw = fakeServiceWorker({ existing: ['/sw.js'] });
+async function updatePage({ on = true, session = new Map(), blocked = false, worker = { existing: ['/sw.js'] } } = {}) {
+  const sw = fakeServiceWorker(worker);
   const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
@@ -626,4 +626,58 @@ test('no update note while offline use is off, and it goes when the update gets 
 test('the update note is a status line under the header, in the flow of the page', async () => {
   const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /<\/header>[\s\S]*<div class="saved-copy" id="update-note" role="status" aria-live="polite"><\/div>\s*<main/);
+});
+
+test('the update note goes with offline use: switched off here, or in another tab', async () => {
+  const p = await updatePage();
+  try {
+    await p.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(p.text(), UPDATE_FULL);
+    p.s.toggle(false);
+    await until(() => p.s.note.textContent.startsWith('Off.'));
+    assert.equal(p.text(), '');
+  } finally {
+    p.end();
+  }
+  const heard = {};
+  const before = globalThis.addEventListener;
+  globalThis.addEventListener = (type, fn) => { heard[type] = fn; };
+  const other = await updatePage();
+  try {
+    await other.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(other.text(), UPDATE_FULL);
+    stored.set('rb:offline', 'false');
+    heard.storage({ key: 'rb:offline' });
+    assert.equal(other.text(), '');
+  } finally {
+    globalThis.addEventListener = before;
+    other.end();
+  }
+});
+
+test('a save on load with no older version in charge is no failed update: only the footer says so', async () => {
+  const p = await updatePage({ worker: { existing: ['/other-app/sw.js'], outcome: 'redundant' } });
+  try {
+    await p.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(p.text(), '');
+    assert.equal(p.s.note.textContent, 'Could not change the offline setting.');
+  } finally {
+    p.end();
+  }
+});
+
+test('offline, little room is not taken for the reason an update failed', async () => {
+  const p = await updatePage();
+  try {
+    navigator.storage = { estimate: async () => ({ usage: 99_500_000, quota: 100_000_000 }) };
+    navigator.onLine = false;
+    await p.say({ type: 'install-failed', error: 'UnknownError' });
+    assert.equal(p.text(), '');
+    await p.say({ type: 'install-failed', error: 'QuotaExceededError' });
+    assert.equal(p.text(), UPDATE_FULL, 'a storage error is one, also offline');
+  } finally {
+    delete navigator.storage;
+    delete navigator.onLine;
+    p.end();
+  }
 });

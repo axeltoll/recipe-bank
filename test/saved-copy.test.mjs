@@ -156,7 +156,7 @@ test('every load reads the stamp: first load, reload and the late answer decide 
   assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
-  assert.match(load, /lateAction\(fresh, value, state\.queue\)/);
+  assert.match(load, /lateAction\(saves\.onto\(fresh\), drawn, state\.queue\)/);
   assert.match(app, /showSavedCopy\(savedAt[^:]*\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
@@ -270,7 +270,7 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
   assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state, liveAt\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
+  assert.match(load, /const data = saves\.onto\(booted \? keepOnScreen\(fresh, state, liveAt\) : fresh, liveAt\);\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /if \('queue' in data\) readQueue\(data\.queue, liveAt\.queue\);/);
 });
@@ -360,13 +360,13 @@ test('a video added while newer recipes are on offer: Show draws them with the v
 test('Show draws the answer with what was added, and a reload takes the offer back before it asks', async () => {
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(withAdded\(fresh, value\.queue, state\.queue\)\);/);
+  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(saves\.onto\(withAdded\(fresh, drawn\.queue, state\.queue\)\)\);/);
   assert.doesNotMatch(load, /apply\(fresh\)/, 'never the bare answer');
   // A recipe saved in the editor, or an imported pack, ends in reload(). While it runs, or when it fails, the offered
   // answer is older than that save.
   const back = load.indexOf('withdrawOffer();');
   assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
-  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at, saves\.since\(liveAt\.recipes\)\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
+  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at, savedSince\(\)\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
 });
 
 // Recipes read live, and a stored queue older than the screen, which is kept: the stamp belongs to the queue answer that
