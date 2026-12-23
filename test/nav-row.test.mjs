@@ -14,7 +14,8 @@ test('the row scrolls just far enough to show the current section, with a bit of
   assert.equal(rowScroll({ left: -60, right: 24 }, 374, 70), 0, 'cut off on the left, never below 0');
   assert.equal(rowScroll({ left: -60, right: 24 }, 374, 200), 108, '200 - 60 - 32');
   assert.equal(rowScroll({ left: 100, right: 200 }, 374, 70), 70, 'in view: the row stays where the reader left it');
-  assert.equal(rowScroll({ left: 0, right: 400 }, 374, 50), 18, 'wider than the row: its start shows');
+  assert.equal(rowScroll({ left: 0, right: 400 }, 374, 50), 50, 'wider than the row, its start in view: it stays');
+  assert.equal(rowScroll({ left: 20, right: 420 }, 374, 50), 70, 'wider than the row: scrolled to its start, no further');
 });
 
 test('the dashboard applies it when the section changes and when the web font arrives', async () => {
