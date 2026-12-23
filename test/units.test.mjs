@@ -19,12 +19,14 @@ test('every unit in the table has a spoken form, one or many', () => {
     ['2 L', '2 litres'], ['16 oz', '16 ounces'], ['1 lb', '1 pound'], ['2 lbs', '2 pounds'], ['5 cm', '5 centimetres'],
     ['1 h 30 min', '1 hour 30 minutes'], ['3–4 min', '3–4 minutes'], ['2–3 oz per patty', '2–3 ounces per patty'],
     ['1/2–1 tbsp', '1/2–1 tablespoon'], ['3 tbsp (15g)', '3 tablespoons (15 grams)'], ['a 14-oz can', 'a 14-ounce can'],
+    ['2 tbsp. Mix', '2 tablespoons. Mix'], ['2 tbsp. of oil', '2 tablespoons of oil'], ['Add 1 tsp. Then 2 g. Stir', 'Add 1 teaspoon. Then 2 grams. Stir'],
+    ['100g/3.5oz', '100 grams/3.5 ounces'], ['400 g / 14 oz', '400 grams / 14 ounces'], ['1⅕ tsp', '1⅕ teaspoons'], ['⅚ tsp', '⅚ teaspoon'],
     ['2 heaped tbsp', '2 heaped tablespoons'], ['1 heaped tbsp', '1 heaped tablespoon'], ['a tbsp', 'a tablespoon'], ['a few tbsp', 'a few tablespoons'],
   ]) assert.equal(spokenUnits(text), said, text);
 });
 
 test('text without one of these units stays as it is', () => {
-  for (const text of ['', '2 cloves', '1 large', 'a good amount', '2 per person', 'min. heat', 'G', 'vitamin h', '3 eggs', '1 lemon', '2dl', '1 hour', '5 minced', 'amount not given']) {
+  for (const text of ['', '2 cloves', '1 large', 'a good amount', '2 per person', 'min. heat', 'G', 'vitamin h', '3 eggs', '1 lemon', '2dl', '1 hour', '5 minced', 'amount not given', '2 L-shaped pieces', '2 l-shaped']) {
     assert.equal(spokenUnits(text), text, text);
   }
   assert.equal(spokenUnits(null), '');
@@ -37,6 +39,13 @@ test('no amount in the bank keeps an abbreviation from the table', async () => {
       for (const i of c.ingredients) assert.doesNotMatch(spokenUnits(i.amount), /(?<!\p{L})(?:tbsp|tsp|kg|g|ml|oz|lbs?|cm)(?!\p{L})/iu, `${f}: ${i.amount}`);
     }
   }
+});
+
+test('a long hostile text is read in a moment: it runs on every step and amount that is drawn', () => {
+  const start = performance.now();
+  for (const part of ['tsp ', '2 tsp ', '1 ', 'a ', ' ', '1', '1,', '1-', '½', 'two ']) assert.equal(typeof spokenUnits(part.repeat(200_000 / part.length)), 'string');
+  assert.ok(performance.now() - start < 3000, 'linear, not quadratic');
+  assert.match(spokenUnits('2 tsp '.repeat(1000)), /^(?:2 teaspoons ){1000}$/);
 });
 
 const dish = { id: 'dish', title: 'Dish', serves: '4', components: [{ name: 'All', steps: [], ingredients: [

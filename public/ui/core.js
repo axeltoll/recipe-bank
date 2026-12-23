@@ -65,7 +65,7 @@ export function restoreFilters() {
   const saved = store.get('rb:filters', null);
   if (!saved || typeof saved !== 'object') return;
   state.q = typeof saved.q === 'string' ? saved.q : '';
-  state.keys = new Set(Array.isArray(saved.keys) ? saved.keys.filter((k) => typeof k === 'string') : []);
+  state.keys = new Set(Array.isArray(saved.keys) ? saved.keys.filter((k) => typeof k === 'string').map((k) => k.trim()).filter(Boolean) : []);
   state.mode = saved.mode === 'any' ? 'any' : 'all';
 }
 
