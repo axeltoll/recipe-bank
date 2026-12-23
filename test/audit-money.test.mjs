@@ -9,14 +9,14 @@ const header = { id: 'shop-a', name: 'Shop A', currency: 'SEK', lastUpdated: '20
 test('a price unit that holds a number is refused, not read as one whole unit', () => {
   // Each of these used to be read as "kg", "l" or "can" with the number dropped, so 2000 for half a kilo
   // priced a whole kilo at 2000.
-  const units = ['1/2 kg', '½ kg', '1⁄2 kg', '-2 kg', '– 2 l', 'to 3 cans', '2 kg', '(half) kg', 'kg (half)'];
+  const units = ['1/2 kg', '½ kg', '1⁄2 kg', '-2 kg', '– 2 l', 'to 3 cans', '2 kg', '(half) kg', 'kg (half)', 'pack of six', 'kg of half'];
   const { snapshot, problems } = normalizeSnapshot({ ...header, prices: units.map((unit, i) => ({ key: `item ${i}`, unit, minor: 2000 })) });
   assert.deepEqual(snapshot.prices, []);
   assert.equal(problems.length, units.length);
   problems.forEach((p, i) => assert.match(p, new RegExp(`^prices\\[${i}\\]\\.unit `), units[i]));
 
   const shop = snapshotProvider({ ...header, prices: [{ key: 'rice', unit: 'kg', minor: 3000 }] });
-  for (const unit of ['½ kg', '1/2 kg', '-2 kg', '(half) kg']) assert.equal(shop.priceFor('rice', unit), null, unit);
+  for (const unit of ['½ kg', '1/2 kg', '-2 kg', '(half) kg', 'kg of half']) assert.equal(shop.priceFor('rice', unit), null, unit);
   assert.deepEqual(shop.priceFor('rice', 'kg'), { minor: 3000, currency: 'SEK', per: 1000, unit: 'g', offer: null });
 
   // Units without a number still read as before.

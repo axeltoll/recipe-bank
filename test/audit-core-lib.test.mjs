@@ -36,6 +36,15 @@ test('durations: from nothing to a half is a range, which starts early; a fracti
   assert.deepEqual(durations('Simmer 1-0/2 hours'), []);
 });
 
+test('durations: a range that starts with a figure we do not read gives no timer, also when it ends in a fraction', () => {
+  // Before: the end of the fraction was read on its own, so ".5-3/4 hour" gave a 4 h timer.
+  for (const text of ['Simmer .5-3/4 hour', 'Simmer 0,5-1/2 hour', 'Simmer 0,5-½ hour', 'Simmer 1,5-2 1/2 hours', 'Simmer 1,5 to 2 ½ hours',
+    'Simmer 1,5–2-1/2 hours', 'Simmer 1,5-2,5 hours', 'Simmer .5-.75 hour', 'Cook 1/2/3 minutes']) assert.deepEqual(durations(text), [], text);
+  assert.deepEqual(durations('Simmer 1,5-2 1/2 hours, then rest 5 minutes'), [{ seconds: 300, label: '5 min' }], 'the rest still counts');
+  assert.deepEqual(durations('Stir well.5 minutes later, add salt'), [{ seconds: 300, label: '5 min' }], 'a full stop with no space after it');
+  assert.deepEqual(durations('Cook 2 minutes,30 seconds'), [{ seconds: 150, label: '2 min 30 sec' }]);
+});
+
 test('durations: a range never runs downwards; real ranges stay ranges', () => {
   assert.deepEqual(durations('Cook 10–5 minutes'), [], 'upper below lower: no timer');
   assert.deepEqual(durations('Rest 1 – 1/2 hours'), [], 'spaced, it is a range, and it runs downwards');
