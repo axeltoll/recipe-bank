@@ -39,7 +39,7 @@ async function fetchData({ strict = false } = {}) {
   const rj = await r.json();
   // An answer with the stamp is the worker's stored copy, given because the network failed: it is a saved copy too.
   // One with the fallback mark is the worker's empty stand-in: never newer than what is on screen (lateAction).
-  return saves.onto({
+  return {
     recipes: rj.recipes,
     invalid: rj.invalid ?? [],
     queue: (await q.json()).queue,
@@ -47,13 +47,14 @@ async function fetchData({ strict = false } = {}) {
     standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
     stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
     askedAt,
-  });
+  };
 }
 
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
   liveAt = nextLiveAt(data, liveAt);
+  saves.applied(liveAt.recipes);
   // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
   if ('queue' in data) readQueue(data.queue, liveAt.queue);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
@@ -67,18 +68,20 @@ async function readSaved() {
   const rj = await r.json();
   return {
     // A copy without a stamp speaks for an unknown time (nextLiveAt): older than every save.
-    value: saves.onto({
+    value: {
       recipes: rj.recipes,
       invalid: rj.invalid ?? [],
       queue: (await q.json()).queue,
       stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
-    }),
+    },
     at: r.headers.get(STAMP) ?? r.headers.get('date'),
   };
 }
 
 /** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
-const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, saves.since(liveAt.recipes)) : hideSavedCopy());
+const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, savedSince()) : hideSavedCopy());
+/** How many recipes on screen were saved after the answer they are drawn from. */
+const savedSince = () => saves.since(liveAt.recipes, state.recipes);
 
 let loads = 0; // a reload() makes a first answer that is still under way too old to offer
 let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
@@ -99,30 +102,32 @@ async function load({ first = false } = {}) {
     const fresh = await ask();
     // After boot, a part that is the worker's empty stand-in, or a stored copy older than what is on screen, keeps
     // what is on screen, under the saved-copy line (never an empty bank, never rolled back). Before boot, a recipes
-    // stand-in has already failed the load (strict).
-    const data = booted ? keepOnScreen(fresh, state, liveAt) : fresh;
+    // stand-in has already failed the load (strict). Saves go onto what is drawn, also those of another tab.
+    const data = saves.onto(booted ? keepOnScreen(fresh, state, liveAt) : fresh, liveAt);
     apply(data);
     showLine(data.savedAt);
     return;
   }
   const { value, copy, later } = await firstAnswer({ ask, saved: readSaved });
-  apply(value);
+  const drawn = saves.onto(value);
+  apply(drawn);
   if (!copy) {
-    showLine(value.savedAt);
+    showLine(drawn.savedAt);
     return;
   }
-  showSavedCopy(copy.at, saves.since(liveAt.recipes));
+  showSavedCopy(copy.at, savedSince());
   later.then((fresh) => {
     if (mine !== loads) return;
-    const action = lateAction(fresh, value, state.queue);
+    const action = lateAction(saves.onto(fresh), drawn, state.queue);
     if (action === 'hide') {
       liveAt = nextLiveAt(fresh, liveAt); // the same content, now known to be live
+      saves.applied(liveAt.recipes);
       hideSavedCopy();
     }
     if (action !== 'offer') return;
-    withdrawOffer = () => showSavedCopy(copy.at, saves.since(liveAt.recipes));
+    withdrawOffer = () => showSavedCopy(copy.at, savedSince());
     offerNewer(() => {
-      apply(withAdded(fresh, value.queue, state.queue));
+      apply(saves.onto(withAdded(fresh, drawn.queue, state.queue)));
       withdrawOffer = () => {};
       renderStats();
       route();
@@ -132,10 +137,11 @@ async function load({ first = false } = {}) {
 
 /** After the server confirmed a save: the recipe is in the list at once, and stays there until a newer live answer. */
 function confirmSaved(recipe) {
-  saves.confirm(recipe);
-  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== recipe.id), recipe]);
-  state.invalid = state.invalid.filter((x) => x.file !== `${recipe.id}.json`);
-  finishQueued([recipe.video]);
+  const [saved] = saves.confirm(recipe);
+  if (!saved) return;
+  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== saved.id), saved]);
+  state.invalid = state.invalid.filter((x) => x.file !== `${saved.id}.json`);
+  finishQueued([saved.video]);
   renderStats();
   renderBroken();
 }

@@ -156,7 +156,7 @@ test('every load reads the stamp: first load, reload and the late answer decide 
   assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
-  assert.match(load, /lateAction\(fresh, value, state\.queue\)/);
+  assert.match(load, /lateAction\(saves\.onto\(fresh\), drawn, state\.queue\)/);
   assert.match(app, /showSavedCopy\(savedAt[^:]*\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
