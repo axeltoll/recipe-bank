@@ -52,7 +52,7 @@ them:
 **Online, 23 Dec:** the website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy
 (https://recipe-bank.pages.dev) both serve `main` at cc030cb, so everything up to #132 is online.
 Checked in Chrome on the two live addresses after the upload: every page, all 24 recipes included, shows the same text
-and links as `main`; the smoke test, the ticks check, the device check (30 views) and the website check (120 visits)
+and links as `main`; the smoke test, the shopping-list ticks check, the device check (30 views) and the website check (120 visits)
 pass. Not checked: a real phone, a screen reader, Safari, Firefox, and the 3D mark on the live website.
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
@@ -101,7 +101,7 @@ and it stays sharp after a resize.
   and f335b74d for the website. The exception of 13 Dec below ends with it.
 - **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
   are byte for byte the same as in `main`, and an unknown address still answers 404. The dashboard copy was not
-  redeployed with it, an exception to the 6 Dec rule below: until it is, the Live demo button opens the copy of
+  redeployed with it, an exception to the 6 Dec rule below: until 23 Dec, the Live demo button opened the copy of
   4637a1a.
 - **7 Dec: the website and the dashboard copy are redeployed** from 658f6b2 (the owner's OK): household amounts listed
   as shipped, #82 and the 7 Dec audit fixes live. A later deploy follows the same steps

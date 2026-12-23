@@ -172,12 +172,12 @@ test('feature stylesheets take every colour from a token: a literal is only ever
   }
 });
 
-test('feature stylesheets never dim text with opacity (only disabled controls and the loading pulse)', () => {
+test('feature stylesheets never dim text with opacity (only the loading pulse)', () => {
   for (const [file, source] of featureCss) {
     for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/(?:^|[;\s])opacity\s*:/.test(m[2])) continue;
       const selector = m[1].trim();
-      assert.match(selector, /:disabled|^\d+%$/, `${file}: opacity on ${selector}`);
+      assert.match(selector, /^\d+%$/, `${file}: opacity on ${selector}`);
     }
   }
 });

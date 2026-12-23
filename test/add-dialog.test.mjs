@@ -4,6 +4,7 @@
 // dialog alone, and it does not navigate or toast.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { installUiResolver, installBrowser } from './helpers/ui-dom.mjs';
 
 installUiResolver();
@@ -12,8 +13,8 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const { setupAdd } = await import('../public/ui/add.js');
-const { INSTAGRAM_SHARE } = await import('../lib/video.mjs');
-const { state, addQueued, readQueue } = await import('../public/ui/core.js');
+const { addingText, parseVideoUrl, INSTAGRAM_SHARE } = await import('../lib/video.mjs');
+const { state, addQueued, readQueue, finishQueued } = await import('../public/ui/core.js');
 
 const hooks = {
   renders: 0,
@@ -71,7 +72,7 @@ test('closing Add video leaves the request running and re-enables the button', a
   click('open-add');
   submitForm();
   assert.equal(submit.disabled, true);
-  assert.equal(submit.textContent, 'Adding…');
+  assert.equal(submit.textContent, 'Looking up the title…');
 
   click('add-cancel');
   assert.equal(dialog.open, false);
@@ -263,6 +264,94 @@ test('a server that does not answer is named with the command that starts it, wi
   assert.equal(submit.disabled, false);
 });
 
+// ---------- the button says what it waits for ----------
+
+const add = (link, web = false) => {
+  url.value = link;
+  dom.get('add-web').checked = web;
+  click('open-add');
+  url.value = link; // opening resets the form in a browser; the stand-in form keeps its values
+  submitForm();
+};
+
+test('addingText: the words come from the link, and change at most once', () => {
+  const at = (link, ms, options) => addingText(parseVideoUrl(link, options), ms);
+  for (const link of ['https://youtu.be/abcdefghijk', 'https://www.tiktok.com/@cook/video/12345', 'https://www.pinterest.com/pin/12345/', 'https://x.com/cook/status/12345']) {
+    for (const ms of [0, 2999, 3000, 60_000]) assert.equal(at(link, ms), 'Looking up the title…', link);
+  }
+  for (const link of ['https://pin.it/AbC123', 'https://vm.tiktok.com/AbC123/', 'https://vt.tiktok.com/AbC123/']) {
+    assert.equal(at(link, 0), 'Checking the link…', link);
+    assert.equal(at(link, 2999), 'Checking the link…', link);
+    assert.equal(at(link, 3000), 'Looking up the title…', link);
+  }
+  for (const ms of [0, 3000, 60_000]) {
+    assert.equal(at('https://fb.watch/AbC123/', ms), 'Checking the link…', 'Facebook has no title lookup');
+    assert.equal(at('https://www.facebook.com/reel/12345', ms), 'Adding…');
+    assert.equal(at('https://www.instagram.com/reel/AbC123/', ms), 'Adding…');
+    assert.equal(at('https://example.com/soup', ms, { allowWeb: true }), 'Adding…');
+    assert.equal(addingText(null, ms), 'Adding…', 'a link this page cannot read: the server answers 400');
+  }
+});
+
+test('a short link: the button checks the link, then looks up the title, and stays locked', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  reset();
+  add('https://pin.it/AbC123');
+  assert.equal(submit.textContent, 'Checking the link…');
+  assert.equal(submit.getAttribute('aria-busy'), 'true');
+  await flush();
+  t.mock.timers.tick(2999);
+  assert.equal(submit.textContent, 'Checking the link…');
+  t.mock.timers.tick(1);
+  assert.equal(submit.textContent, 'Looking up the title…');
+  assert.equal(submit.disabled, true);
+  assert.equal(submit.getAttribute('aria-busy'), 'true');
+  click('add-cancel');
+});
+
+test('the words stop changing on an answer, an error and Cancel', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ends = {
+    answer: () => pending.resolve({ ok: false, status: 400, json: async () => ({ error: 'no' }) }),
+    error: () => pending.reject(new Error('offline')),
+    Cancel: () => click('add-cancel'),
+  };
+  for (const [name, end] of Object.entries(ends)) {
+    reset();
+    add('https://pin.it/AbC123');
+    await flush();
+    t.mock.timers.tick(1000);
+    end();
+    await flush();
+    assert.equal(submit.textContent, 'Add to queue', name);
+    t.mock.timers.tick(10_000);
+    assert.equal(submit.textContent, 'Add to queue', `${name}: the timer is gone`);
+    if (dialog.open) click('add-cancel');
+  }
+});
+
+test('the words of a cancelled add never reach the next one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  reset();
+  add('https://pin.it/AbC123');
+  await flush();
+  t.mock.timers.tick(2000);
+  click('add-cancel');
+  add('https://www.instagram.com/reel/AbC123/');
+  await flush();
+  t.mock.timers.tick(10_000);
+  assert.equal(submit.textContent, 'Adding…');
+  click('add-cancel');
+});
+
+test('the button has room for its longest words from the start', async () => {
+  const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
+  // Measured in Chrome: "Looking up the title…" needs 228 px. Never wider than the dialog, also with larger text.
+  // It grows from 15rem, not from its words, or both buttons would jump between 480 and 767 px.
+  assert.match(css, /\.dialog-actions \[type='submit'\] \{ flex-basis: 15rem; min-width: min\(15rem, 100%\); \}/);
+  assert.match(css, /\.dialog-actions \.btn \{ flex: 1 1 auto; white-space: normal; \}/, 'large text wraps inside the button');
+});
+
 test('adding a video leaves the list the queue was read from alone: the late answer is compared with it', () => {
   reset();
   const read = [{ id: 'q-old', status: 'queued' }];
@@ -318,4 +407,20 @@ test('with the web page box ticked, a refused link is not answered with "tick th
     assert.match(said, /^Not a supported link\. Paste a video link from YouTube, .+ or X, or the full https:\/\/ address of a public web page\.$/, link);
   }
   dom.get('add-web').checked = false;
+});
+
+test('a video whose recipe was saved leaves the queue at once, and an older queue does not bring it back', () => {
+  const at = Date.now();
+  const video = { platform: 'youtube', id: 'testvideo51', url: 'https://www.youtube.com/shorts/testvideo51' };
+  const other = { id: 'q-other', status: 'queued', video: { platform: 'youtube', id: 'testvideo52', url: 'https://youtu.be/testvideo52' } };
+  readQueue([other], Infinity);
+  addQueued({ id: 'q-soup', status: 'queued', video }, at);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other', 'q-soup']);
+  finishQueued([{ ...video, url: 'https://youtu.be/testvideo51' }]);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other'], 'the server said the entry is gone');
+  readQueue([other], at - 5000); // no network: the stored copy from before the video was added
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other']);
+  finishQueued([undefined, {}]);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-other'], 'a recipe without a video finishes nothing');
+  readQueue([], Infinity);
 });

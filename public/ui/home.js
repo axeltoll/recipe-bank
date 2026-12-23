@@ -2,7 +2,7 @@
 import { thumbnailUrl } from '/lib/video.mjs';
 import { esc, plural } from '/lib/format.mjs';
 import {
-  filterRecipes, keyCounts, ingredientKeys, stepCount, cardMacros, analysisRequest, queueState, waiting,
+  filterRecipes, keyCounts, ingredientKeys, stepCount, cardMacros, analysisRequest, queueState, waiting, brokenFilesLine,
 } from '/lib/catalog.mjs';
 import { describeFilter } from '/lib/filter.mjs';
 import { columnCount, gridMove, recipeHash, queueHash } from '/lib/nav.mjs';
@@ -72,6 +72,7 @@ export function renderHome() {
 
       <div class="home-main">
         <div class="mount" id="mount-home-top" data-mount="home-top"></div>
+        <p class="broken-files" id="broken-files" hidden></p>
         <section aria-labelledby="recipes-h">
           <h2 class="sr-only" id="recipes-h">Recipes</h2>
           <div class="grid" id="grid" data-view="${listMode ? 'list' : 'grid'}"></div>
@@ -201,7 +202,7 @@ function setFiltersOpen(open) {
 function applySheet() {
   const panel = $('#filters');
   const modal = Boolean(panel) && filtersOpen && isPhone();
-  for (const el of [$('#skip'), $('#topbar'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
+  for (const el of [$('#skip'), $('#topbar'), $('#saved-copy'), $('#update-note'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
   document.documentElement.classList.toggle('sheet-open', modal);
   const scrim = $('#filter-scrim');
   if (scrim) scrim.hidden = !modal;
@@ -272,10 +273,19 @@ function renderActive() {
   $('#active-filters').innerHTML = [...core, ...extra].join('');
 }
 
+/** Names the recipe files that could not be read; does nothing when home isn't showing. */
+export function renderBroken() {
+  const el = $('#broken-files');
+  if (!el) return;
+  el.textContent = brokenFilesLine(state.invalid);
+  el.hidden = !el.textContent;
+}
+
 /** Re-run the filters and redraw the grid. Safe to call from anywhere; does nothing when home isn't showing. */
 export function refresh() {
   const grid = $('#grid');
   if (!grid) return;
+  renderBroken();
   const list = filterRecipes(state.recipes, state, hub.tests());
   const total = state.recipes.length;
   const active = state.keys.size + hub.activeCount();

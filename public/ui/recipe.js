@@ -9,7 +9,7 @@ import {
   $, $$, view, state, store, STATIC, PLATFORM, emit, icon, isPhone, reducedMotion, timerChips, paintTimers, TIMER_NOTE,
 } from './core.js';
 import { copyButton, undoToast } from './press.js';
-import { renderMissing } from './states.js';
+import { renderMissing, renderBrokenFile } from './states.js';
 import { openCook } from './cook.js';
 
 /** The embedded player, or a link when the platform gives nothing to embed. Shared with the queue page. */
@@ -61,7 +61,10 @@ function tickAgain(id, ticks) {
 
 export function renderRecipe(id) {
   const r = state.recipes.find((x) => x.id === id);
-  if (!r) return renderMissing('recipe');
+  if (!r) {
+    const broken = state.invalid.find((x) => x.file === `${id}.json`);
+    return broken ? renderBrokenFile(broken) : renderMissing('recipe');
+  }
   document.title = `${r.title} · Recipe Bank`;
 
   const checked = readChecked(r);
@@ -137,7 +140,7 @@ export function renderRecipe(id) {
           </div>
         </div>
         <div class="mount" id="mount-recipe-scaling" data-mount="recipe-scaling"></div>
-        <p class="legend">Amounts are exactly as the creator gave them. <i>Amount not given</i> means the video didn't say.</p>
+        ${r.components.some((c) => c.ingredients.some((i) => i.basis === 'unstated')) ? '<p class="legend"><i>Amount not given</i> means the video didn\'t say.</p>' : ''}
         ${r.components.map((c, ci) => (c.ingredients.length ? `
           ${multi ? `<h3>${esc(c.name)}</h3>` : ''}
           <ul class="ing-list">

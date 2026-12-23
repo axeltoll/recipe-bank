@@ -146,7 +146,9 @@
 
 .rb-packs .pk-btn:disabled,
 .rb-packs .pk-btn[aria-disabled='true'] {
-  opacity: 0.5;
+  color: var(--pk-muted);
+  background: var(--pk-bg-2);
+  border-color: var(--pk-rule);
   cursor: not-allowed;
 }
 
@@ -382,4 +384,9 @@
 .rb-packs code {
   font-size: 0.85em;
   overflow-wrap: anywhere;
+}
+
+/* Forced colours: the browser grays only a real `disabled`, not a gray button that keeps its reason. */
+@media (forced-colors: active) {
+  .rb-packs .pk-btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
 }

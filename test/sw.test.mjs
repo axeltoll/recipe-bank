@@ -18,7 +18,7 @@ function loadWorker(globals = {}) {
     clients: { claim: async () => {} },
   };
   vm.runInNewContext(source, { self, URL, Response, Headers, ...globals });
-  return { api: self.RB_SW, listeners };
+  return { api: self.RB_SW, listeners, self };
 }
 
 /** Run the worker's fetch handler for one request; resolves to what it responded with, or undefined. */
@@ -757,4 +757,19 @@ test('a file missing from the copy reaches the page at once, even while the vers
   assert.notEqual(answer, 'still waiting');
   assert.equal(await answer.text(), 'FRESH /features/today.css');
   assert.equal(event.waiting.length, 1, 'the check and the store go on in waitUntil');
+});
+
+// A failed install only ends `redundant` on the page, without its reason: the worker says what stopped it.
+test('a worker that cannot save the app tells the open pages why, and still fails', async () => {
+  for (const [error, name] of [[new DOMException('full', 'QuotaExceededError'), 'QuotaExceededError'], [new TypeError('Failed to fetch'), 'TypeError']]) {
+    const network = async () => { throw error; };
+    const { caches } = fakeCacheStorage(network);
+    const { self, listeners } = loadWorker({ fetch: network, caches });
+    const heard = [];
+    const asked = [];
+    self.clients.matchAll = async (options) => { asked.push(options); return [{ postMessage: (m) => heard.push(m) }]; };
+    await assert.rejects(lifecycle(listeners, 'install'));
+    assert.deepEqual(JSON.parse(JSON.stringify(heard)), [{ type: 'install-failed', error: name }]);
+    assert.equal(asked[0].includeUncontrolled, true, 'an installing worker controls no page yet');
+  }
 });

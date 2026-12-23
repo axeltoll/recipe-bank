@@ -252,7 +252,15 @@ test('the installers hand rb.explainDisabled to the scaler, the editor and packs
 test('a gray button with a reason looks like a disabled one and has no hover', async () => {
   for (const file of ['scale.css', 'recipe-editor.css', 'packs.css']) {
     const css = await readFile(new URL(`../public/features/${file}`, import.meta.url), 'utf8');
-    assert.match(css, /:disabled,\s*[^{]*\[aria-disabled='true'\] \{\s*opacity: 0\.5; ?\s*cursor: not-allowed;/, file);
+    const [, gray] = css.match(/:disabled,\s*[^{]*\[aria-disabled='true'\] \{([^}]*)\}/) ?? [];
+    assert.match(gray ?? '', /cursor: not-allowed;/, file);
+    // The dashboard's gray (test/design.test.mjs), through the module's own names for the same tokens.
+    assert.match(gray, /border-color: var\(--(?:_rule|re-rule|pk-rule)\);/, file);
+    assert.match(gray, /background: var\(--(?:_inset|re-bg-2|pk-bg-2)\);/, file);
+    assert.match(gray, /color: var\(--(?:_muted|re-muted|pk-muted)\);/, file);
+    assert.doesNotMatch(gray, /opacity/, file);
+    // Forced colours drop these fills: the browser grays only a real `disabled`.
+    assert.match(css, /@media \(forced-colors: active\) \{[^@]*\[aria-disabled='true'\] \{ border-color: GrayText; color: GrayText; \}/, file);
     const hovers = css.match(/^.*(?:rbf-btn|re-icon|pk-btn|pk-primary).*:hover.*$/gm);
     assert.ok(hovers.length, file);
     for (const line of hovers) assert.match(line, /:not\(\[aria-disabled='true'\]\)/, `${file}: ${line}`);

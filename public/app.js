@@ -2,12 +2,12 @@
 // Views live in ui/, logic that needs no DOM in /lib/ (filtering: /lib/filter.mjs through /lib/catalog.mjs).
 // Contracts: docs/design/DESIGN.md and MOUNT-POINTS.md. Feature modules are listed in features/index.js.
 import { parseRoute } from '/lib/nav.mjs';
-import { sortRecipes } from '/lib/catalog.mjs';
+import { sortRecipes, brokenReason } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
-  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers, readQueue,
+  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, finishQueued, restoreFilters, restoreTimers, paintTimers, readQueue,
 } from './ui/core.js';
-import { renderHome, refresh, teardownHome } from './ui/home.js';
+import { renderHome, refresh, renderBroken, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
 import { renderQueued } from './ui/queue.js';
 import { renderLoading, renderError, stateBlock } from './ui/states.js';
@@ -16,7 +16,7 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, withAdded, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, withAdded, createSaves, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -25,6 +25,8 @@ let current = { name: null };
 let homeScroll = 0;
 // When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
 let liveAt = { recipes: null, queue: null };
+// The recipes the server confirmed as saved, for a stored copy from before the save.
+const saves = createSaves({ store });
 
 // ---------- data ----------
 async function fetchData({ strict = false } = {}) {
@@ -52,6 +54,7 @@ function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
   liveAt = nextLiveAt(data, liveAt);
+  saves.applied(liveAt.recipes);
   // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
   if ('queue' in data) readQueue(data.queue, liveAt.queue);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
@@ -64,8 +67,11 @@ async function readSaved() {
   if (!r || !q) return null;
   const rj = await r.json();
   return {
+    // A copy without a stamp speaks for an unknown time (nextLiveAt): older than every save.
     value: {
-      recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue,
+      recipes: rj.recipes,
+      invalid: rj.invalid ?? [],
+      queue: (await q.json()).queue,
       stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
     },
     at: r.headers.get(STAMP) ?? r.headers.get('date'),
@@ -73,10 +79,28 @@ async function readSaved() {
 }
 
 /** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
-const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt) : hideSavedCopy());
+const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, savedSince()) : hideSavedCopy());
+/** How many recipes on screen were saved after the answer they are drawn from. */
+const savedSince = () => saves.since(liveAt.recipes, state.recipes);
 
 let loads = 0; // a reload() makes a first answer that is still under way too old to offer
+let drawnLoad = 0; // the latest load whose answer is on screen: an earlier one that answers after it is overtaken
 let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
+
+/**
+ * Draw the answer to load number `mine`. Once something is on screen, a part that is the worker's empty stand-in, or a
+ * stored copy older than the screen, keeps what is on screen, under the saved-copy line (never an empty bank, never
+ * rolled back). So does an overtaken answer that is older than the screen, and then the line stays as it is: the later
+ * load has set it. Before that, a recipes stand-in has already failed the load (strict). Saves go onto what is drawn,
+ * also those of another tab.
+ */
+function draw(mine, answer) {
+  const overtaken = mine < drawnLoad;
+  const data = saves.onto(drawnLoad ? keepOnScreen(answer, state, liveAt, overtaken) : answer, liveAt);
+  drawnLoad = Math.max(drawnLoad, mine);
+  apply(data);
+  if (!overtaken || !data.kept?.recipes) showLine(data.savedAt);
+}
 
 /**
  * Read recipes and queue. Only `first` (the first load of the page, boot) races the saved copy: after 3 s without an
@@ -90,39 +114,53 @@ async function load({ first = false } = {}) {
   withdrawOffer();
   withdrawOffer = () => {};
   const ask = () => fetchData({ strict: !booted });
-  if (!first) {
-    const fresh = await ask();
-    // After boot, a part that is the worker's empty stand-in, or a stored copy older than what is on screen, keeps
-    // what is on screen, under the saved-copy line (never an empty bank, never rolled back). Before boot, a recipes
-    // stand-in has already failed the load (strict).
-    const data = booted ? keepOnScreen(fresh, state, liveAt) : fresh;
-    apply(data);
-    showLine(data.savedAt);
-    return;
+  let value;
+  let copy = null;
+  let later;
+  try {
+    if (first) ({ value, copy, later } = await firstAnswer({ ask, saved: readSaved }));
+    else value = await ask();
+  } catch (error) {
+    if (mine < drawnLoad) return; // a later load is on screen: nothing is missing
+    throw error;
   }
-  const { value, copy, later } = await firstAnswer({ ask, saved: readSaved });
-  apply(value);
   if (!copy) {
-    showLine(value.savedAt);
+    draw(mine, value);
     return;
   }
-  showSavedCopy(copy.at);
+  if (mine < drawnLoad) return; // a reload was faster than this saved copy
+  drawnLoad = mine;
+  const drawn = saves.onto(value);
+  apply(drawn);
+  showSavedCopy(copy.at, savedSince());
   later.then((fresh) => {
     if (mine !== loads) return;
-    const action = lateAction(fresh, value, state.queue);
+    const action = lateAction(saves.onto(fresh), drawn, state.queue);
     if (action === 'hide') {
       liveAt = nextLiveAt(fresh, liveAt); // the same content, now known to be live
+      saves.applied(liveAt.recipes);
       hideSavedCopy();
     }
     if (action !== 'offer') return;
-    withdrawOffer = () => showSavedCopy(copy.at);
+    withdrawOffer = () => showSavedCopy(copy.at, savedSince());
     offerNewer(() => {
-      apply(withAdded(fresh, value.queue, state.queue));
+      apply(saves.onto(withAdded(fresh, drawn.queue, state.queue)));
       withdrawOffer = () => {};
       renderStats();
       route();
     });
   }, () => { /* still no signal: the line stays */ });
+}
+
+/** After the server confirmed a save: the recipe is in the list at once, and stays there until a newer live answer. */
+function confirmSaved(recipe) {
+  const [saved] = saves.confirm(recipe);
+  if (!saved) return;
+  state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== saved.id), saved]);
+  state.invalid = state.invalid.filter((x) => x.file !== `${saved.id}.json`);
+  finishQueued([saved.video]);
+  renderStats();
+  renderBroken();
 }
 
 // ---------- router ----------
@@ -204,6 +242,7 @@ function route() {
 async function reload() {
   await load();
   renderStats();
+  renderBroken();
 }
 
 // ---------- the API feature modules receive (docs/design/MOUNT-POINTS.md) ----------
@@ -212,6 +251,10 @@ const rb = {
   isStatic: STATIC,
   recipes: () => state.recipes,
   recipe: (id) => state.recipes.find((r) => r.id === id),
+  unreadable(id) {
+    const broken = state.invalid.find((x) => x.file === `${id}.json`);
+    return broken ? `${broken.file}: ${brokenReason(broken)}.` : undefined;
+  },
   queue: () => state.queue,
   filters: () => ({ q: state.q, keys: [...state.keys], mode: state.mode }),
   current: () => ({ ...current }),
@@ -238,6 +281,7 @@ const rb = {
   },
   navigate(hash) { location.hash = hash; },
   reload,
+  confirmSaved,
   store,
   toast,
   copy,

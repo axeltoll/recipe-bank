@@ -73,11 +73,12 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     return root.querySelector('[data-part="editor"]');
   };
 
-  const missing = (root, text) => {
+  const missing = (root, text, why) => {
     root.innerHTML = `
       <div class="state">
         ${rb.icon('alert')}
         <h1>${rb.esc(text)}</h1>
+        ${why ? `<p>${rb.esc(why)}</p>` : ''}
         <div class="state-actions"><a class="btn btn-primary" href="#/">All recipes</a></div>
       </div>`;
   };
@@ -103,7 +104,10 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     render(root, param) {
       if (!enter(root)) return;
       const recipe = rb.recipe(param);
-      if (!recipe) return missing(root, "That recipe isn't in the bank");
+      if (!recipe) {
+        const why = rb.unreadable?.(param);
+        return missing(root, why ? "This recipe's file could not be read" : "That recipe isn't in the bank", why);
+      }
       editingId = recipe.id;
       const el = page(root, { title: `Edit: ${recipe.title}`, intro: '' });
       opened(root, mountEditor(el, { recipe, recipes: rb.recipes(), readOnly: rb.isStatic, explainDisabled: rb.explainDisabled, copyButton: rb.copyButton }));
@@ -120,7 +124,8 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
 
   // A saved recipe: re-read the bank (the server may also have removed its queue entry), then show it.
   document.addEventListener('recipe-bank:recipe-saved', async (e) => {
-    const { id, created } = e.detail ?? {};
+    const { id, created, recipe } = e.detail ?? {};
+    if (recipe) rb.confirmSaved(recipe); // with no network the reload below gives a copy from before the save
     // #/new and #/edit/b are both editor routes, so the route name cannot tell this page from the
     // next one. Remember the hash and open the recipe only when the reader is still here, with nothing
     // typed since the save: the editor keeps that as an unsaved change, and opening the recipe would ask to drop it.

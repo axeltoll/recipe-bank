@@ -7,6 +7,21 @@ was put together.
 
 Fixes from the review of 0.2.0, and what was added since.
 
+- **Add video says what it waits for.** The button reads "Checking the link…", "Looking up the title…" or "Adding…",
+  whichever fits the link, and keeps its width.
+- **You see which page you are on.** A bar marks the current section in the header, besides the pale colour.
+- **Gray buttons are readable.** A button that cannot be used has a gray fill and readable words instead of fading.
+- **iPhone home-screen icon.** The dashboard added to an iPhone's home screen shows the Recipe Bank icon.
+- **Broken recipe files are named.** Home says which recipe files could not be read and why, and the address of such a
+  recipe says the same instead of "isn't in the bank".
+- **A recipe you just saved stays in the list.** With no network, a reload could show the older stored list without it.
+  Now the recipe is put into that list, and the line says so: "Saved copy from 9 December, with 1 recipe saved since."
+  A slow answer from before the save, arriving after a newer one, no longer takes the recipe off the screen.
+- **An app update that does not fit says so.** With offline use on and the device out of storage, a line under the
+  header asks to free some space and reload. It shows once per session and can be dismissed.
+- **The note above the ingredients stays true.** It said that amounts are exactly as the creator gave them, also after
+  the recipe was scaled. The scaling control says what was changed; the note explains "amount not given" where a recipe
+  has such an amount.
 - **Beefy 5-layer burritos.** The nutrition note says that the grams add up to about 542 kcal, not 454. The figures stay
   as the creator gave them.
 - **Three amounts scaled right.** `1–1/2 cups` and `1-½ cups` are one and a half cups with any dash; doubled, 3 cups.

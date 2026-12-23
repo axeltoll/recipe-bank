@@ -136,6 +136,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.isStatic` | `true` on the static build (no server, the queue is read-only). |
 | `rb.recipes()` | All valid recipes, newest first. Treat as read-only. |
 | `rb.recipe(id)` | One recipe or `undefined`. |
+| `rb.unreadable(id)` | Why the file of this recipe could not be read ("soup.json: title is missing.", plain text to escape), or `undefined`. |
 | `rb.queue()` | Queue entries, without any the reader just removed (its Undo time may still run). Treat as read-only. |
 | `rb.filters()` | `{ q, keys, mode }`: a copy of the built-in filter state. |
 | `rb.current()` | The current route: `{ name, id? , param? }`. |
@@ -147,6 +148,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.addRoute(name, def)` | Register a hash route (below). Returns a function that removes it. |
 | `rb.navigate(hash)` | Go to a hash, e.g. `rb.navigate('#/plan')`. |
 | `rb.reload()` | Re-read recipes and the queue from the API (after a feature wrote a recipe file) and update the header count. Resolves when done; navigate or `rb.refresh()` afterwards to redraw. |
+| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, before `rb.reload()`. The recipe is in `rb.recipes()` at once, its video leaves the queue, and it stays in the list when the reload, or the next page load, only gets a copy stored before the save. A live answer from after the save ends that, so a recipe deleted later does not come back. |
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |
@@ -186,7 +188,7 @@ rb.addRoute('plan', {
 ```
 
 - The route is `#/plan`, and `#/plan/<param>` with `param` URL-decoded (`''` when absent).
-- Names are lowercase letters, digits and dashes, starting with a letter. `r` and `q` are reserved.
+- Names are lowercase letters, digits and dashes, starting with a letter. `r`, `q`, `home`, `recipe` and `queue` are reserved: `addRoute` throws a `TypeError` (`addRoute: "home" is reserved`), and the feature that tried is reported in the console as one that failed to install.
 - The header navigation appears once any route has a `label`; "Recipes" is always its first entry.
 - A route never changes the shell. It gets the pane's padding and width from its layout type.
 - `render` that throws shows an error state instead of a blank page.
@@ -206,7 +208,7 @@ self-contained module (`*.mjs`, documented in `INTEGRATION.md`, `PURCHASE.md`, `
 | `household-feature.js` | `household.mjs`, `budget.mjs` | `addRoute('household', …)` |
 | `packs-feature.js` | `packs.mjs` | `addRoute('packs', …)`; turns a `#pack=…` link into `#/packs` and opens the pack |
 | `today-feature.js` | `today.mjs` | `home-top`, on `rb:view` for `name === 'home'`: the meal planned for today (else one for any day) with "Start cooking", which opens that recipe and presses its own Start cooking button; nothing when the plan has neither |
-| `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.reload()` after a save |
+| `editor-feature.js` | `recipe-editor.mjs` | `addRoute('new', …)` (`#/new`, `#/new/<queueId>`), `addRoute('edit', …)` (`#/edit/<id>`), a "New recipe" button in `home-tools`; `rb.confirmSaved(recipe)`, then `rb.reload()` after a save |
 
 The modules' own custom properties (`--rbf-*`, `--rb-*`, `--re-*`, `--pk-*`) are mapped to the design tokens in one
 block of `public/styles.css` ("feature modules"), so the modules follow both themes and every token change. Each

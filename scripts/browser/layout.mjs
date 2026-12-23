@@ -101,6 +101,11 @@ function measure(pseudoBox) {
   };
 }
 
+/** Runs in the page: whether every stylesheet is in. A feature page adds its own when it opens, after the page is drawn. */
+export function stylesLoaded() {
+  return [...document.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet);
+}
+
 /**
  * Runs in the page: `page.evaluate(measureLayout)` sends its source text (cdp.mjs), so the helpers it uses are
  * written into that text rather than imported.

@@ -257,8 +257,9 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
 .btn-danger { color: var(--danger); }
 .btn-lg { min-height: var(--tap-lg); padding: 0 var(--s-5); font-size: var(--text-lg); }
-.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-text); color: var(--accent-text); }
+/* Gray, whatever the variant, and still readable: colours, no opacity. After the variants, which weigh the same. */
+.btn:disabled, .btn[aria-disabled='true'] { border-color: var(--line); background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
 .icon-btn { width: var(--tap); min-width: var(--tap); padding: 0; }
 @media (hover: hover) {
   .btn:not(:where(:disabled, [aria-disabled='true'])):hover { background: var(--surface-2); }
@@ -309,11 +310,17 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
   scrollbar-width: none;
 }
 .nav a {
+  position: relative;
   display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3);
   border-radius: var(--r-md); color: var(--ink-2); font-weight: 600; text-decoration: none; white-space: nowrap;
   transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
 }
 .nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); }
+/* More than a pale fill: a bar, inside the link because the row clips what sticks out. */
+.nav a[aria-current='page']::after {
+  content: ''; position: absolute; inset-inline: var(--s-3); bottom: var(--s-1); height: 3px;
+  border-radius: var(--r-pill); background: var(--accent-text);
+}
 /* Inside the link: the row scrolls sideways, so it clips a ring drawn around it on every side. */
 .nav a:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) {
@@ -325,7 +332,8 @@ main:focus-visible { outline-offset: -2px; box-shadow: none; }
 .topbar-actions .btn-primary { width: var(--tap); padding: 0; }
 
 /* A saved copy of the list is on screen (lib/saved-copy.mjs): one muted status line under the header, on every page.
-   Like .toast it is never display: none, so screen readers hear its text when it is set; empty, it takes no room. */
+   Like .toast it is never display: none, so screen readers hear its text when it is set; empty, it takes no room.
+   #update-note, the line about an app update that could not be saved, looks and works the same. */
 .saved-copy {
   margin: 0; padding-block: var(--s-2); color: var(--muted); font-size: var(--text-sm);
   padding-inline: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right), calc((100% - var(--content-max)) / 2));
@@ -365,7 +373,7 @@ main {
 }
 .state .icon { width: 36px; height: 36px; color: var(--muted); }
 .state h1, .state h2 { margin: 0; font: 650 var(--text-xl) / var(--lh-snug) var(--font-display); color: var(--ink); }
-.state p { margin: 0; max-width: 48ch; }
+.state p { margin: 0; max-width: 48ch; overflow-wrap: anywhere; }
 .state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
 .grid > .state { grid-column: 1 / -1; }
 main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-width: 640px; margin: var(--s-7) auto; }
@@ -382,6 +390,9 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .skel-panel { height: 220px; }
 :root:not([data-boot='detail']) .skel-detail { display: none; }
 [data-boot='detail'] .skel-list { display: none; }
+
+/* Recipe files that could not be read, named above the recipes. A file name has no spaces to break at. */
+.broken-files { margin: 0 0 var(--s-4); max-width: var(--measure-text); color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* ---------- list layout: home ---------- */
 .home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
@@ -802,6 +813,10 @@ main[data-layout='message'] > .state, main[data-layout='detail'] > .state { max-
 .form-error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
 .form-error:empty { display: none; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-3); }
+/* On a phone each button fills its line. Room for "Looking up the title…", its longest words, so the button keeps its
+   width while it waits. */
+.dialog-actions .btn { flex: 1 1 auto; white-space: normal; }
+.dialog-actions [type='submit'] { flex-basis: 15rem; min-width: min(15rem, 100%); }
 .modal .switch { margin-top: 0; font-weight: 500; }
 .modal .switch input { width: 22px; min-height: 0; padding: 0; flex: none; }
 
@@ -975,6 +990,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 
 /* ---------- tablet: 768px ---------- */
 @media (min-width: 768px) {
+  .dialog-actions .btn { flex: none; }
   /* The editor's save bar: on a tablet held upright its status line and its buttons are two rows. */
   html { scroll-padding-bottom: calc(2 * var(--tap) + var(--s-8) + env(safe-area-inset-bottom, 0px)); }
   .label-wide, .recipe-actions .is-copied > span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; }
@@ -1113,6 +1129,7 @@ main[data-view='new'] .feature-page, main[data-view='edit'] .feature-page { widt
 @media (forced-colors: active) {
   .btn, .chip, .ts, .timer, .card, .panel, .q-item { border-color: ButtonText; }
   .chip[aria-pressed='true'], .btn[aria-pressed='true'], .segmented button[aria-pressed='true'] { border: 2px solid Highlight; }
+  .btn:disabled, .btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
   .nav a[aria-current='page'] { border: 2px solid Highlight; }
   .badge::before, .cook-progress { forced-color-adjust: none; }
 }

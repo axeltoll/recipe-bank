@@ -35,7 +35,10 @@
 //      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem;
 //      ui/core.js exports readQueue.
 // v26: lib/units.mjs is new; lib/scale.mjs exports quarters, isSizeUnit and LENGTH; lib/format.mjs exports BASIS_SHORT.
-const VERSION = 'v26';
+// v27: /apple-touch-icon.png is in the shell; lib/saved-copy.mjs exports createSaves; lib/video.mjs exports addingText and RESOLVE_MS;
+//      lib/catalog.mjs exports brokenReason and brokenFilesLine; ui/home.js, ui/states.js and ui/saved.js export the lines they draw
+//      (renderBroken, renderBrokenFile, showUpdateNote); ui/core.js exports finishQueued.
+const VERSION = 'v27';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 
@@ -48,6 +51,7 @@ const SHELL = [
   '/app.js',
   '/icon.svg',
   '/icon-maskable.svg',
+  '/apple-touch-icon.png',
   '/manifest.json',
   '/ui/core.js',
   '/ui/press.js',
@@ -199,8 +203,19 @@ async function fill() {
   }));
 }
 
+/** Tell every open page why the install failed (ui/offline.js): on its own, a failed one only ends `redundant` there. */
+async function tellPages(error) {
+  try {
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const page of pages) page.postMessage({ type: 'install-failed', error: error?.name ?? '' });
+  } catch { /* no page to tell */ }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(fill().then(() => self.skipWaiting()));
+  event.waitUntil(fill().then(() => self.skipWaiting(), async (e) => {
+    await tellPages(e);
+    throw e;
+  }));
 });
 
 // From ui/offline.js, when offline use is on but nothing is saved: a browser may bring this worker back, without an

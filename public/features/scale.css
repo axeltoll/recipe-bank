@@ -40,7 +40,7 @@
 }
 .rbf-scale .rbf-step { font-size: var(--text-xl, 1.375rem); line-height: 1; }
 .rbf-scale .rbf-btn[aria-pressed="true"] { background: var(--_accent); border-color: var(--_accent); color: var(--_accent-ink); }
-.rbf-scale .rbf-btn:disabled, .rbf-scale .rbf-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.rbf-scale .rbf-btn:disabled, .rbf-scale .rbf-btn[aria-disabled='true'] { border-color: var(--_rule); background: var(--_inset); color: var(--_muted); cursor: not-allowed; }
 .rbf-scale .rbf-btn-quiet { border-color: transparent; background: transparent; color: var(--_fg-2); }
 .rbf-scale .rbf-btn:focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
 @media (hover: hover) {
@@ -67,4 +67,5 @@
 /* Forced colours drop the fill that marks what is on. */
 @media (forced-colors: active) {
   .rbf-scale .rbf-btn[aria-pressed="true"] { border: 2px solid Highlight; }
+  .rbf-scale .rbf-btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
 }

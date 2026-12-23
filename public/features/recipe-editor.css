@@ -269,7 +269,7 @@ textarea.re-input { resize: vertical; line-height: 1.45; }
 .re-danger { color: var(--re-danger); }
 .re-btn:disabled,
 .re-icon:disabled,
-.re-icon[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.re-icon[aria-disabled='true'] { border-color: var(--re-rule); background: var(--re-bg-2); color: var(--re-muted); cursor: not-allowed; }
 
 @media (hover: hover) {
   .re-btn:hover:not(:disabled),
@@ -358,4 +358,9 @@ button.re-problem { cursor: pointer; text-decoration: underline; text-underline-
 @media (prefers-reduced-motion: no-preference) {
   .re-btn,
   .re-icon { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}
+
+/* Forced colours: the browser grays only a real `disabled`, not a gray button that keeps its reason. */
+@media (forced-colors: active) {
+  .re-icon[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
 }

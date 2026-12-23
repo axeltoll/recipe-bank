@@ -97,3 +97,15 @@ test('a tick on an ingredient the recipe no longer has is not counted', () => {
   assert.equal(dom.get('ing-reset').hidden, true, 'nothing left to untick');
   assert.deepEqual(ticks('gamma'), []);
 });
+
+test('the note above the ingredients stays true when the recipe is scaled, and is there only when needed', () => {
+  const note = (amounts) => {
+    const list = amounts.map((amount, n) => ({ item: `thing ${n}`, key: 'rice', amount, basis: amount ? 'spoken' : 'unstated' }));
+    state.recipes = [makeRecipe('alpha', 1, { components: [{ name: 'Main', steps: [], ingredients: list }] })];
+    draw('alpha');
+    return /<p class="legend">(.*?)<\/p>/.exec(dom.get('view').innerHTML)?.[1] ?? null;
+  };
+  // The scaling control says "Amounts as the creator gave them." itself, and stops saying it once they are scaled.
+  assert.equal(note(['2 cups', null]), "<i>Amount not given</i> means the video didn't say.");
+  assert.equal(note(['2 cups', '1 can']), null);
+});

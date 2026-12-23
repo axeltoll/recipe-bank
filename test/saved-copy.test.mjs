@@ -117,7 +117,7 @@ test('only the first load races; reload() and the editor wait for the network', 
   const calls = [...app.matchAll(/firstAnswer\(/g)];
   assert.equal(calls.length, 1, 'one place races');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /if \(!first\) \{[^}]*return;\s*\}\s*const \{[^}]*\} = await firstAnswer/, 'the race comes after the plain path');
+  assert.match(load, /if \(first\) \(\{ value, copy, later \} = await firstAnswer\(\{ ask, saved: readSaved \}\)\);\s*else value = await ask\(\);/, 'the race is the first load only');
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.match(reload, /await load\(\);/);
   assert.doesNotMatch(reload, /first/);
@@ -137,7 +137,7 @@ test('the stamp name is the one the worker writes', async () => {
 
 test('the line is a status under the header, on every page', async () => {
   const html = await readFile(join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" aria-live="polite"><\/p>\s*<main/);
+  assert.match(html, /<\/header>\s*<p class="saved-copy" id="saved-copy" role="status" aria-live="polite"><\/p>\s*(?:<div [^>]*id="update-note"[^>]*><\/div>\s*)?<main/);
   const design = await readFile(join(ROOT, 'docs', 'design', 'DESIGN.md'), 'utf8');
   assert.match(design, /\| Saved copy \|/);
 });
@@ -155,9 +155,11 @@ test('every load reads the stamp: first load, reload and the late answer decide 
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
-  assert.match(load, /lateAction\(fresh, value, state\.queue\)/);
-  assert.match(app, /showSavedCopy\(savedAt\) : hideSavedCopy\(\)/);
+  const draw = app.slice(app.indexOf('function draw('), app.indexOf('/**\n * Read recipes and queue.'));
+  assert.match(draw, /showLine\(data\.savedAt\);/, 'the plain path and a fast first answer both follow the stamp');
+  assert.match(load, /if \(!copy\) \{\s*draw\(mine, value\);\s*return;/);
+  assert.match(load, /lateAction\(saves\.onto\(fresh\), drawn, state\.queue\)/);
+  assert.match(app, /showSavedCopy\(savedAt[^:]*\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
 });
@@ -227,8 +229,7 @@ test('with no network and no saved copy the first load fails: the error state, n
   assert.match(fetchData, /if \(strict\) refuseStandIn\(r\.headers\);/, 'only the recipes answer counts: an empty queue is fine');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.match(load, /const ask = \(\) => fetchData\(\{ strict: !booted \}\);/, 'until the page has drawn once: the first load and its Try again');
-  assert.match(load, /if \(!first\) \{\s*const fresh = await ask\(\);/);
-  assert.match(load, /await firstAnswer\(\{ ask, saved: readSaved \}\)/);
+  assert.match(load, /await firstAnswer\(\{ ask, saved: readSaved \}\)\);\s*else value = await ask\(\);/);
 });
 
 // ---------- review, 14 Dec (R-O4) ----------
@@ -269,8 +270,8 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
   assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
-  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /const data = booted \? keepOnScreen\(fresh, state, liveAt\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
+  const draw = app.slice(app.indexOf('function draw('), app.indexOf('/**\n * Read recipes and queue.'));
+  assert.match(draw, /const data = saves\.onto\(drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer, liveAt\);[^}]*apply\(data\);[^}]*showLine\(data\.savedAt\);/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /if \('queue' in data\) readQueue\(data\.queue, liveAt\.queue\);/);
 });
@@ -360,13 +361,13 @@ test('a video added while newer recipes are on offer: Show draws them with the v
 test('Show draws the answer with what was added, and a reload takes the offer back before it asks', async () => {
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
-  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(withAdded\(fresh, value\.queue, state\.queue\)\);/);
+  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(saves\.onto\(withAdded\(fresh, drawn\.queue, state\.queue\)\)\);/);
   assert.doesNotMatch(load, /apply\(fresh\)/, 'never the bare answer');
   // A recipe saved in the editor, or an imported pack, ends in reload(). While it runs, or when it fails, the offered
   // answer is older than that save.
   const back = load.indexOf('withdrawOffer();');
   assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
-  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
+  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at, savedSince\(\)\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
 });
 
 // Recipes read live, and a stored queue older than the screen, which is kept: the stamp belongs to the queue answer that
