@@ -175,7 +175,8 @@ test('whatever the order and the storage: no save is lost before it is settled, 
   for (let round = 0; round < 400; round += 1) {
     const store = fakeStore();
     const pages = [page(store, TEN), page(store, TEN)];
-    const mine = [new Map(), new Map()]; // id → { at, title }, the last save each page made
+    const mine = [new Map(), new Map()]; // id → when: the last save each page made
+    const made = new Map([[alpha.title, Infinity]]); // every text → when it was saved
     let at = TEN;
     let drawn = NINE;
     const log = [];
@@ -187,7 +188,8 @@ test('whatever the order and the storage: no save is lost before it is settled, 
       if (what < 2) {
         const recipe = { ...bank[random(3)], title: `Text ${'x'.repeat(random(300))}${step}` };
         pages[who].confirm(recipe);
-        mine[who].set(recipe.id, { at, title: recipe.title });
+        mine[who].set(recipe.id, at);
+        made.set(recipe.title, at);
         log.push(`${who} saves ${recipe.id}`);
       } else if (what === 2) {
         drawn = Math.max(drawn, at - random(60));
@@ -204,13 +206,12 @@ test('whatever the order and the storage: no save is lost before it is settled, 
       for (const n of [0, 1]) {
         const shown = new Map(pages[n].onto(stored(NINE, [alpha])).recipes.map((r) => [r.id, r.title]));
         const order = `round ${round}: ${log.join(', ')}`;
-        for (const [id, save] of mine[n]) {
-          if (save.at > drawn) assert.ok(shown.has(id), `${id} is lost on ${n}; ${order}`);
-          const other = mine[1 - n].get(id);
-          if (save.at > drawn && !(other?.at > save.at)) assert.equal(shown.get(id), save.title, `an older text on ${n}; ${order}`);
+        for (const [id, when] of mine[n]) {
+          if (when <= drawn) continue;
+          assert.ok(shown.has(id), `${id} is lost on ${n}; ${order}`);
+          assert.ok(made.get(shown.get(id)) >= when, `an older text of ${id} on ${n}; ${order}`);
         }
-        const unsettled = new Set([...mine[0], ...mine[1]].filter(([, save]) => save.at > drawn).map(([id]) => id));
-        if (!log.some((l) => l.endsWith('loads'))) for (const id of shown.keys()) assert.ok(id === 'alpha' || unsettled.has(id), `${id} is back on ${n}; ${order}`);
+        for (const [id, title] of shown) assert.ok(made.get(title) > drawn, `${id} is back on ${n}; ${order}`);
       }
     }
   }

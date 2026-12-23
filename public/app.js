@@ -90,16 +90,20 @@ let withdrawOffer = () => {}; // while newer recipes are on offer: puts the save
 /**
  * Draw the answer to load number `mine`. Once something is on screen, a part that is the worker's empty stand-in, or a
  * stored copy older than the screen, keeps what is on screen, under the saved-copy line (never an empty bank, never
- * rolled back). So does an overtaken answer that is older than the screen, and then the line stays as it is: the later
- * load has set it. Before that, a recipes stand-in has already failed the load (strict). Saves go onto what is drawn,
- * also those of another tab.
+ * rolled back). So does an overtaken answer that is older than the screen, and then the list and the line that counts
+ * its saves stay as the later load has set them. Before that, a recipes stand-in has already failed the load (strict).
+ * Saves go onto what is drawn, also those of another tab.
  */
 function draw(mine, answer) {
   const overtaken = mine < drawnLoad;
-  const data = saves.onto(drawnLoad ? keepOnScreen(answer, state, liveAt, overtaken) : answer, liveAt);
+  const data = drawnLoad ? keepOnScreen(answer, state, liveAt, overtaken) : answer;
   drawnLoad = Math.max(drawnLoad, mine);
-  apply(data);
-  if (!overtaken || !data.kept?.recipes) showLine(data.savedAt);
+  if (overtaken && data.kept?.recipes) {
+    apply(data); // its queue can be newer
+    return;
+  }
+  apply(saves.onto(data, liveAt));
+  showLine(data.savedAt);
 }
 
 /**
