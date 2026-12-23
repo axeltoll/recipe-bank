@@ -187,8 +187,44 @@ test('a number that is not valid shows an error at the field, and the last good 
   }
   assert.deepEqual(heard, [], 'the error is at the field, not in the status line');
   assert.match(p.el.innerHTML, /\(feeds 4, your number\)/);
-  shop.update({});
-  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'the error goes with the next redraw');
+  // Another tab changes something: the reader is still reading the error, so it stays, but it is not said again.
+  storage.setItem(ui.ESTIMATES_KEY, '{"nuggets":4,"soup":3}');
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: ui.ESTIMATES_KEY }));
+  assert.match(p.el.innerHTML, /\(feeds 3, your number\)/, 'the list was drawn again');
+  assert.match(p.el.innerHTML, /<input id="rbf-serves-nuggets"[^>]*value="4 people"[^>]*aria-invalid="true"/);
+  assert.match(p.el.innerHTML, /<p class="rbf-serves-error" id="rbf-serves-nuggets-error">Type a number/, 'no second alert');
+  p.type('nuggets', '5');
+  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'the error goes when the number is saved');
+  p.type('nuggets', 'lots');
+  shop.update({ plan: plan('pasta') });
+  shop.update({ plan: plan('nuggets') });
+  assert.doesNotMatch(p.el.innerHTML, /rbf-serves-error|aria-invalid/, 'or when its recipe leaves the plan');
+  shop.destroy();
+});
+
+test('the error at the field goes with a switch to the creator\'s amounts, a number set from outside, and a recipe that says what it serves', () => {
+  const storage = memory();
+  const p = page();
+  const shop = ui.mount(p.el, options(storage));
+  const error = /rbf-serves-error|aria-invalid|value="lots"/;
+  p.type('nuggets', 'lots');
+  assert.match(p.el.innerHTML, error);
+  shop.update({ household: false });
+  shop.update({ household: true });
+  assert.doesNotMatch(p.el.innerHTML, error, 'the creator\'s amounts and back');
+
+  p.type('nuggets', 'lots');
+  shop.setServesEstimate('soup', 3);
+  assert.match(p.el.innerHTML, error, 'another recipe\'s number leaves it');
+  shop.setServesEstimate('nuggets', 4);
+  assert.doesNotMatch(p.el.innerHTML, error, 'its own number');
+  assert.match(p.el.innerHTML, /\(feeds 4, your number\)/);
+
+  p.type('nuggets', 'lots');
+  shop.update({ recipes: recipes.map((r) => (r === nuggets ? { ...r, serves: '4' } : r)) });
+  assert.doesNotMatch(p.el.innerHTML, error, 'the recipe says it now');
+  shop.update({ recipes });
+  assert.doesNotMatch(p.el.innerHTML, error, 'and it does not come back');
   shop.destroy();
 });
 
@@ -380,8 +416,8 @@ test('every amount scaled with your number says so; the note says what really ha
   // One item's markup: the chunk between two item starts that holds its checkbox.
   const itemHtml = (key) => html.split('<li class="rbf-item').find((chunk) => chunk.includes(`data-key="${key}"`)) ?? '';
   const chicken = itemHtml('chicken');
-  assert.match(chicken, /<span class="rbf-amt rbf-buy">340 g<\/span>\s*<span class="rbf-yours">uses your number<\/span>/, 'a quiet mark on the item');
-  assert.match(chicken, />680g → 340g<\/span>\s*<span class="rbf-yours">\(your number\)<\/span>/, 'and on the source line');
+  assert.match(chicken, /<span class="rbf-amt rbf-buy"><span aria-hidden="true">340 g<\/span><span class="rbf-said">340 grams<\/span><\/span>\s*<span class="rbf-basis">spoken<\/span>\s*<span class="rbf-yours">uses your number<\/span>/, 'a quiet mark on the item');
+  assert.match(chicken, />680g → 340g<\/span><span class="rbf-said">680 grams → 340 grams<\/span><\/span>\s*<span class="rbf-yours">\(your number\)<\/span>/, 'and on the source line');
   assert.doesNotMatch(chicken, /rbf-check/, 'it is not a check');
   const pastaItem = itemHtml('pasta');
   assert.doesNotMatch(pastaItem, /your number/, 'the creator\'s own serving count: no mark');

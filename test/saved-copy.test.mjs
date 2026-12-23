@@ -156,7 +156,7 @@ test('every load reads the stamp: first load, reload and the late answer decide 
   assert.match(app, /\.\.\.answerMarks\(r\.headers, q\.headers\)/, 'fetchData reads the marks of both answers');
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.equal([...load.matchAll(/showLine\(/g)].length, 2, 'the plain path and a fast first answer both follow the stamp');
-  assert.match(load, /lateAction\(fresh, value\)/);
+  assert.match(load, /lateAction\(fresh, value, state\.queue\)/);
   assert.match(app, /showSavedCopy\(savedAt[^:]*\) : hideSavedCopy\(\)/);
   const reload = app.slice(app.indexOf('async function reload()'), app.indexOf('// ---------- the API'));
   assert.doesNotMatch(reload, /hideSavedCopy/, 'reload no longer hides the line itself');
@@ -251,6 +251,11 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   assert.ok(!('queue' in kept), 'the queue on screen is left alone');
   assert.equal(savedLine(kept.savedAt), 'Saved copy.');
 
+  // The queue came from the store, the recipes on screen are of unknown time: the queue's time is not theirs.
+  const stamped = '2026-12-09T10:00:00.000Z';
+  const other = keep({ ...none, savedAt: stamped, standIn: { recipes: true, queue: false }, stamps: { recipes: null, queue: stamped } }, shown, { recipes: null, queue: null });
+  assert.equal(savedLine(other.savedAt), 'Saved copy.', 'no date that belongs to the queue');
+
   const queueOnly = { ...live, fallback: true, standIn: { recipes: false, queue: true } };
   const mixed = keep(queueOnly, shown);
   assert.deepEqual(mixed.recipes, live.recipes, 'a live recipes answer is drawn: a save just made shows');
@@ -259,7 +264,7 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   assert.equal(mixed.savedAt, null, 'live recipes are not labelled a saved copy');
 
   const T = '2026-12-09T10:00:00.000Z';
-  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true } }, shown).savedAt, T, 'a known stamp is kept');
+  assert.equal(keep({ ...none, savedAt: T, standIn: { recipes: false, queue: true }, stamps: { recipes: T, queue: null } }, shown).savedAt, T, 'the stamp of recipes that are drawn is kept');
 
   const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
@@ -267,7 +272,7 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
   assert.match(load, /const data = booted \? keepOnScreen\(fresh, state, liveAt\) : fresh;\s*apply\(data\);\s*showLine\(data\.savedAt\);/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
-  assert.match(apply, /if \('queue' in data\) state\.queue = data\.queue;/);
+  assert.match(apply, /if \('queue' in data\) readQueue\(data\.queue, liveAt\.queue\);/);
 });
 
 // ---------- review, 14 Dec (RR-3) ----------
@@ -315,4 +320,102 @@ test('a reload answered by a stored copy older than the screen keeps the screen;
   assert.match(fetchData, /stamps: \{ recipes: r\.headers\.get\(STAMP\), queue: q\.headers\.get\(STAMP\) \}/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /liveAt = nextLiveAt\(data, liveAt\);/, 'every answer drawn updates the times');
+});
+
+// ---------- review, 23 Dec ----------
+
+// The late answer was asked for before the saved copy was drawn, so before anything the reader did since. What the
+// reader did to the queue meanwhile is on the screen and not in the answer: that is not news, and Show may not undo it.
+const V = { id: 'v', title: 'Just added' };
+const Q = { id: 'q', title: 'Was there' };
+const drawn = { recipes: [{ id: 'x' }], invalid: [], queue: [Q] };
+const answer = (o = {}) => ({ recipes: [{ id: 'x' }], invalid: [], queue: [Q], savedAt: null, fallback: false, ...o });
+
+test('a video added while the first answer is under way: the answer without it is not offered', () => {
+  assert.equal(lateAction(answer(), drawn, [Q, V]), 'hide', 'only the added video differs');
+  assert.equal(lateAction(answer({ queue: [Q, V] }), drawn, [Q, V]), 'hide', 'the server read the queue after the add');
+  assert.equal(lateAction(answer({ recipes: [{ id: 'x' }, { id: 'y' }] }), drawn, [Q, V]), 'offer', 'new recipes are still news');
+  assert.equal(lateAction(answer({ queue: [Q, { id: 'other' }] }), drawn, [Q, V]), 'offer', 'so is a video added elsewhere');
+});
+
+test('a video removed while the first answer is under way: the answer that still has it is not offered', () => {
+  assert.equal(lateAction(answer(), drawn, []), 'hide');
+  assert.equal(lateAction(answer({ queue: [] }), drawn, []), 'hide', 'the server read the queue after the removal');
+  assert.equal(lateAction(answer({ queue: [] }), drawn, [Q]), 'offer', 'removed elsewhere: news');
+});
+
+test('a video added while newer recipes are on offer: Show draws them with the video', () => {
+  assert.equal(typeof savedCopy.withAdded, 'function');
+  const fresh = answer({ recipes: [{ id: 'x' }, { id: 'y' }], queue: [Q, { id: 'other' }] });
+  const shown = savedCopy.withAdded(fresh, drawn.queue, [Q, V]);
+  assert.deepEqual(shown.queue.map((q) => q.id), ['q', 'other', 'v']);
+  assert.deepEqual(shown.recipes, fresh.recipes);
+  assert.deepEqual(fresh.queue.map((q) => q.id), ['q', 'other'], 'the answer itself is not changed');
+  assert.deepEqual(savedCopy.withAdded(answer({ queue: [Q, V] }), drawn.queue, [Q, V]).queue, [Q, V], 'never twice');
+  assert.deepEqual(savedCopy.withAdded(answer({ queue: [] }), drawn.queue, [Q]).queue, [], 'analyzed elsewhere: it goes');
+  // A removed entry stays in the list: the page hides it (state.queue) and Undo can still bring it back.
+  assert.deepEqual(savedCopy.withAdded(answer(), drawn.queue, []).queue, [Q]);
+});
+
+test('Show draws the answer with what was added, and a reload takes the offer back before it asks', async () => {
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /offerNewer\(\(\) => \{[^}]*apply\(withAdded\(fresh, value\.queue, state\.queue\)\);/);
+  assert.doesNotMatch(load, /apply\(fresh\)/, 'never the bare answer');
+  // A recipe saved in the editor, or an imported pack, ends in reload(). While it runs, or when it fails, the offered
+  // answer is older than that save.
+  const back = load.indexOf('withdrawOffer();');
+  assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
+  assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at, saves\.since\(liveAt\.recipes\)\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
+});
+
+// Recipes read live, and a stored queue older than the screen, which is kept: the stamp belongs to the queue answer that
+// is not drawn, so the line may not call the live recipes a copy from that time.
+test('live recipes beside a kept queue are not labelled with the time of the queue that was not drawn', () => {
+  const at = (h) => `2026-12-14T${h}:00:00.000Z`;
+  const shown = { recipes: [{ id: 'x' }], invalid: [], queue: [Q] };
+  const fresh = { recipes: [{ id: 'y' }], invalid: [], queue: [], savedAt: at('09'), fallback: false,
+    standIn: { recipes: false, queue: false }, stamps: { recipes: null, queue: at('09') } };
+  const mixed = savedCopy.keepOnScreen(fresh, shown, { recipes: Date.parse(at('10')), queue: Date.parse(at('10')) });
+  assert.deepEqual(mixed.recipes, fresh.recipes);
+  assert.ok(!('queue' in mixed), 'the queue on screen stays');
+  assert.equal(mixed.savedAt, null, 'no line');
+  const drawn = savedCopy.keepOnScreen(fresh, shown, { recipes: null, queue: Date.parse(at('08')) });
+  assert.equal(drawn.savedAt, at('09'), 'a stored queue that is drawn still makes it a saved copy');
+});
+
+// ---------- review of the offline changes, 23 Dec ----------
+
+// Every answer speaks for the moment it was asked for. The page remembers what was added on it, and when, so an answer
+// from before that, live or stored, cannot take the video off the screen; one from after it settles the matter.
+test('a video added on this page stays through every answer that is older than the add', () => {
+  const { keepAdded } = savedCopy;
+  assert.equal(typeof keepAdded, 'function');
+  const at = Date.parse('2026-12-23T10:00:05.000Z');
+  const added = () => new Map([[V.id, { entry: V, at }]]);
+  const ids = (list) => list.map((q) => q.id);
+
+  let mine = added();
+  assert.deepEqual(ids(keepAdded([Q], mine, at - 4950)), ['q', 'v'], 'a stored copy or a live answer from before the add');
+  assert.deepEqual(ids(keepAdded([Q], mine, null)), ['q', 'v'], 'a copy of unknown time');
+  assert.deepEqual(ids(keepAdded([Q], mine, at)), ['q', 'v'], 'asked for in the same millisecond: it can be from before the add');
+  assert.deepEqual(ids(keepAdded([Q, V], mine, at - 1)), ['q', 'v'], 'never twice');
+  assert.equal(mine.size, 1, 'still remembered');
+  assert.deepEqual(ids(keepAdded([Q], mine, at + 1000)), ['q'], 'asked for later and not there: analyzed or removed elsewhere');
+  assert.equal(mine.size, 0, 'and forgotten, so an older answer does not bring it back');
+  assert.deepEqual(ids(keepAdded([Q], mine, at - 1)), ['q']);
+  const theirs = [Q];
+  keepAdded(theirs, added(), null);
+  assert.deepEqual(theirs, [Q], 'the answer itself is not changed');
+});
+
+test('every answer drawn goes past the videos added here, and an answer that changes nothing still sets the times', async () => {
+  const app = await readFile(join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /state\.queue = /, 'the queue is only replaced through readQueue()');
+  const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
+  assert.ok(apply.indexOf('liveAt = nextLiveAt(data, liveAt)') < apply.indexOf('readQueue('), 'with the time of this answer, not of the one before');
+  const load = app.slice(app.indexOf('async function load('), app.indexOf('// ---------- router'));
+  assert.match(load, /if \(action === 'hide'\) \{\s*liveAt = nextLiveAt\(fresh, liveAt\);[^}]*hideSavedCopy\(\);\s*\}/);
+  const readSaved = app.slice(app.indexOf('async function readSaved('), app.indexOf('/** The line follows the answer'));
+  assert.match(readSaved, /stamps: \{ recipes: r\.headers\.get\(STAMP\), queue: q\.headers\.get\(STAMP\) \}/, 'the first copy drawn has a time too');
 });

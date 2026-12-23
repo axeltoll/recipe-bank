@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
-import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
+import { parseVideoUrl, videoKey, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
 import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES, MAX_RECIPE_BYTES } from './lib/pack.mjs';
@@ -132,8 +132,8 @@ export function schemaProblems(recipe) {
 }
 
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
-// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
-// file system without hard links it claims the name with an exclusive create first. `write` is for tests.
+// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. Where
+// the file system refuses the link it claims the name with an exclusive create first. `write` is for tests.
 export async function createFileOnce(file, text, { write = writeFile, linkFile = link } = {}) {
   const tmp = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
@@ -141,8 +141,10 @@ export async function createFileOnce(file, text, { write = writeFile, linkFile =
     try {
       await linkFile(tmp, file);
     } catch (e) {
-      if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP'].includes(e.code)) throw e;
-      // No hard links on this file system. An exclusive create of an empty file claims the name atomically (it
+      // The name is taken, the folder is gone or the disk is full: a real failure. Any other code is a file system
+      // without hard links (EPERM, ENOTSUP, EISDIR, EACCES, …: it differs per system), and the way round is as safe.
+      if (['EEXIST', 'ENOENT', 'ENOSPC'].includes(e.code)) throw e;
+      // An exclusive create of an empty file claims the name atomically (it
       // fails with EEXIST for every other writer, in this process or not), then the finished temp file is moved
       // over that claim: no other recipe is ever replaced, and a reader sees the empty claim or the whole file,
       // never part of it. A crash between the two steps leaves an empty file, which the validator and the
@@ -358,7 +360,7 @@ export function createHandler({
     const body = await readBody(req);
     const parsed = parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true });
     const video = await resolveVideo(parsed);
-    if (!video) return json(res, 400, { error: BAD_LINK });
+    if (!video) return json(res, 400, { error: isInstagramShare(body?.url) ? INSTAGRAM_SHARE : BAD_LINK });
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     const meta = (lookup ? await lookup(video) : null) ?? {};
     return withLock(async () => {

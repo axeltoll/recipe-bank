@@ -164,7 +164,7 @@ test('the dashboard: every answer and the first load\'s copy get the saves, and 
   assert.match(fetchData, /return saves\.onto\(\{/);
   const readSaved = app.slice(app.indexOf('async function readSaved('), app.indexOf('/** The line follows'));
   assert.match(readSaved, /value: saves\.onto\(\{/);
-  assert.match(readSaved, /stamps: \{ recipes: at,/);
+  assert.match(readSaved, /stamps: \{ recipes: r\.headers\.get\(STAMP\),/);
   const confirmSaved = app.slice(app.indexOf('function confirmSaved('), app.indexOf('// ---------- router'));
   assert.match(confirmSaved, /saves\.confirm\(recipe\);/);
   const editor = await readFile(join(ROOT, 'public', 'features', 'editor-feature.js'), 'utf8');

@@ -13,8 +13,8 @@ const dom = installBrowser([
   'add-detect', 'add-error', 'add-cancel', 'add-submit', 'add-intro',
 ]);
 const { setupAdd } = await import('../public/ui/add.js');
-const { addingText, parseVideoUrl } = await import('../lib/video.mjs');
-const { state } = await import('../public/ui/core.js');
+const { addingText, parseVideoUrl, INSTAGRAM_SHARE } = await import('../lib/video.mjs');
+const { state, addQueued, readQueue } = await import('../public/ui/core.js');
 
 const hooks = {
   renders: 0,
@@ -52,7 +52,7 @@ function holdFetch() {
 function reset() {
   if (dialog.open) dialog.close();
   state.recipes = [];
-  state.queue = [];
+  readQueue([], Infinity); // empty, and settled: the page also forgets what earlier tests added
   state.invalid = [];
   location.hash = '#/r/kept';
   error.textContent = '';
@@ -347,4 +347,61 @@ test('the words of a cancelled add never reach the next one', async (t) => {
 test('the button has room for its longest words from the start', async () => {
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.dialog-actions \[type='submit'\] \{ min-width: 13rem; \}/);
+});
+
+test('adding a video leaves the list the queue was read from alone: the late answer is compared with it', () => {
+  reset();
+  const read = [{ id: 'q-old', status: 'queued' }];
+  state.queue = read;
+  addQueued({ id: 'q-new', status: 'queued' });
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-new']);
+  assert.deepEqual(read.map((q) => q.id), ['q-old']);
+});
+
+test('a video added here stays when an older answer is drawn, once, and goes when a newer one lacks it', () => {
+  reset();
+  const at = Date.now();
+  const read = [{ id: 'q-old', status: 'queued' }];
+  readQueue(read, at - 5000);
+  addQueued({ id: 'q-mine', status: 'queued' }, at);
+  addQueued({ id: 'q-mine', status: 'queued' }, at);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-mine'], 'an entry that is there already is not added twice');
+  readQueue(read, at - 4950);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old', 'q-mine']);
+  readQueue(read, at + 1);
+  assert.deepEqual(state.queue.map((q) => q.id), ['q-old']);
+});
+
+test('an Instagram share link gets the words that help with it, with and without the web page box', async () => {
+  for (const web of [false, true]) {
+    reset();
+    url.value = 'https://www.instagram.com/share/reel/BA12345678/';
+    dom.get('add-web').checked = web;
+    click('open-add');
+    submitForm();
+    pending.resolve({ ok: false, status: 400, json: async () => ({ error: INSTAGRAM_SHARE }) });
+    await flush();
+    assert.equal(error.textContent, INSTAGRAM_SHARE, `web page box: ${web}`);
+  }
+});
+
+test('with the web page box ticked, a refused link is not answered with "tick the box"', async () => {
+  const refuse = async (link) => {
+    reset();
+    url.value = link;
+    dom.get('add-web').checked = true;
+    click('open-add');
+    submitForm();
+    pending.resolve({ ok: false, status: 400, json: async () => ({ error: 'For another HTTPS page, set allowWeb: true.' }) });
+    await flush();
+    return error.textContent;
+  };
+  assert.equal(await refuse('http://example.com/curry'), 'A web page link has to start with https://. Check the link and try again.');
+  assert.equal(await refuse('  HTTP://example.com/curry'), 'A web page link has to start with https://. Check the link and try again.');
+  // Starts with https:// already, or is no link at all: say what works.
+  for (const link of ['https://localhost/curry', 'curry']) {
+    const said = await refuse(link);
+    assert.match(said, /^Not a supported link\. Paste a video link from YouTube, .+ or X, or the full https:\/\/ address of a public web page\.$/, link);
+  }
+  dom.get('add-web').checked = false;
 });

@@ -115,3 +115,25 @@ test('a very long run of digits (a hostile pack) does not hang the page, and the
   assert.deepEqual(found, [{ seconds: 600, label: '10 min' }]);
   assert.ok(performance.now() - start < 1000, 'linear, not quadratic');
 });
+
+test('a bare number right after hours is minutes', () => {
+  const ninety = [{ seconds: 5400, label: '1 h 30 min' }];
+  for (const text of [
+    'Bake for 1 hr 30', 'Bake 1 hour 30.', 'Roast 1 hr 30 at 160 °C', 'Simmer 1 hour 30, stirring now and then',
+    'Cook (1 hr 30) and rest', 'Slow cook 1 hour 30 until tender', 'Bake 1 hr 30 minutes',
+  ]) assert.deepEqual(durations(text), ninety, text);
+  assert.deepEqual(durations('Roast 2 hrs 5 or so'), [{ seconds: 7500, label: '2 h 5 min' }]);
+  assert.deepEqual(durations('Bake 1 hr 30, then rest 10 minutes'), [...ninety, { seconds: 600, label: '10 min' }]);
+});
+
+test('a number after hours that counts or measures something else is not minutes', () => {
+  const hour = [{ seconds: 3600, label: '1 h' }];
+  for (const text of [
+    'Bake 1 hour, 30 meatballs at a time', 'Bake 1 hour 30 meatballs', 'Bake 1 hr 350F', 'Bake 1 hr 30°', 'Bake 1 hr 30 °C',
+    'Bake 1 hr 50C', 'Bake 1 hr 30 F', 'Bake 1 hr 30% power', 'Bake 1 hr 30g', 'Bake 1 hr 60', 'Bake 1 hr 0', 'Bake 1 hr 30-40 pieces',
+    'Bake 1 hr 2.5 cm apart', 'Bake 1 hr 1/2 covered', 'Bake 1 hour. 30 at a time', 'Fry 1 hour 30 at a time',
+  ]) assert.deepEqual(durations(text), hour, text);
+  assert.deepEqual(durations('Rest 1 hour 30 seconds'), [{ seconds: 3630, label: '1 h 30 sec' }]);
+  assert.deepEqual(durations('Bake 1.5 hours 30 at a time'), [{ seconds: 5400, label: '1.5 h' }], 'only whole hours take minutes');
+  assert.deepEqual(durations('Bake 1–2 hours 30 at a time'), [{ seconds: 3600, label: '1–2 h' }], 'nor does a range');
+});

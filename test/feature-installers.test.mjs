@@ -338,6 +338,52 @@ test('scaling: with a saved household, the household button is offered for servi
   }
 });
 
+// The number typed under the shopping list ("feeds 7") also drives the recipe page.
+test('scaling: a recipe without a serving count uses the number typed for it, marked as the reader\'s own', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const household = JSON.stringify({ people: { adult: 2 } });
+  const view = (serves, numbers, saved = household) => {
+    const getItem = (k) => {
+      if (k === 'recipe-bank:household') return saved;
+      if (k !== 'rb:serves-estimates') return null;
+      if (numbers instanceof Error) throw numbers;
+      return numbers;
+    };
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem } });
+    const inner = fakeElement();
+    const button = fakeElement();
+    const slot = fakeElement({
+      querySelector: (sel) => (sel === '[data-scale]' ? inner : sel === '[data-scale-household]' && /data-scale-household/.test(slot.innerHTML) ? button : null),
+    });
+    const recipe = { ...alpha, serves };
+    const rb = fakeRb({ recipes: [recipe], mount: (name) => (name === 'recipe-scaling' ? slot : null) });
+    installScale(rb);
+    rb.emit('view', { name: 'recipe', recipe, root: { querySelectorAll: () => [] } });
+    button.listeners.click?.();
+    return { html: slot.innerHTML, control: inner.innerHTML };
+  };
+  try {
+    for (const serves of ['7 burritos', null]) {
+      const { html, control } = view(serves, JSON.stringify({ alpha: 8 }));
+      assert.match(html, /data-scale-household/);
+      assert.match(html, /This recipe feeds 8 \(your number\)\./);
+      assert.ok(control.includes(`Scaled ${esc(formatFactor(2 / 8))}`), `${serves}: 2 of 8 portions`);
+    }
+    const stated = view('4', JSON.stringify({ alpha: 8 }));
+    assert.doesNotMatch(stated.html, /your number|#\/plan/, 'the creator\'s number wins');
+    assert.ok(stated.control.includes(`Scaled ${esc(formatFactor(2 / 4))}`));
+    for (const numbers of [null, '{}', 'not json', '[1]', '{"alpha":"lots"}', new Error('blocked')]) {
+      const { html } = view(null, numbers);
+      assert.doesNotMatch(html, /data-scale-household|your number/, 'no number: no button');
+      assert.match(html, /<a href="#\/plan">Plan page<\/a>/, 'but a pointer to where it is typed');
+    }
+    assert.doesNotMatch(view(null, JSON.stringify({ alpha: 8 }), null).html, /scale-household/, 'no household: as before');
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete globalThis.localStorage;
+  }
+});
+
 test('household target: servings per meal from the saved profile, null without one', () => {
   const storage = (value) => () => ({ getItem: (k) => (k === 'recipe-bank:household' ? JSON.stringify(value) : null) });
   const t = householdTarget(storage({ people: { adult: 2, child6to10: 1 } }));

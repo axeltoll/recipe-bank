@@ -1,4 +1,4 @@
-// Accessibility audit of the feature modules (14 Dec): what a screen reader hears after Save, and where keyboard
+// Accessibility of the feature modules: what a screen reader hears after Save, and where keyboard
 // focus is after Import. Read from the modules through small stand-ins for the DOM; no browser runs here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,7 @@ import { mount as mountHousehold } from '../public/features/household.mjs';
 import { mount as mountBudget } from '../public/features/budget.mjs';
 import { mount as mountWeek, UNSAVED_NOTICE } from '../public/features/week-plan.mjs';
 import { mount as mountPacks } from '../public/features/packs.mjs';
+import { DAMAGED_NOTICE } from '../public/features/shared.mjs';
 import { makeRecipe } from './helpers/bank.mjs';
 
 // What the modules reach for on the page: events, and a place for a stylesheet link.
@@ -92,7 +93,7 @@ test('household: a Save this browser does not keep says so', async () => {
   const part = mountHousehold(el, { storage: blocked });
   submit(el, 'household', profileFields());
   await tick(80);
-  assert.deepEqual(el.line?.said, ['Storage unavailable or unreadable. Changes work for this visit only.']);
+  assert.deepEqual(el.line?.said, ['Storage unavailable or unreadable. Changes last until you leave this page.']);
   part.destroy();
 });
 
@@ -106,6 +107,56 @@ test('budget: Save budget and Add shop are said, not only drawn', async () => {
   await tick(80);
   assert.deepEqual(el.line?.said, ['Saved on this device.'], 'Add shop');
   part.destroy();
+});
+
+test('household and budget: with a damaged record the notice is also said after Save, not only drawn', async () => {
+  const damaged = { getItem: () => '{"cut off', setItem() { assert.fail('damaged text is never written over'); } };
+  const home = mountPoint();
+  const household = mountHousehold(home, { storage: damaged });
+  submit(home, 'household', profileFields());
+  const el = mountPoint();
+  const budget = mountBudget(el, { storage: damaged, today: '2026-11-11', household: defaultProfile() });
+  submit(el, 'shop', { date: '2026-11-10', total: '120', currency: 'SEK' });
+  await tick(80);
+  assert.deepEqual(home.line?.said, [DAMAGED_NOTICE]);
+  assert.deepEqual(el.line?.said, [DAMAGED_NOTICE]);
+  household.destroy();
+  budget.destroy();
+});
+
+const removeShop = (el, index) => {
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: (sel) => (sel === '[data-rb-remove]' ? { dataset: { rbRemove: String(index) } } : null) } });
+  el.dispatchEvent(click);
+};
+
+test('budget: Remove and Import are said when no Undo toast says them, or when storage did not keep them', async () => {
+  const csv = 'date,total,currency,meals,note\n2026-11-10,12,SEK,,\n';
+  const el = mountPoint();
+  const plain = mountBudget(el, { storage: memoryStorage(), today: '2026-11-11', household: defaultProfile() });
+  submit(el, 'shops-csv', { csv });
+  await tick(80);
+  assert.deepEqual(el.line?.said, ['Saved on this device.'], 'Import without a toast');
+  removeShop(el, 0);
+  await tick(80);
+  assert.deepEqual(el.line?.said, ['Saved on this device.'], 'Remove without a toast');
+  plain.destroy();
+
+  const full = { getItem: () => null, setItem() { throw new Error('quota'); } };
+  const toasted = mountBudget(el, { storage: full, today: '2026-11-11', household: defaultProfile(), undoToast() {} });
+  submit(el, 'shops-csv', { csv });
+  removeShop(el, 0);
+  await tick(80);
+  assert.deepEqual(el.line?.said, ['Storage unavailable or unreadable. Changes last until you leave this page.']);
+  toasted.destroy();
+
+  const kept = mountBudget(el, { storage: memoryStorage(), today: '2026-11-11', household: defaultProfile(), undoToast() {} });
+  submit(el, 'shops-csv', { csv });
+  await tick(80);
+  assert.deepEqual(el.line?.said, [], 'the toast says it');
+  submit(el, 'shops-csv', { csv: 'date,total,currency,meals,note\n' });
+  assert.equal(el.line.textContent, 'No shops in that CSV.');
+  kept.destroy();
 });
 
 test('week plan: a change this browser does not keep is said, not only drawn', async () => {

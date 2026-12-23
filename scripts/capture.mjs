@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
-import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
+import { parseVideoUrl, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from '../lib/video.mjs';
 import { detectTools, runCommand } from './local-tools.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -387,7 +387,7 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
   }
   const video = parseVideoUrl(urls[0]);
   if (!video || !/^https?:\/\//i.test(urls[0])) {
-    error(`Use a supported ${SOURCES} video URL.`);
+    error(isInstagramShare(urls[0]) ? INSTAGRAM_SHARE : `Use a supported ${SOURCES} video URL.`);
     return 1;
   }
   try {
@@ -403,21 +403,27 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
       for (const repo of gitRoots(folder)) assertPrivateCaptureDir(folder, [repo], { message: insideGitRepository(repo) });
       return path.resolve(folder);
     };
-    const preferred = resolveCaptureDir(video, { env });
-    let captureDir;
-    let moved = null;
-    try {
-      captureDir = guard(preferred);
-    } catch (err) {
-      // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
-      // data folder's sibling. A folder set in RECIPE_BANK_CAPTURE_DIR is never replaced.
-      if (env.RECIPE_BANK_CAPTURE_DIR || !data) throw err;
-      moved = `${data}-captures`;
-      captureDir = guard(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: moved } }));
-    }
-    if (moved) {
-      log(`The default capture folder ${path.dirname(preferred)} lies inside the data folder or a Git repository, `
-        + `so ${moved} is used. Set RECIPE_BANK_CAPTURE_DIR to choose another.`);
+    const insideData = (folder) => {
+      try {
+        assertPrivateCaptureDir(folder, [data]);
+        return false;
+      } catch (err) {
+        if (err.message === INSIDE_REPOSITORY) return true;
+        throw err; // a folder that cannot be read is said as that, not as "inside the data folder"
+      }
+    };
+    let captureDir = resolveCaptureDir(video, { env });
+    // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
+    // data folder's sibling. Only then: a default refused for a Git repository stays refused, and a folder set in
+    // RECIPE_BANK_CAPTURE_DIR is never replaced.
+    if (data && !env.RECIPE_BANK_CAPTURE_DIR && insideData(captureDir)) {
+      const beside = `${data}-captures`;
+      const refused = path.dirname(captureDir);
+      captureDir = guard(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: beside } }));
+      log(`The default capture folder ${refused} lies inside the data folder, `
+        + `so ${beside} is used. Set RECIPE_BANK_CAPTURE_DIR to choose another.`);
+    } else {
+      captureDir = guard(captureDir);
     }
     const modelPath = env.RECIPE_BANK_STT_MODEL;
     if (modelPath && (!path.isAbsolute(modelPath) || !existsSync(modelPath))) throw new Error('RECIPE_BANK_STT_MODEL must point to an existing absolute local model path.');

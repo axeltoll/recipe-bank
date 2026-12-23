@@ -209,6 +209,25 @@ test('Save shows the saved number in its field and moves focus to Save; an Add e
   shop.destroy();
 });
 
+test('Forget and its Undo show what is stored, also when a tap leaves the focus in the field (Safari)', () => {
+  const storage = memory();
+  storage.setItem(ui.ESTIMATES_KEY, '{"nuggets":4}');
+  const p = page();
+  const offers = [];
+  const shop = ui.mount(p.el, { recipes, plan: plan('nuggets', 'soup'), storage, css: false, household: true, profile: adults, undoToast: (label, { undo }) => offers.push(undo) });
+  p.typeInto('serves-nuggets', '9'); // typed, not saved; the tap on Forget does not take the focus away
+  const click = new Event('click');
+  Object.defineProperty(click, 'target', { value: { closest: (sel) => (sel === '[data-serves-forget]' ? { dataset: { servesForget: 'nuggets' } } : null) } });
+  p.el.dispatchEvent(click);
+  assert.deepEqual(JSON.parse(storage.getItem(ui.ESTIMATES_KEY)), {});
+  assert.equal(p.field('serves-nuggets').value, '', 'the forgotten field is empty');
+  assert.equal(p.doc.activeElement?.dataset?.servesSave, 'nuggets');
+  p.typeInto('serves-nuggets', '9');
+  offers.at(-1)();
+  assert.equal(p.field('serves-nuggets').value, '4', 'Undo shows the number that is back');
+  shop.destroy();
+});
+
 test('the fields carry the stable data-keep attribute the helper looks for', () => {
   const p = page();
   const shop = mountList(p, memory());

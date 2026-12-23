@@ -4,9 +4,11 @@ import {
   TIMERS_KEY, readTimers, serializeTimers, changeTimers, claimEnd, mergeTimers, lateTimers, lateMessage,
   orderTimers, pruneTimers, nextPrune, refusalMessage,
 } from '/lib/timers.mjs';
+import { spokenUnits } from '/lib/units.mjs';
 import { waiting, stepNames } from '/lib/catalog.mjs';
 import { createHub, MOUNTS } from '/lib/hub.mjs';
 import { BREAKPOINTS, parseRoute } from '/lib/nav.mjs';
+import { keepAdded } from '/lib/saved-copy.mjs';
 import { PLATFORMS, videoKey } from '/lib/video.mjs';
 import { undoToast } from './press.js';
 
@@ -30,14 +32,15 @@ export const PLATFORM_LIST = (() => {
 // The queue as it was last read, and the entries the reader removed. A removed entry stays hidden whatever re-reads
 // the queue: its DELETE is only sent when the Undo time is over, and an offline copy can be older than that.
 let queue = [];
+const added = new Map(); // id → { entry, at }: queued on this page, kept until an answer asked for later is read (keepAdded)
 const removed = new Map(); // id → { video, sent, send, endUndo }: `sent` is the DELETE as a promise, null while Undo is open
 
 export const state = {
   recipes: [],
   invalid: [],
-  /** The entries to show. Assign a list that was read from the server; add one entry with addQueued(). */
+  /** The entries to show. A list that was read goes in through readQueue(); add one entry with addQueued(). */
   get queue() { return queue.filter((q) => !removed.has(q.id)); },
-  set queue(list) { queue = list ?? []; },
+  set queue(list) { queue = [...(list ?? [])]; }, // a copy: addQueued() must not change the list that was read
   q: '',
   keys: new Set(),
   mode: 'all', // 'all' = recipe must contain every selected ingredient; 'any' = at least one
@@ -140,8 +143,14 @@ export function renderStats() {
 }
 
 /** Add the entry the server just queued. */
-export function addQueued(entry) {
-  queue.push(entry);
+export function addQueued(entry, at = Date.now()) {
+  if (!queue.some((q) => q.id === entry.id)) queue.push(entry);
+  added.set(entry.id, { entry, at });
+}
+
+/** Show a queue that was read, live or from the saved copy. `at`: the time it speaks for (ms), null when unknown. */
+export function readQueue(list, at) {
+  state.queue = keepAdded(list ?? [], added, at);
 }
 
 /**
@@ -224,12 +233,13 @@ let restored = false;
  */
 export function timerChips(scope, text, where = '') {
   return durations(text).map((d, i) =>
-    `<button type="button" class="timer" data-timer="${esc(`${scope}:${i}`)}" data-seconds="${d.seconds}" data-label="${esc(d.label)}" data-where="${esc(where)}" data-state="idle">${icon('timer')}<span class="sr-only" data-timer-say>Start a timer: </span><span data-timer-text>${esc(d.label)}</span></button>`).join('');
+    `<button type="button" class="timer" data-timer="${esc(`${scope}:${i}`)}" data-seconds="${d.seconds}" data-label="${esc(d.label)}" data-where="${esc(where)}" data-state="idle">${icon('timer')}<span class="sr-only" data-timer-say>Start a timer: ${esc(spokenUnits(d.label))}</span><span data-timer-text aria-hidden="true">${esc(d.label)}</span></button>`).join('');
 }
 
 /** Said once under the steps that have a timer, and in cook mode: the browser rings nothing for a page that is not open. */
 export const TIMER_NOTE = 'A timer rings only while this page is open on the screen.';
 
+/** What a screen reader hears before the time. The drawn text is hidden from it, so "10 min" is said once, as "10 minutes". */
 const TIMER_SAY = { idle: 'Start a timer: ', running: 'Stop the timer. Time left: ', done: 'Timer finished. Clear it: ' };
 
 /** True while a timer counts down. */
@@ -260,7 +270,12 @@ function savedTimers() {
   try {
     const raw = localStorage.getItem(TIMERS_KEY);
     if (raw == null) return [];
-    try { return JSON.parse(raw); } catch { return []; }
+    try {
+      const list = JSON.parse(raw);
+      return Array.isArray(list) ? list : []; // "null" is damaged text, not blocked storage
+    } catch {
+      return [];
+    }
   } catch {
     return null;
   }
@@ -358,7 +373,7 @@ export function paintTimers(now = Date.now()) {
       const t = timers.get(k);
       // The header chip puts the time first and lets the place shorten (CSS), so the time is never the part that is cut.
       const place = tray.dataset.headTimers !== undefined ? '<span class="timer-place" data-timer-place></span>' : '';
-      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text></span>${place}</button>`;
+      return `<button type="button" class="timer" data-timer="${esc(k)}" data-seconds="0" data-label="${esc(t.label)}" data-where="${esc(t.where)}">${icon('timer')}<span class="sr-only" data-timer-say></span><span data-timer-text aria-hidden="true"></span>${place}</button>`;
     }).join('');
     // The focused timer was redrawn, or has just left the tray: back to it, or on to Next.
     if (focused != null) {
@@ -376,14 +391,16 @@ export function paintTimers(now = Date.now()) {
     const place = tray ? timerPlace(el.dataset.timer, el.dataset.where) : '';
     const time = state === 'idle' ? el.dataset.label : state === 'running' ? mmss(left) : `${el.dataset.label} done`;
     el.dataset.state = state;
-    setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state]);
     if (tray?.dataset.headTimers !== undefined) {
       // Header: "34:56 · Pasta Bake · step 2", the place last and shortened by CSS; the text stays whole for a screen reader.
+      setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state] + spokenUnits(time));
       setText(el.querySelector('[data-timer-text]'), time);
       // The leading space keeps time and place apart for a screen reader; CSS drops it at the start of the span.
       setText(el.querySelector('[data-timer-place]'), place ? ` · ${place.replace(/(^|· )Step /, '$1step ')}` : '');
     } else {
-      setText(el.querySelector('[data-timer-text]'), (place ? `${place} · ` : '') + time);
+      const at = place ? `${place} · ` : '';
+      setText(el.querySelector('[data-timer-say]'), TIMER_SAY[state] + at + spokenUnits(time));
+      setText(el.querySelector('[data-timer-text]'), at + time);
     }
   }
 }
@@ -425,7 +442,7 @@ function timersDone(ended) {
   }).join(', ')}`;
   toast(message);
   // Cook mode is a modal dialog, which covers the toast: it has its own live line.
-  for (const live of $$('[data-timer-live]')) live.textContent = message;
+  for (const live of $$('[data-timer-live]')) live.textContent = spokenUnits(message);
   try { navigator.vibrate?.([200, 100, 200]); } catch { /* not supported */ }
   beep();
 }
@@ -482,7 +499,7 @@ export function restoreTimers() {
       return lateMessage(place, t.label, t.ends, now);
     }).join('. ');
     toast(message);
-    for (const live of $$('[data-timer-live]')) live.textContent = message;
+    for (const live of $$('[data-timer-live]')) live.textContent = spokenUnits(message);
   }
   tickTimers();
 }

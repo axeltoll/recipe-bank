@@ -13,12 +13,14 @@ lib/            pure ES modules, no DOM and no fs: shared by server, scripts, br
   recipe.mjs           the contract: validateRecipe, SCHEMA_VERSION
   migrate.mjs          contract migrations         json-schema.mjs   subset JSON Schema validator
   filter.mjs           every recipe filter          catalog.mjs       dashboard queries (delegates filtering)
-  words.mjs            search word forms: singular form, phrases that mean the same (used by filter.mjs)
+  words.mjs            search word forms: singular form, phrases that mean the same (filter, plan, purchase)
+  units.mjs            "2 tbsp" as a screen reader says it: "2 tablespoons"
   plan.mjs  scale.mjs  household.mjs  budget.mjs  draft.mjs  pack.mjs   feature logic
   purchase.mjs         purchase amounts and pantry  prices.mjs        price snapshots, no live shop
   format.mjs  nav.mjs  hub.mjs                       dashboard helpers, router maths, feature registry
   press.mjs            Copied, gray with a reason, Undo: the timing   today.mjs   Home's Today card
-  saved-copy.mjs       the saved copy on a weak signal, and the saves newer than it
+  saved-copy.mjs       the saved copy: first load on a weak signal, what a reload keeps on screen, saves newer than it
+  timers.mjs           kitchen timers that survive a reload: stored list, ends, two tabs
         │
 server.mjs      node:http: static public/ and /lib/, JSON API (createApp)
 scripts/        validate, build-static, migrate, pack, queue, capture, doctor, smoke, device-check, site
@@ -79,8 +81,8 @@ is over the route's limit: 10 kB for the queue, 500 kB for a recipe, the pack ce
 Any route that has to read the queue also answers 409 when `data/queue.json` is not a JSON list; a save or an import
 has then already written its recipe files, and sending it again after the file is fixed finishes the queue cleanup.
 
-Writes go through one lock per server and are atomic (temp file, then rename; for packs, a temp file hard-linked into
-place, so an existing recipe is never overwritten). Every
+Writes go through one lock per server and are atomic (temp file, then rename; for a new recipe, from
+`POST /api/recipes` or a pack, a temp file hard-linked into place, so an existing recipe is never overwritten). Every
 POST, PUT and DELETE passes `writeRefusal` in `server.mjs` first. A POST or PUT must be sent as `application/json`
 (415), which a cross-site page cannot send without a CORS preflight the server never grants; DELETE has no body and is
 not a simple request either, so it is exempt from that check. Any of the three gets 403 when `Sec-Fetch-Site` is

@@ -12,11 +12,11 @@
   <meta property="og:title" content="Recipe format · Recipe Bank">
   <meta property="og:description" content="One JSON file per recipe: the fields, what the validator enforces, and the rules that matter more than the format.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta property="og:image:alt" content="Recipe Bank: turn any recipe video into exact ingredients and steps. Open source, MIT licensed, runs on your machine. Beside the words, a recipe card drawn in small square tiles.">
   <!-- gen:meta -->
   <link rel="canonical" href="https://recipe-bank-site.pages.dev/recipe-format">
   <meta property="og:url" content="https://recipe-bank-site.pages.dev/recipe-format">
   <meta property="og:image" content="https://recipe-bank-site.pages.dev/assets/og.png">
+  <meta property="og:image:alt" content="Recipe Bank: turn any recipe video into exact ingredients and steps. Open source, MIT licensed, runs on your machine. Beside the words, a recipe card drawn in small square tiles.">
   <!-- /gen:meta -->
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <script src="js/theme.js"></script>
@@ -100,7 +100,7 @@
             <h2 id="rules">The rules that matter more than the format</h2>
             <ol>
               <li><strong>Never invent an amount.</strong> An amount is the creator's own words: <code>4</code>, <code>1 can</code>, <code>about 1 cup</code>, <code>a good amount</code>. If nothing was said, the amount is <code>null</code> and its basis is <code>unstated</code>. The dashboard then shows amount not given. Vague filler such as some counts as unstated, and <code>npm run validate</code> warns about an amount that is only some.</li>
-              <li><strong>Steps come from the video.</strong> A method that is missing is not filled in with general cooking knowledge. The recipe is marked <code>partial</code> and says what is missing under <code>gaps</code>.</li>
+              <li><strong>Steps come from the video.</strong> Nothing is filled in with general cooking knowledge. A recipe where a part of the dish has no step is marked <code>partial</code>. What is missing, also an amount, a heat or a time, is listed under <code>gaps</code>.</li>
               <li><strong>The key is what you would shop and filter by.</strong> Lowercase and singular: <code>chicken</code>, not skin-on chicken thighs. Things you buy separately stay separate, so <code>chicken stock</code> is its own key. Reuse the keys that already exist.</li>
               <li><strong>Add a timestamp to each step where you can.</strong> On a YouTube recipe the dashboard turns it into a play from here button. Other platforms show the time as text, because their players cannot start at a given moment.</li>
               <li><strong>Validate before you commit.</strong> Run <code>npm run validate</code>. When the recipe file exists, remove the matching entry from <code>data/queue.json</code>.</li>
@@ -212,9 +212,9 @@
             <p>A step has a <code>text</code> and, where the video supports it, a <code>t</code>: the number of seconds into the video where the step happens. Steps are written in your own words, not copied from captions. A timestamp is never guessed.</p>
 
             <h2 id="partial">Partial recipes and gaps</h2>
-            <p>Use <code>status: "partial"</code> when at least one part of the dish has no step that says how to cook or make it. Missing amounts, heat or times are gaps, not partial. It does not matter why the step is missing: held back, or a video we could not open. Things used ready-made, bought or shown already cooked are no missing part. A partial recipe must list at least one gap. Say what is missing in plain words: the oven temperature for the chicken is not given. The dashboard shows the gaps on the recipe page.</p>
+            <p>Use <code>status: "partial"</code> when at least one part of the dish has no step that says how to cook or make it. Missing amounts, heat or times are gaps, not partial. It does not matter why the step is missing: held back, or a video we could not open. Things used ready-made, bought or shown already cooked are no missing part. A partial recipe must list at least one gap. Say what is missing in plain words: there is no step for the sauce. The dashboard shows the gaps on the recipe page.</p>
             <p>Record material you could not reach, such as captions behind a login or a failed download, in <code>source.evidence</code>. If nothing useful can be reached, write no recipe and mark the queue entry <code>failed</code> with a reason.</p>
-            <p>An analyzed recipe can have gaps as well. A complete method with an unnamed cut of meat is still analyzed; the unnamed cut is a gap.</p>
+            <p>An analyzed recipe can have gaps as well. A recipe with a step for every part, but no oven temperature for the chicken or an unnamed cut of meat, is still analyzed; what is not given is a gap.</p>
 
             <h2 id="validate">What the validator enforces</h2>
             <p><code>npm run validate</code> runs <code>validateRecipe</code> from <code>lib/recipe.mjs</code> over every file in <code>recipes/</code> and exits with an error when one fails. The module is the source of truth. It checks that:</p>

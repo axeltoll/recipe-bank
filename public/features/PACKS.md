@@ -75,7 +75,7 @@ opens such a link by itself.
 | `new` | Video and id are new to the bank | Imported as `recipes/<id>.json` |
 | `conflict` | The id is taken by a recipe with a different video | Imported under the first free `<id>-2`, `<id>-3`, … |
 | `duplicate` | Same video (`videoKey`) as a recipe in the bank, or earlier in the pack | Skipped |
-| `invalid` | Fails the contract (or the `check`), or the pack entry is malformed or hostile | Skipped; `problems` says why |
+| `invalid` | Fails the contract (or the `check`), is over 500,000 bytes (counted with its new id after a conflict), or the pack entry is malformed or hostile | Skipped; `problems` says why |
 
 `applyImport(plan, { include } | { exclude })` turns the plan into `{ files, skipped }`
 (`files[i]` = `{ id, path, contents }`). The caller writes them and must never overwrite:
