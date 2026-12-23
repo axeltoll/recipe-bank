@@ -346,7 +346,9 @@ test('the words of a cancelled add never reach the next one', async (t) => {
 
 test('the button has room for its longest words from the start', async () => {
   const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
-  assert.match(css, /\.dialog-actions \[type='submit'\] \{ min-width: 13rem; \}/);
+  // Measured in Chrome: "Looking up the title…" needs 228 px. Never wider than the dialog, also with larger text.
+  assert.match(css, /\.dialog-actions \[type='submit'\] \{ min-width: min\(15rem, 100%\); \}/);
+  assert.match(css, /\.dialog-actions \.btn \{ flex: 1 1 auto; \}/, 'on a phone both buttons fill their line');
 });
 
 test('adding a video leaves the list the queue was read from alone: the late answer is compared with it', () => {

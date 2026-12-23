@@ -160,3 +160,17 @@ test('a covered page title is seen while the page fades in, and one for screen r
   assert.deepEqual(by({ title: { width: 400, opacity: 0 }, over }), ['filters']);
   assert.deepEqual(by({ title: { width: 1, opacity: 1 }, over }), []);
 });
+
+test('the device check measures a page once its stylesheets are in: a feature page adds its own when it opens', async () => {
+  const src = await readFile(new URL('../scripts/device-check.mjs', import.meta.url), 'utf8');
+  const styled = src.indexOf('page.waitFor(stylesLoaded)');
+  assert.ok(styled > src.indexOf('page.waitFor(ready)') && styled < src.indexOf('page.evaluate(measureLayout)'));
+  const { stylesLoaded } = await import('../scripts/browser/layout.mjs');
+  const loaded = (sheets) => {
+    const before = globalThis.document;
+    globalThis.document = { querySelectorAll: () => sheets.map((sheet) => ({ sheet })) };
+    try { return stylesLoaded(); } finally { globalThis.document = before; }
+  };
+  assert.equal(loaded([{}, {}]), true);
+  assert.equal(loaded([{}, null]), false);
+});
