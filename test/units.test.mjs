@@ -21,6 +21,7 @@ test('every unit in the table has a spoken form, one or many', () => {
     ['1/2–1 tbsp', '1/2–1 tablespoon'], ['3 tbsp (15g)', '3 tablespoons (15 grams)'], ['a 14-oz can', 'a 14-ounce can'],
     ['2 tbsp. Mix', '2 tablespoons. Mix'], ['2 tbsp. of oil', '2 tablespoons of oil'], ['Add 1 tsp. Then 2 g. Stir', 'Add 1 teaspoon. Then 2 grams. Stir'],
     ['100g/3.5oz', '100 grams/3.5 ounces'], ['400 g / 14 oz', '400 grams / 14 ounces'], ['1⅕ tsp', '1⅕ teaspoons'], ['⅚ tsp', '⅚ teaspoon'],
+    ['2 extra-large tbsp', '2 extra-large tablespoons'], ['1 extra-large tsp', '1 extra-large teaspoon'], ['two extra-large tbsp', 'two extra-large tablespoons'],
     ['2 heaped tbsp', '2 heaped tablespoons'], ['1 heaped tbsp', '1 heaped tablespoon'], ['a tbsp', 'a tablespoon'], ['a few tbsp', 'a few tablespoons'],
   ]) assert.equal(spokenUnits(text), said, text);
 });

@@ -668,3 +668,53 @@ test('import posts the pack as the file gave it, so canonical links cannot push 
   assert.equal(el('[data-el="import-status"]').dataset.kind, 'ok');
   panel.destroy();
 });
+
+// The worker's copy can be from before several saves: the list the panel has is newer.
+test('an old stored copy after an import does not take an earlier save out of the panel', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('gamma', 3)], { title: 't' }));
+  const fetch = async (url) => (String(url).includes('/api/packs/import')
+    ? { ok: true, json: async () => ({ created: ['gamma'], skipped: [] }) }
+    : { ok: true, headers: new Headers({ 'x-rb-saved': '2026-12-09T09:00:00.000Z' }), json: async () => ({ recipes: [makeRecipe('alpha', 1)], invalid: [] }) });
+  const panel = mount(element, { recipes: [makeRecipe('alpha', 1), makeRecipe('beta', 2), makeRecipe('gamma', 9)], static: false, fetch, readHash: false });
+  await importPack(element, el, pack);
+  const pick = el('[data-el="pick"]').innerHTML;
+  for (const id of ['alpha', 'beta', 'gamma']) assert.equal(pick.match(new RegExp(`data-pick="${id}"`, 'g'))?.length, 1, id);
+  panel.destroy();
+  // With no list from before (it could not be read), the copy is what there is, with what was imported.
+  const fresh = fakePanel();
+  let sent = false;
+  const late = async (url) => {
+    if (String(url).includes('/api/packs/import')) sent = true;
+    else if (!sent) throw new Error('offline');
+    return fetch(url);
+  };
+  const opened = mount(fresh.element, { static: false, fetch: late, readHash: false });
+  await importPack(fresh.element, fresh.el, pack);
+  assert.equal(sent, true);
+  assert.equal(fresh.el('[data-el="import-status"]').textContent, 'Imported 1 recipe: gamma.');
+  const both = fresh.el('[data-el="pick"]').innerHTML;
+  for (const id of ['alpha', 'gamma']) assert.equal(both.match(new RegExp(`data-pick="${id}"`, 'g'))?.length, 1, id);
+  opened.destroy();
+});
+
+test('a tick changed while the import runs changes nothing about what was imported', async () => {
+  const { element, el } = fakePanel();
+  const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
+  let sent;
+  const calls = [];
+  el('[data-include="0"]').focus = () => {}; // the box takes the focus back after the redraw
+  const fetch = async (url, options) => {
+    if (!String(url).includes('/api/packs/import')) return { ok: true, json: async () => ({ recipes: [], invalid: [] }) };
+    sent = JSON.parse(options.body).include;
+    const untick = new Event('change');
+    Object.defineProperty(untick, 'target', { value: { checked: false, dataset: { include: '0' } } });
+    element.dispatchEvent(untick);
+    return { ok: true, json: async () => ({ created: ['alpha-2', 'beta-2'], skipped: [] }) };
+  };
+  const panel = mount(element, { recipes: [], static: false, fetch, readHash: false, onImported: (ids, recipes) => calls.push(recipes.map((r) => r.id)) });
+  await importPack(element, el, pack);
+  assert.deepEqual(sent, [0, 1]);
+  assert.deepEqual(calls, [['alpha-2', 'beta-2']]);
+  panel.destroy();
+});

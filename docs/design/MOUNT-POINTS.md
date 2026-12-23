@@ -148,7 +148,7 @@ On the home view the order is `rb:grid`, then `rb:view`. A feature that filters 
 | `rb.addRoute(name, def)` | Register a hash route (below). Returns a function that removes it. |
 | `rb.navigate(hash)` | Go to a hash, e.g. `rb.navigate('#/plan')`. |
 | `rb.reload()` | Re-read recipes and the queue from the API (after a feature wrote a recipe file) and update the header count. Resolves when done; navigate or `rb.refresh()` afterwards to redraw. |
-| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, or with the list of recipes an import wrote, before `rb.reload()`. The recipe is in `rb.recipes()` at once, its video leaves the queue, and it stays in the list when the reload, or the next page load, only gets a copy stored before the save. A live answer from after the save ends that, so a recipe deleted later does not come back. |
+| `rb.confirmSaved(recipe)` | Call it with the recipe the server sent back after a `POST` or `PUT` to `/api/recipes`, or with the list of recipes an import wrote, before `rb.reload()`. The recipe is in `rb.recipes()` at once, its video leaves the queue, and it stays in the list when the reload fails or only gets a copy stored before the save. The next answer of the server replaces the list. |
 | `rb.store` | `get(key, fallback)`, `set(key, value)`, `remove(key)` over `localStorage`, JSON-encoded, never throws. Prefix keys with `rb:`. |
 | `rb.toast(text)` | Short confirmation. |
 | `rb.copy(text, doneMessage)` | Copy to the clipboard with a toast. |

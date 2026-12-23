@@ -792,7 +792,7 @@ test('the app files are saved as the server has them now, past an older copy in 
 // The page that is open has the older version's modules and imports the features last. Pages of older versions do not
 // reload while they start, so the new worker lets them finish first.
 test('an update takes over only when a page that was starting is done; a first install at once', async () => {
-  for (const [active, took, want] of [[{}, 1_000, 9_000], [{}, 30_000, 0], [null, 1_000, null]]) {
+  for (const [active, took, want] of [[{}, 1_000, 9_000], [{}, 30_000, 0], [{}, -3_600_000, 10_000], [null, 1_000, null]]) {
     let clock = 1_000_000;
     const events = [];
     const network = async () => ({ ok: true, headers: { get: () => 'application/json' }, clone() { return this; } });
