@@ -25,7 +25,8 @@
 // v19: lib/timers.mjs is new and ui/core.js exports restoreTimers and TIMER_NOTE (kitchen timers survive a reload).
 // v20: lib/timers.mjs exports nextPrune; lib/words.mjs exports unitStem and IRREGULAR, which lib/purchase.mjs imports.
 // v21: the editor's Partial hint and the recipe page's badge are reworded.
-const VERSION = 'v21';
+// v22: lib/plan.mjs exports the meal-id and tick helpers (mealId, tickedKeys, setTick ...) that shopping-list.mjs imports.
+const VERSION = 'v22';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
 

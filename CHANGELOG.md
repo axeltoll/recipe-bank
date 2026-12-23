@@ -17,9 +17,14 @@ Fixes from the review of 0.2.0.
 - **Buttons.** Removing a queued video, a meal, the whole week, ticks, a pantry item or a shop offers Undo for 6
   seconds; a queued video is deleted on the server only after that. Copy buttons say "Copied" on themselves, and show
   the text to copy when the browser blocks the clipboard. A gray button says why it is gray.
+- **A tick means "bought for the meals that were planned".** Each planned meal has an id, and the shopping list keeps,
+  per ingredient, the meals it was bought for (`rb:shopping-ticks`, replacing `rb:shopping-checked`, which is removed
+  once). Planning another meal that needs a ticked ingredient opens it again, also when no list is on the page; a meal
+  without it, a meal moved to another day, or a removed meal does not. Clear week and its Undo bring the ticks back
+  together. Pressing Done on the last step of cook mode unticks that recipe's ingredients on its recipe page (not the shopping list), with Undo; Exit keeps them.
 - **Copied shopping list names the product.** A line whose ingredient says more than its key now starts with the
   product as the creator wrote it, then the amount: `Chicken breasts: 600g, <recipe>`. The household list keeps the
-  total first and lists each product that has an amount beneath it, then the ones without. The page itself is unchanged.
+  total first and lists each product that has an amount beneath it, then the ones without; a product with some amounts missing ends its line in `+ amount not given`. The page itself is unchanged.
 - **Words on the cards.** "Partial" now means one thing: at least one part of the dish has no step that says how to
   cook or make it, whatever the reason (the same sentence in `CLAUDE.md` and `agent/RECIPE-AGENT.md`); missing amounts,
   heat and times are gaps. The no-bake bars and the smash burgers are full, the naan-rito is partial. The cards use

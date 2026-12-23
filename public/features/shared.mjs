@@ -96,6 +96,13 @@ export function makeStore(storage = defaultStorage()) {
         return false;
       }
     },
+    remove(key) {
+      try {
+        storage?.removeItem?.(key);
+      } catch {
+        // storage that refuses is left as it is
+      }
+    },
   };
 }
 

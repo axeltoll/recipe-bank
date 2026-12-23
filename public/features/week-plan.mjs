@@ -32,9 +32,9 @@ export function writePlan(plan, { key = PLAN_KEY, storage } = {}) {
  * Mounted week plans and shopping lists update through the 'rb:plan-change' event.
  * Returns the plan that is stored now: the previous one, and no event, when storage did not keep the change.
  */
-export function addRecipeToWeek(recipeId, day = null, { key = PLAN_KEY, storage, target = globalThis.document } = {}) {
+export function addRecipeToWeek(recipeId, day = null, { key = PLAN_KEY, storage, target = globalThis.document, makeId } = {}) {
   const previous = readPlan({ key, storage });
-  const plan = addToPlan(previous, recipeId, day);
+  const plan = addToPlan(previous, recipeId, day, makeId);
   if (!writePlan(plan, { key, storage })) return previous;
   if (target) emit(target, PLAN_EVENT, { plan, source: 'addRecipeToWeek' });
   return plan;

@@ -60,7 +60,7 @@ test('INTEGRATION.md documents every module, its events and storage keys', async
   const doc = await readFile(join(FEATURES, 'INTEGRATION.md'), 'utf8');
   for (const name of Object.keys(MODULES)) assert.match(doc, new RegExp(`${name}\\.mjs`), name);
   for (const token of ['rb:plan-change', 'rb:shopping-check', 'rb:shopping-copy', 'rb:scale-change', 'rb:filter-change',
-    'rb:week-plan', 'rb:shopping-checked', 'rb:filters-extra', '--rbf-accent', 'mount(']) {
+    'rb:week-plan', 'rb:shopping-ticks', 'rb:filters-extra', '--rbf-accent', 'mount(']) {
     assert.ok(doc.includes(token), token);
   }
 });
@@ -91,7 +91,9 @@ test('week plan: read, write and add from anywhere, with storage that may fail',
   let seen = null;
   target.addEventListener('rb:plan-change', (e) => { seen = e.detail; });
   const plan = weekPlan.addRecipeToWeek('beta', 'fri', { storage: mem, target });
-  assert.deepEqual(plan.items, [{ recipe: 'alpha', day: 'mon' }, { recipe: 'beta', day: 'fri' }]);
+  assert.deepEqual(plan.items.map(({ recipe, day }) => ({ recipe, day })), [{ recipe: 'alpha', day: 'mon' }, { recipe: 'beta', day: 'fri' }]);
+  assert.match(plan.items[1].id, /^[a-z0-9]{1,40}$/, 'a meal added gets an id');
+  assert.equal(plan.items[0].id, undefined, 'one stored before ids is left as it was');
   assert.deepEqual(seen.plan, plan);
   assert.equal(seen.source, 'addRecipeToWeek');
   assert.deepEqual(weekPlan.readPlan({ storage: mem }), plan);
@@ -143,7 +145,7 @@ test('week plan mount: a change storage did not keep stays off screen, unemitted
     const mem = memory();
     const ok = weekPlan.mount(el, { recipes: [alpha, beta], storage: mem, css: false });
     ok.add('beta', 'fri');
-    assert.deepEqual(ok.getPlan().items, [{ recipe: 'beta', day: 'fri' }]);
+    assert.deepEqual(ok.getPlan().items.map(({ recipe, day }) => ({ recipe, day })), [{ recipe: 'beta', day: 'fri' }]);
     assert.equal(events, 1);
     assert.doesNotMatch(el.innerHTML, /rb-feature-status/);
     ok.destroy();

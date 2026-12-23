@@ -53,7 +53,7 @@ test('the route check needs the named route, not any addRoute(ROUTE', () => {
 
 const staticSelectors = Object.entries(SELECTORS).filter(([, v]) => typeof v === 'string');
 const sample = { card: SELECTORS.card('gochujang-chicken-thighs'), chip: SELECTORS.chip('chicken'), timestampAt: SELECTORS.timestampAt(17),
-  editorFor: SELECTORS.editorFor('gochujang-chicken-thighs') };
+  editorFor: SELECTORS.editorFor('gochujang-chicken-thighs'), shopTick: SELECTORS.shopTick('chicken') };
 
 test('every selector the browser checks use names something the dashboard renders', () => {
   assert.ok(staticSelectors.length > 25);
@@ -75,6 +75,7 @@ test('the copy the checks read back is still in the views', async () => {
 test('parameterised selectors match the hashes and attributes the views write', () => {
   assert.equal(SELECTORS.card('a b'), '#grid .card-link[href="#/r/a%20b"]');
   assert.equal(SELECTORS.chip('chicken stock'), '#chips .chip[data-key="chicken stock"]');
+  assert.equal(SELECTORS.shopTick('chicken stock'), '.rbf-shop input[data-key="chicken stock"]');
   assert.equal(SELECTORS.timestampAt(17), 'button.ts[data-t="17"]');
   assert.equal(SELECTORS.editorFor('a b'), '.feature-page:has(.back[href="#/r/a%20b"]) .re-body');
 });
@@ -85,4 +86,15 @@ test('the device check measures home, a recipe and every feature route', () => {
   for (const route of ['plan', 'household', 'packs', 'new']) {
     assert.ok(registered(featureFiles, route), `#/${route} is registered`);
   }
+});
+
+test('scripts/ticks-check.mjs takes its selectors from SELECTORS, keeps none of its own, and names no private tool', async () => {
+  const src = await readFile(join(PUBLIC, '..', 'scripts', 'ticks-check.mjs'), 'utf8');
+  assert.ok(src.includes("scripts/browser/selectors.mjs"), 'it loads the shared selectors');
+  for (const literal of ['.rbf-week', '.rbf-shop', '#cook', '.undo-', 'data-add', 'data-clear', 'data-check', '#grid']) {
+    assert.ok(!src.includes(literal), `ticks-check.mjs has its own selector text "${literal}"; use SELECTORS`);
+  }
+  assert.doesNotMatch(src, /tools-\d|\/home\//, 'a public file names no private tool, host or path');
+  const pkg = JSON.parse(await readFile(join(PUBLIC, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts['ticks-check'], 'node scripts/ticks-check.mjs');
 });

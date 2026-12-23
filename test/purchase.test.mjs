@@ -737,6 +737,20 @@ test('purchaseListText: items that add nothing to the key are one product, whate
   assert.match(breasts, /^- chicken: 600 g\n {4}Chicken breasts: 500 g\n {4}Chicken thighs: 100 g$/m);
 });
 
+test('purchaseListText: a product with some amounts not given says so on its own line', () => {
+  const text = purchaseListText(purchaseList(plan('a', 'b', 'c'), [
+    recipe('a', '2', [ing('Light butter', 'butter', '100g')], 'Recipe A'),
+    recipe('b', '2', [ing('Light butter', 'butter', null)], 'Recipe B'),
+    recipe('c', '2', [ing('Extra butter', 'butter', '50g')], 'Recipe C'),
+  ], adults(2)));
+  assert.match(text, /^- butter: 150 g \(check: amount not given\)\n {4}Light butter: 100 g \+ amount not given\n {4}Extra butter: 50 g$/m);
+  const one = purchaseList(plan('a', 'b'), [
+    recipe('a', '2', [ing('Light butter', 'butter', '100g')], 'Recipe A'),
+    recipe('b', '2', [ing('Light butter', 'butter', null)], 'Recipe B'),
+  ], adults(2));
+  assert.equal(one.groups.flatMap((g) => g.items)[0].products[0].partly, true, 'also when it is the only product');
+});
+
 test('purchaseListText: a plural is one product by the same rule as search (leaves and leaf)', () => {
   const plain = purchaseListText(purchaseList(plan('a', 'b'), [
     recipe('a', '2', [ing('Bay leaf', 'bay leaf', '1')], 'Recipe A'),

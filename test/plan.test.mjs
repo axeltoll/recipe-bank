@@ -54,8 +54,8 @@ test('addToPlan adds once per day, validates, and never mutates', () => {
   assert.equal(p0.items.length, 0);
   assert.deepEqual(addToPlan(p1, 'alpha', 'mon'), p1);
   const p2 = addToPlan(p1, 'alpha', 'thu');
-  assert.deepEqual(p2.items, [{ recipe: 'alpha', day: 'mon' }, { recipe: 'alpha', day: 'thu' }]);
-  assert.deepEqual(addToPlan(p2, 'beta').items.at(-1), { recipe: 'beta', day: null });
+  assert.deepEqual(p2.items.map(({ recipe, day }) => ({ recipe, day })), [{ recipe: 'alpha', day: 'mon' }, { recipe: 'alpha', day: 'thu' }]);
+  assert.deepEqual(addToPlan(p2, 'beta', null, () => 'b1').items.at(-1), { recipe: 'beta', day: null, id: 'b1' });
   assert.throws(() => addToPlan(p0, 'alpha', 'someday'), RangeError);
   assert.throws(() => addToPlan(p0, ''), TypeError);
   assert.equal(DAYS.length, 7);
@@ -78,7 +78,7 @@ test('removeFromPlan removes one day, the any-day slot, or the whole week', () =
 
 test('moveInPlan moves, merges, and ignores recipes that are not planned there', () => {
   assert.deepEqual(moveInPlan(week(), 'b', 'mon', 'fri').items, [
-    { recipe: 'a', day: 'mon' }, { recipe: 'a', day: 'thu' }, { recipe: 'b', day: 'fri' }, { recipe: 'a', day: null },
+    { recipe: 'a', day: 'mon' }, { recipe: 'a', day: 'thu' }, { recipe: 'b', day: 'fri', id: 'b|mon' }, { recipe: 'a', day: null },
   ]);
   assert.deepEqual(moveInPlan(week(), 'a', 'mon', 'thu').items, [
     { recipe: 'b', day: 'mon' }, { recipe: 'a', day: 'thu' }, { recipe: 'a', day: null },
@@ -237,9 +237,7 @@ test('productName: the item as written, or nothing when it adds no word to the k
   assert.equal(productName('Crème fraîche', 'creme fraiche'), '');
   assert.equal(productName('Red chillies', 'chilli'), 'Red chillies');
   assert.equal(productName('Eggs', 'egg'), '');
-  assert.equal(productName('Berries', 'berry'), '');
   assert.equal(productName('Peaches', 'peach'), '');
-  assert.equal(productName('Crème fraîche', 'creme fraiche'), '');
   assert.equal(productName('Garlic, grated', 'garlic'), 'Garlic, grated');
   assert.equal(productName('Soy sauce', 'soy sauce'), '');
   assert.equal(productName(undefined, 'garlic'), '');

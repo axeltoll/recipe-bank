@@ -259,14 +259,15 @@ test('Untick all shows as soon as a box is ticked and hides when the last one is
   }
 });
 
-test('a stored ticked value that is not an array counts as nothing ticked instead of breaking the list', async () => {
-  for (const stored of ['{"chicken":true}', '7', '"chicken"', '[1, "chicken", null]']) {
+test('a stored ticked value that is not { key: [meal ids] } counts as nothing ticked instead of breaking the list', async () => {
+  // The last two are what an older version stored: a bare list of keys. It says nothing about meals.
+  for (const stored of ['{"chicken":true}', '7', '"chicken"', '[1, "chicken", null]', '["chicken"]', '{"chicken":[1,"not an id"]}']) {
     await withFakeDom((doc) => {
       const mem = memory();
       mem.setItem(ui.CHECKED_KEY, stored);
       const el = fakeElement();
       const shop = ui.mount(el, { recipes: [alpha], plan: week, storage: mem, css: false });
-      assert.match(el.innerHTML, stored.startsWith('[') ? /1 of \d+ ticked/ : /0 of \d+ ticked/, stored);
+      assert.match(el.innerHTML, /0 of \d+ ticked/, stored);
       // The same value arriving from another tab.
       mem.setItem(ui.CHECKED_KEY, '{"x":1}');
       globalThis.window.dispatchEvent(Object.assign(new Event('storage'), { key: ui.CHECKED_KEY }));
@@ -329,7 +330,7 @@ test('a tick or a pantry change that storage does not keep is said once, at the 
     // Room again: the ticks are kept, the pantry is not until it is stored too.
     full = false;
     tick('parsley');
-    assert.deepEqual(JSON.parse(mem.getItem(ui.CHECKED_KEY)), ['chicken', 'pork', 'parsley']);
+    assert.deepEqual(Object.keys(JSON.parse(mem.getItem(ui.CHECKED_KEY))), ['chicken', 'pork', 'parsley']);
     assert.equal(said.length, 1);
     shop.setPantry(shop.getPantry());
     assert.deepEqual(said, [ui.VISIT_NOTICE, '']);
