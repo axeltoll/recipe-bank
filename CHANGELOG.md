@@ -14,11 +14,9 @@ Fixes from the review of 0.2.0, and what was added since.
 - **iPhone home-screen icon.** The dashboard added to an iPhone's home screen shows the Recipe Bank icon.
 - **Broken recipe files are named.** Home says which recipe files could not be read and why, and the address of such a
   recipe says the same instead of "isn't in the bank".
-- **A recipe you just saved stays in the list.** With no network, a reload could show the older stored list without it.
-  Now the recipe is put into that list, and the line says so: "Saved copy from 9 December, with 1 recipe saved since."
-  A slow answer from before the save, arriving after a newer one, no longer takes the recipe off the screen.
-- **Imported recipes stay in the list too.** The same now holds for recipes from a pack when the network goes away right
-  after the import.
+- **A recipe you just saved stays in the list.** When the network went away right after the save, the page could go back
+  to an older list without it. Once a list is on the screen, only a newer answer from the server replaces it now. The
+  same holds for recipes imported from a pack.
 - **After a save without a network, the page says what is true.** It said the recipe would show after a reload. The
   recipe is there at once; only the rest of the list could not be refreshed.
 - **Pages open with their styles.** The buttons on Share, Household and other pages were small for a moment while the

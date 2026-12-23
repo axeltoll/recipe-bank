@@ -16,7 +16,8 @@ import { setupAdd } from './ui/add.js';
 import { setupTheme } from './ui/theme.js';
 import { setupOffline } from './ui/offline.js';
 import { showSavedCopy, offerNewer, hideSavedCopy } from './ui/saved.js';
-import { firstAnswer, lateAction, answerMarks, refuseStandIn, keepOnScreen, nextLiveAt, withAdded, createSaves, STAMP, FALLBACK } from '/lib/saved-copy.mjs';
+import { firstAnswer, lateAction, answerMarks, refuseStandIn, drawAction, isLive, withAdded, STAMP } from '/lib/saved-copy.mjs';
+import { validateRecipe } from '/lib/recipe.mjs';
 import { copyButton, explainDisabled, undoToast } from './ui/press.js';
 
 let booted = false;
@@ -24,10 +25,7 @@ let featuresInstalled = false;
 let featuresIn = false; // all of them imported: from here on a new worker changes no module of this page
 let current = { name: null };
 let homeScroll = 0;
-// When the recipes and the queue on screen were last read live (ms), so an older stored copy never replaces them.
-let liveAt = { recipes: null, queue: null };
-// The recipes the server confirmed as saved, for a stored copy from before the save.
-const saves = createSaves({ store });
+let screenAt = null; // when the recipes on screen were read from the server (ISO text), for the saved-copy line; null: unknown
 
 // ---------- data ----------
 async function fetchData({ strict = false } = {}) {
@@ -45,19 +43,18 @@ async function fetchData({ strict = false } = {}) {
     invalid: rj.invalid ?? [],
     queue: (await q.json()).queue,
     ...answerMarks(r.headers, q.headers),
-    standIn: { recipes: r.headers.has(FALLBACK), queue: q.headers.has(FALLBACK) },
-    stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
     askedAt,
   };
 }
 
+/** When the server gave these recipes: now, or what the stamp of a stored copy says. */
+const readAt = (data) => (isLive(data) ? new Date(data.askedAt).toISOString() : data.savedAt ?? null);
+
 function apply(data) {
   state.recipes = sortRecipes(data.recipes);
   state.invalid = data.invalid;
-  liveAt = nextLiveAt(data, liveAt);
-  saves.applied(liveAt.recipes);
-  // No `queue` key: a reload whose queue answer was the worker's stand-in keeps the page's own (keepOnScreen).
-  if ('queue' in data) readQueue(data.queue, liveAt.queue);
+  screenAt = readAt(data);
+  readQueue(data.queue, isLive(data) ? data.askedAt : null);
   if (state.invalid.length) console.warn('Invalid recipe files:', state.invalid);
 }
 
@@ -67,44 +64,24 @@ async function readSaved() {
   const [r, q] = await Promise.all([apiPath('recipes'), apiPath('queue')].map((p) => caches.match(p, { ignoreSearch: true })));
   if (!r || !q) return null;
   const rj = await r.json();
-  return {
-    // A copy without a stamp speaks for an unknown time (nextLiveAt): older than every save.
-    value: {
-      recipes: rj.recipes,
-      invalid: rj.invalid ?? [],
-      queue: (await q.json()).queue,
-      stamps: { recipes: r.headers.get(STAMP), queue: q.headers.get(STAMP) },
-    },
-    at: r.headers.get(STAMP) ?? r.headers.get('date'),
-  };
+  const at = r.headers.get(STAMP) ?? r.headers.get('date');
+  return { value: { recipes: rj.recipes, invalid: rj.invalid ?? [], queue: (await q.json()).queue, savedAt: at ?? 'unknown' }, at };
 }
 
-/** The line follows the answer: stamped means a saved copy, unstamped means the network's own. */
-const showLine = (savedAt) => (savedAt ? showSavedCopy(savedAt, savedSince()) : hideSavedCopy());
-/** How many recipes on screen were saved after the answer they are drawn from. */
-const savedSince = () => saves.since(liveAt.recipes, state.recipes);
-
 let loads = 0; // a reload() makes a first answer that is still under way too old to offer
-let drawnLoad = 0; // the latest load whose answer is on screen: an earlier one that answers after it is overtaken
+let drawnLoad = 0; // the latest load whose answer is on screen, or the latest save (drawAction)
 let withdrawOffer = () => {}; // while newer recipes are on offer: puts the saved-copy line back
 
-/**
- * Draw the answer to load number `mine`. Once something is on screen, a part that is the worker's empty stand-in, or a
- * stored copy older than the screen, keeps what is on screen, under the saved-copy line (never an empty bank, never
- * rolled back). So does an overtaken answer that is older than the screen, and then the list and the line that counts
- * its saves stay as the later load has set them. Before that, a recipes stand-in has already failed the load (strict).
- * Saves go onto what is drawn, also those of another tab.
- */
+/** Draw the answer to load number `mine`, or keep what is on screen (drawAction). Before the first one a stand-in has failed (strict). */
 function draw(mine, answer) {
-  const overtaken = mine < drawnLoad;
-  const data = drawnLoad ? keepOnScreen(answer, state, liveAt, overtaken) : answer;
-  drawnLoad = Math.max(drawnLoad, mine);
-  if (overtaken && data.kept?.recipes) {
-    apply(data); // its queue can be newer
-    return;
+  const action = drawAction(mine, drawnLoad, answer);
+  if (action === 'drop') return;
+  if (action === 'draw') {
+    drawnLoad = mine;
+    apply(answer);
   }
-  apply(saves.onto(data, liveAt));
-  showLine(data.savedAt);
+  if (action === 'draw' && !answer.savedAt) hideSavedCopy();
+  else showSavedCopy(screenAt);
 }
 
 /**
@@ -135,21 +112,19 @@ async function load({ first = false } = {}) {
   }
   if (mine < drawnLoad) return; // a reload was faster than this saved copy
   drawnLoad = mine;
-  const drawn = saves.onto(value);
-  apply(drawn);
-  showSavedCopy(copy.at, savedSince());
+  apply(value);
+  showSavedCopy(copy.at);
   later.then((fresh) => {
     if (mine !== loads) return;
-    const action = lateAction(saves.onto(fresh), drawn, state.queue);
+    const action = lateAction(fresh, value, state.queue);
     if (action === 'hide') {
-      liveAt = nextLiveAt(fresh, liveAt); // the same content, now known to be live
-      saves.applied(liveAt.recipes);
+      screenAt = readAt(fresh); // the same content, now known to be live
       hideSavedCopy();
     }
     if (action !== 'offer') return;
-    withdrawOffer = () => showSavedCopy(copy.at, savedSince());
+    withdrawOffer = () => showSavedCopy(copy.at);
     offerNewer(() => {
-      apply(saves.onto(withAdded(fresh, drawn.queue, state.queue)));
+      apply(withAdded(fresh, value.queue, state.queue));
       withdrawOffer = () => {};
       renderStats();
       route();
@@ -158,12 +133,14 @@ async function load({ first = false } = {}) {
 }
 
 /**
- * After the server confirmed a save (one recipe) or an import (a list): the recipes are in the list at once, and stay
- * there until a newer live answer.
+ * After the server confirmed a save (one recipe) or an import (a list): the recipes are in the list at once. They stay
+ * there on this page until the server answers a load that was asked for later. A page opened again without a network
+ * shows the stored copy as it is, with its date.
  */
 function confirmSaved(recipes) {
-  const saved = saves.confirm(recipes);
+  const saved = [recipes].flat().filter((r) => r && typeof r === 'object' && !validateRecipe(r, r.id).length);
   if (!saved.length) return;
+  drawnLoad = ++loads; // every answer that was asked for before now is too old
   const ids = new Set(saved.map((r) => r.id));
   const files = new Set(saved.map((r) => `${r.id}.json`));
   state.recipes = sortRecipes([...state.recipes.filter((r) => !ids.has(r.id)), ...saved]);
@@ -380,8 +357,7 @@ async function boot() {
 
 setupTheme();
 setupAdd({ rerender: () => booted && route(), reload });
-// With Add video open the reload waits, so that nothing typed is lost.
-setupOffline({ starting: () => !featuresIn && !$('#add-dialog').open });
+setupOffline({ starting: () => !featuresIn });
 $('#skip').addEventListener('click', (e) => {
   e.preventDefault();
   view.focus();

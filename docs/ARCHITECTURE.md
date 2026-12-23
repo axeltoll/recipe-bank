@@ -19,7 +19,7 @@ lib/            pure ES modules, no DOM and no fs: shared by server, scripts, br
   purchase.mjs         purchase amounts and pantry  prices.mjs        price snapshots, no live shop
   format.mjs  nav.mjs  hub.mjs                       dashboard helpers, router maths, feature registry
   press.mjs            Copied, gray with a reason, Undo: the timing   today.mjs   Home's Today card
-  saved-copy.mjs       the saved copy: first load on a weak signal, what a reload keeps on screen, saves newer than it
+  saved-copy.mjs       the saved copy: first load on a weak signal, and what may replace a list on screen
   timers.mjs           kitchen timers that survive a reload: stored list, ends, two tabs
         │
 server.mjs      node:http: static public/ and /lib/, JSON API (createApp)
