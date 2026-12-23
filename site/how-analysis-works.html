@@ -167,7 +167,7 @@
             </ul>
 
             <h2 id="validation">6. Validation</h2>
-            <p><code>npm run validate</code> checks the file against the contract in <code>lib/recipe.mjs</code>. Only after it passes is the video removed from the queue. The dashboard then shows it as a recipe.</p>
+            <p><code>npm run validate</code> checks the file against the contract in <code>lib/recipe.mjs</code>, then against the JSON Schema in <code>schema/recipe.schema.json</code>. Only after it passes is the video removed from the queue. The dashboard then shows it as a recipe.</p>
             <p>Validation checks the form. Whether an amount was really said is the job of steps 2 to 5 and of the <a href="recipe-agent.html#evidence">evidence rules</a>.</p>
 
             <h2 id="missing">When evidence is missing</h2>

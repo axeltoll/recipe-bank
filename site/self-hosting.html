@@ -130,7 +130,7 @@ npm start</code></pre>
                 <tbody>
                   <tr><td><code>recipes/&lt;id&gt;.json</code></td><td>One file per recipe. This is the data. The file name equals the recipe's <code>id</code>.</td></tr>
                   <tr><td><code>data/queue.json</code></td><td>Videos waiting for analysis.</td></tr>
-                  <tr><td>Your browser</td><td>What you set in the dashboard: the theme, the filters you last used, ticked ingredients and shopping items, the week plan, the pantry, the household profile and the food budget. It stays in that browser and is in no file.</td></tr>
+                  <tr><td>Your browser</td><td>What you set in the dashboard: the theme, the filters you last used, ticked ingredients and shopping items, kitchen timers that are running, the week plan, the pantry, the household profile, how many portions you said a recipe feeds, and the food budget. With the offline switch on, it also keeps a copy of the dashboard and the recipes. It stays in that browser and is in no file.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -154,6 +154,7 @@ npm start</code></pre>
             <p><code>npm run build</code> writes a static copy of the dashboard to <code>dist/</code>. Any static host can serve it. The copy is read-only: it cannot change the queue, so Add video copies a request message instead of queueing.</p>
             <p>The repository also has <code>npm run deploy</code>, which builds and then publishes <code>dist/</code> to a Cloudflare Pages project with wrangler. It needs your own Cloudflare account and project.</p>
             <p>Both always use the recipes and the queue in the repository. They ignore <code>RECIPE_BANK_DIR</code>, so a bank kept in another folder is never published by accident.</p>
+            <p>The build stops when a recipe file is invalid, and when it meets a symbolic link, which it names. It leaves out stray files: dotfiles such as <code>.DS_Store</code> and <code>.env</code>, editor swap and backup files, <code>Thumbs.db</code> and <code>desktop.ini</code>.</p>
 
             <h2 id="tools">Optional capture tools</h2>
             <!-- gen:status:private-captures -->
@@ -190,10 +191,11 @@ npm start</code></pre>
                 </tbody>
               </table>
             </div>
+            <p>If <code>RECIPE_BANK_CAPTURE_DIR</code> is not set and <code>RECIPE_BANK_DIR</code> puts your bank around that default, for example at <code>~/.local/share/recipe-bank</code>, the helper uses the folder beside your bank, <code>&lt;bank folder&gt;-captures</code>, and prints which folder it chose. A folder you set in <code>RECIPE_BANK_CAPTURE_DIR</code> is never replaced.</p>
             <ul>
               <li>Each video gets its own folder, named after the platform and the video id.</li>
-              <li>A folder inside the repository, one of its worktrees, or a symlink that leads back into one is refused. So is a folder inside the data folder (<code>RECIPE_BANK_DIR</code>) or inside any other Git repository, such as a home folder that keeps its settings in Git: set <code>RECIPE_BANK_CAPTURE_DIR</code> to a folder outside it.</li>
-              <li>If the default folder would lie inside the data folder, the capture uses the folder beside it, <code>&lt;data folder&gt;-captures</code>, and says so.</li>
+              <li>A folder inside the repository, one of its worktrees or the bank folder set in <code>RECIPE_BANK_DIR</code>, or a symlink that leads back into one, is refused.</li>
+              <li>So is a folder inside any other Git repository, such as a home folder kept in Git, because a <code>git add .</code> there would commit the captures: set <code>RECIPE_BANK_CAPTURE_DIR</code> to a folder outside it.</li>
               <li>A capture can hold captions, the description, metadata, audio, video, a transcript, frames, text read from frames, tool logs and a report of each step. Do not publish these, and do not put them in commits, issues or support messages.</li>
               <li>Managing access, backups, disk space and deletion is up to you. Delete a video's capture folder when you no longer need it.</li>
               <li>You are responsible for following each platform's terms and for having permission to capture the material. Do not get around logins, paywalls or other access restrictions.</li>
@@ -211,7 +213,7 @@ npm start</code></pre>
                   <tr><td>No speech-to-text</td><td>Check the name of the program and the path in <code>RECIPE_BANK_STT_MODEL</code>. Analysis from captions alone is still possible.</td></tr>
                   <tr><td>No captions, or access denied</td><td>Read the capture report and the tool logs in the capture folder. Record the limit in <code>source.evidence</code>. Do not guess a recipe from a title.</td></tr>
                   <tr><td>Text on screen is read badly</td><td>The helper reads English. Look at the frames yourself for other languages or handwriting.</td></tr>
-                  <tr><td>The capture folder is refused</td><td>Use an absolute folder outside every checkout of the repository.</td></tr>
+                  <tr><td>The capture folder is refused</td><td>Set <code>RECIPE_BANK_CAPTURE_DIR</code> to an absolute folder outside every checkout of the repository and outside your bank folder. It may not be inside any other Git repository either.</td></tr>
                   <tr><td>The queue looks stale</td><td>Stop the dashboard before the queue helper runs, and start it again afterwards.</td></tr>
                   <tr><td>Validation fails</td><td>Follow the messages from <code>npm run validate</code>. A missing fact becomes an unstated amount or a gap, never a guess.</td></tr>
                 </tbody>
