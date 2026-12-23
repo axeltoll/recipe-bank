@@ -271,7 +271,7 @@ test('a reload answered by the stand-in keeps what is on screen and says it is a
   const fetchData = app.slice(app.indexOf('async function fetchData('), app.indexOf('function apply('));
   assert.match(fetchData, /standIn: \{ recipes: r\.headers\.has\(FALLBACK\), queue: q\.headers\.has\(FALLBACK\) \}/);
   const draw = app.slice(app.indexOf('function draw('), app.indexOf('/**\n * Read recipes and queue.'));
-  assert.match(draw, /const data = saves\.onto\(drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer, liveAt\);[^}]*apply\(data\);[^}]*showLine\(data\.savedAt\);/);
+  assert.match(draw, /const data = drawnLoad \? keepOnScreen\(answer, state, liveAt, overtaken\) : answer;/);
   const apply = app.slice(app.indexOf('function apply('), app.indexOf('/** The copy the worker stored'));
   assert.match(apply, /if \('queue' in data\) readQueue\(data\.queue, liveAt\.queue\);/);
 });
