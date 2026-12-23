@@ -52,16 +52,21 @@ stay exact; the basis of an amount is in words; timers and dates read right), #1
 broken recipe files are named, a recipe just saved stays in the list) and #136 (pages open with their styles, imported
 recipes stay in the list, the header row shows where you are).
 
+Merged after the last upload, so not online yet: #137. Once a list is on the screen, only a newer answer from the server
+replaces it. That one rule takes the place of the stored list of saved recipes; without a network, a page that is
+closed and opened again can lack a recipe saved just before, until the network is back. It also has small fixes to
+Share, app updates and scaled amounts.
+
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
 **Online since 23 Dec** (times in UTC):
 
 - The read-only dashboard copy, https://recipe-bank.pages.dev, serves `main` at 0786e60 since 13:30. Checked there in
-  Chrome after that upload: every page, all 24 recipes included, shows the same text and links as `main`; the smoke
-  test, the device check, the shopping-list ticks check and a check of the forms that work on a read-only copy (how many
+  Chrome after that upload: every page, all 24 recipes included, shows the same text and links as that commit; the
+  smoke test, the device check, the shopping-list ticks check and a check of the forms that work on a read-only copy (how many
   a recipe feeds, starting again with saved data that cannot be read) pass.
 - The website, https://recipe-bank-site.pages.dev, serves cc030cb since 01:32. After the 13:30 upload its pages were
-  compared again and show the same text and links as `main`; the website check (120 visits) passed after its own upload.
+  compared again and show the same text and links as that commit; the website check (120 visits) passed after its own upload.
 
 No file under `site/` has changed since cc030cb, so both addresses have what `main` had at #136. Saving, importing and
 queueing need your own server; a read-only copy does not do them. Not checked: a real phone, a screen reader, Safari,
