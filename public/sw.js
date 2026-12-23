@@ -37,7 +37,7 @@
 // v26: lib/units.mjs is new; lib/scale.mjs exports quarters; lib/format.mjs exports BASIS_SHORT.
 // v27: /apple-touch-icon.png is in the shell; lib/saved-copy.mjs exports createSaves; lib/video.mjs exports addingText and RESOLVE_MS;
 //      lib/catalog.mjs exports brokenReason and brokenFilesLine; ui/home.js, ui/states.js and ui/saved.js export the lines they draw
-//      (renderBroken, renderBrokenFile, showUpdateNote).
+//      (renderBroken, renderBrokenFile, showUpdateNote); ui/core.js exports finishQueued.
 const VERSION = 'v27';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;

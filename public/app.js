@@ -2,10 +2,10 @@
 // Views live in ui/, logic that needs no DOM in /lib/ (filtering: /lib/filter.mjs through /lib/catalog.mjs).
 // Contracts: docs/design/DESIGN.md and MOUNT-POINTS.md. Feature modules are listed in features/index.js.
 import { parseRoute } from '/lib/nav.mjs';
-import { sortRecipes } from '/lib/catalog.mjs';
+import { sortRecipes, brokenReason } from '/lib/catalog.mjs';
 import { esc } from '/lib/format.mjs';
 import {
-  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, restoreFilters, restoreTimers, paintTimers, readQueue,
+  $, $$, view, state, store, STATIC, apiPath, hub, emit, mount, icon, toast, copy, renderStats, finishQueued, restoreFilters, restoreTimers, paintTimers, readQueue,
 } from './ui/core.js';
 import { renderHome, refresh, renderBroken, teardownHome } from './ui/home.js';
 import { renderRecipe } from './ui/recipe.js';
@@ -135,6 +135,9 @@ function confirmSaved(recipe) {
   saves.confirm(recipe);
   state.recipes = sortRecipes([...state.recipes.filter((r) => r.id !== recipe.id), recipe]);
   state.invalid = state.invalid.filter((x) => x.file !== `${recipe.id}.json`);
+  finishQueued([recipe.video]);
+  renderStats();
+  renderBroken();
 }
 
 // ---------- router ----------
@@ -225,6 +228,10 @@ const rb = {
   isStatic: STATIC,
   recipes: () => state.recipes,
   recipe: (id) => state.recipes.find((r) => r.id === id),
+  unreadable(id) {
+    const broken = state.invalid.find((x) => x.file === `${id}.json`);
+    return broken ? `${broken.file}: ${brokenReason(broken)}.` : undefined;
+  },
   queue: () => state.queue,
   filters: () => ({ q: state.q, keys: [...state.keys], mode: state.mode }),
   current: () => ({ ...current }),

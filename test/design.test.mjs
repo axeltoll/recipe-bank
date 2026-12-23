@@ -374,7 +374,7 @@ test('every event is dispatched and documented', () => {
 test('the rb API documented for features is what app.js hands out', async () => {
   const app = scripts.get('app.js');
   const members = [
-    'version', 'isStatic', 'recipes', 'recipe', 'queue', 'filters', 'current', 'mount', 'mounts', 'on',
+    'version', 'isStatic', 'recipes', 'recipe', 'unreadable', 'queue', 'filters', 'current', 'mount', 'mounts', 'on',
     'addFilter', 'refresh', 'addRoute', 'navigate', 'reload', 'confirmSaved', 'store', 'toast', 'copy', 'copyButton',
     'explainDisabled', 'undoToast', 'esc', 'icon',
   ];

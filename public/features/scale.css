@@ -67,4 +67,5 @@
 /* Forced colours drop the fill that marks what is on. */
 @media (forced-colors: active) {
   .rbf-scale .rbf-btn[aria-pressed="true"] { border: 2px solid Highlight; }
+  .rbf-scale .rbf-btn[aria-disabled='true'] { border-color: GrayText; color: GrayText; }
 }

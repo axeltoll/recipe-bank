@@ -73,11 +73,12 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     return root.querySelector('[data-part="editor"]');
   };
 
-  const missing = (root, text) => {
+  const missing = (root, text, why) => {
     root.innerHTML = `
       <div class="state">
         ${rb.icon('alert')}
         <h1>${rb.esc(text)}</h1>
+        ${why ? `<p>${rb.esc(why)}</p>` : ''}
         <div class="state-actions"><a class="btn btn-primary" href="#/">All recipes</a></div>
       </div>`;
   };
@@ -103,7 +104,10 @@ export function install(rb, { mountEditor = realMountEditor } = {}) {
     render(root, param) {
       if (!enter(root)) return;
       const recipe = rb.recipe(param);
-      if (!recipe) return missing(root, "That recipe isn't in the bank");
+      if (!recipe) {
+        const why = rb.unreadable?.(param);
+        return missing(root, why ? "This recipe's file could not be read" : "That recipe isn't in the bank", why);
+      }
       editingId = recipe.id;
       const el = page(root, { title: `Edit: ${recipe.title}`, intro: '' });
       opened(root, mountEditor(el, { recipe, recipes: rb.recipes(), readOnly: rb.isStatic, explainDisabled: rb.explainDisabled, copyButton: rb.copyButton }));

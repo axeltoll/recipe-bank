@@ -153,6 +153,14 @@ export function readQueue(list, at) {
   state.queue = keepAdded(list ?? [], added, at);
 }
 
+/** Recipes for these videos were saved: the server took their entries out of the queue, so no older copy shows them. */
+export function finishQueued(videos) {
+  const keys = new Set(videos.map((v) => videoKey(v)).filter(Boolean));
+  const done = (entry) => keys.has(videoKey(entry.video));
+  for (const [id, { entry }] of added) if (done(entry)) added.delete(id);
+  queue = queue.filter((q) => !done(q));
+}
+
 /**
  * Remove a queued video: it leaves the screen at once, and the server hears of it when the Undo time is over (or
  * the page closes). `redraw` shows the queue again on the page the reader is on by then: after an Undo it gets the

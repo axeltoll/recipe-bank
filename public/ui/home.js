@@ -202,7 +202,7 @@ function setFiltersOpen(open) {
 function applySheet() {
   const panel = $('#filters');
   const modal = Boolean(panel) && filtersOpen && isPhone();
-  for (const el of [$('#skip'), $('#topbar'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
+  for (const el of [$('#skip'), $('#topbar'), $('#saved-copy'), $('#update-note'), $('.footer'), $('.home-head'), $('.home-main')]) if (el) el.inert = modal;
   document.documentElement.classList.toggle('sheet-open', modal);
   const scrim = $('#filter-scrim');
   if (scrim) scrim.hidden = !modal;
