@@ -5,7 +5,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadRecipes } from '../server.mjs';
-import { measureLayout, layoutIssues, deviceRecipe, filterSheetIssues, largeTextIssues } from './browser/layout.mjs';
+import { measureLayout, layoutIssues, deviceRecipe, filterSheetIssues, largeTextIssues, stylesLoaded } from './browser/layout.mjs';
 import { ROOT, options, browserAvailable, withBrowser } from './browser/support.mjs';
 import { SELECTORS, PAGES } from './browser/selectors.mjs';
 
@@ -42,6 +42,7 @@ try {
           const consoleStart = page.console.length, exceptionStart = page.exceptions.length;
           await page.goto(`${origin}/${route}`);
           await page.waitFor(ready);
+          await page.waitFor(stylesLoaded);
           await page.evaluate(async () => { await document.fonts.ready; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
           const measurements = await page.evaluate(measureLayout);
           const issues = layoutIssues(measurements, width);
