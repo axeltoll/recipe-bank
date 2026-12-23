@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { lstat, mkdir, readFile, readdir, writeFile, stat } from 'node:fs/promises';
-import { parseVideoUrl, PLATFORMS } from '../lib/video.mjs';
+import { parseVideoUrl, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from '../lib/video.mjs';
 import { detectTools, runCommand } from './local-tools.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -79,24 +79,65 @@ function ancestorIdentities(folder, identify) {
   }
 }
 
-const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository. Set RECIPE_BANK_CAPTURE_DIR outside all checkouts.';
+const INSIDE_REPOSITORY = 'Refusing a capture directory inside the repository or the data folder (RECIPE_BANK_DIR), '
+  + 'or inside any Git repository. Set RECIPE_BANK_CAPTURE_DIR outside all checkouts, Git repositories and the data folder.';
+
+/** The refusal for a capture folder inside a Git repository found by enclosingRepository, naming it. */
+export const insideGitRepository = (repo) => `Refusing a capture directory inside the Git repository at ${repo}. `
+  + 'Set RECIPE_BANK_CAPTURE_DIR outside it, or, if captures should not be checked against that repository (a home '
+  + 'folder that is a dotfiles repository, say), add its folder to GIT_CEILING_DIRECTORIES.';
+
+const realOrResolved = (folder) => {
+  try { return realpathSync(folder); } catch { return path.resolve(folder); }
+};
+
+/**
+ * GIT_CEILING_DIRECTORIES as Git reads it: absolute folders, separated like PATH, that a repository search does not
+ * look at. Empty and relative entries are ignored. Each one is kept as spelled and with links resolved.
+ */
+function ceilingsOf(env) {
+  const ceilings = new Set();
+  for (const entry of String(env?.GIT_CEILING_DIRECTORIES ?? '').split(path.delimiter)) {
+    if (!entry || !path.isAbsolute(entry)) continue;
+    ceilings.add(path.resolve(entry));
+    ceilings.add(realOrResolved(entry));
+  }
+  return ceilings;
+}
+
+/**
+ * The nearest folder at or above `folder` that holds a `.git` folder or file (a work tree, or a linked worktree or
+ * submodule), or null when none does up to the file-system root. Like Git, the walk stops before a folder listed in
+ * GIT_CEILING_DIRECTORIES (in `env`). Reads only the file system; runs no git.
+ */
+export function enclosingRepository(folder, { exists = existsSync, env = process.env } = {}) {
+  const ceilings = ceilingsOf(env);
+  let current = path.resolve(folder);
+  for (;;) {
+    if (ceilings.size && (ceilings.has(current) || ceilings.has(realOrResolved(current)))) return null;
+    if (exists(path.join(current, '.git'))) return current;
+    const next = path.dirname(current);
+    if (next === current) return null;
+    current = next;
+  }
+}
 
 /**
  * Throws unless `folder` is outside every repository root. Compared three ways: by spelling, by the
  * physical path (symlinks resolved), and by identity, so that /Users/me/Dev/Recipe-Bank on a
  * case-insensitive volume is still recognised as /Users/me/dev/recipe-bank. `identify` is for tests.
  */
-export function assertPrivateCaptureDir(folder, repoRoots = [ROOT], { identify = directoryIdentity } = {}) {
+export function assertPrivateCaptureDir(folder, repoRoots = [ROOT], { identify = directoryIdentity, message = INSIDE_REPOSITORY } = {}) {
   const requested = path.resolve(folder);
   const physical = physicalPath(requested);
   const rootIds = new Set();
   for (const root of repoRoots) {
     const absoluteRoot = path.resolve(root);
-    if (isInside(requested, absoluteRoot) || isInside(physical, physicalPath(absoluteRoot))) throw new Error(INSIDE_REPOSITORY);
+    if (isInside(requested, absoluteRoot) || isInside(physical, physicalPath(absoluteRoot))) throw new Error(message);
     try { rootIds.add(identify(absoluteRoot)); } catch { /* a root that does not exist contains nothing */ }
   }
   for (const id of [...ancestorIdentities(requested, identify), ...ancestorIdentities(physical, identify)]) {
-    if (rootIds.has(id)) throw new Error(INSIDE_REPOSITORY);
+    if (rootIds.has(id)) throw new Error(message);
   }
   return requested;
 }
@@ -346,12 +387,44 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
   }
   const video = parseVideoUrl(urls[0]);
   if (!video || !/^https?:\/\//i.test(urls[0])) {
-    error(`Use a supported ${SOURCES} video URL.`);
+    error(isInstagramShare(urls[0]) ? INSTAGRAM_SHARE : `Use a supported ${SOURCES} video URL.`);
     return 1;
   }
   try {
-    const roots = await repositoryRoots();
-    const captureDir = assertPrivateCaptureDir(resolveCaptureDir(video, { env }), roots);
+    // The data folder counts as a repository: it may be a Git repository of its own, with no evidence/ ignore line.
+    const data = env.RECIPE_BANK_DIR ? path.resolve(env.RECIPE_BANK_DIR) : null;
+    const roots = [...await repositoryRoots(), ...(data ? [data] : [])];
+    // Any Git repository around the data folder or the capture folder counts too: a `git add .` there would commit the
+    // captures. Both spellings (as given and with links resolved) are walked up, and the refusal names the repository.
+    const gitRoots = (folder) => [...new Set([folder, ...(data ? [data] : [])]
+      .flatMap((start) => [enclosingRepository(start, { env }), enclosingRepository(physicalPath(start), { env })]).filter(Boolean))];
+    const guard = (folder) => {
+      assertPrivateCaptureDir(folder, roots);
+      for (const repo of gitRoots(folder)) assertPrivateCaptureDir(folder, [repo], { message: insideGitRepository(repo) });
+      return path.resolve(folder);
+    };
+    const insideData = (folder) => {
+      try {
+        assertPrivateCaptureDir(folder, [data]);
+        return false;
+      } catch (err) {
+        if (err.message === INSIDE_REPOSITORY) return true;
+        throw err; // a folder that cannot be read is said as that, not as "inside the data folder"
+      }
+    };
+    let captureDir = resolveCaptureDir(video, { env });
+    // A data folder in the per-user data folder holds the default capture folder: without a chosen folder, take the
+    // data folder's sibling. Only then: a default refused for a Git repository stays refused, and a folder set in
+    // RECIPE_BANK_CAPTURE_DIR is never replaced.
+    if (data && !env.RECIPE_BANK_CAPTURE_DIR && insideData(captureDir)) {
+      const beside = `${data}-captures`;
+      const refused = path.dirname(captureDir);
+      captureDir = guard(resolveCaptureDir(video, { env: { ...env, RECIPE_BANK_CAPTURE_DIR: beside } }));
+      log(`The default capture folder ${refused} lies inside the data folder, `
+        + `so ${beside} is used. Set RECIPE_BANK_CAPTURE_DIR to choose another.`);
+    } else {
+      captureDir = guard(captureDir);
+    }
     const modelPath = env.RECIPE_BANK_STT_MODEL;
     if (modelPath && (!path.isAbsolute(modelPath) || !existsSync(modelPath))) throw new Error('RECIPE_BANK_STT_MODEL must point to an existing absolute local model path.');
     const plan = buildCapturePlan({ video, captureDir, tools: detectTools(lookup), modelPath, transcribe: args.includes('--transcribe') });
@@ -360,7 +433,7 @@ export async function captureMain(args, { env = process.env, lookup, run = runCo
     for (const cmd of plan.commands) log(`[${cmd.when}] ${formatCommand(cmd)}`);
     if (args.includes('--dry-run')) { log('Dry run: no directories created or capture tools executed.'); return 0; }
     if (!plan.commands.length) return 1;
-    const report = await runCapturePlan(plan, { run, repoRoots: roots });
+    const report = await runCapturePlan(plan, { run, repoRoots: [...roots, ...gitRoots(captureDir)] });
     log('Read capture-report.json and the captured evidence before writing a recipe.');
     return report.results.some((r) => r.status === 'failed') ? 1 : 0;
   } catch (err) { error(err.message); return 1; }

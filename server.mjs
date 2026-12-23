@@ -11,13 +11,15 @@
 
 import './scripts/node-version.mjs';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile, rename, mkdir, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
-import { parseVideoUrl, videoKey, PLATFORMS } from './lib/video.mjs';
+import { parseVideoUrl, videoKey, isInstagramShare, INSTAGRAM_SHARE, PLATFORMS } from './lib/video.mjs';
 import { validateRecipe, isWebLink, SLUG } from './lib/recipe.mjs';
 import { resolveShortVideo } from './lib/video-resolver.mjs';
-import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES } from './lib/pack.mjs';
+import { readPack, planImport, applyImport, forbiddenKey, MAX_PACK_BYTES, MAX_RECIPE_BYTES } from './lib/pack.mjs';
+import { validateSchema, formatSchemaErrors } from './lib/json-schema.mjs';
 import { isMain } from './scripts/is-main.mjs';
 import { startServer } from './scripts/listen.mjs';
 
@@ -30,7 +32,7 @@ export function defaultDataDir(env = process.env) {
 
 const DATA_ROOT = defaultDataDir();
 const QUEUE_BODY_LIMIT = 10_000;
-const RECIPE_BODY_LIMIT = 500_000;
+const RECIPE_BODY_LIMIT = MAX_RECIPE_BYTES;
 
 const STATIC = { '/': join(ROOT, 'public'), '/lib/': join(ROOT, 'lib') };
 const TYPES = {
@@ -83,8 +85,9 @@ export async function loadRecipes(dir = DEFAULT.recipesDir) {
   return { recipes, invalid };
 }
 
-// A queue file that is not a JSON list (a hand edit gone wrong) is reported, never read as empty: the next write
-// would replace it. The status makes the server answer with this message instead of a bare "Server error".
+// A queue file that is not a JSON list of entries (a hand edit gone wrong) is reported, never read as empty: the next
+// write would replace it. The status makes the server answer with this message instead of a bare "Server error". An
+// entry that is not an object (a stray null) is the same mistake: every route reads q.video or q.id from it.
 export async function loadQueue(file = DEFAULT.queueFile) {
   let queue;
   try {
@@ -93,8 +96,9 @@ export async function loadQueue(file = DEFAULT.queueFile) {
     if (e.code === 'ENOENT') return [];
     if (!(e instanceof SyntaxError)) throw e;
   }
-  if (!Array.isArray(queue)) {
-    throw Object.assign(new Error('data/queue.json must be a JSON list. Fix the file; npm run validate shows the problem.'), { status: 409 });
+  const entry = (q) => q !== null && typeof q === 'object' && !Array.isArray(q);
+  if (!Array.isArray(queue) || !queue.every(entry)) {
+    throw Object.assign(new Error('data/queue.json must be a JSON list of queue entries. Fix the file; npm run validate shows the problem.'), { status: 409 });
   }
   return queue;
 }
@@ -115,9 +119,21 @@ async function writeJsonAtomic(file, value) {
 
 const saveQueue = (queueFile, queue) => writeJsonAtomic(queueFile, queue);
 
+let recipeSchema;
+/**
+ * What schema/recipe.schema.json finds wrong with a recipe, as "schema: <path>: <message>" lines: the optional-field
+ * rules `npm run validate` applies on top of validateRecipe (a handle starts with @, serves is text, nutrition numbers
+ * are numbers). Pack imports (here and in scripts/pack.mjs) pass it to readPack, so a pack cannot add a file that
+ * makes the bank fail its own check.
+ */
+export function schemaProblems(recipe) {
+  recipeSchema ??= JSON.parse(readFileSync(join(ROOT, 'schema', 'recipe.schema.json'), 'utf8'));
+  return formatSchemaErrors(validateSchema(recipeSchema, recipe)).map((e) => `schema: ${e}`);
+}
+
 // Creates `file` only if it does not exist, never leaving half a file: like writeJsonAtomic it writes a temp file
-// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. On a
-// file system without hard links it claims the name with an exclusive create first. `write` is for tests.
+// first, but then hard-links it into place, and link() fails with EEXIST instead of replacing an existing file. Where
+// the file system refuses the link it claims the name with an exclusive create first. `write` is for tests.
 export async function createFileOnce(file, text, { write = writeFile, linkFile = link } = {}) {
   const tmp = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
@@ -125,8 +141,10 @@ export async function createFileOnce(file, text, { write = writeFile, linkFile =
     try {
       await linkFile(tmp, file);
     } catch (e) {
-      if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP'].includes(e.code)) throw e;
-      // No hard links on this file system. An exclusive create of an empty file claims the name atomically (it
+      // The name is taken, the folder is gone or the disk is full: a real failure. Any other code is a file system
+      // without hard links (EPERM, ENOTSUP, EISDIR, EACCES, …: it differs per system), and the way round is as safe.
+      if (['EEXIST', 'ENOENT', 'ENOSPC'].includes(e.code)) throw e;
+      // An exclusive create of an empty file claims the name atomically (it
       // fails with EEXIST for every other writer, in this process or not), then the finished temp file is moved
       // over that claim: no other recipe is ever replaced, and a reader sees the empty claim or the whole file,
       // never part of it. A crash between the two steps leaves an empty file, which the validator and the
@@ -342,7 +360,7 @@ export function createHandler({
     const body = await readBody(req);
     const parsed = parseVideoUrl(body?.url, { allowWeb: body?.allowWeb === true });
     const video = await resolveVideo(parsed);
-    if (!video) return json(res, 400, { error: BAD_LINK });
+    if (!video) return json(res, 400, { error: isInstagramShare(body?.url) ? INSTAGRAM_SHARE : BAD_LINK });
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
     const meta = (lookup ? await lookup(video) : null) ?? {};
     return withLock(async () => {
@@ -384,6 +402,8 @@ export function createHandler({
     // Packs refuse prototype keys, so a recipe holding one could be saved but never shared.
     const forbidden = body && typeof body === 'object' ? forbiddenKey(body) : null;
     if (forbidden) problems = [...problems, `the recipe contains ${forbidden}`];
+    // The schema repeats the contract's rules, so, as in `npm run validate`, it is only asked once the contract passes.
+    if (!problems.length) problems = schemaProblems(body);
     return withLock(async () => {
       const files = new Set(await recipeFiles(dirs.recipesDir));
       if (id && !files.has(`${id}.json`)) return json(res, 404, { error: 'No recipe with that id.' });
@@ -403,9 +423,18 @@ export function createHandler({
       if (other) return json(res, 409, { error: 'That video is already in the bank.', recipeId: other.id });
 
       if (!retried) {
+        const file = join(dirs.recipesDir, `${body.id}.json`);
         try {
-          await writeJsonAtomic(join(dirs.recipesDir, `${body.id}.json`), body);
+          if (id) {
+            await writeJsonAtomic(file, body);
+          } else {
+            // The check above only covers this server's requests. createFileOnce never replaces a file another writer
+            // (an analysis agent) created since, as a rename would.
+            await mkdir(dirs.recipesDir, { recursive: true });
+            await createFileOnce(file, JSON.stringify(body, null, 2) + '\n');
+          }
         } catch (e) {
+          if (e.code === 'EEXIST') return json(res, 409, { error: `A recipe with the id "${body.id}" already exists.`, recipeId: body.id });
           if (e.code !== 'ENAMETOOLONG') throw e;
           return json(res, 400, { error: 'The recipe does not match the contract.', problems: ['id is too long for a file name'] });
         }
@@ -433,7 +462,7 @@ export function createHandler({
     if (include != null && !(Array.isArray(include) && include.every(Number.isInteger))) {
       return json(res, 400, { error: '"include" must be a list of recipe positions in the pack.' });
     }
-    const read = readPack(body.pack);
+    const read = readPack(body.pack, { check: schemaProblems });
     if (!read.ok) return json(res, 400, { error: read.errors[0], errors: read.errors });
     return withLock(async () => {
       const { recipes, invalid } = await loadRecipes(dirs.recipesDir);
@@ -464,8 +493,9 @@ export function createHandler({
       // An imported recipe completes its video's queue entry, as a saved one does. So does a selected recipe whose
       // video is already in the bank, so a retry after a failed queue write finishes the cleanup.
       const keys = new Set(files.filter((f) => created.includes(f.id)).map((f) => videoKey(f.recipe.video)));
+      const chosen = include ? new Set(include) : null;
       for (const item of plan.items) {
-        if (item.status !== 'duplicate' || !item.inBank || (include && !include.includes(item.index))) continue;
+        if (item.status !== 'duplicate' || !item.inBank || (chosen && !chosen.has(item.index))) continue;
         const entry = read.entries.find((e) => e.index === item.index);
         if (entry?.recipe) keys.add(videoKey(entry.recipe.video));
       }

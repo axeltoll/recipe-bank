@@ -3,14 +3,33 @@
 // "Remove", turns "Add video" into a copy-a-request message (there is no server to queue to), makes the recipe editor
 // offer "Download JSON" instead of saving, and turns pack import off. Nothing in dist/ tries to write.
 // public/features/ is copied with the rest of public/, so the feature modules work the same in the static copy.
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { cp, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join, relative, resolve } from 'node:path';
 import { loadQueue, loadRecipes, dataPaths } from '../server.mjs';
 import { videoKey } from '../lib/video.mjs';
 import { isMain } from './is-main.mjs';
-import { replaceDir } from './replace-dir.mjs';
+import { isStray, replaceDir } from './replace-dir.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
+
+/**
+ * Whether a file or folder found in public/ or lib/ belongs in the copy, by its name: not a stray file (isStray in
+ * replace-dir.mjs, the one rule for every upload: dotfiles such as .DS_Store, .env or an editor's .index.html.swp,
+ * which records the user, the machine and the file's full path, but not .well-known; backups and temporary copies;
+ * Thumbs.db, desktop.ini).
+ */
+export const publishable = (path) => !isStray(basename(path));
+
+// cp() takes the folder as it is on the disk. A stray file is left out (publishable), and a symbolic link is
+// refused: cp would copy it as a link to an absolute path on this machine, and the upload would follow it.
+const projectFilesOf = (root) => async (src) => {
+  if (src === root) return true;
+  if (!publishable(src)) return false;
+  if ((await lstat(src)).isSymbolicLink()) {
+    throw new Error(`${join(basename(root), relative(root, src))} is a symbolic link; the static copy takes regular files and folders only.`);
+  }
+  return true;
+};
 
 /**
  * Build the static site into `outDir`. Throws (without touching `outDir`) when a recipe file is invalid or any
@@ -49,8 +68,8 @@ export async function buildStatic({ outDir = join(ROOT, 'dist'), dataDir = ROOT,
 
   // Built into a temporary folder and swapped in only when complete: a failed build leaves the previous dist/ as it was.
   await replaceDir(outDir, async (dir) => {
-    await cp(publicDir, dir, { recursive: true });
-    await cp(join(ROOT, 'lib'), join(dir, 'lib'), { recursive: true });
+    await cp(publicDir, dir, { recursive: true, filter: projectFilesOf(publicDir) });
+    await cp(join(ROOT, 'lib'), join(dir, 'lib'), { recursive: true, filter: projectFilesOf(join(ROOT, 'lib')) });
     await mkdir(join(dir, 'api'), { recursive: true });
     await writeFile(join(dir, 'api', 'recipes.json'), JSON.stringify({ recipes, invalid: [] }));
     await writeFile(join(dir, 'api', 'queue.json'), JSON.stringify({ queue }));

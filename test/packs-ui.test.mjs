@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { renderPicker, renderPlan, esc, mount, importMessage } from '../public/features/packs.mjs';
-import { exportPack, planImport, readPack, applyImport, PACK_FORMAT, MAX_PACK_CHARS } from '../lib/pack.mjs';
-import { makeRecipe, longLinkPackText } from './helpers/bank.mjs';
+import { exportPack, planImport, readPack, packFromRead, applyImport, PACK_FORMAT, MAX_PACK_CHARS } from '../lib/pack.mjs';
+import { makeRecipe, longLinkPackText, LONG_LINK_RECIPES } from './helpers/bank.mjs';
 
 const HTML = '<img src=x onerror=alert(1)>';
 
@@ -526,10 +526,12 @@ test('a #pack= link left before it opens is not opened on a later visit to Share
 test('import posts the pack as the file gave it, so canonical links cannot push it over the size limit', async () => {
   const { element, el } = fakePanel();
   const pack = longLinkPackText();
+  const ids = Array.from({ length: LONG_LINK_RECIPES }, (_, i) => `long-link-${i + 1}`);
+  const positions = ids.map((_, i) => i);
   let sent = null;
   const fetch = async (url, init) => {
     if (String(url).includes('/api/packs/import')) sent = JSON.parse(init.body);
-    return { ok: true, json: async () => (sent ? { created: ['long-link'], skipped: [] } : { recipes: [], invalid: [] }) };
+    return { ok: true, json: async () => (sent ? { created: ids, skipped: [] } : { recipes: [], invalid: [] }) };
   };
   const panel = mount(element, { recipes: [], static: false, fetch, readHash: false });
   const input = el('[data-el="file"]');
@@ -538,19 +540,19 @@ test('import posts the pack as the file gave it, so canonical links cannot push 
   Object.defineProperty(change, 'target', { value: input });
   element.dispatchEvent(change);
   await new Promise((r) => setTimeout(r, 10));
-  assert.match(el('[data-el="plan"]').innerHTML, /Import 1 recipe/);
+  assert.match(el('[data-el="plan"]').innerHTML, new RegExp(`Import ${LONG_LINK_RECIPES} recipes`));
   const click = new Event('click');
   Object.defineProperty(click, 'target', { value: { closest: () => ({ dataset: { act: 'import' } }) } });
   element.dispatchEvent(click);
   await new Promise((r) => setTimeout(r, 10));
   assert.ok(sent, 'the import request was sent');
   assert.equal(sent.pack, pack);
-  assert.deepEqual(sent.include, [0]);
+  assert.deepEqual(sent.include, positions);
   // What the server does with it: readPack measures the size on what was sent.
   const read = readPack(sent.pack);
   assert.equal(read.ok, true, read.errors[0]);
-  assert.ok(read.entries[0].recipe.video.url.length > MAX_PACK_CHARS);
-  assert.equal(applyImport(planImport(read, []), { include: sent.include }).files.length, 1);
+  assert.ok(JSON.stringify(packFromRead(read)).length > MAX_PACK_CHARS);
+  assert.equal(applyImport(planImport(read, []), { include: sent.include }).files.length, LONG_LINK_RECIPES);
   assert.equal(el('[data-el="import-status"]').dataset.kind, 'ok');
   panel.destroy();
 });

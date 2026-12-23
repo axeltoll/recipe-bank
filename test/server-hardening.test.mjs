@@ -141,14 +141,16 @@ test('a null component, ingredient or step is a 400 with problems, not a server 
 });
 
 test('a pack under the character cap imports even when its UTF-8 form is far larger', async () => {
-  // 700,000 three-byte characters: well under MAX_PACK_CHARS, but about 2.1 million bytes.
-  const pack = exportPack([makeRecipe('long-notes', 20, { summary: '盐'.repeat(700_000) })]);
+  // Five recipes of 150,000 three-byte characters each: 750,000 characters, well under MAX_PACK_CHARS, but about
+  // 2.25 million bytes. Each recipe (about 451,000 bytes) stays under the cap on one recipe (500,000 bytes).
+  const ids = Array.from({ length: 5 }, (_, i) => `long-notes-${i + 1}`);
+  const pack = exportPack(ids.map((id, i) => makeRecipe(id, 20 + i, { summary: '盐'.repeat(150_000) })));
   const body = Buffer.from(JSON.stringify({ pack }));
   assert.ok(JSON.stringify(pack).length < MAX_PACK_CHARS);
   assert.ok(body.length > MAX_PACK_CHARS + 10_000);
   const res = await call({ url: '/api/packs/import', headers: JSON_TYPE, chunks: [body] });
   assert.equal(res.status, 201, JSON.stringify(res.json)?.slice(0, 200));
-  assert.deepEqual(res.json.created, ['long-notes']);
+  assert.deepEqual(res.json.created, ids);
 });
 
 test('createFileOnce: a write that fails part-way leaves no file, and an existing file is never replaced', async (t) => {
@@ -186,6 +188,25 @@ test('createFileOnce without hard links: the finished file is moved into place, 
   const full = async (p, text, opts) => { await writeFile(p, text.slice(0, 3), opts); throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); };
   await assert.rejects(createFileOnce(join(dir, 'beta.json'), '{"id":"beta"}\n', { write: full, linkFile: noLink }), { code: 'ENOSPC' });
   assert.deepEqual(await readdir(dir), ['alpha.json']);
+});
+
+test('createFileOnce: any other refusal to hard-link takes the same safe way round, a real failure does not', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'recipe-bank-linkcode-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const refuse = (code) => async () => { throw Object.assign(new Error(code), { code }); };
+  // What a file system answers to link() when it has no hard links differs per system.
+  const codes = ['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP', 'EISDIR', 'EACCES', 'EINVAL', 'EXDEV', 'EMLINK', 'UNKNOWN'];
+  for (const code of codes) {
+    const file = join(dir, `${code.toLowerCase()}.json`);
+    await createFileOnce(file, '{"id":"ours"}\n', { linkFile: refuse(code) });
+    assert.equal(await readFile(file, 'utf8'), '{"id":"ours"}\n', code);
+    await assert.rejects(createFileOnce(file, '{"id":"other"}\n', { linkFile: refuse(code) }), { code: 'EEXIST' }, code);
+    assert.equal(await readFile(file, 'utf8'), '{"id":"ours"}\n', `${code}: an existing file is never replaced`);
+  }
+  for (const code of ['EEXIST', 'ENOENT', 'ENOSPC']) {
+    await assert.rejects(createFileOnce(join(dir, 'failed.json'), '{}\n', { linkFile: refuse(code) }), { code });
+  }
+  assert.deepEqual((await readdir(dir)).sort(), codes.map((c) => `${c.toLowerCase()}.json`).sort(), 'no temp file and no empty claim left');
 });
 
 test('createFileOnce without hard links: of two writers at once exactly one creates the file, the other gets EEXIST', async (t) => {

@@ -10,7 +10,7 @@ The public site for the project: what Recipe Bank is, a showcase built from the 
 npm run site        # http://127.0.0.1:4790 (SITE_PORT / HOST to override)
 ```
 
-Any static server pointed at `site/` works too, for example `python3 -m http.server 4790 --directory site`. Opening the files straight from disk (`file://`) shows the pages without scripts: browsers refuse to load ES modules that way. That is a fair preview of the no-JavaScript view.
+Any static server pointed at `site/` works too, for example `python3 -m http.server 4790 --directory site`. Opening the files straight from disk (`file://`) shows the pages without their module scripts: browsers refuse to load ES modules that way. Only `js/theme.js`, a classic script, runs, so the theme and its button work. Apart from that it is a fair preview of the no-JavaScript view.
 
 ```bash
 npm test            # includes test/site*.test.mjs
@@ -49,18 +49,18 @@ Two pieces of prose are not driven by the data and need a look when statuses cha
 `data/site.json` holds the address of the site and of the live demo. It is set:
 
 ```json
-{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "demoUrl": "https://recipe-bank.pages.dev" }
+{ "baseUrl": "https://recipe-bank-site.pages.dev", "ogImage": "assets/og.png", "ogImageAlt": "…", "demoUrl": "https://recipe-bank.pages.dev" }
 ```
 
 `demoUrl` is the bare https origin of the read-only copy of the dashboard. `npm run site:sync` writes it into the `gen:demo:button` block in the home page hero and the `gen:demo:note` block in `getting-started.html`; an empty `demoUrl` removes both, and the tests then expect no demo link (they check both settings on every run). Moving the demo to another address also needs that origin as `DEMO_ORIGIN` in `test/helpers/site-links.mjs`, and the facts entry in `brand.json`.
 
-Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
+Every page has a `canonical` link, an `og:url` and an `og:image` for that address, `og:image:alt` directly after it with the text of `ogImageAlt`, `twitter:card` is `summary_large_image`, and `robots.txt` and `sitemap.xml` name it. A test checks all of it against `data/site.json`.
 
 With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml` are written for the placeholder `https://base-url.invalid`, and `npm run site:stage` refuses to run. To move the site to another address, or to set it up from scratch:
 
 1. Set `baseUrl` (https, for example `https://recipes.example`; the site must be served from the root of that host).
-2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size).
-3. Run `npm run site:sync`. It writes `canonical`, `og:url` and `og:image` into every page, and the real address into `robots.txt` and `sitemap.xml`. Page addresses are written without `.html` (`/self-hosting`, and `/` for the home page), so the host must serve `page.html` at `/page`, as Cloudflare Pages does.
+2. Export `assets/og.svg` to `assets/og.png` at 1200 x 630 and set `ogImage` to `assets/og.png`. Social platforms do not read SVG, so the PNG is needed for link previews. The SVG stays as the source artwork. After editing the SVG, export it again: `rsvg-convert -w 1200 -h 630 site/assets/og.svg -o site/assets/og.png` (a test checks the size). Say what the image shows in `ogImageAlt`.
+3. Run `npm run site:sync`. It writes `canonical`, `og:url`, `og:image` and `og:image:alt` into every page, and the real address into `robots.txt` and `sitemap.xml`. Page addresses are written without `.html` (`/self-hosting`, and `/` for the home page), so the host must serve `page.html` at `/page`, as Cloudflare Pages does.
 4. Change `twitter:card` from `summary` to `summary_large_image` in the pages once the PNG exists.
 5. Run `npm test`.
 
@@ -78,8 +78,8 @@ With an empty `baseUrl` no page claims an address, `robots.txt` and `sitemap.xml
 | `robots.txt`, `sitemap.xml` | Written by `npm run site:sync` from `data/site.json` and the list of pages. |
 | `brand.json` | Name, promise, voice, the layout contract and the facts ledger (every claim on the pages with its source). |
 | `css/site.css` | One stylesheet for every page, on the dashboard's design tokens. |
-| `js/theme.js` | Runs before first paint: marks the page as scripted and sets the theme (stored choice, else the system's). |
-| `js/main.js` | Theme button, docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
+| `js/theme.js` | Runs before first paint: marks the page as scripted, sets the theme (stored choice, else the system's) and the browser bar colour, and runs the theme button. It shows the button only after binding its click, so the button also works when `main.js` does not run (a page opened from disk, a browser without modules). Plain older syntax on purpose. |
+| `js/main.js` | Docs menu, scroll reveals, progress line, sticky action, print button. Loads the four parts below only on pages that have them. |
 | `js/copy.js` | Every copy button: the Copy buttons on code blocks and the showcase's Copy shopping list. See [Copy buttons](#copy-buttons). |
 | `js/features-core.js`, `js/features.js` | The feature cards and status notes: pure render functions (tested, shared with the sync script), and the DOM wiring. |
 | `js/showcase-core.js`, `js/showcase.js` | The showcase: pure filter and render functions (tested), and the DOM wiring. |
@@ -101,7 +101,7 @@ The site uses the dashboard's design contract (`docs/design/DESIGN.md`): the sam
 - **Dark theme.** Follows the system; the header button stores a choice (`rb-site-theme`). The dark values are in the stylesheet twice, for `data-theme="dark"` and for the system preference without JavaScript. A test fails if the two lists differ.
 - **Contrast.** A test recomputes the contrast of every text pair the site uses, in both themes, from the values in the stylesheet, and asks for 5:1 (AA is 4.5:1) and 3:1 for control boundaries and the focus ring. The lowest pair is white on the accent button at 5.2:1.
 - **Shared with the dashboard.** A test compares the site's colour tokens with `public/styles.css` and fails if they drift.
-- **Changing a colour:** change it in the three places in the stylesheet (light, dark, dark without JavaScript), in `js/hero.js` `PALETTES` if it is `--ink` or `--accent`, and in `THEME_COLOR` in `js/main.js` and the `theme-color` meta of every page if it is `--bg`. Tests check each of these.
+- **Changing a colour:** change it in the three places in the stylesheet (light, dark, dark without JavaScript), in `js/hero.js` `PALETTES` if it is `--ink` or `--accent`, and in `THEME_COLOR` in `js/theme.js` and the `theme-color` meta of every page if it is `--bg`. Tests check each of these.
 
 ## Layout contract
 
@@ -220,7 +220,7 @@ The site is live. The host is Cloudflare Pages, the address https://recipe-bank-
 ### Each upload
 
 1. **Check.** `npm test`, then `npm run site:check` and a look at the screenshots in `.smoke/site/`.
-2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.
+2. **Stage.** `npm run site:stage`. It copies `site/` into `dist-site/` (git-ignored) without `README.md` and `brand.json`, which the pages do not need, and without stray files on the disk: dotfiles (`.DS_Store`, `.env`, `._` AppleDouble files, editor swap and lock files; `.well-known/` is kept), backups (`name~`, `#name#`, `.bak`, `.orig`, `.rej`, `.swp`, `.tmp`), `Thumbs.db` and `desktop.ini`. It refuses a symbolic link in `site/`, and refuses while `baseUrl` is empty, `ogImage` is not the PNG, or `npm run site:sync` would still change a page, `robots.txt` or `sitemap.xml` (run the sync, then stage again). `dist-site/` is the folder to upload, and its root is the site's root.
 3. **Upload** to the existing project: in the Cloudflare dashboard, open `recipe-bank-site` and create a new deployment with the `dist-site` folder. Or from a machine logged in with Wrangler: `wrangler pages deploy dist-site --project-name=recipe-bank-site --branch=main`.
 4. **Look at the live address.** Open a page that changed, and run the unticked checks above for the parts that changed.
 

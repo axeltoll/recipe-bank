@@ -94,7 +94,7 @@ form stays.
   are added, moved or removed.
 - **Writes**: `POST /api/recipes` with the recipe as JSON → `201 { recipe, dequeued }`, or `200` when exactly that
   recipe is already on disk (a retry after a failed queue write: nothing is written, the queue entry is removed);
-  `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` finds problems, `409 { error,
+  `PUT /api/recipes/<id>` → `200 { recipe, dequeued }`. Errors: `400 { error, problems }` when `validateRecipe` or, after it, the JSON Schema finds problems, `409 { error,
   recipeId }` for a duplicate id or video, `404` for an unknown id on PUT. The editor shows server problems in its
   problem list and links to the existing recipe on a 409. The form keeps what was typed on every error, and what is
   typed while a save is under way stays as an unsaved change.

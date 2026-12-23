@@ -71,7 +71,11 @@ Fixes from the review of 0.2.0.
   `facebook.com/share/r|v/`) are stored over `https` without the share query or a trailing slash, each in the form
   `docs/PLATFORMS.md` lists; Pinterest language subdomains, X `/video/1` and `/photo/1` links and trailing-dot hosts
   are understood; web pages need a public host name; `pin.it` links resolve through Pinterest's shortener; X oEmbed
-  uses `publish.twitter.com`.
+  uses `publish.twitter.com`. Instagram links with the user name first and Pinterest pins with a title slug are
+  understood, and a sound page on Instagram is no longer taken for a post. A link from
+  Instagram's Share button is refused with what to do instead. One web page pasted twice is one source:
+  its key drops a trailing host dot, an empty `?` or `#`, a text fragment and click-tracking pairs (`utm_*`,
+  `fbclid`, `gclid`, `msclkid`), and upper-cases escapes; every other parameter and the fragment still count.
 - **Browser checks.** Chrome is killed and its profile removed on every way out (crash, unhandled rejection,
   `process.exit()`, a second Ctrl-C); CI actions are pinned to commit SHAs and the tests also run on Node 24.
 - **Budget.** Formatters are made once, the currency list works without `Intl.supportedValuesOf` and refuses
@@ -110,6 +114,25 @@ Fixes from the review of 0.2.0.
   Forced colours mark what is on, and without JavaScript the page says what it needs.
 - **Starting and stopping.** The server starts when its folder is reached through a symlink; before, it stopped without
   a word. Closing the terminal stops the tools of a running capture and the browser of a running check.
+- **Static build and site stage.** Stray files that sit in `public/`, `lib/` or `site/` are no longer copied into
+  `dist/` or `dist-site/`, so neither upload publishes them: dotfiles (`.DS_Store`, `.env`, `._` AppleDouble files,
+  editor swap and lock files; `.well-known/` is kept), backups (`name~`, `#name#`, `.bak`, `.orig`, `.rej`, `.swp`,
+  `.tmp`), `Thumbs.db` and `desktop.ini`. `npm run site:sync` no longer takes such a file for a page. A symbolic link
+  stops the build or the stage, named, instead of being copied as a link to a path on the build machine or left out
+  without a word.
+- **Capture folder.** The capture script (`scripts/capture.mjs`) refuses a capture folder inside the data folder
+  (`RECIPE_BANK_DIR`) or inside any Git repository, so a `git add .` there cannot commit creators' captions, audio or
+  frames. This includes a home folder that is itself a Git repository, such as a dotfiles repository: set
+  `RECIPE_BANK_CAPTURE_DIR` to a folder outside it. When `RECIPE_BANK_CAPTURE_DIR` is not set and the default capture
+  folder would lie inside the data folder, the capture uses the folder beside it, `<data folder>-captures`, and says so.
+  The refusal names the repository it found, and the search stops at the folders in `GIT_CEILING_DIRECTORIES`, as in Git.
+- **Instagram share links.** A link from Instagram's Share button (`/share/reel/…`, `/share/p/…`) is not accepted: its
+  code is not the post's own, so it would be saved as a post that does not exist. Open it and copy the post's address.
+- **Saving a new recipe.** `POST /api/recipes` never replaces a recipe file that another writer creates while the save
+  runs; it answers 409 with the `recipeId`, as for any duplicate id. Saving also applies the JSON Schema that
+  `npm run validate` uses, so the editor cannot save a recipe that would then fail the check.
+  Saving works on a disk without hard links (exFAT, a phone's storage), and for a web page whose host name has an
+  underscore.
 - `npm run check` runs the tests, the validator and the build; `CONTRIBUTING.md` and `.editorconfig` are new.
 - **Recipe contract.** `npm run validate` warns about an amount of just "some" (use `null` and `"unstated"`), and
   `CLAUDE.md` now writes down the rules it already enforced: at least one component, each with ingredient and step

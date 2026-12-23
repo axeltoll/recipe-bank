@@ -2,7 +2,7 @@
 //
 //   site/data/features.json  ->  the feature and roadmap groups on the home page and the status notes in the
 //                                docs, so every page is complete without JavaScript
-//   site/data/site.json      ->  canonical, og:url and og:image in every page, robots.txt and sitemap.xml,
+//   site/data/site.json      ->  canonical, og:url, og:image and its alt text in every page, robots.txt, sitemap.xml,
 //                                and the live demo link (demoUrl) on the home page and in getting started
 //
 // The pages are hand-written HTML. This script only rewrites the lines between marker comments:
@@ -20,6 +20,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { STATUSES, esc, renderGroup, renderStatusNote, validateFeatures } from '../site/js/features-core.js';
 import { isMain } from './is-main.mjs';
+import { isStray } from './replace-dir.mjs';
 
 export const SITE = resolve(import.meta.dirname, '..', 'site');
 /** Stands in for the address while site.json has no baseUrl. `.invalid` can never be a real host. */
@@ -96,9 +97,13 @@ export function demoLines(site, kind) {
  */
 export const pageUrl = (base, page) => `${base}/${page === 'index.html' ? '' : page.replace(/\.html$/, '')}`;
 
-/** The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. */
+/**
+ * The .html files in site/, sorted by name. The site is flat: every page sits in the root of the folder. A stray file
+ * (isStray in replace-dir.mjs) is never a page: an editor's lock (.#page.html) or a macOS ._page.html is not
+ * published (npm run site:stage).
+ */
 export async function listPages(dir = SITE) {
-  return (await readdir(dir)).filter((f) => f.endsWith('.html')).sort();
+  return (await readdir(dir)).filter((f) => f.endsWith('.html') && !isStray(f)).sort();
 }
 
 /** Pages for the sitemap: the home page first, then the rest by name, without the not-found page. */
@@ -112,10 +117,13 @@ export function metaLines(site, page) {
   }
   // Escaped like every other value written into the pages: the checks above are not the only line of defence.
   const url = esc(pageUrl(base, page));
+  const alt = String(site?.ogImageAlt ?? '').trim();
   return [
     `<link rel="canonical" href="${url}">`,
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:image" content="${esc(`${base}/${ogImagePath(site)}`)}">`,
+    // Open Graph reads og:image:alt as a detail of the og:image before it, so it comes directly after.
+    ...(alt ? [`<meta property="og:image:alt" content="${esc(alt)}">`] : []),
   ];
 }
 

@@ -46,13 +46,20 @@ export function makeRecipe(id, n, extra = {}) {
   };
 }
 
+/** How many recipes longLinkPackText holds; their ids are `<id>-1` … `<id>-5`. */
+export const LONG_LINK_RECIPES = 5;
+
 /**
- * Pack JSON text well under MAX_PACK_CHARS (about 231,000 characters) holding one web recipe whose link grows past
- * the limit once it is canonical: percent-encoding turns each of its 230,000 CJK characters into nine.
+ * Pack JSON text well under MAX_PACK_CHARS (about 251,000 characters) holding five web recipes whose links grow past
+ * the limit together once they are canonical: percent-encoding turns each of their 50,000 CJK characters into nine.
+ * Each canonical recipe (about 451,000 bytes) stays under the cap on one recipe (MAX_RECIPE_BYTES, 500,000); the five
+ * together are about 2,250,000 characters.
  */
 export function longLinkPackText(id = 'long-link', n = 1) {
-  const url = `https://example.com/${'\u4e2d'.repeat(230_000)}`;
-  return serializePack(exportPack([makeRecipe(id, n, { video: { platform: 'web', id: null, url } })], { title: 'Long link' }));
+  const recipes = Array.from({ length: LONG_LINK_RECIPES }, (_, i) => makeRecipe(`${id}-${i + 1}`, n + i, {
+    video: { platform: 'web', id: null, url: `https://example.com/${i}/${'\u4e2d'.repeat(50_000)}` },
+  }));
+  return serializePack(exportPack(recipes, { title: 'Long link' }));
 }
 
 /** A temporary data folder with recipes/ and data/, holding the given recipes. */

@@ -11,12 +11,27 @@ not supported. What to do with such a post is in
 
 `parseVideoUrl(url)` stays strict. To represent an arbitrary HTTPS page containing
 a video, call `parseVideoUrl(url, { allowWeb: true })`. This returns
-`{ platform: 'web', id: null, url }`, with the URL normalized by `URL`. Its entire
-query and fragment are retained because they can identify a particular video.
-`videoKey` uses this URL. HTTP pages, non-HTTP schemes, credentials and non-default
+`{ platform: 'web', id: null, url }`, with the URL in a normal form, so that two
+pastes of one page are one source. `videoKey` uses this URL. The normal form is what
+`URL` gives (lower-case host, no default port), and also:
+
+- one trailing dot on the host is removed (`example.com.` is `example.com`);
+- an empty `?` or `#` is removed;
+- a text fragment is removed: everything from `:~:` in the fragment (`#:~:text=…`,
+  which a browser adds for "copy link to highlight" and keeps from the page);
+- the hex digits of escapes are upper case (`%c3%a9` is `%C3%A9`, as a pasted `é` gives);
+- tracking pairs are removed from the query: names starting with `utm_` and the click
+  ids `fbclid`, `gclid` and `msclkid`. The sharing site adds them to say where a click
+  came from; a page does not use them to choose what it shows.
+
+Everything else stays, because it can pick a particular video on a page: every other
+query pair (as written and in its order, even `si` or `ref`), the rest of the fragment
+(`#step-2`, `#/video/2`), `www.` (another host name may serve another page), the case
+of the path and a trailing slash. Two web recipes that differ in any of those are two
+sources. HTTP pages, non-HTTP schemes, credentials and non-default
 ports are rejected, and so are hosts that are not a dotted public name: IP
 literals (`https://127.0.0.1/`, `https://[::1]/`) and single labels
-(`https://router/`). Invalid links on recognized platform domains (including
+(`https://router/`). An underscore in a host name (`my_kitchen.example.com`) is fine. Invalid links on recognized platform domains (including
 Facebook redirect links, and hosts written with a trailing dot such as
 `www.facebook.com.`) do not fall back to web pages.
 
@@ -55,11 +70,16 @@ Facebook accepts `/watch?v=`, `/watch/?v=`, `/reel/<id>` and
 `/<page>/videos/<id>`, plus the share links `/share/r/<token>` and
 `/share/v/<token>` (short links, below), on the root, `www.`, `m.` and `web.` hosts. `l.facebook.com`
 redirect links are rejected. Pinterest accepts `/pin/<id>` (and the
-`/pin/<id>/sent/` page a shared link lands on) on the root, `www.` or a
+`/pin/<id>/sent/` page a shared link lands on, and `/pin/<title-slug>--<id>/`) on the root, `www.` or a
 two-letter language subdomain (`br.`, `de.`) of the exact country domains in
 `PINTEREST_DOMAINS` in `lib/video.mjs` (including `.com`, `.co.uk`, `.com.au` and
 `.se`), and canonicalizes them to `.com`. Other subdomains and domains are not
-implicitly trusted. X accepts root, `www.` and `mobile.` hosts on both `x.com` and
+implicitly trusted. Instagram accepts `/reel/`, `/reels/`, `/p/` and `/tv/`
+followed by the shortcode, also with the user name first (`/<user>/reel/<code>/`, the
+form a post opened from a profile has), on the root, `www.` and `m.` hosts, and stores
+`https://www.instagram.com/reel/<code>/`. `/reels/audio/<id>/` is the page of a sound and
+is refused. So are the links Instagram's Share button can give, `/share/reel/<token>/` and `/share/p/<token>/`: the
+token is not the post's shortcode. Open the link and copy the address of the post. X accepts root, `www.` and `mobile.` hosts on both `x.com` and
 `twitter.com`, as `/<user>/status/<id>` or `/i/web/status/<id>` (stored as
 `https://x.com/i/web/status/<id>`, since that form has no user name), with or
 without the `/video/<n>` or `/photo/<n>` suffix the share sheet adds. IDs stay strings, so large numeric IDs retain their precision. Query
@@ -80,7 +100,8 @@ fragment dropped, the trailing slash removed and `http:` turned into `https:`
 | `tiktok.com/t/<code>` (any TikTok host) | `https://www.tiktok.com/t/<code>` |
 | `facebook.com/share/<r\|v>/<token>` (root, `www.`, `m.`, `web.`) | `https://www.facebook.com/share/<r\|v>/<token>` |
 
-Without a resolved ID they have no embed. `videoKey` is `<platform>:<id>` when an ID exists, otherwise that
+Without a resolved ID they have no embed. `videoKey` is `<platform>:<id>` when an ID exists (the entry's own,
+or else the one its link gives, so a hand-written entry without `video.id` is still found), otherwise that
 normal form of the URL, so `http://pin.it/AbC?si=1` and `https://pin.it/AbC`
 are one video. No stored recipe or queue entry is rewritten. The compatibility fixture
 (`test/video-compat.json`) pins the parsed URL and `videoKey` of each recipe it lists, and of
