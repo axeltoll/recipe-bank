@@ -51,7 +51,7 @@ function holdFetch() {
 function reset() {
   if (dialog.open) dialog.close();
   state.recipes = [];
-  state.queue = [];
+  readQueue([], Infinity); // empty, and settled: the page also forgets what earlier tests added
   state.invalid = [];
   location.hash = '#/r/kept';
   error.textContent = '';
