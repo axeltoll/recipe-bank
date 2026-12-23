@@ -36,7 +36,8 @@ and the browser smoke test passed. Not checked: a real phone on a real weak sign
 offline worker's empty answer is never offered as newer recipes).
 
 **23 Dec, merged:** #118 (search finds singular and plural words and same-meaning phrases), #119 (the copied shopping
-list names the product) and #122 (kitchen timers survive a reload, with a timer tray in the header). With them:
+list names the product), #122 (kitchen timers survive a reload, with a timer tray in the header) and #124 to #132. With
+them:
 
 - a tick on the shopping list means "bought for the meals that were planned", and a recipe without a plain serving
   count can be scaled with your own number;
@@ -48,11 +49,11 @@ list names the product) and #122 (kitchen timers survive a reload, with a timer 
 
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
-**Online, 23 Dec:** nothing has been published since 13 Dec. The website (https://recipe-bank-site.pages.dev) serves
-`main` at 8f7484b, and the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 4637a1a of 11 Dec.
-So the dashboard copy has everything up to #114 and nothing merged after it, and the website's own changes since
-8f7484b are not online either. On 13 Dec the website went out before the dashboard copy: an exception to the 6 Dec rule
-that the copy is redeployed before or together with the website (see Decided).
+**Online, 23 Dec:** the website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy
+(https://recipe-bank.pages.dev) both serve `main` at cc030cb, so everything up to #132 is online.
+Checked in Chrome on the two live addresses after the upload: every page, all 24 recipes included, shows the same text
+and links as `main`; the smoke test, the ticks check, the device check (30 views) and the website check (120 visits)
+pass. Not checked: a real phone, a screen reader, Safari, Firefox, and the 3D mark on the live website.
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
 redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
@@ -87,16 +88,17 @@ and it stays sharp after a resize.
 
 ## Next
 
-1. Redeploy the dashboard copy from `main` for everything after #114, and the website with it or after it, when the
-   owner says so.
-2. Open the live site once on a real graphics card.
-3. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
+1. Open the live site once on a real graphics card.
+2. Open issues: #86 (scaling shapes no recipe uses, fixed in one batch when a recipe needs one), #21 (needs a TikTok
    or Instagram capture sample to check), and the owner items: canonical video URLs in the contract (#14), the
    notched-phone inset (#20) and the hero toggle (#24). Roadmap items still planned: local prices, queueing from the
    static copy, and a community list for self-hosters.
 
 ## Decided
 
+- **23 Dec: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment 1a47856f for
+  the copy and 1a3584a0 for the website. The way back is the deployment before each: 35a999e0 for the copy
+  and f335b74d for the website. The exception of 13 Dec below ends with it.
 - **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
   are byte for byte the same as in `main`, and an unknown address still answers 404. The dashboard copy was not
   redeployed with it, an exception to the 6 Dec rule below: until it is, the Live demo button opens the copy of
