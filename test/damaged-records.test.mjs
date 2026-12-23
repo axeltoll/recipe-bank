@@ -33,7 +33,7 @@ function storageOn(data = new Map()) {
 /** A mount point that only holds markup and passes events on. */
 function page() {
   const el = Object.assign(new EventTarget(), {
-    innerHTML: '', contains: () => true, querySelector: () => null, querySelectorAll: () => [],
+    innerHTML: '', setAttribute() {}, focus() {}, contains: () => true, querySelector: () => null, querySelectorAll: () => [],
     ownerDocument: { defaultView: { CustomEvent }, activeElement: null },
   });
   const fire = (type, target) => {
@@ -296,6 +296,59 @@ test('shopping list: a damaged pantry, numbers or ticks are kept until Start aga
   el.startAgain(CHECKED_KEY);
   assert.equal(storage.data.has(CHECKED_KEY), false, 'nothing ticked here: nothing to store');
   plain.destroy();
+});
+
+test('shopping list: damaged ticks are shown with nothing planned too, on the creator\'s amounts as well', () => {
+  const storage = storageOn(new Map([[CHECKED_KEY, CUT_OFF]]));
+  const el = page();
+  let focused = 0;
+  el.focus = () => { focused += 1; };
+  const list = mountShop(el, { recipes, plan: { items: [] }, storage, css: false, confirm: () => true });
+  assert.ok(el.offers(CHECKED_KEY));
+  assert.doesNotMatch(el.innerHTML, /data-copy|data-untick/, 'no empty list around it');
+  el.startAgain(CHECKED_KEY);
+  assert.equal(el.innerHTML, '', 'nothing planned, nothing damaged: nothing drawn');
+  assert.equal(focused, 1, 'the focus goes to the place of the list');
+  assert.equal(storage.data.has(CHECKED_KEY), false);
+  list.destroy();
+});
+
+test('shopping list: what another tab saved while Start again was asking stays', () => {
+  const plan = { items: [{ recipe: 'alpha', day: null, id: 'm1' }] };
+  for (const [key, theirs, change] of [
+    [PANTRY_KEY, ['olive oil'], (list) => list.setPantry(['flour'])],
+    [ESTIMATES_KEY, { alpha: 6 }, (list) => list.setServesEstimate('alpha', 4)],
+    [CHECKED_KEY, { egg: ['other'] }, (list, el) => el.tick('egg')],
+  ]) {
+    const storage = storageOn(new Map([[key, CUT_OFF]]));
+    const el = page();
+    const confirm = () => { storage.data.set(key, JSON.stringify(theirs)); return true; };
+    const list = mountShop(el, { recipes, plan, storage, css: false, household: true, confirm });
+    change(list, el);
+    assert.equal(storage.data.get(key), CUT_OFF, key);
+    el.startAgain(key);
+    assert.deepEqual(storage.json(key), theirs, key);
+    assert.ok(!el.offers(key));
+    assert.doesNotMatch(el.innerHTML, /unreadable/, 'the notice goes: this page now shows what is stored');
+    if (key === PANTRY_KEY) assert.deepEqual(list.getPantry(), theirs);
+    if (key === ESTIMATES_KEY) assert.deepEqual({ ...list.getEstimates() }, theirs);
+    list.destroy();
+  }
+});
+
+test('shopping list: another tab\'s pantry is shown after Start again, also in a list that was given one to begin with', () => {
+  const start = (confirmWrites) => {
+    const storage = storageOn(new Map([[PANTRY_KEY, CUT_OFF]]));
+    const confirm = () => { if (confirmWrites) storage.data.set(PANTRY_KEY, confirmWrites); return true; };
+    const el = page();
+    const list = mountShop(el, { recipes, plan: { items: [] }, storage, css: false, household: true, pantry: ['salt'], confirm });
+    el.startAgain(PANTRY_KEY);
+    const pantry = list.getPantry();
+    list.destroy();
+    return pantry;
+  };
+  assert.deepEqual(start('["olive oil"]'), ['olive oil']);
+  assert.deepEqual(start(null), ['salt'], 'nobody saved: the pantry it was given');
 });
 
 test('shopping list: Start again never leaves the focus on a button that is gone, also with nothing planned', () => {

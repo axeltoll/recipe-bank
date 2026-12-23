@@ -398,6 +398,7 @@ test('a video added on this page stays through every answer that is older than t
   let mine = added();
   assert.deepEqual(ids(keepAdded([Q], mine, at - 4950)), ['q', 'v'], 'a stored copy or a live answer from before the add');
   assert.deepEqual(ids(keepAdded([Q], mine, null)), ['q', 'v'], 'a copy of unknown time');
+  assert.deepEqual(ids(keepAdded([Q], mine, at)), ['q', 'v'], 'asked for in the same millisecond: it can be from before the add');
   assert.deepEqual(ids(keepAdded([Q, V], mine, at - 1)), ['q', 'v'], 'never twice');
   assert.equal(mine.size, 1, 'still remembered');
   assert.deepEqual(ids(keepAdded([Q], mine, at + 1000)), ['q'], 'asked for later and not there: analyzed or removed elsewhere');

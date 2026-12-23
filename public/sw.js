@@ -32,7 +32,8 @@
 // v24: features/shared.mjs exports readStoredState, DAMAGED_NOTICE, sayStatus and the damaged-record helpers (openRecord ...); lib/draft.mjs exports serverProblemsLine;
 //      lib/today.mjs exports msUntilMidnight; lib/scale.mjs exports NUM and isSpoken, which lib/purchase.mjs imports.
 // v25: /icon-maskable.svg is in the shell; lib/saved-copy.mjs exports refuseStandIn, keepOnScreen, nextLiveAt, withAdded, keepAdded;
-//      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem.
+//      lib/household.mjs exports sayProfileProblem and formatServings; lib/budget.mjs exports sayBudgetProblem;
+//      ui/core.js exports readQueue.
 const VERSION = 'v25';
 const SHELL_CACHE = `recipe-bank-shell-${VERSION}`;
 const DATA_CACHE = `recipe-bank-data-${VERSION}`;
@@ -130,7 +131,7 @@ function policy(method, url, origin) {
   return SHELL.includes(u.pathname) ? 'shell' : 'network';
 }
 
-// A stored answer carries the time it was stored (lib/saved-copy.mjs reads it on the page). A live answer never does.
+// A stored answer carries the time it was asked for (lib/saved-copy.mjs reads it on the page). A live answer never does.
 const STAMP = 'x-rb-saved';
 // The empty stand-in, given with no network and no stored copy, says so: the page never offers it as newer recipes.
 const FALLBACK = 'x-rb-fallback';
