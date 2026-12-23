@@ -47,13 +47,19 @@ them:
 - saving a recipe applies the JSON Schema, stray files stay out of the static build and the website's upload, and
   capture refuses a folder inside any Git repository.
 
+Later that day: #133 (this page), #134 (scaled amounts go to the nearest quarter, the basis of an amount is in words, and
+timers and dates read right), #135 (Add video says what it waits for, broken recipe files are named, a recipe just saved
+stays in the list) and #136 (pages open with their styles, imported recipes stay in the list, the header row shows where
+you are).
+
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
-**Online, 23 Dec:** the website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy
-(https://recipe-bank.pages.dev) both serve `main` at cc030cb, so everything up to #132 is online.
-Checked in Chrome on the two live addresses after the upload: every page, all 24 recipes included, shows the same text
-and links as `main`; the smoke test, the shopping-list ticks check, the device check (30 views) and the website check (120 visits)
-pass. Not checked: a real phone, a screen reader, Safari, Firefox, and the 3D mark on the live website.
+**Online, 23 Dec:** the read-only dashboard copy (https://recipe-bank.pages.dev) serves `main` at 0786e60 since 21:30, so
+everything up to #136 is online. The website (https://recipe-bank-site.pages.dev) serves cc030cb since the morning; no
+file under `site/` has changed after it. Checked in Chrome on the live addresses after the evening upload: the pages,
+all 24 recipes included, show the same as `main`; the smoke test, the device check, the shopping-list ticks check and the
+form check pass. The website check (120 visits) passed in the morning. Not checked: a real phone, a screen reader,
+Safari, Firefox, and the 3D mark on the live website.
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
 redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
@@ -96,6 +102,8 @@ and it stays sharp after a resize.
 
 ## Decided
 
+- **23 Dec, 21:30: the dashboard copy is redeployed** from 0786e60 (the owner's OK). The mark of this deployment is its
+  source commit and time; the way back is the one before it, 1a47856f.
 - **23 Dec: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment 1a47856f for
   the copy and 1a3584a0 for the website. The way back is the deployment before each: 35a999e0 for the copy
   and f335b74d for the website. The exception of 13 Dec below ends with it.
