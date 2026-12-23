@@ -159,7 +159,7 @@ const memory = () => {
 };
 // A mount point that, like a node on the page, lets the module events reach the document.
 const element = () => {
-  const el = Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null });
+  const el = Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null, setAttribute() {}, focus() {} });
   const dispatch = el.dispatchEvent.bind(el);
   el.dispatchEvent = (e) => {
     const ok = dispatch(e);
