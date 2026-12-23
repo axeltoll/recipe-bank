@@ -35,8 +35,9 @@ Fixes from the review of 0.2.0, and what was added since.
   `1 cup and a half` stays in the creator's words. In `2 1-inch-thick steaks` only the 2 scales. A range that goes
   down, such as `3–2 cups`, stays as written.
 - **Amounts a cook can measure.** A scaled count, package, spoon or cup reads to the nearest quarter with "about":
-  `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights, metric volumes, amounts under 0.2 and
-  eighths under one cup or spoon (`3/8 cup`) stay exact, and the shopping list still adds the exact numbers. The recipe page, cook mode and the lists say the same.
+  `about 2 cloves`, not `1.95 cloves`, and `about ¾ can`, not `0.65 can`. Weights, metric volumes, amounts under 0.2
+  and eighths under one cup or spoon (`3/8 cup`) stay exact, and the shopping list still adds the exact numbers. The
+  recipe page, cook mode and the lists say the same.
 - **The shopping list shows where an amount comes from.** Small text beside the amount says `spoken`, `on screen` or
   `description`, as on the recipe page, and the reason behind a *check* mark is written out. What all sources of an item
   share is said once. The copied list stays as it was.

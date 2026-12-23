@@ -143,6 +143,11 @@ test('an amount far longer than any creator writes stays as it is, and costs no 
   }
   assert.ok(performance.now() - start < 2000);
   assert.equal(scaleAmount(`2 cans, ${'drained '.repeat(20)}`, 2).scaled, true, 'a long note is still an amount');
+  // The largest recipe a pack may hold, full of them, costs no time either.
+  const many = Date.now();
+  for (let i = 0; i < 1900; i += 1) scaleAmount('1 ('.repeat(80), 0.65);
+  assert.ok(Date.now() - many < 1000);
+  assert.equal(scaleAmount(`2 cans, ${'x'.repeat(193)}`, 2).reason, 'words', 'the limit is 200 characters');
 });
 
 test('buy N follows the number shown', () => {
