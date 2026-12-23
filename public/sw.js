@@ -227,7 +227,7 @@ async function install() {
     await tellPages(e);
     throw e;
   }
-  if (self.registration?.active) await new Promise((resolve) => { setTimeout(resolve, Math.max(0, began + START_MS - Date.now())); });
+  if (self.registration?.active) await new Promise((resolve) => { setTimeout(resolve, Math.min(START_MS, Math.max(0, began + START_MS - Date.now()))); });
   await self.skipWaiting();
 }
 

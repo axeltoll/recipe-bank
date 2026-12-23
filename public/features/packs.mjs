@@ -8,7 +8,7 @@ import {
   packSource, PackError, MAX_PACK_CHARS,
 } from '../../lib/pack.mjs';
 import { matchesText } from '../../lib/filter.mjs';
-import { FALLBACK } from '../../lib/saved-copy.mjs';
+import { FALLBACK, STAMP } from '../../lib/saved-copy.mjs';
 import { esc, ensureStylesheet } from './shared.mjs';
 
 export { esc };
@@ -196,6 +196,7 @@ export function mount(element, options = {}) {
     // The offline worker's empty stand-in (no network, no stored copy) is no answer: the bank is not empty.
     if (res.headers?.has(FALLBACK)) throw new Error('recipes: no network and no saved copy');
     const body = await res.json();
+    state.stored = Boolean(res.headers?.has(STAMP)); // the worker's copy, from some time before
     state.recipes = Array.isArray(body.recipes) ? body.recipes : [];
     return state.recipes;
   }
@@ -329,11 +330,17 @@ export function mount(element, options = {}) {
     const btn = element.querySelector('[data-act="import"]');
     (btn && !btn.disabled ? btn : element.querySelector('.pk-plan-title'))?.focus?.({ preventScroll: true });
   }
+  /** `bank` with the recipes the server just wrote, each once. */
+  function withImported(bank, imported) {
+    const known = new Set(imported.map((r) => r.id));
+    return [...bank.filter((r) => !known.has(r.id)), ...imported];
+  }
   async function doImport() {
     if (!state.read || state.busy || destroyed) return;
     state.busy = true;
     renderImport();
-    const { read, plan, include } = state;
+    const { read, plan } = state;
+    const include = new Set(state.include); // as it is sent: the ticks can change while the import runs
     let res;
     let body;
     try {
@@ -378,14 +385,14 @@ export function mount(element, options = {}) {
     let bank;
     try {
       bank = await ensureRecipes();
-      // With the network gone since, the offline worker answers with the bank from before the import.
-      const known = new Set(bank.map((r) => r.id));
-      bank = [...bank, ...imported.filter((r) => !known.has(r.id))];
+      // With the network gone since, the offline worker answers with an older bank: the one we had is newer.
+      if (state.stored && previous) bank = previous;
+      bank = withImported(bank, imported);
       state.recipes = bank;
     } catch {
       // The import itself succeeded: keep the bank we had, plus what was just written, so nothing reads as new
       // and the share list offers it. With no bank loaded before, leave it unset so the next open asks again.
-      bank = [...(previous ?? []), ...imported];
+      bank = withImported(previous ?? [], imported);
       state.recipes = previous ? bank : null;
     }
     if (destroyed) return;

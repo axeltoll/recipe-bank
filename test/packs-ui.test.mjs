@@ -694,12 +694,12 @@ test('a tick changed while the import runs changes nothing about what was import
   const pack = JSON.stringify(exportPack([makeRecipe('alpha', 1), makeRecipe('beta', 2)], { title: 't' }));
   let sent;
   const calls = [];
+  el('[data-include="0"]').focus = () => {}; // the box takes the focus back after the redraw
   const fetch = async (url, options) => {
     if (!String(url).includes('/api/packs/import')) return { ok: true, json: async () => ({ recipes: [], invalid: [] }) };
     sent = JSON.parse(options.body).include;
     const untick = new Event('change');
-    const box = { checked: false, dataset: { include: '0' }, closest: (s) => (s.includes('include') ? box : null), matches: (s) => s.includes('include') };
-    Object.defineProperty(untick, 'target', { value: box });
+    Object.defineProperty(untick, 'target', { value: { checked: false, dataset: { include: '0' } } });
     element.dispatchEvent(untick);
     return { ok: true, json: async () => ({ created: ['alpha-2', 'beta-2'], skipped: [] }) };
   };

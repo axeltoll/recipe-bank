@@ -380,7 +380,8 @@ async function boot() {
 
 setupTheme();
 setupAdd({ rerender: () => booted && route(), reload });
-setupOffline({ starting: () => !featuresIn });
+// With Add video open the reload waits, so that nothing typed is lost.
+setupOffline({ starting: () => !featuresIn && !$('#add-dialog').open });
 $('#skip').addEventListener('click', (e) => {
   e.preventDefault();
   view.focus();
