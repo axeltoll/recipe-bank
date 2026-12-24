@@ -252,6 +252,17 @@ test('once a list is on screen, only the server\'s own answer to a later questio
   assert.equal(drawAction(2, 2, LIVE), 'draw', 'the answer to the load that drew the saved copy');
 });
 
+test('the line gives the time of the recipes on screen: when they were asked for, or the stamp of a stored copy', () => {
+  const { readAt } = savedCopy;
+  assert.equal(typeof readAt, 'function');
+  const askedAt = Date.parse(T) + 5000;
+  const asked = new Date(askedAt).toISOString();
+  assert.equal(readAt({ ...LIVE, askedAt }), asked);
+  assert.equal(readAt({ ...STORED, askedAt }), T);
+  assert.equal(readAt({ ...EMPTY, askedAt }), asked, 'the first load: live recipes, and an empty stand-in for the queue');
+  assert.equal(savedLine(readAt({ savedAt: 'unknown', askedAt })), 'Saved copy.');
+});
+
 // The page as app.js runs it, with the answers coming in any order.
 test('a saved recipe stays through every answer from before the save, and one deleted later does not come back', () => {
   const page = () => {
@@ -294,8 +305,10 @@ test('the dashboard follows that rule: a save counts as a load, and what is kept
   assert.match(load, /later\.then\(\(fresh\) => \{\s*if \(mine !== loads\) return;/, 'nothing late is offered after a save or a reload');
   const confirmSaved = part('function confirmSaved(', '// ---------- router');
   assert.match(confirmSaved, /!validateRecipe\(r, r\.id\)\.length\);\s*if \(!saved\.length\) return;\s*drawnLoad = \+\+loads;/, 'nothing that is no recipe gets into the list');
+  assert.match(confirmSaved, /drawnLoad = \+\+loads;[^\n]*\n\s*takeBackOffer\(\);/, 'recipes on offer are from before the save: Show would take it off the screen');
+  assert.match(load, /const mine = \+\+loads;[^}]*?takeBackOffer\(\);/);
+  assert.match(app, /function takeBackOffer\(\) \{\s*withdrawOffer\(\);\s*withdrawOffer = \(\) => \{\};\s*\}/);
   assert.match(confirmSaved, /finishQueued\(saved\.map\(\(r\) => r\.video\)\);\s*renderStats\(\);\s*renderBroken\(\);/, 'the header and Home say the same as the list');
-  assert.match(app, /const readAt = \(data\) => \(isLive\(data\) \? new Date\(data\.askedAt\)\.toISOString\(\) : data\.savedAt \?\? null\);/);
   assert.match(part('function apply(', '/** The copy the worker stored'), /screenAt = readAt\(data\);\s*readQueue\(data\.queue, isLive\(data\) \? data\.askedAt : null\);/);
   assert.doesNotMatch(app, /state\.queue = /, 'the queue is only replaced through readQueue()');
   assert.doesNotMatch(app, /confirmed-saves|saves-settled/, 'nothing of it is stored');
@@ -347,7 +360,7 @@ test('Show draws the answer with what was added, and a reload takes the offer ba
   assert.doesNotMatch(load, /apply\(fresh\)/, 'never the bare answer');
   // A recipe saved in the editor, or an imported pack, ends in reload(). While it runs, or when it fails, the offered
   // answer is older than that save.
-  const back = load.indexOf('withdrawOffer();');
+  const back = load.indexOf('takeBackOffer();');
   assert.ok(back > 0 && back < load.indexOf('await'), 'taken back before the reload waits for the network');
   assert.match(load, /withdrawOffer = \(\) => showSavedCopy\(copy\.at\);\s*offerNewer\(/, 'the line is the saved copy\'s again');
 });
