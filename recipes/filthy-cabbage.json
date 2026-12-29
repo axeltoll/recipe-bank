@@ -20,8 +20,8 @@
     {
       "name": "Filthy cabbage",
       "ingredients": [
-        { "item": "Beef bacon, chopped", "key": "bacon", "amount": "10 oz", "basis": "spoken", "note": "About 283 g. The gram figure is our conversion, not the creator's. Half goes in with the broth, the rest at the end." },
-        { "item": "Minced beef", "key": "minced beef", "amount": "3 lb", "basis": "spoken", "note": "The voiceover says “ground beef”. About 1.36 kg; the kilo figure is our conversion, not the creator's." },
+        { "item": "Beef bacon, chopped", "key": "bacon", "amount": "10 oz", "basis": "spoken", "note": "10 oz is about 283 g; that conversion is ours, not the creator's. Half goes in with the broth, the rest at the end." },
+        { "item": "Minced beef", "key": "minced beef", "amount": "3 lb", "basis": "spoken", "note": "The voiceover says “ground beef”. 3 lb is about 1.36 kg; that conversion is ours, not the creator's." },
         { "item": "Onion, chopped", "key": "onion", "amount": "1 whole", "basis": "spoken" },
         { "item": "Garlic, minced", "key": "garlic", "amount": "5 cloves", "basis": "spoken" },
         { "item": "Jalapeño, minced", "key": "jalapeno", "amount": "1", "basis": "spoken" },

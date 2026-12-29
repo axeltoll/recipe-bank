@@ -29,3 +29,8 @@ test('the six keys that came with the cabbage recipe stand in the right aisle', 
     for (const k of keys) assert.ok(aisle(name).includes(`'${k}'`), `${k} belongs in ${name}`);
   }
 });
+
+test('the cabbage steps repeat no measured amount, so they stay right when the recipe is doubled', () => {
+  const steps = recipes.find((r) => r.id === 'filthy-cabbage').components.flatMap((c) => c.steps.map((x) => x.text));
+  assert.deepEqual(steps.filter((t) => /\d/.test(t)), []);
+});
