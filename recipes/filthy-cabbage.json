@@ -1,0 +1,82 @@
+{
+  "id": "filthy-cabbage",
+  "title": "Filthy Cabbage",
+  "status": "analyzed",
+  "video": {
+    "platform": "youtube",
+    "id": "9nRvb-xnsgM",
+    "url": "https://www.youtube.com/shorts/9nRvb-xnsgM"
+  },
+  "creator": {
+    "name": "BigYellowGuyCooks",
+    "handle": "@BigYellowGuy",
+    "url": "https://www.youtube.com/@BigYellowGuy"
+  },
+  "analyzed": "2026-12-30",
+  "summary": "Minced beef, crisp beef bacon, sweet peppers and thick-cut cabbage simmered in one pan with seasoned beef broth. The creator spoons it over a split sweet potato.",
+  "serves": null,
+  "tags": ["beef", "minced beef", "bacon", "cabbage", "sweet potato", "one-pan", "dinner"],
+  "components": [
+    {
+      "name": "Filthy cabbage",
+      "ingredients": [
+        { "item": "Beef bacon, chopped", "key": "bacon", "amount": "10 oz", "basis": "spoken", "note": "About 283 g. The gram figure is our conversion, not the creator's. Half goes in with the broth, the rest at the end." },
+        { "item": "Minced beef", "key": "minced beef", "amount": "3 lb", "basis": "spoken", "note": "The voiceover says “ground beef”. About 1.36 kg; the kilo figure is our conversion, not the creator's." },
+        { "item": "Onion, chopped", "key": "onion", "amount": "1 whole", "basis": "spoken" },
+        { "item": "Garlic, minced", "key": "garlic", "amount": "5 cloves", "basis": "spoken" },
+        { "item": "Jalapeño, minced", "key": "jalapeno", "amount": "1", "basis": "spoken" },
+        { "item": "Tomato paste", "key": "tomato paste", "amount": "about 3 tbsp", "basis": "spoken" },
+        { "item": "Salt-free Tony's seasoning", "key": "cajun seasoning", "amount": "3 tbsp", "basis": "on-screen", "note": "The screen says only “Salt-Free Tony's”. We take it to be the salt-free blend from Tony Chachere's, a Creole seasoning brand." },
+        { "item": "Dried parsley", "key": "dried parsley", "amount": "1 tbsp", "basis": "on-screen" },
+        { "item": "Salt", "key": "salt", "amount": "2 tsp", "basis": "on-screen" },
+        { "item": "Chilli flakes", "key": "chilli flakes", "amount": "1 tsp", "basis": "on-screen", "note": "The screen says “crushed red pepper”." },
+        { "item": "Italian herb seasoning", "key": "italian seasoning", "amount": "1 tsp", "basis": "on-screen" },
+        { "item": "Smoked paprika", "key": "smoked paprika", "amount": "1 tsp", "basis": "on-screen" },
+        { "item": "Regular paprika", "key": "paprika", "amount": "1 tsp", "basis": "on-screen" },
+        { "item": "Flour", "key": "flour", "amount": "4 tbsp", "basis": "spoken", "note": "The kind of flour isn't named." },
+        { "item": "Red pepper, chopped", "key": "red pepper", "amount": null, "basis": "unstated" },
+        { "item": "Yellow pepper, chopped", "key": "yellow pepper", "amount": null, "basis": "unstated" },
+        { "item": "Orange pepper, chopped", "key": "orange pepper", "amount": null, "basis": "unstated" },
+        { "item": "Beef broth", "key": "beef stock", "amount": "a whole container", "basis": "spoken", "note": "A carton in the video. Its size isn't given." },
+        { "item": "Worcestershire sauce", "key": "worcestershire sauce", "amount": "a few passes", "basis": "spoken", "note": "The voiceover uses a nickname that sounds like “washy washy”, and the label can't be read. Worcestershire sauce is our reading." },
+        { "item": "Green cabbage, in thick pieces", "key": "cabbage", "amount": null, "basis": "unstated", "note": "The video shows one head being cut. No size or weight is given." }
+      ],
+      "steps": [
+        { "text": "Chop 10 oz beef bacon, crisp it up in a large, deep pan, then lift it out and set it aside.", "t": 5 },
+        { "text": "Brown 3 lb minced beef in the pan until it has a good crust, then break it up. Don't drain off all the fat; the video shows a paper towel soaking up a little of it.", "t": 10 },
+        { "text": "Chop the onion, and mince 5 garlic cloves with the jalapeño. Add them to the beef and let them sweat down.", "t": 16 },
+        { "text": "Clear a space in the middle, add about 3 tbsp tomato paste and let it cook in the fat before you mix everything together.", "t": 22 },
+        { "text": "Stir in all the seasonings: salt-free Tony's, parsley, salt, chilli flakes, Italian herbs and both paprikas.", "t": 28 },
+        { "text": "Add 4 tbsp flour and mix well.", "t": 31 },
+        { "text": "Chop the red, yellow and orange peppers and add them to the pan.", "t": 34 },
+        { "text": "Pour in the whole container of beef broth, add a few passes of Worcestershire sauce and put half of the bacon back in.", "t": 40 },
+        { "text": "Let it simmer while you cut the cabbage. Keep the pieces thick, so they hold up better as they cook.", "t": 45 },
+        { "text": "Pile the cabbage into the pan and press it down. It looks like a lot, but it shrinks; stir it through the beef as it softens.", "t": 51 },
+        { "text": "Tip the rest of the bacon on top.", "t": 57 }
+      ]
+    },
+    {
+      "name": "To serve",
+      "ingredients": [
+        { "item": "Sweet potato, already cooked", "key": "sweet potato", "amount": null, "basis": "unstated", "note": "One per plate in the video." }
+      ],
+      "steps": [
+        { "text": "Split a cooked sweet potato lengthways, open it up and spoon the cabbage and beef over it.", "t": 63 }
+      ]
+    }
+  ],
+  "notes": [
+    "The creator has also eaten this with rice and with mashed potatoes, and says the sweet potato version is now the family's favourite."
+  ],
+  "gaps": [
+    "No heat levels or cooking times are given, neither for the simmer nor for the cabbage.",
+    "How many peppers, how much cabbage and the size of the broth container aren't given.",
+    "How the sweet potato is cooked isn't shown or said. It is already cooked when it comes on the plate.",
+    "Something is ground over the finished plate, but the video doesn't say what.",
+    "The number of servings isn't given."
+  ],
+  "source": {
+    "evidence": "The voiceover, written out by machine, and pictures from the whole video. The video description we had was empty, and the upload date wasn't found.",
+    "quantity_basis": "The seven seasoning amounts are read off the screen. The other amounts are spoken; two separate write-outs of the voiceover gave the same numbers."
+  }
+}
