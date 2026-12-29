@@ -22,3 +22,15 @@ test('every ingredient key in recipes/ is listed in AISLE_KEYS, not only placed 
   const keys = new Set(recipes.flatMap((r) => r.components.flatMap((c) => c.ingredients.map((i) => i.key))));
   assert.deepEqual([...keys].filter((k) => !listed.has(k)).sort(), []);
 });
+
+test('the six keys that came with the cabbage recipe stand in the right aisle', () => {
+  const aisle = (name) => new RegExp(`^  ${name}: \\[([\\s\\S]*?)\\]`, 'm').exec(table)?.[1] ?? '';
+  for (const [name, keys] of [['produce', ['cabbage', 'orange pepper', 'sweet potato', 'yellow pepper']], ['dry', ['flour']], ['sauces', ['worcestershire sauce']]]) {
+    for (const k of keys) assert.ok(aisle(name).includes(`'${k}'`), `${k} belongs in ${name}`);
+  }
+});
+
+test('the cabbage steps repeat no measured amount, so they stay right when the recipe is doubled', () => {
+  const steps = recipes.find((r) => r.id === 'filthy-cabbage').components.flatMap((c) => c.steps.map((x) => x.text));
+  assert.deepEqual(steps.filter((t) => /\d/.test(t)), []);
+});
