@@ -42,12 +42,12 @@
         { "item": "Green cabbage, in thick pieces", "key": "cabbage", "amount": null, "basis": "unstated", "note": "The video shows one head being cut. No size or weight is given." }
       ],
       "steps": [
-        { "text": "Chop 10 oz beef bacon, crisp it up in a large, deep pan, then lift it out and set it aside.", "t": 5 },
-        { "text": "Brown 3 lb minced beef in the pan until it has a good crust, then break it up. Don't drain off all the fat; the video shows a paper towel soaking up a little of it.", "t": 10 },
-        { "text": "Chop the onion, and mince 5 garlic cloves with the jalapeño. Add them to the beef and let them sweat down.", "t": 16 },
-        { "text": "Clear a space in the middle, add about 3 tbsp tomato paste and let it cook in the fat before you mix everything together.", "t": 22 },
+        { "text": "Chop the beef bacon, crisp it up in a large, deep pan, then lift it out and set it aside.", "t": 5 },
+        { "text": "Brown the minced beef in the pan until it has a good crust, then break it up. Don't drain off all the fat; the video shows a paper towel soaking up a little of it.", "t": 10 },
+        { "text": "Chop the onion, and mince the garlic with the jalapeño. Add them to the beef and let them sweat down.", "t": 16 },
+        { "text": "Clear a space in the middle, add the tomato paste and let it cook in the fat before you mix everything together.", "t": 22 },
         { "text": "Stir in all the seasonings: salt-free Tony's, parsley, salt, chilli flakes, Italian herbs and both paprikas.", "t": 28 },
-        { "text": "Add 4 tbsp flour and mix well.", "t": 31 },
+        { "text": "Add the flour and mix well.", "t": 31 },
         { "text": "Chop the red, yellow and orange peppers and add them to the pan.", "t": 34 },
         { "text": "Pour in the whole container of beef broth, add a few passes of Worcestershire sauce and put half of the bacon back in.", "t": 40 },
         { "text": "Let it simmer while you cut the cabbage. Keep the pieces thick, so they hold up better as they cook.", "t": 45 },
