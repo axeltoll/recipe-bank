@@ -47,13 +47,30 @@ them:
 - saving a recipe applies the JSON Schema, stray files stay out of the static build and the website's upload, and
   capture refuses a folder inside any Git repository.
 
+Later that day: #133 (this page), #134 (scaled counts, cups and spoons go to the nearest quarter, weights and volumes
+stay exact; the basis of an amount is in words; timers and dates read right), #135 (Add video says what it waits for,
+broken recipe files are named, a recipe just saved stays in the list) and #136 (pages open with their styles, imported
+recipes stay in the list, the header row shows where you are).
+
+Merged after the last upload, so not online yet: #137. Once a list is on the screen, only a newer answer from the server
+replaces it. That one rule takes the place of the stored list of saved recipes; without a network, a page that is
+closed and opened again can lack a recipe saved just before, until the network is back. It also has small fixes to
+Share, app updates and scaled amounts.
+
 [CHANGELOG.md](../CHANGELOG.md), Unreleased, has the details.
 
-**Online, 23 Dec:** the website (https://recipe-bank-site.pages.dev) and the read-only dashboard copy
-(https://recipe-bank.pages.dev) both serve `main` at cc030cb, so everything up to #132 is online.
-Checked in Chrome on the two live addresses after the upload: every page, all 24 recipes included, shows the same text
-and links as `main`; the smoke test, the shopping-list ticks check, the device check (30 views) and the website check (120 visits)
-pass. Not checked: a real phone, a screen reader, Safari, Firefox, and the 3D mark on the live website.
+**Online since 23 Dec** (times in UTC):
+
+- The read-only dashboard copy, https://recipe-bank.pages.dev, serves `main` at 0786e60 since 13:30. Checked there in
+  Chrome after that upload: every page, all 24 recipes included, shows the same text and links as that commit; the
+  smoke test, the device check, the shopping-list ticks check and a check of the forms that work on a read-only copy (how many
+  a recipe feeds, starting again with saved data that cannot be read) pass.
+- The website, https://recipe-bank-site.pages.dev, serves cc030cb since 01:32. After the 13:30 upload its pages were
+  compared again and show the same text and links as that commit; the website check (120 visits) passed after its own upload.
+
+No file under `site/` has changed since cc030cb, so both addresses have what `main` had at #136. Saving, importing and
+queueing need your own server; a read-only copy does not do them. Not checked: a real phone, a screen reader, Safari,
+Firefox, and the 3D mark on the live website.
 
 Recipe Bank is live. On 7 Dec the website and the read-only dashboard copy that its Live demo button opens were both
 redeployed from `main` at 658f6b2, which put the household amounts, #82 and the 7 Dec audit fixes below online; both
@@ -73,8 +90,8 @@ notes, code-audit fixes, status updates and the household amounts (#60 to #85). 
 pages and widths with no findings.
 
 Also live since the 7 Dec deploy: serving scaling for pack sizes with a bracket after them and
-measures beside an "each" (#82). Every amount in `recipes/` scales to the same text as before the scaling changes of
-#74, #79 and #82.
+measures beside an "each" (#82). At that deploy every amount in `recipes/` scaled to the same text as before the scaling
+changes of #74, #79 and #82; since #134 counts, cups and spoons go to the nearest quarter.
 
 Also on 7 Dec, fixes from a second code audit of the scripts and the website (22 findings checked: 12 fixed, 9 already
 fixed, 1 not a bug). In the scripts (#88 to #90): a failed `npm run build` or `npm run site:stage` keeps the previous
@@ -96,9 +113,11 @@ and it stays sharp after a resize.
 
 ## Decided
 
-- **23 Dec: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment 1a47856f for
-  the copy and 1a3584a0 for the website. The way back is the deployment before each: 35a999e0 for the copy
-  and f335b74d for the website. The exception of 13 Dec below ends with it.
+- **23 Dec, 13:30 UTC: the dashboard copy is redeployed** from 0786e60 (the owner's OK). The upload printed no
+  deployment id, so commit and time identify it. The way back for the copy is the deployment before it, 1a47856f.
+- **23 Dec, 01:32 UTC: the dashboard copy and the website are redeployed** from cc030cb (the owner's OK): deployment
+  1a47856f for the copy, replaced at 13:30, and 1a3584a0 for the website, which is still online. The way back for the
+  website is the deployment before it, f335b74d. The exception of 13 Dec below ends with this deploy.
 - **13 Dec: the website is redeployed** from 8f7484b (the owner's OK). Checked after the upload: all 30 shipped files
   are byte for byte the same as in `main`, and an unknown address still answers 404. The dashboard copy was not
   redeployed with it, an exception to the 6 Dec rule below: until 23 Dec, the Live demo button opened the copy of
